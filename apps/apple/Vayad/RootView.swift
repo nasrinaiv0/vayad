@@ -1,17 +1,39 @@
 import SwiftUI
 
+/// The five places of Vayad, in the order of the web and Android app.
 enum AppTab: String, CaseIterable, Identifiable {
     case home, invoices, templates, automation, clients
     var id: Self { self }
-    var title: String { rawValue.capitalized }
-    /// Native SF Symbols mirroring the web dock: house, two cards, stack, workflow, people.
-    var symbol: String {
+
+    var title: LocalizedStringKey {
         switch self {
-        case .home: "house.fill"
-        case .invoices: "doc.on.doc.fill"
-        case .templates: "square.stack.fill"
-        case .automation: "point.3.connected.trianglepath.dotted"
-        case .clients: "person.2.fill"
+        case .home: "Home"
+        case .invoices: "Invoices"
+        case .templates: "Templates"
+        case .automation: "Automation"
+        case .clients: "Clients"
+        }
+    }
+
+    var icon: VayadIcon.Name {
+        switch self {
+        case .home: .home
+        case .invoices: .invoices
+        case .templates: .templates
+        case .automation: .automation
+        case .clients: .clients
+        }
+    }
+
+    /// How far a page scrolls before its own title is gone. Two of them have Apple's large title, which goes at once.
+    var titleLeavesAfter: CGFloat { self == .invoices || self == .templates ? 4 : 40 }
+
+    init(_ page: AnswerCard.Page) {
+        self = switch page {
+        case .invoices: .invoices
+        case .clients: .clients
+        case .templates: .templates
+        case .automation: .automation
         }
     }
 }
@@ -20,20 +42,30 @@ enum AppTab: String, CaseIterable, Identifiable {
 /// window tabs on Mac. No sidebar, matching the approved five-destination contract.
 struct RootView: View {
     @State private var tab: AppTab = .home
-    @State private var selections: [AppTab: Int] = [:]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var welcome = Welcome()
+    /// The pages whose title has moved into the bar.
+    @State private var scrolled = Set<AppTab>()
+    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.scenePhase) private var phase
     /// One sheet at a time. Changing it closes the open one and shows the next.
     private enum Sheet: String, Identifiable {
-        case setup, chat, settings, account, editor, notices
+        case setup, chat, search, client, settings, account, editor
         var id: Self { self }
     }
+    /// A page that opens inside a main page, with Back.
+    private enum Page: Hashable {
+        case client(UUID, name: String), settings(SettingsPage), notices
+    }
+    private struct Watching: Equatable { let can: Capabilities?, isActive: Bool }
     @State private var sheet: Sheet?
+    @State private var pages: [AppTab: Page] = [:]
     @State private var start: DraftStart?
+    /// What the chat read. It fills the new invoice once that is open.
+    @State private var idea: InvoiceIdea?
     @State private var clientSearch = ""
     @State private var opensClient = false
-    /// Waits for the chat to close, because a question can't appear while a sheet is leaving.
-    @State private var waiting: InvoiceIdea?
-    @State private var replacement: InvoiceIdea?
+    /// Waits for the open sheet to close, because a question can't appear while a sheet is leaving.
+    @State private var afterSheet: (() -> Void)?
     private let router = AppRouter.shared
     @Environment(DraftStore.self) private var draft
     @Environment(NativeAccount.self) private var account
@@ -43,18 +75,23 @@ struct RootView: View {
             ForEach(AppTab.allCases) { item in
                 NavigationStack {
                     screen(for: item)
-                        .toolbar { toolbar }
+                        .watchesScroll(after: item.titleLeavesAfter) { isPast in title(of: item, isInBar: isPast) }
+                        .toolbar { header(for: item) }
                         .safeAreaInset(edge: .bottom) {
                             if account.premium {
-                                AssistantComposer(onSend: { draft.chats.send($0); sheet = .chat },
-                                                  onNewInvoice: { sheet = .editor }, onTemplates: { tab = .templates })
+                                AssistantComposer(onSend: { say($0) }, onNewInvoice: { begin(.blank) }, onDesign: designs,
+                                                  onAddClient: { sheet = .client }, onTemplates: { show(.templates) })
                             }
                         }
+                        .navigationDestination(item: page(of: item)) { screen(for: $0) }
                 }
-                .tabItem { tabLabel(for: item) }
+                .tint(Look.tint)
+                .tabItem { Label(item.title, systemSized: item.icon) }
                 .tag(item)
             }
         }
+        // The chosen tab has the colour of a link. Plain yellow could not be read on the light bar.
+        .tint(Look.link)
         .onAppear {
             let routed = go()
             if !account.setupOffered {
@@ -63,65 +100,144 @@ struct RootView: View {
             }
         }
         .onChange(of: router.pending) { go() }
-        .startsDraft($start) { sheet = .editor }
-        .sheet(item: $sheet, onDismiss: { replacement = waiting; waiting = nil }) { sheet in
+        .task(id: phase) { if phase == .active { await welcome.keepTime() } }
+        .task { await greet() }
+        // The business's logo stands in the header, and Aries has to know what the service can do.
+        .task(id: account.premium) {
+            await draft.follow(premium: account.premium, service: account.service)
+            await draft.chats.meetClients(of: account)
+        }
+        // The badge of the bell also counts reminders that are ready. It knows what to ask for once the account is read.
+        .task(id: Watching(can: draft.capabilities, isActive: phase == .active)) {
+            if phase == .active { await account.refreshMessages(draft.capabilities) }
+        }
+        .onChange(of: sheet) { closed, next in
+            // The name can have changed there.
+            guard next == nil, closed == .account || closed == .settings else { return }
+            Task { await greet() }
+        }
+        .startsDraft($start) {
+            if let idea { draft.fill(idea) }
+            idea = nil
+            sheet = .editor
+        }
+        .sheet(item: $sheet, onDismiss: goOn) { sheet in
             screen(for: sheet).modifier(AppLockPrivacyCover())
         }
-        .alert("Replace the current draft?", isPresented: Binding(get: { replacement != nil }, set: { if !$0 { replacement = nil } }),
-               presenting: replacement) { idea in
-            Button("Keep my draft", role: .cancel) {}
-            Button("Replace", role: .destructive) { draft.fill(idea); sheet = .editor }
-        } message: { _ in Text("You have an open draft. Replacing it can't be undone.") }
         .sensoryFeedback(.selection, trigger: tab)
-        .onChange(of: tab) { _, selected in
-            if !reduceMotion { selections[selected, default: 0] += 1 }
-        }
-    }
-
-    // Keep native tab art and selection behavior. Only the newly selected symbol receives a pulse.
-    @ViewBuilder private func tabLabel(for item: AppTab) -> some View {
-        let label = Label(item.title, systemImage: item.symbol)
-        let event = selections[item, default: 0]
-        switch item {
-        case .invoices:
-            label.symbolEffect(.bounce.byLayer, value: event)
-        case .automation:
-            label.symbolEffect(.variableColor.iterative, options: .nonRepeating, value: event)
-        case .templates:
-            #if compiler(>=6.0)
-            if #available(iOS 18.0, macOS 15.0, *) {
-                label.symbolEffect(.wiggle.byLayer, value: event)
-            } else {
-                label.symbolEffect(.bounce.down.byLayer, value: event)
-            }
-            #else
-            label.symbolEffect(.bounce.down.byLayer, value: event)
-            #endif
-        case .home, .clients:
-            label.symbolEffect(.bounce.wholeSymbol, value: event)
-        }
     }
 
     @ViewBuilder private func screen(for sheet: Sheet) -> some View {
         switch sheet {
         case .setup: SetupView { self.sheet = .editor }.scrollIndicators(.hidden, axes:.vertical)
-        case .chat:
-            ChatSheet(onNewInvoice: { self.sheet = .editor }, onTemplates: { self.sheet = nil; tab = .templates }, onReview: review)
+        case .chat: ChatSheet { step in close { follow(step) } }
+        case .search: SearchSheet { found in close { open(found) } }
+        case .client:
+            ClientEditor(card: ClientCard(), isNew: true) { change in
+                if case .saved(let client) = change { pages[tab] = .client(client.id, name: client.name) }
+            }
         case .settings: NavigationStack { SettingsView() }
         case .account: AccountSheet()
         case .editor: NavigationStack { EditorView() }
-        case .notices: NavigationStack { NoticesView(notices: account.notices, retry: account.refreshNotices) }
         }
     }
 
-    /// Aries only fills an empty form. An open draft is replaced after a yes.
-    private func review(_ idea: InvoiceIdea) {
-        if draft.isBlank {
-            draft.fill(idea)
+    /// A new invoice, or one that was kept. The open invoice is saved first, or the person is asked.
+    private func begin(_ next: DraftStart, with idea: InvoiceIdea? = nil) {
+        self.idea = idea
+        start = next
+    }
+
+    // MARK: Aries
+
+    private func say(_ words: String) {
+        draft.chats.begin(words, with: draft.chatReach)
+        sheet = .chat
+    }
+
+    /// Opens a chat that makes designs, where the service offers that.
+    private var designs: (() -> Void)? {
+        guard draft.chatReach.draw != nil else { return nil }
+        return {
+            draft.chats.startNew(.design)
+            sheet = .chat
+        }
+    }
+
+    private func follow(_ step: ChatStep) {
+        switch step {
+        case .newInvoice: begin(.blank)
+        case .invoice(let idea): begin(.blank, with: idea)
+        case .terms(let words):
+            draft.fields.policies = words
             sheet = .editor
-        } else {
-            waiting = idea
-            sheet = nil
+        case .page(let page): show(AppTab(page))
+        }
+    }
+
+    private func close(then next: @escaping () -> Void) {
+        guard sheet != nil else { return next() }
+        afterSheet = next
+        sheet = nil
+    }
+
+    private func goOn() {
+        let next = afterSheet
+        afterSheet = nil
+        next?()
+    }
+
+    // MARK: Pages
+
+    private func page(of item: AppTab) -> Binding<Page?> {
+        Binding(get: { pages[item] }, set: { pages[item] = $0 })
+    }
+
+    @ViewBuilder private func screen(for page: Page) -> some View {
+        switch page {
+        case .client(let id, let name): ClientProfileView(id: id, name: name)
+        case .settings(let page): SettingsDestination(page: page)
+        case .notices: NoticesView(notices: account.notices, retry: checkNotices, open: follow)
+        }
+    }
+
+    private func checkNotices() async {
+        async let payments: Void = account.refreshNotices()
+        async let messages: Void = account.refreshMessages(draft.capabilities)
+        _ = await (payments, messages)
+    }
+
+    private func follow(_ step: NoticeStep) {
+        switch step {
+        case .page(let item): show(item)
+        case .invoice: sheet = .editor
+        }
+    }
+
+    /// Goes to the main page itself, not to a page that was left open inside it.
+    private func show(_ item: AppTab) {
+        pages[item] = nil
+        tab = item
+    }
+
+    private func open(_ found: SearchResult) {
+        switch found {
+        case .client(let contact): pages[tab] = .client(contact.id, name: contact.name)
+        case .invoice(let invoice): begin(.saved(invoice.id))
+        case .setting(let match, _): pages[tab] = .settings(match.page)
+        case .action(let action): open(action)
+        }
+    }
+
+    private func open(_ action: SearchAction) {
+        switch action {
+        case .resume: sheet = .editor
+        case .newInvoice: begin(.blank)
+        case .invoices: show(.invoices)
+        case .templates: show(.templates)
+        case .clients: show(.clients)
+        case .reminders: show(.automation)
+        case .help: pages[tab] = .settings(.help)
         }
     }
 
@@ -132,10 +248,13 @@ struct RootView: View {
         case .newInvoice: sheet = .editor
         case .owed:
             sheet = nil
-            tab = .home
+            show(.home)
+        case .notices:
+            sheet = nil
+            pages[tab] = .notices
         case .client(let name):
             sheet = nil
-            tab = .clients
+            show(.clients)
             clientSearch = name
             opensClient = true
         }
@@ -145,8 +264,8 @@ struct RootView: View {
     @ViewBuilder private func screen(for item: AppTab) -> some View {
         switch item {
         case .home:
-            HomeView(onNewInvoice: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { tab = $0 },
-                     onOpenDraft: { start = .saved($0) }, onNotices: { sheet = .notices })
+            HomeView(onNewInvoice: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
+                     onOpenDraft: { begin(.saved($0)) }, onNotices: { pages[tab] = .notices })
         case .invoices: InvoicesView(onNewInvoice: { sheet = .editor })
         case .templates: TemplatesView(onOpenDraft: { sheet = .editor })
         case .automation: ReminderPreviewView()
@@ -154,15 +273,37 @@ struct RootView: View {
         }
     }
 
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            Button { sheet = .account } label: { Label("Your account", systemImage: "person.crop.circle.fill").symbolRenderingMode(.hierarchical) }
+    private func header(for item: AppTab) -> MainHeader {
+        let own = draft.profile.profile?.logo ?? ""
+        return MainHeader(
+            welcome: welcome, today: account.notices.today, news: account.notices.news,
+            face: AccountFace(welcome: welcome, logo: own.isEmpty ? draft.logo?.dataURL ?? "" : own, isSynced: account.premium),
+            isPremium: account.premium, isSmall: isSmall(item), open: open)
+    }
+
+    /// On a phone the title of the page takes the greeting's place. Before iOS 18 nothing says when a page scrolls, so
+    /// there only Home greets.
+    private func isSmall(_ item: AppTab) -> Bool {
+        guard width != .regular else { return false }
+        if #available(iOS 18.0, macOS 15.0, *) { return scrolled.contains(item) }
+        return item != .home
+    }
+
+    private func open(_ place: HeaderPlace) {
+        switch place {
+        case .account: sheet = .account
+        case .search: sheet = .search
+        case .notifications: pages[tab] = .notices
+        case .settings: sheet = .settings
         }
-        ToolbarItemGroup(placement: .primaryAction) {
-            NoticesButton(news: account.notices.news) { sheet = .notices }
-            #if os(iOS)
-            Button { sheet = .settings } label: { Label("Settings", systemImage: "gearshape.fill").symbolRenderingMode(.hierarchical) }
-            #endif
-        }
+    }
+
+    private func title(of item: AppTab, isInBar: Bool) {
+        if isInBar { scrolled.insert(item) } else { scrolled.remove(item) }
+    }
+
+    private func greet() async {
+        guard let grant = account.grant else { return }
+        await welcome.meet(account.service, grant)
     }
 }

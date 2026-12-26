@@ -58,6 +58,16 @@ SCREENS = {
     "SettingsScreensTests/testThePagesOfSettings": (
         "settings-appearance-dark", "settings-appearance", "settings-defaults", "settings-automation", "settings-region", "settings-lock", "settings-devices",
         "settings-privacy", "settings-data", "settings-support-dark", "settings-support", "settings-plans-dark", "settings-plans-large", "settings-plans"),
+    "ShellScreensTests/testTheHeader": (
+        "shell-header-night-dark", "shell-header-scrolled", "shell-header-large", "shell-header-free", "shell-header"),
+    "ShellScreensTests/testTheSearch": (
+        "shell-search-found-dark", "shell-search-found", "shell-search-none", "shell-search-large", "shell-search"),
+    "ShellScreensTests/testAries": (
+        "shell-chat-start", "shell-chat-asks-large", "shell-chat-asks", "shell-chat-answer-dark", "shell-chat-answer-large", "shell-chat-answer",
+        "shell-chat-terms", "shell-chat-looks", "shell-chat-designs-dark", "shell-chat-designs", "shell-chat-history"),
+    "ShellScreensTests/testTheNotifications": (
+        "shell-notices-dark", "shell-notices-large", "shell-notices-settings", "shell-notices-off", "shell-notices-failed", "shell-notices"),
+    "ShellScreensTests/testTheTabs": ("shell-tabs-dark", "shell-tabs-free", "shell-tabs"),
     "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }
 

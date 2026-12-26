@@ -20,6 +20,7 @@ struct VayadApp: App {
                 .vayadLook()
                 .transaction { if lessMotion { $0.disablesAnimations = true } }
                 .modifier(AppleCredentialMonitor())
+                .modifier(ChatKeeper())
                 .environment(appLock)
                 .environment(account)
                 .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)

@@ -67,6 +67,8 @@ import XCTest
         AppRouter.shared.open(.newInvoice)
         let window = try show(ready(Unlocking { self.app }))
         try await shoot("invoice-after-unlock", window, needsSheet: true)
+        AppRouter.shared.open(.notices)
+        try await shoot("notices", window)
         AppRouter.shared.open(.client("River Lane Studio"))
         try await shoot("client", window, needs: "/api/v1/personal/clients/")
         AppRouter.shared.open(.newInvoice)
@@ -82,14 +84,11 @@ import XCTest
         try await photograph("automation", app.environment(\.scenePhase, .active), needs: "/api/v1/automation/preview") { window in
             try Self.select(tab: 3, in: window)
         }
-        try await photograph("notices", app.sheet(isPresented: .constant(true)) {
-            NavigationStack { NoticesView(notices: self.account.notices, retry: {}) }
-        })
         try await photograph("widget-settings", app.sheet(isPresented: .constant(true)) {
             NavigationStack { WidgetSettingsView(owed: self.account.owed, premium: true) }
         })
         try await photograph("widgets", WidgetBoard(report: account.owed.state))
-        let chat = ChatSheet(onNewInvoice: {}, onTemplates: {}).environment(draft).environment(account)
+        let chat = ChatSheet { _ in }.environment(draft).environment(account)
         try await photograph("chat", app.sheet(isPresented: .constant(true)) { chat })
     }
 
@@ -99,7 +98,7 @@ import XCTest
         var idea: InvoiceIdea?
         for _ in 0..<50 where idea == nil {
             try await Task.sleep(for: .milliseconds(100))
-            if case .reviewInvoice(let found) = draft.chats.current.messages.last?.action { idea = found }
+            if case .invoice(let found) = draft.chats.current.messages.last?.card { idea = found }
         }
         draft.fill(try XCTUnwrap(idea, "No invoice to review"))
         draft.clientName = "Dirk"

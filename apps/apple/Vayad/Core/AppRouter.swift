@@ -1,9 +1,9 @@
 import Foundation
 import Observation
 
-/// Where a widget or Siri asked to go.
+/// Where a widget, Siri or a picture test asked to go.
 enum AppRoute: Equatable, Sendable {
-    case newInvoice, owed
+    case newInvoice, owed, notices
     case client(String)
 
     init?(url: URL) {
