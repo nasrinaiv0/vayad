@@ -57,7 +57,7 @@ export function StartSheet({owner, plan, wanted, onClose, onOpen}: {owner: strin
   const retry = () => { again(); if (plans.status === 'error') void reload().catch(() => { /* the sheet says so */ }); };
   const label = work.at === 'starting' ? `Starting ${work.done + 1} of ${work.total}…` : chosen.length === 0 ? 'Choose an invoice' : chosen.length === 1 ? 'Start for 1 invoice' : `Start for ${chosen.length} invoices`;
   return <><Dialog open size="md" title="Start reminders" busy={busy} onClose={onClose}
-    {...(ready.length ? {footer: <><p className="fine-print">On each day the message is ready, and you send it yourself. Reminders stop when the invoice is paid.</p>
+    {...(ready.length ? {footer: <><p className="fine-print start-note">On each day the message is ready, and you send it yourself. Reminders stop when the invoice is paid.</p>
       <button type="button" className="button primary block" disabled={busy || !chosen.length || !!problem} onClick={() => void start(chosen, offers ?? [])}>{label}</button></>} : {})}>
     {found.status === 'error' || plans.status === 'error' ? <ErrorState message="Your invoices couldn’t be loaded." onRetry={retry}/>
       : !offers ? <LoadingRegion label="Loading your unpaid invoices"><RowsSkeleton rows={4} end={false}/></LoadingRegion>

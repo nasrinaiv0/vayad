@@ -4,7 +4,6 @@ import {ErrorState, Icon} from '../../../components/ui/primitives';
 import {useDeviceRecords} from '../../../lib/deviceRecords';
 import type {Draft} from '../../../lib/draft';
 import {localToday} from '../../../lib/format';
-import {useMediaQuery} from '../../../lib/media';
 import {prefersReducedMotion} from '../../../lib/motion';
 import type {Route} from '../../../lib/router';
 import {useWorkspaceData} from '../../../lib/workspace';
@@ -52,7 +51,6 @@ export function OwnPlan({owner, businesses, switchBusiness, onOpen, onOpenInvoic
   const [initial] = useState(firstDraft);
   const [sheet, setSheet] = useState<OwnSheet>();
   const [view, setView] = useState<PlanView>('map');
-  const wide = useMediaQuery('(min-width: 1024px)');
   const canvas = useRef<HTMLDivElement>(null), aside = useRef<HTMLElement>(null);
   const {assertCurrent} = useDeviceRecords();
   const [saved, setSaved] = useState(true);
@@ -87,13 +85,14 @@ export function OwnPlan({owner, businesses, switchBusiness, onOpen, onOpenInvoic
   };
   const chosen = scope.all_clients || !!scope.client_ids?.length;
   const cannot = capabilities && !canStart ? 'Reminders can’t start right now. Try again later.' : '';
-  // Beside the title where the page has two columns, so nobody has to scroll past the map to find it.
-  const startButton = <button type="button" className="button primary own-button" disabled={!canStart}
-    onClick={() => setSheet(chosen ? {kind: 'start'} : {kind: 'scope', view: {kind: 'clients', intent: 'people'}, then: 'start'})}>Start reminders</button>;
 
   return <div className="collection-layout">
     <div className="flow-canvas" ref={canvas} tabIndex={-1}>
-      <div className="own-head"><PlanTitle rule={plan.rule} named badge={state.badge} tone={state.tone} onBadge={state.tone === 'neutral' ? undefined : showRunning} businesses={businesses} member={undefined} busy={false} onBusiness={switchBusiness}/>{wide && startButton}</div>
+      <div className="own-head"><PlanTitle rule={plan.rule} named badge={state.badge} tone={state.tone} onBadge={state.tone === 'neutral' ? undefined : showRunning} businesses={businesses} member={undefined} busy={false} onBusiness={switchBusiness}/>
+        {/* Above the map on every screen, so nobody has to scroll past it to find the button. */}
+        <button type="button" className="button primary" disabled={!canStart}
+          onClick={() => setSheet(chosen ? {kind: 'start'} : {kind: 'scope', view: {kind: 'clients', intent: 'people'}, then: 'start'})}>Start reminders</button></div>
+      {cannot && <p className="own-cannot">{cannot}</p>}
       {failure && <ErrorState message={failure} onRetry={retry}/>}
       {view === 'map' ? <CollectionMap map={map} scope={scope} options={options} whose={whose} busy={false} editable matchedClient={undefined} held={false}
           results={test.results} problems={NONE} on={on}/>
@@ -101,7 +100,6 @@ export function OwnPlan({owner, businesses, switchBusiness, onOpen, onOpenInvoic
       <MapControls flow={flowOf(plan)?.label ?? 'Your own flow'} onFlows={() => setSheet({kind: 'flows'})} view={view} setView={setView} history={changes} zoom={map.view} busy={false}/>
       {test.now !== 'unpaid' && <button type="button" className="match-trace" onClick={() => test.setCase('unpaid')}>
         <span className="visually-hidden">End the test of </span>{caseLabel(test.now)} <Icon as={X} size={15}/></button>}
-      {(!wide || cannot) && <div className="own-start">{!wide && startButton}<p>{cannot || 'You see every invoice before anything starts.'}</p></div>}
       <UndoNote note={changes.note} onUndo={changes.undo} close={changes.closeNote}/>
     </div>
     <aside ref={aside} className="flow-preview" aria-label="Running reminders and test">

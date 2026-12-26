@@ -1,11 +1,13 @@
-/* The one main button of the map, with one line about what happens first. */
-.own-start { display: grid; justify-items: center; gap: 8px; width: min(100%, 420px); margin: 18px auto 0; }
-.own-start .own-button { width: 100%; }
-@media (min-width: 1024px) {
-  .own-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
-  .own-head .flow-title { justify-content: start; gap: 8px 14px; }
+/* What runs, and the one main button of the map. On a phone the badge goes under the name to make room. */
+.own-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.own-head .flow-title { justify-content: start; gap: 8px 14px; }
+/* The canvas has the colour of a quiet badge. */
+.own-head .badge-neutral { background: var(--surface); }
+.own-cannot { width: fit-content; max-width: 100%; margin: 10px auto 0; padding: 6px 14px; border-radius: var(--radius-md); background: var(--surface); color: var(--text-2); font-size: .84rem; text-align: center; text-wrap: balance; }
+@media (max-width: 639px) {
+  .own-head .flow-title { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 5px; }
+  .own-head .map-workspace { width: 100%; margin-top: 0; }
 }
-.own-start p { margin: 0; padding: 2px 10px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2); font-size: .82rem; line-height: 1.4; text-align: center; text-wrap: balance; }
 .map-first { display: grid; justify-items: center; }
 .map-first .map-plus { position: static; margin: 0; }
 .own-when { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
@@ -15,7 +17,8 @@
 /* The invoices a plan can start for, and the ones it can't. */
 .start-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .start-sheet h3 { margin: 10px 0 6px; font-size: .95rem; font-weight: var(--weight-heading); }
-.start-list { display: grid; margin: 0; padding: 0; list-style: none; border-radius: var(--radius-md); background: var(--sheet-raised); }
+/* The day pills and buttons stand on a raised list, so they are mixed from the text colour. In dark they would vanish otherwise. */
+.start-list { --surface-2: color-mix(in srgb, var(--text) 8%, transparent); --surface-3: color-mix(in srgb, var(--text) 14%, transparent); display: grid; margin: 0; padding: 0; list-style: none; border-radius: var(--radius-md); background: var(--sheet-raised); }
 .start-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px 14px 12px; border-bottom: var(--line) solid var(--hairline-strong); }
 .start-row:last-child { border-bottom: 0; }
 .start-row > label { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
@@ -30,6 +33,7 @@
 .start-row[data-off] :is(.start-days, p) { display: none; }
 .start-stopped { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .row-main .start-reason { color: var(--text-2); font-weight: var(--weight-label); }
+.fine-print.start-note { margin: 0 0 10px; }
 .start-done { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .start-done p { margin: 0; }
 .start-count { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; }
