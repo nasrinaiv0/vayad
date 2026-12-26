@@ -1,4 +1,5 @@
 import type {DraftCurrency} from '../../lib/draft';
+import {currencyDigits} from '../../lib/markets';
 import {readyTerms} from '../terms/terms';
 import type {AnswerCard} from './cards';
 import {parseRequest, type DraftProposal} from './proposal';
@@ -20,7 +21,7 @@ const ANSWERS: ReadonlyArray<readonly [question: string, answer: Omit<DeviceAnsw
 ];
 const KNOWN = new Map(ANSWERS.map(([question, answer]) => [question.toLowerCase(), answer]));
 
-const PRICES = /\d[\d,]*(?:\.\d+)?/g;
+const PRICES = /\d[\d.,]*/g;
 /** "3 hours x 1500" is one line with one price. Two jobs or a question need more understanding than this device has. */
 const isPlainDraft = (text: string, {unitPrice}: DraftProposal) => Number(unitPrice) > 0 && !text.includes('?') && (text.match(PRICES) ?? []).length <= 2;
 const WANTS_TERMS = /\b(?:terms|polic(?:y|ies)|refunds?|cancell?ations?|late fees?|deposits?)\b/i;
@@ -31,7 +32,8 @@ const WANTS_PAGE = /^\s*(?:please\s+)?(?:show|open|find|go to|take me to|where (
 export function answerHere(text: string, {currency, knownClients}: {currency: DraftCurrency; knownClients: readonly string[]}): DeviceAnswer {
   const known = KNOWN.get(text.trim().toLowerCase());
   if (known) return {...known, clear: true};
-  const parsed = parseRequest(text, knownClients);
+  const parsed = parseRequest(text, knownClients, currencyDigits(currency) ?? 2);
+  if (parsed.kind === 'price') return {text: parsed.problem, clear: !text.includes('?')};
   if (parsed.kind === 'draft') return {text: 'Here is your invoice. Check it before you use it.', card: {kind: 'draft', proposal: parsed, currency}, clear: isPlainDraft(text, parsed)};
   if (WANTS_TERMS.test(text)) return {text: 'Here is some ready-made wording. You can edit it after you add it.', card: {kind: 'terms', options: readyTerms(text)}, clear: false};
   if (WANTS_REMINDERS.test(text) && !WANTS_PAGE.test(text)) return {text: 'These are common times to remind a client.', card: USUAL_REMINDERS, clear: false};

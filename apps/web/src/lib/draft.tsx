@@ -10,6 +10,7 @@ import {profileKey} from './profile';
 import {chatsKey} from './chatStore';
 import {mapKey} from './reminderMap';
 import {seenKey} from './seenNotices';
+import {wrongAmount} from './lineAmounts';
 import {currencyDigits, isDraftCurrency, LEGACY_DRAFT_CURRENCIES} from './markets';
 import {isDocumentTitle, isSnapshotFields, snapshotFields, type SnapshotFields} from './snapshotFields';
 import {isCatalogTemplate, type CatalogTemplate} from './catalogTemplate';
@@ -510,7 +511,10 @@ export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => 
   const [attempt, setAttempt] = useState(0);
   const input = useMemo(() => draftPayload(draft), [draft]);
   const payload = JSON.stringify(input);
+  // The service could read a number another way than the person meant it, so an unclear one never leaves.
+  const wrong = wrongAmount(draft.lines, draft.currency);
   useEffect(() => {
+    if (wrong) return;
     const controller = new AbortController();
     const setState=(state:TotalsState)=>setAnswer({payload,state});
     setState({status: 'loading'});
@@ -530,9 +534,9 @@ export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => 
     }, 300);
     return () => { window.clearTimeout(timer); controller.abort(); };
     // `payload` captures every input that affects totals.
-  }, [payload, attempt, request]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [payload, wrong, attempt, request]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // An old response cannot authorize review of newly edited values, even for one paint.
-  const state: TotalsState = answer?.payload === payload ? answer.state : {status:'loading'};
+  const state = useMemo<TotalsState>(() => wrong ? {status: 'invalid', message: wrong} : answer?.payload === payload ? answer.state : {status: 'loading'}, [wrong, answer, payload]);
   return {state, retry: useCallback(() => setAttempt(n => n + 1), [])};
 }
