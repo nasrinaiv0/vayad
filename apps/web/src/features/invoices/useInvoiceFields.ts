@@ -24,13 +24,13 @@ export function useInvoiceFields({sellerName, branded, next}: {
   /** The number a new invoice gets by itself. It shows on the page but isn't an edit, so it stays the next free one until the invoice is saved. */
   next: string | null;
 }) {
-  const {draft, update, draftLogo} = useDraft();
+  const {draft, update, draftLogo, invoiceTitle} = useDraft();
   const premium = usePremiumDesigns();
   const paid = useSubscription();
   const {state} = useProfile();
   const profile = branded && state.status === 'ready' ? state.profile : null;
   const {template, locked} = catalogTemplateFor(draft, paid);
-  const kept = draft.snapshot ?? startingFields({profile, sellerName, premium, logo: branded ? profile?.logo || draftLogo || null : null});
+  const kept = draft.snapshot ?? startingFields({profile, sellerName, premium, title: invoiceTitle, logo: branded ? profile?.logo || draftLogo || null : null});
   // An invoice that was saved without a number never gets one silently.
   const number = kept.draft_number ?? (draft.cloud || draft.pendingSave ? null : next);
   const shown = {...printable(kept, premium, locked), draft_number: number};

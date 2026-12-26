@@ -17,13 +17,13 @@ export function NumberSheet({number, next, used, saved, onNumber, onClose}: {
   const hint = number.trim() ? 'The next invoice counts on from this number.'
     : saved ? 'This invoice has no number.' : 'The number is added when you save.';
   return <Dialog open onClose={onClose} title="Invoice number" size="sm"
-    footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
+    footer={<button type="button" className={taken && offered ? 'button secondary block' : 'button primary block'} onClick={onClose}>Done</button>}>
     <div className="form-stack">
       <label className="field"><span className="field-label">Invoice number</span>
         <input value={number} maxLength={MOST} autoComplete="off" autoCapitalize="characters" data-autofocus={taken || undefined} aria-invalid={taken || undefined} aria-describedby="number-hint"
           placeholder={saved ? undefined : next ?? undefined} onChange={event => onNumber(event.target.value)}/></label>
       <div id="number-hint">{taken ? <p role="alert" className="inline-error">{`${used} is already used. Choose another number.`}</p> : <p className="field-hint">{hint}</p>}</div>
-      {offered && <button type="button" className="button secondary block" onClick={() => onNumber(offered)}>{taken ? `Use ${offered}` : `Add number ${offered}`}</button>}
+      {offered && <button type="button" className={taken ? 'button primary block' : 'button secondary block'} onClick={() => { onNumber(offered); onClose(); }}>{taken ? `Use ${offered}` : `Add number ${offered}`}</button>}
     </div>
   </Dialog>;
 }

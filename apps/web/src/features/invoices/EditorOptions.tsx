@@ -1,11 +1,12 @@
-import {CalendarDays, CreditCard, Hash, IdCard, LayoutTemplate, NotebookPen} from 'lucide-react';
+import {CalendarDays, CreditCard, Hash, IdCard, LayoutTemplate, NotebookPen, Type} from 'lucide-react';
 import {formatDate} from '../../lib/format';
 import {termsLabel, type Draft} from '../../lib/draft';
 import type {SnapshotFields} from '../../lib/snapshotFields';
+import {documentTitle} from '../design/documentTitle';
 import {LinkRow} from '../settings/SettingsParts';
 import {extraWords} from './paymentWords';
 
-export type OptionSheet = 'number' | 'dates' | 'design' | 'pay' | 'notes' | 'sender';
+export type OptionSheet = 'number' | 'title' | 'dates' | 'design' | 'pay' | 'notes' | 'sender';
 const firstLine = (text: string | null | undefined) => (text ?? '').trim().split('\n')[0] ?? '';
 
 /** Everything that is already filled in or may stay empty: closed rows that show what they hold. */
@@ -21,6 +22,7 @@ export function EditorOptions({draft, fields, due, designName, onOpen}: {
   const when = draft.termsDays === 0 ? [terms, draft.currency] : ['Due ' + formatDate(due, 'short'), terms, draft.currency];
   return <ul className="card grouped editor-options" aria-label="More details">
     <LinkRow icon={Hash} title="Invoice number" sub={fields.draft_number?.trim() || (draft.cloud ? 'No number' : 'Added when you save')} onClick={() => onOpen('number')}/>
+    <LinkRow icon={Type} title="Title" sub={documentTitle(fields)} onClick={() => onOpen('title')}/>
     <LinkRow icon={CalendarDays} title="Dates and currency" sub={when.join(' · ')} onClick={() => onOpen('dates')}/>
     {designName !== null && <LinkRow icon={LayoutTemplate} title="Design" sub={designName} onClick={() => onOpen('design')}/>}
     <LinkRow icon={CreditCard} title="How to pay" sub={ways || 'Add your payment details'} onClick={() => onOpen('pay')}/>

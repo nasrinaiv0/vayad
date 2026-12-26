@@ -88,9 +88,8 @@ test('a used number opens the field and offers the next free one with one tap', 
   await expect(field(page)).toHaveValue('INV-0105');
   expect((await new AxeBuilder({page}).include('dialog[open]').analyze()).violations).toEqual([]);
   await sheet.getByRole('button', {name: 'Use INV-0106'}).click();
-  await expect(field(page)).toHaveValue('INV-0106');
-  await expect(sheet.getByRole('alert')).toHaveCount(0);
-  await done(page);
+  await expect(sheet).toHaveCount(0);
+  await expect(reviewPage(page)).toContainText('INV-0106');
   await save(page);
   await expect(reviewPage(page).getByRole('button', {name: 'Saved', exact: true})).toBeVisible();
   expect(saved.map(content => content.draft_number)).toEqual(['INV-0105', 'INV-0106']);
@@ -132,8 +131,6 @@ test('an older invoice without a number gets one only when the person says so', 
   await page.getByRole('banner').getByRole('button', {name: /^Back/}).click();
   await numberRow(page).click();
   await page.getByRole('button', {name: 'Add number INV-0104'}).click();
-  await expect(field(page)).toHaveValue('INV-0104');
-  await done(page);
   await expect(numberRow(page)).toContainText('INV-0104');
 });
 

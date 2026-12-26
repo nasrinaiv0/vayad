@@ -34,7 +34,8 @@ function isCustomFields(value: unknown): value is Record<string, string> {
     name.length > 0 && [...name].length <= 64 && !/[\u0000-\u001f\u007f]/.test(name) && stringWithin(1000)(text));
 }
 
-const isDocumentTitle = (value: unknown): value is string => stringWithin(TITLE_LIMIT)(value) && value.trim() !== '' && !/[\u0000-\u001f\u007f]/.test(value);
+/** The same rule as the service: up to 40 printable characters. */
+export const isDocumentTitle = (value: unknown): value is string => stringWithin(TITLE_LIMIT)(value) && value.trim() !== '' && !/[\u0000-\u001f\u007f]/.test(value);
 
 export function isSnapshotFields(value: unknown): value is SnapshotFields {
   return isObject(value) && optional(value.sender, isParty) && optional(value.customer, isParty) &&

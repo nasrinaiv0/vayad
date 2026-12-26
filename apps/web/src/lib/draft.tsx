@@ -10,7 +10,7 @@ import {profileKey} from './profile';
 import {chatsKey} from './chatStore';
 import {seenKey} from './seenNotices';
 import {currencyDigits, isDraftCurrency, LEGACY_DRAFT_CURRENCIES} from './markets';
-import {isSnapshotFields, snapshotFields, type SnapshotFields} from './snapshotFields';
+import {isDocumentTitle, isSnapshotFields, snapshotFields, type SnapshotFields} from './snapshotFields';
 import {isCatalogTemplate, type CatalogTemplate} from './catalogTemplate';
 
 export type Totals = components['schemas']['InvoiceTotals'];
@@ -96,6 +96,9 @@ export const contactsKey = (owner:string) => 'vayad.contacts.' + owner;
 const senderKey = (owner: string) => 'vayad.draft-sender.' + owner;
 const logoKey = (owner: string) => 'vayad.draft-logo.' + owner;
 const lastNumberKey = (owner: string) => 'vayad.last-number.' + owner;
+const titleKey = (owner: string) => 'vayad.invoice-title.' + owner;
+/** What writing invoices leaves on this device for one account. Its business details have their own key. */
+const ownKeys = (owner: string) => [storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), lastNumberKey(owner), titleKey(owner), chatsKey(owner), seenKey(owner)];
 const limitCharacters = (text: string, maximum: number) => [...text].slice(0, maximum).join('');
 const cleanLine = (value: string) => value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80);
 
@@ -164,7 +167,7 @@ export const termsLabel = (days: number) => days === 0 ? 'Due on receipt' : 'Net
  */
 export function deviceRecordsFor(owner: string, openDraft?: Draft): Record<string, string> {
   const records: Record<string, string> = {};
-  for (const key of ['vayad.appearance', 'vayad.preferences', storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), lastNumberKey(owner), profileKey(owner), chatsKey(owner), seenKey(owner)]) {
+  for (const key of ['vayad.appearance', 'vayad.preferences', profileKey(owner), ...ownKeys(owner)]) {
     const value = localStorage.getItem(key);
     if (value !== null) records[key] = value;
   }
@@ -176,15 +179,7 @@ export function deviceRecordsFor(owner: string, openDraft?: Draft): Record<strin
 export function clearDraft(owner: string): void {
   try {
     localStorage.removeItem(versionKey(owner));
-    for (const account of [owner, demoDraftOwner(owner)]) {
-      localStorage.removeItem(storageKey(account));
-      localStorage.removeItem(senderKey(account));
-      localStorage.removeItem(logoKey(account));
-      localStorage.removeItem(lastNumberKey(account));
-      localStorage.removeItem(contactsKey(account));
-      localStorage.removeItem(chatsKey(account));
-      localStorage.removeItem(seenKey(account));
-    }
+    for (const key of [owner, demoDraftOwner(owner)].flatMap(ownKeys)) localStorage.removeItem(key);
   } catch { /* storage unavailable */ }
 }
 
@@ -226,6 +221,9 @@ interface DraftContextValue {
   /** The number of the last invoice that left this device. Without an account the next one counts on from here. */
   lastNumber: string;
   takeNumber: (value: string) => void;
+  /** The title a new invoice starts with, or nothing for the usual one. */
+  invoiceTitle: string;
+  saveInvoiceTitle: (value: string) => void;
 }
 
 const DraftContext = createContext<DraftContextValue | null>(null);
@@ -252,6 +250,12 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   });
   const [lastNumber, setLastNumber] = useState(() => {
     try { return cleanLine(localStorage.getItem(lastNumberKey(owner)) ?? ''); } catch { return ''; }
+  });
+  const [invoiceTitle, setInvoiceTitle] = useState(() => {
+    try {
+      const title = localStorage.getItem(titleKey(owner));
+      return isDocumentTitle(title) ? title : '';
+    } catch { return ''; }
   });
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const nextId = useRef(draft.lines.reduce((max, line) => Math.max(max, line.id), 0) + 1);
@@ -370,14 +374,8 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   const clearDeviceDraft = useCallback(({homeCurrency, paymentTermsDays}: DraftDefaults) => {
     try {
       invalidate();
-      localStorage.removeItem(storageKey(owner));
+      for (const key of ownKeys(owner)) localStorage.removeItem(key);
       stored.current = null;
-      localStorage.removeItem(senderKey(owner));
-      localStorage.removeItem(logoKey(owner));
-      localStorage.removeItem(lastNumberKey(owner));
-      localStorage.removeItem(contactsKey(owner));
-      localStorage.removeItem(chatsKey(owner));
-      localStorage.removeItem(seenKey(owner));
       // A failed write must leave the open draft and pending edits intact.
       window.clearTimeout(timer.current);
       pending.current = null;
@@ -387,6 +385,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       setDraftSender('');
       setDraftLogo('');
       setLastNumber('');
+      setInvoiceTitle('');
       setSaveState('idle');
       return true;
     } catch {
@@ -414,11 +413,20 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       localStorage.setItem(lastNumberKey(owner), number);
     } catch { /* The count goes on in this tab. */ }
   }, [assertDeviceSession, owner]);
+  const saveInvoiceTitle = useCallback((value: string) => {
+    const title = isDocumentTitle(value) ? value : '';
+    setInvoiceTitle(title);
+    try {
+      assertDeviceSession();
+      if (title) localStorage.setItem(titleKey(owner), title);
+      else localStorage.removeItem(titleKey(owner));
+    } catch { /* The choice stays in this tab. */ }
+  }, [assertDeviceSession, owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
     draft, dirty: draft !== settled && isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset,
-    assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber,
-  }), [draft, settled, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber]);
+    assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle,
+  }), [draft, settled, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 

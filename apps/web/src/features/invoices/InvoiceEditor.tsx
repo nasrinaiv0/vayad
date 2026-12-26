@@ -28,6 +28,7 @@ import {PaySheet} from './PaySheet';
 import {ReviewPage} from './ReviewPage';
 import {SenderDialog} from './SenderDialog';
 import {SenderSheet} from './SenderSheet';
+import {TitleSheet} from './TitleSheet';
 import {useClientDesign} from './useClientDesign';
 import type {SendNumber} from './useDraftEmail';
 import {useInvoiceFields} from './useInvoiceFields';
@@ -43,7 +44,7 @@ interface Removed { line: DraftLine; index: number }
 export function InvoiceEditor({user, clientNames, sellerName, personalBranding, onRecurring}: {
   user: User | null; clientNames: readonly string[]; sellerName: string; personalBranding: boolean; onRecurring: (id: string) => void;
 }) {
-  const {draft, update, addLine, removeLine, restoreLine, remember, saveState, saveDraftSender, takeNumber} = useDraft();
+  const {draft, update, addLine, removeLine, restoreLine, remember, saveState, saveDraftSender, takeNumber, saveInvoiceTitle} = useDraft();
   const {capabilities} = useWorkspaceData();
   const {complete_drafts_configured: complete} = capabilities ?? {};
   // Another invoice turned out to have this number.
@@ -114,6 +115,10 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     openReview();
   }
 
+  function setTitle(title: string) {
+    edit(now => ({...now, document_title: title || null}));
+    saveInvoiceTitle(title);
+  }
   const setNumber = (number: string) => edit(now => ({...now, draft_number: number}));
   function numberUsed(number: string) {
     setUsed(number);
@@ -173,6 +178,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
 
     {sheet === 'client' && <ClientSheet owner={user?.id ?? null} sample={clientNames} name={draft.clientName} fields={kept} search={search} onSearch={setSearch}
       onChoose={chooseClient} onEdit={(name, customer) => edit(now => ({...now, customer}), {clientName: name})} onClose={closeSheet}/>}
+    {sheet === 'title' && <TitleSheet title={kept.document_title ?? ''} onTitle={setTitle} onClose={closeSheet}/>}
     {sheet === 'dates' && <DatesSheet onCurrency={changeCurrency} onClose={closeSheet}/>}
     {sheet === 'pay' && <PaySheet kept={kept} profile={profile} premium={premium} offersPlans={user !== null} onEdit={edit} onPlans={toPlans} onClose={closeSheet}/>}
     {sheet === 'notes' && <NotesSheet notes={draft.notes} policies={kept.policies ?? ''} onNotes={notes => update({notes})}

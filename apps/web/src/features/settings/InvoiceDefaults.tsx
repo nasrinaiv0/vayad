@@ -1,9 +1,11 @@
 import {Globe} from 'lucide-react';
 import {Toggle} from '../../components/ui/primitives';
 import {useSubscription} from '../../lib/entitlement';
+import {useDraft} from '../../lib/draft';
 import {usePreferences, type InvoiceRange, type Preferences} from '../../lib/preferences';
 import {useProfile} from '../../lib/profile';
 import type {Route} from '../../lib/router';
+import {TitleChoice} from '../invoices/TitleChoice';
 import {DraftBranding, DraftSender} from './DraftBranding';
 import {PaperSwatch} from './PaperSwatch';
 import {Block, Choice, Info, LinkRow, ScopeNote} from './SettingsParts';
@@ -17,6 +19,7 @@ export function InvoiceDefaults({demoActive, onOpen}: {demoActive: boolean; onOp
   const [prefs, setPref] = usePreferences();
   const paid = useSubscription();
   const {state} = useProfile();
+  const {invoiceTitle, saveInvoiceTitle} = useDraft();
   const design = paid && state.status === 'ready' ? state.profile?.design?.name : undefined;
   return <div className="panel-stack">
     <ScopeNote scope="device"/>
@@ -26,6 +29,9 @@ export function InvoiceDefaults({demoActive, onOpen}: {demoActive: boolean; onOp
         <strong>{design || 'Standard'}</strong>
         <button type="button" className="button secondary" onClick={() => onOpen({view: 'templates'})}>Browse templates</button>
       </div>
+    </Block>
+    <Block anchor="title" title="Title">
+      <div className="card panel-card"><TitleChoice value={invoiceTitle} onChange={saveInvoiceTitle}/></div>
     </Block>
     <Block anchor="terms" title="Payment terms">
       <Choice<string> label="Payment is due after" value={String(prefs.paymentTermsDays)} onChange={v => setPref('paymentTermsDays', parseTerms(v))}

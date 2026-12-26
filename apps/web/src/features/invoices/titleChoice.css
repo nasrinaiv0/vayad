@@ -1,0 +1,2 @@
+/* Every choice is visible at once; a row that scrolls sideways would hide the last ones. */
+.title-choices .chips { flex-wrap: wrap; overflow: visible; }

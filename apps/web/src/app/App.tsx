@@ -169,7 +169,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   const data = demoActive && state.status === 'ready' ? state.data : null;
 
-  const {draft, dirty, replace, remember, reset, draftSender, draftLogo} = useDraft();
+  const {draft, dirty, replace, remember, reset, draftSender, draftLogo, invoiceTitle} = useDraft();
   const {state: profileState} = useProfile();
   const premium = usePremiumDesigns();
   const toast = useToast();
@@ -261,7 +261,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     const own = !demoActive && profileState.status === 'ready' && (client.email || client.design);
     if (!own) { startDraft(base); return; }
     const profile = paid ? profileState.profile : null;
-    const fields = startingFields({profile, sellerName, premium, logo: paid ? profile?.logo || draftLogo || null : null});
+    const fields = startingFields({profile, sellerName, premium, title: invoiceTitle, logo: paid ? profile?.logo || draftLogo || null : null});
     startDraft({...base, snapshot: snapshotFields(clientFields(fields, client))});
   }
   function fromProposal(p: DraftProposal) {
