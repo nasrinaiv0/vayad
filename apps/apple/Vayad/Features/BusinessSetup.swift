@@ -58,7 +58,7 @@ struct BusinessSetup: View {
             ReachGroup(form: form, isInSetup: true)
         case .payment:
             SetupHeading("How clients pay you", lead: "Optional. Up to three ways, printed on every invoice.")
-            PayGroup(form: form)
+            PayGroup(form: form, isInSetup: true)
             SettingsGroup("Terms and policies") {
                 SettingsField("Your wording", text: $form.profile.policies, prompt: "Late payment, changes, refunds", lines: 3...8)
                 Button { choosingTerms = true } label: { VayadRow("Choose ready-made terms", icon: .fileAdd, opens: true) }.buttonStyle(.plain)

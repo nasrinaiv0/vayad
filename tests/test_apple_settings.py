@@ -51,6 +51,14 @@ class AppleSettingsTests(unittest.TestCase):
         self.assertIn("windowLevel = .alert + 1", window)
         self.assertIn("accessibilityElementsHidden = true", window)
 
+    def test_setup_asks_for_the_name_once(self):
+        setup = (SWIFT / "Features/BusinessSetup.swift").read_text()
+        self.assertIn("PayGroup(form: form, isInSetup: true)", setup)
+        page = (SWIFT / "Features/PaymentMethodsScreen.swift").read_text()
+        own = page[page.index("struct SetupPaymentMethods"):page.index("private struct OwnMethods")]
+        self.assertIn("form.profile.paymentMethods = $0", own)
+        self.assertNotIn("changeBusiness", own)
+
     def test_signing_in_says_that_the_terms_apply(self):
         line = (WEB / "TermsLine.tsx").read_text().split("signin-fine\">")[1].split("</p>")[0]
         sentence = re.sub(r"\s+", " ", line).strip()

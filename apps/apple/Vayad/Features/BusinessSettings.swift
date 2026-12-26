@@ -177,13 +177,14 @@ struct ReachGroup: View {
 
 struct PayGroup: View {
     @Bindable var form: BusinessForm
+    var isInSetup = false
 
     var body: some View {
         SettingsGroup("Bank details", note: "Printed while you have no payment methods.") {
             SettingsField("Bank", text: $form.profile[.bankName])
             SettingsField("Account name", text: $form.profile[.accountName])
             SettingsField("Account number", text: $form.profile[.accountNumber], kind: .digits)
-            NavigationLink { PaymentMethodsScreen() } label: {
+            NavigationLink { if isInSetup { SetupPaymentMethods(form: form) } else { PaymentMethodsScreen() } } label: {
                 VayadRow("Payment methods", detail: "Up to three, with QR codes", icon: .qrCode)
             }
         }
