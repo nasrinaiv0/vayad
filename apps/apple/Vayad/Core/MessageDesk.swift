@@ -48,6 +48,12 @@ final class MessageDesk {
         }
     }
 
+    /// The answer for one of several invoices, so the caller can say which one failed and why.
+    func begin(_ plan: NewMessagePlan, _ service: AccountService, _ grant: AccountService.Grant) async throws {
+        plans = try await service.startPlan(plan, grant: grant)
+        changes += 1
+    }
+
     // MARK: Changes. Nil when it worked, otherwise the sentence to show.
 
     func start(_ plan: NewMessagePlan, _ service: AccountService, _ grant: AccountService.Grant) async -> String? {
@@ -61,6 +67,14 @@ final class MessageDesk {
 
     func change(_ plan: MessagePlan, _ change: Change, _ service: AccountService, _ grant: AccountService.Grant) async -> String? {
         await ask { try await service.changePlan(plan.id, change.rawValue, grant: grant) }
+    }
+
+    /// Reminders that were just removed start again on the same days. Paused ones stay paused.
+    func bringBack(_ plan: MessagePlan, _ service: AccountService, _ grant: AccountService.Grant) async -> String? {
+        let new = plan.again()
+        if let problem = await start(new, service, grant) { return problem }
+        guard plan.state == .paused, let started = self.plan(new.id) else { return nil }
+        return await change(started, .pause, service, grant)
     }
 
     private func ask(_ work: () async throws -> [MessagePlan]) async -> String? {

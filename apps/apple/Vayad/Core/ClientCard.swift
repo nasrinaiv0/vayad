@@ -127,6 +127,16 @@ extension AccountService {
         try only(id, await database(.get, Self.row(id, grant), grant: grant))
     }
 
+    /// These clients with every way to reach them. One who was deleted since is not in the answer.
+    func cards(_ ids: [UUID], grant: Grant) async throws -> [ClientCard] {
+        var found: [ClientCard] = []
+        for start in stride(from: 0, to: ids.count, by: 50) {
+            let some = ids[start..<min(start + 50, ids.count)].map { $0.uuidString.lowercased() }.joined(separator: ",")
+            found += try await database(.get, Self.own(grant) + "&id=in.(\(some))", grant: grant) as [ClientCard]
+        }
+        return found
+    }
+
     func addCard(_ card: ClientCard, grant: Grant) async throws {
         _ = try only(card.id, await database(.post, Self.cards, grant: grant, body: card, prefer: "return=representation"))
     }
@@ -138,7 +148,10 @@ extension AccountService {
     }
 
     private static func row(_ id: UUID, _ grant: Grant) -> String {
-        cards + "&workspace_id=is.null&owner_id=eq.\(grant.user.id.uuidString.lowercased())&id=eq.\(id.uuidString.lowercased())"
+        own(grant) + "&id=eq.\(id.uuidString.lowercased())"
+    }
+    private static func own(_ grant: Grant) -> String {
+        cards + "&workspace_id=is.null&owner_id=eq.\(grant.user.id.uuidString.lowercased())"
     }
 
     /// The database answers with the row it read or changed. No row means that there is none for this person.

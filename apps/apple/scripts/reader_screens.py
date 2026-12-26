@@ -33,10 +33,10 @@ SCREENS = {
         "work-client-design", "work-client", "work-payment-dark"),
     "WorkScreensTests/testAutomationScreens": (
         "work-automation-dark", "work-automation-large", "work-automation-wide", "work-automation-free", "work-automation",
-        "work-plan-step", "work-plan-checks-dark", "work-plan-add", "work-plan-flows-dark", "work-plan-details",
-        "work-plan-schedule", "work-plan-test-dark"),
+        "work-plan-clients-dark", "work-plan-clients", "work-plan-step", "work-plan-flows-dark", "work-plan-review", "work-plan-test-dark",
+        "work-reminders-start-dark", "work-reminders-start-large", "work-reminders-start"),
     "WorkScreensTests/testMessageScreens": (
-        "work-messages-dark", "work-messages-large", "work-messages", "work-message-plan",
+        "work-messages-dark", "work-messages-large", "work-messages", "work-reminders-change-dark", "work-message-plan",
         "work-reminder-form-dark", "work-reminder-form", "work-reminder-line"),
     "WorkScreensTests/testRoutineScreens": (
         "work-recurring-dark", "work-recurring", "work-history-new-dark", "work-history",

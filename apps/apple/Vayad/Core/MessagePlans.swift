@@ -69,7 +69,7 @@ struct MessageSender: Equatable, Sendable {
 
 /// A plan as the person made it. The number stays the same when it is sent again, so it is never made twice.
 struct NewMessagePlan: Encodable, Equatable, Sendable {
-    struct Step: Encodable, Equatable, Sendable {
+    struct Step: Encodable, Hashable, Sendable {
         let send_on: String
         let channel: AutomationRule.Channel
         let words: String
@@ -77,6 +77,8 @@ struct NewMessagePlan: Encodable, Equatable, Sendable {
     let id, estimate_id: UUID
     let time_zone: String
     let steps: [Step]
+    /// The running plan of the same invoice that this one takes over. What it sent stays in the history.
+    var replaces: UUID?
 }
 
 extension AccountService {

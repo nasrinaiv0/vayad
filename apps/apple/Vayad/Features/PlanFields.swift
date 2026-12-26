@@ -62,38 +62,6 @@ struct CountField: View {
     }
 }
 
-/// A time of the day where the plan lives. It has no time zone of its own.
-struct ClockField: View {
-    let name: LocalizedStringKey
-    @Binding var clock: String
-
-    var body: some View {
-        DatePicker(name, selection: Binding(get: { PlanClock.date(clock) }, set: { clock = PlanClock.text($0) }), displayedComponents: .hourAndMinute)
-            .vayadFont(.body).environment(\.timeZone, .gmt).frame(minHeight: Look.control)
-    }
-}
-
-/// The words of one message, as the service would write them for the example invoice.
-struct MessageWords: View {
-    let action: AutomationRule.Action
-    let messages: [AutomationForecast.Message]
-    let example: MessageExample
-
-    var body: some View {
-        if let message = messages.first(where: { $0.action == action }) {
-            DisclosureGroup {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: example.filling(message.subject)).vayadFont(.subheadline, .semibold)
-                    Text(verbatim: example.filling(message.text)).vayadFont(.subheadline).foregroundStyle(Look.inkSoft)
-                    Text("Example for \(example.number), \(example.client)").vayadFont(.footnote).foregroundStyle(Look.muted)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4).padding(.bottom, 8)
-            } label: { Text("Read the message").vayadFont(.subheadline).foregroundStyle(Look.muted).frame(minHeight: Look.control) }
-            .tint(Look.muted)
-        }
-    }
-}
-
 private extension View {
     /// `keyboardType` exists only on iOS.
     @ViewBuilder func wholeNumbers() -> some View {

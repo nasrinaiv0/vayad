@@ -28,8 +28,6 @@ import XCTest
         let service = ServiceStub.service { seen in
             let path = seen.request.url?.path ?? "", query = seen.request.url?.query ?? ""
             if let own = answers.first(where: { path.hasSuffix($0.key) }) { return .init(body: own.value) }
-            if path == "/api/v1/automation/group-collection/template" { return .init(body: try PlanWorld.template()) }
-            if path == "/api/v1/automation/preview" { return .init(body: try PlanWorld.preview(seen.body)) }
             guard let body = Self.reply(path, query, new: new) ?? (new && path.hasPrefix("/rest/") ? "[]" : RoutineWorld.reply(path)) else { return .init(status: 404, body: #"{"detail":"Not here."}"#) }
             return .init(body: body)
         }
@@ -64,7 +62,8 @@ import XCTest
         case "/rest/v1/business_profiles": new ? "[]" : #"[{"profile":{"use":"business","name":"NasrinAI Software Development"}}]"#
         case "/rest/v1/invoice_drafts": new ? "[]" : drafts
         case "/rest/v1/invoice_draft_snapshots": query.hasPrefix("select=previous") ? "[]" : query.hasPrefix("select=draft_id&") ? whole : words
-        case "/rest/v1/workspace_clients": new ? "[]" : query.contains("&id=eq.") ? "[\(dirkCard)]" : clients
+        case "/rest/v1/workspace_clients": new ? "[]" : query.contains("&id=eq.") || query.contains("&id=in.") ? "[\(dirkCard)]" : clients
+        case "/api/v1/personal/invoices": new ? #"{"invoices":[],"next":null}"# : unpaid
         case "/api/v1/personal/clients/" + dirk: page
         default: nil
         }
@@ -96,6 +95,15 @@ import XCTest
         .joined(separator: ",") + "]"
 
     private nonisolated static let whole = "[" + (1...3).map { #"{"draft_id":"\#(draftID($0))"}"# }.joined(separator: ",") + "]"
+
+    /// Two of Dirk's invoices, and one of a client who is not in the list yet.
+    private nonisolated static let unpaid = "{\"next\":null,\"invoices\":[" + [
+        (1, "INV-0104", "\"\(dirk)\"", "Dirk", 10, "10000.00", "due"), (2, "INV-0101", "\"\(dirk)\"", "Dirk", -1, "4500.00", "overdue"),
+        (3, "INV-0103", "null", "Kape Norte", 14, "2800.00", "due"),
+    ].map { n, number, client, name, due, amount, state in
+        #"{"id":"\#(draftID(n))","root_id":"\#(draftID(n))","number":"\#(number)","client_id":\#(client),"client_name":"\#(name)","issue_date":"\#(day(-14))","#
+            + #""due_date":"\#(day(due))","currency":"PHP","total":"\#(amount)","balance":"\#(amount)","state":"\#(state)","saved_at":"\#(day(-14))T02:00:00Z"}"#
+    }.joined(separator: ",") + "]}"
 
     private nonisolated static let dirkCard = """
     {"id":"\(dirk)","name":"Dirk","email":"dirk@example.com","phone":"+639170000001","messenger":"dirk.v","instagram":"","telegram":"dirk_v","channel":"whatsapp","opted_out":false}

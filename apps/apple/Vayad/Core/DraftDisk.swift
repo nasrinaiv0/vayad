@@ -19,8 +19,8 @@ struct DeviceDraft: Codable, Equatable, Sendable {
     static let empty = DeviceDraft()
 }
 
-/// One small file for each account, on this device only. iOS encrypts it while the device is locked, and it stays out
-/// of backups. Signing out erases it.
+/// Small files for each account, on this device only. iOS encrypts them while the device is locked, and
+/// they stay out of backups. Signing out erases them.
 struct DraftDisk: Sendable {
     private let folder: URL
     static let standard = DraftDisk(folder: (FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -37,6 +37,10 @@ struct DraftDisk: Sendable {
 
     func write(_ draft: DeviceDraft, owner: UUID) throws {
         guard draft != .empty else { return try erase(owner) }
+        try put(draft, in: file(owner))
+    }
+
+    private func put(_ value: some Encodable, in file: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         #if canImport(Darwin)
         let options: Data.WritingOptions = [.atomic, .completeFileProtection]
@@ -45,9 +49,9 @@ struct DraftDisk: Sendable {
         #endif
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes
-        try encoder.encode(draft).write(to: file(owner), options: options)
+        try encoder.encode(value).write(to: file, options: options)
         #if canImport(Darwin)
-        var written = file(owner), values = URLResourceValues()
+        var written = file, values = URLResourceValues()
         values.isExcludedFromBackup = true
         try written.setResourceValues(values)
         #endif
@@ -58,10 +62,21 @@ struct DraftDisk: Sendable {
         try FileManager.default.removeItem(at: file(owner))
     }
 
+    // MARK: The reminder plan of the same account, in a file of its own
+
+    private func planFile(_ owner: UUID) -> URL { folder.appending(path: owner.uuidString.lowercased() + "-reminders.json") }
+
+    func plan(_ owner: UUID) -> SavedPlan? {
+        guard let data = try? Data(contentsOf: planFile(owner)) else { return nil }
+        return try? JSONDecoder().decode(SavedPlan.self, from: data)
+    }
+    func write(_ plan: SavedPlan, owner: UUID) throws { try put(plan, in: planFile(owner)) }
+
     /// One person is signed in at a time. Whatever someone else left behind goes.
     func eraseAll(except owner: UUID? = nil) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        for left in files where left.lastPathComponent != owner.map({ file($0).lastPathComponent }) {
+        let kept = owner.map { [file($0), planFile($0)].map(\.lastPathComponent) } ?? []
+        for left in files where !kept.contains(left.lastPathComponent) {
             try? FileManager.default.removeItem(at: left)
         }
     }

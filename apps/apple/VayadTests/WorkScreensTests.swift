@@ -54,35 +54,29 @@ import XCTest
     func testAutomationScreens() async throws {
         let work = try await WorkWorld(answers: ["/api/v1/personal/messages": "[]"])
         defer { work.close() }
+        let grant = try XCTUnwrap(work.account.grant), studio = PlanStudio.open(for: grant.user.id), desk = MessageDesk()
         let page = work.screen(ReminderPreviewView())
         // The first picture shows the light on its way, the second where it ends.
         try await picture("automation", after: 3, page)
         try await picture("automation-dark", dark: true, after: 8, page)
         try await picture("automation-large", page.dynamicTypeSize(.accessibility2))
 
-        let grant = try XCTUnwrap(work.account.grant), studio = PlanStudio.open(for: grant.user.id, issue: Date(), due: Date())
-        let firm = try XCTUnwrap(studio.starters.first { $0.id == .firm })
-        studio.use(firm)
-        for (kind, place) in [(PlanDraft.StepKind.condition, 5), (.stop, 7)] {
-            let plan = try XCTUnwrap(studio.plan)
-            XCTAssertTrue(studio.apply(plan.inserting(kind, at: place)))
-        }
+        func sheet(_ sheet: PlanSheet) -> some View { work.sheet(PlanSheetView(sheet: sheet, studio: studio, desk: desk)) }
+        try await picture("plan-clients", sheet(.clients))
+        try await picture("plan-clients-dark", dark: true, sheet(.start))
+        studio.use(.firm)
+        let dirk = try XCTUnwrap(UUID(uuidString: WorkWorld.dirk))
+        studio.choose(.chosen([dirk]), names: [dirk: "Dirk"])
         try await picture("automation-wide", after: 8, page)
-        await studio.check(work.account.service, grant, after: .zero)
-        XCTAssertNotNil(studio.forecast)
+        try await picture("plan-step", sheet(.step(studio.plan.keys[1])))
+        try await picture("plan-flows-dark", dark: true, sheet(.flows))
+        try await picture("plan-review", sheet(.info(.review)))
+        try await picture("plan-test-dark", dark: true, work.screen(MainPage("Automation") { PlanTestCard(studio: studio) }))
 
-        let example = MessageExample(business: "NasrinAI Software Development", due: "Feb 14, 2027", amount: "₱25,000.00")
-        func sheet(_ sheet: PlanSheet) -> some View { work.sheet(PlanSheetView(sheet: sheet, studio: studio, currency: "PHP", example: example)) }
-        let keys = try XCTUnwrap(studio.plan?.keys)
-        try await picture("plan-step", sheet(.step(keys[1])))
-        try await picture("plan-checks-dark", dark: true, sheet(.step(keys[5])))
-        try await picture("plan-add", sheet(.add(2)))
-        try await picture("plan-flows-dark", dark: true, sheet(.starters))
-        try await picture("plan-details", sheet(.details))
-        try await picture("plan-schedule", work.screen(MainPage("Automation") {
-            SchedulePanel(studio: studio, plan: studio.plan ?? PlanDraft(PlanTests.template()), example: example)
-        }))
-        try await picture("plan-test-dark", dark: true, work.screen(MainPage("Automation") { DryRunPanel(studio: studio) }))
+        studio.choose(.all)
+        try await picture("reminders-start", after: 3, sheet(.start))
+        try await picture("reminders-start-dark", dark: true, after: 3, sheet(.start))
+        try await picture("reminders-start-large", after: 3, sheet(.start).dynamicTypeSize(.accessibility2))
 
         let free = try await WorkWorld(premium: false)
         defer { free.close() }
@@ -94,10 +88,11 @@ import XCTest
         defer { work.close() }
         try await picture("messages", after: 3, work.screen(ReminderPreviewView()))
         try await picture("messages-dark", dark: true, after: 3, work.screen(ReminderPreviewView()))
-        try await picture("messages-large", work.screen(MainPage("Automation") { ReadyToSend { _ in } }).dynamicTypeSize(.accessibility2))
-
         let grant = try XCTUnwrap(work.account.grant), service = work.account.service, desk = MessageDesk()
+        try await picture("messages-large", work.screen(MainPage("Automation") { ReadyToSend(desk: desk) { _ in } }).dynamicTypeSize(.accessibility2))
         await desk.load(service, grant)
+        let studio = PlanStudio.open(for: grant.user.id)
+        try await picture("reminders-change-dark", dark: true, work.sheet(PlanSheetView(sheet: .change, studio: studio, desk: desk)))
         let ready = try XCTUnwrap(desk.ready.first)
         try await picture("message-plan", work.sheet(MessagePlanSheet(id: ready.id, desk: desk)))
 
