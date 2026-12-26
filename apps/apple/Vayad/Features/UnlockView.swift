@@ -14,7 +14,7 @@ struct UnlockView: View {
                 VStack(spacing: 6) {
                     Text("Welcome back").vayadFont(.title, .bold).foregroundStyle(Look.ink).accessibilityAddTraits(.isHeader)
                     Text(account.draft == nil ? "Use Face ID, Touch ID or your passcode to open your account."
-                         : "Your session ended to keep your account safe. Your draft is waiting.")
+                         : "Your session ended to keep your account safe. Your invoice is waiting.")
                         .vayadFont(.callout).foregroundStyle(Look.inkSoft)
                 }
                 Button { open() } label: { Text(account.busy ? "Opening…" : "Open Vayad").frame(maxWidth: .infinity) }

@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// The draft that is open on this device. One tap goes on with it.
+/// The invoice that is open on this device. One tap goes on with it.
 struct ResumeCard: View {
     let draft: DraftStore
     let open: () -> Void
 
     var body: some View {
         Button(action: open) {
-            VayadRow(Text("Continue your draft"), detail: detail, icon: .draftFolder, tone: .accent, opens: true)
+            VayadRow(Text("Continue your invoice"), detail: detail, icon: .draftFolder, tone: .accent, opens: true)
         }
         .buttonStyle(.plain).card()
     }
@@ -72,130 +72,31 @@ private struct AlertRow: View {
     }
 }
 
-/// What the saved drafts of one period add up to.
-struct DraftTotalsCard: View {
-    @Bindable var figures: HomeFigures
-    let retry: () async -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeading("Draft totals") {
-                Picker("Draft period", selection: $figures.period) {
-                    Text("Last 7 days").tag(DraftTotals.Period.week)
-                    Text("Last 30 days").tag(DraftTotals.Period.month)
-                    Text("Last 90 days").tag(DraftTotals.Period.quarter)
-                }
-                .pickerStyle(.menu).labelsHidden().tint(Look.ink)
-            }
-            switch figures.totals {
-            case .loading: LoadingLine(label: "Loading draft totals")
-            case .failed(let problem): TotalsProblem(problem: problem, retry: retry)
-            case .ready(let report): TotalsReport(report: report)
-            }
-        }
-        .card()
-        .onChange(of: figures.period) { Task { await retry() } }
-    }
-}
-
-private struct TotalsReport: View {
-    let report: DraftTotals
-
-    var body: some View {
-        if report.currencies.isEmpty { Text("No saved drafts in this period.").vayadFont(.subheadline).foregroundStyle(Look.muted) }
-        ForEach(report.currencies, id: \.currency) { amount in
-            Beside(alignment: .firstTextBaseline) {
-                Text(verbatim: amount.currency).vayadFont(.body).foregroundStyle(Look.inkSoft)
-            } trailing: {
-                VStack(alignment: .trailing, spacing: 2) {
-                    total(amount).vayadFont(.title3)
-                    Group {
-                        if amount.complete_count > 0 { Text(amount.complete_count == 1 ? "1 draft" : "\(amount.complete_count) drafts") }
-                        if amount.legacy_count > 0 {
-                            Text(amount.legacy_count == 1 ? "1 older draft excluded" : "\(amount.legacy_count) older drafts excluded")
-                        }
-                    }
-                    .vayadFont(.footnote).foregroundStyle(Look.muted)
-                }
-            }
-            .accessibilityElement(children: .combine)
-        }
-        Text(report.personal_client_count == 1 ? "1 client across your account" : "\(report.personal_client_count) clients across your account")
-            .vayadFont(.footnote).foregroundStyle(Look.muted)
-    }
-
-    private func total(_ amount: DraftTotals.Amount) -> Text {
-        amount.provisional_total.map { Text(Money.format(string: $0, currency: amount.currency)) } ?? Text("No total")
-    }
-}
-
-private struct TotalsProblem: View {
-    let problem: HomeFigures.Problem
-    let retry: () async -> Void
-
-    var body: some View {
-        Text(words).vayadFont(.subheadline).foregroundStyle(Look.muted)
-        if problem != .tooMany { Button("Try again") { Task { await retry() } }.buttonStyle(.vayadQuiet) }
-    }
-
-    private var words: LocalizedStringKey {
-        switch problem {
-        case .signIn: "Sign in again to see private draft totals."
-        case .tooMany: "This summary exceeds the limit. A shorter period can reduce the draft count. The client limit applies to the whole account."
-        case .unavailable: "Draft totals are unavailable right now."
-        }
-    }
-}
-
-/// The newest copies of the last saved drafts. Each opens in the editor.
-struct RecentDraftsCard: View {
-    let drafts: HomeFigures.Drafts
+/// The invoices that were saved last, each with what is left to pay. Each opens in the editor.
+struct RecentInvoicesCard: View {
+    let invoices: HomeFigures.Invoices
     let open: ((UUID) -> Void)?
     let all: (() -> Void)?
     let retry: () async -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            SectionHeading("Recent drafts") { if let all { Button("View all", action: all).buttonStyle(CardLink()) } }
-            switch drafts {
-            case .loading: LoadingLine(label: "Loading recent drafts")
+            SectionHeading("Recent invoices") { if let all { Button("See all", action: all).buttonStyle(CardLink()) } }
+            switch invoices {
+            case .loading: LoadingLine(label: "Loading recent invoices")
             case .failed:
-                Text("Your saved drafts could not be loaded.").vayadFont(.subheadline).foregroundStyle(Look.muted)
+                Text("Your invoices couldn’t be loaded.").vayadFont(.subheadline).foregroundStyle(Look.muted)
                 Button("Try again") { Task { await retry() } }.buttonStyle(.vayadQuiet).padding(.top, 6)
             case .ready(let rows):
-                if rows.isEmpty { Text("No active drafts.").vayadFont(.subheadline).foregroundStyle(Look.muted) }
-                CardRows(rows: rows) { row in
-                    if let open, row.summary != nil {
-                        Button { open(row.id) } label: { RecentDraftRow(row: row) }.buttonStyle(.plain)
-                    } else { RecentDraftRow(row: row) }
+                if rows.isEmpty { Text("Your saved invoices show up here.").vayadFont(.subheadline).foregroundStyle(Look.muted) }
+                CardRows(rows: rows) { invoice in
+                    if let open {
+                        Button { open(invoice.id) } label: { InvoiceRow(line: invoice.line) }.buttonStyle(.plain)
+                    } else { InvoiceRow(line: invoice.line) }
                 }
             }
         }
         .card()
-    }
-}
-
-/// Whose draft it is, its number and date, and its total.
-struct RecentDraftRow: View {
-    let row: RecentDraft
-
-    var body: some View {
-        VayadRow(title, detail: detail, icon: .invoice) {
-            if let summary = row.summary { Text(Money.format(string: summary.total, currency: row.currency)) }
-        }
-    }
-
-    private var title: Text {
-        guard let summary = row.summary else {
-            return row.items == 1 ? Text("\(row.currency) draft · 1 item") : Text("\(row.currency) draft · \(row.items) items")
-        }
-        return summary.client.isEmpty ? Text("No client yet") : Text(verbatim: summary.client)
-    }
-
-    private var detail: Text {
-        let date = Dates.moment(row.savedAt)?.formatted(date: .abbreviated, time: .shortened) ?? ""
-        guard let summary = row.summary else { return Text("\(date) · Items only") }
-        return Text(verbatim: summary.number.isEmpty ? date : "\(summary.number) · \(date)")
     }
 }
 

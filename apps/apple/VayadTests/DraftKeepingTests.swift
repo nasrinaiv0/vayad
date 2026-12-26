@@ -1,13 +1,17 @@
 import XCTest
 @testable import Vayad
 
-/// Answers like the draft service: it stores a revision, refuses a second follower and works out one line.
+/// Answers like the draft service: it stores a revision, refuses a second follower and a used number, and works out one line.
 final class DraftDesk: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: [String: (body: Data, next: String?)] = [:]
     /// The next save is stored, but its answer gets lost.
     var losesAnswer = false
     var refusal: Int?
+    /// The numbers that other invoices have.
+    var used: Set<String> = []
+    /// The number the next invoice gets. Without one the service doesn't answer.
+    var next: String? = "INV-0104"
     private(set) var saves: [String] = []
 
     func answer(_ seen: ServiceStub.Seen) throws -> ServiceStub.Answer {
@@ -19,6 +23,9 @@ final class DraftDesk: @unchecked Sendable {
         case "/rest/v1/business_profiles": return .init(body: #"[{"profile":{"use":"business","name":"Luna Studio","tagline":"Design & build","category":"creative","email":"hello@luna.example"}}]"#)
         case "/api/v1/draft/invoice-totals": return .init(body: Self.totals)
         case "/api/v1/personal/clients/design": return .init(body: #"{"id":"cc000000-0000-4000-8000-000000000001","name":"River Lane Studio"}"#)
+        case "/api/v1/personal/invoices/next-number":
+            guard let next else { throw URLError(.notConnectedToInternet) }
+            return .init(body: #"{"number":"\#(next)"}"#)
         default: break
         }
         guard url.hasPrefix("/api/v1/personal/drafts/") else { return .init(status: 404) }
@@ -33,6 +40,9 @@ final class DraftDesk: @unchecked Sendable {
         saves.append(id)
         if let refusal { return .init(status: refusal, body: "{}") }
         let previous = seen.json?["previous_draft_id"] as? String
+        if let number = seen.json?["draft_number"] as? String, used.contains(number) {
+            return .init(status: 409, body: #"{"detail":"This invoice number is already used. Choose another one."}"#)
+        }
         if stored[id] == nil {
             if let previous, stored[previous]?.next != nil { return .init(status: 409, body: "{}") }
             stored[id] = (seen.body, nil)
@@ -54,6 +64,16 @@ final class DraftDesk: @unchecked Sendable {
             stored[new.uuidString.lowercased()] = (Data(body.utf8), nil)
         }
         return new
+    }
+
+    /// A save from before invoices had numbers.
+    func forgetNumber(_ id: UUID) {
+        let key = id.uuidString.lowercased()
+        lock.withLock {
+            guard let kept = stored[key], var record = (try? JSONSerialization.jsonObject(with: kept.body)) as? [String: Any] else { return }
+            record["draft_number"] = nil
+            stored[key] = ((try? JSONSerialization.data(withJSONObject: record)) ?? kept.body, kept.next)
+        }
     }
 
     private func complete(_ body: Data, next: String?) -> String {
@@ -219,6 +239,130 @@ final class DraftKeepingTests: XCTestCase {
         await draft.save()
         XCTAssertNotEqual(desk.saves[0], desk.saves[1])
         XCTAssertEqual(draft.cloud, .saved)
+    }
+
+    func testNumbersCountOnInTheWayTheyAreWritten() {
+        let cases = ["INV-0103": "INV-0104", "INV-0999": "INV-1000", "9": "10", "2026/7-A": "2026/8-A", "No. 009 (PH)": "No. 010 (PH)",
+                     "": "INV-0001", "Website": "INV-0001", "1234567890123456": "INV-0001"]
+        for (last, next) in cases { XCTAssertEqual(InvoiceNumber.after(last), next, last) }
+    }
+
+    @MainActor func testANewInvoiceShowsItsNumberAndTakesItWhenItIsSaved() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk)
+        XCTAssertEqual(draft.printed.number, "INV-0104")
+        XCTAssertEqual(draft.fields.number, "", "Until it is saved the number is only the next free one")
+        let permit = draft.exportPermit
+        await draft.save()
+        XCTAssertTrue(permit.isValid, "The page showed the number already, so its PDF stays good")
+        XCTAssertEqual(ServiceStub.requests.last { $0.request.httpMethod == "POST" }?.json?["draft_number"] as? String, "INV-0104")
+        XCTAssertEqual(draft.fields.number, "INV-0104")
+        XCTAssertTrue(draft.isSaved)
+
+        desk.next = "INV-0105"
+        draft.startBlank()
+        XCTAssertFalse(draft.printed.number == "INV-0104")
+        try await until { draft.printed.number == "INV-0105" }
+        XCTAssertTrue(draft.isBlank, "A number alone is nothing to keep")
+    }
+
+    @MainActor func testAUsedNumberIsExplainedAndTheNextOneIsOffered() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk)
+        desk.used = ["INV-0104"]
+        desk.next = "INV-0105"
+        let done = await draft.save()
+        XCTAssertFalse(done)
+        XCTAssertEqual(draft.cloud, .failed("Choose another invoice number, then save again."))
+        XCTAssertTrue(draft.isNumberUsed)
+        XCTAssertNil(draft.pending, "The same request would be refused again")
+        try await until { draft.offeredNumber == "INV-0105" }
+        draft.use(number: "INV-0105")
+        XCTAssertEqual(draft.cloud, .idle)
+        XCTAssertFalse(draft.isNumberUsed)
+        await draft.save()
+        XCTAssertTrue(draft.isSaved)
+        // A saved invoice that takes another one's number is told the same, and it is no conflict of versions.
+        draft.use(number: "INV-0104")
+        await draft.save()
+        XCTAssertTrue(draft.isNumberUsed)
+        XCTAssertNotEqual(draft.cloud, .conflict)
+    }
+
+    @MainActor func testWithoutANumberNothingIsSaved() async throws {
+        let desk = DraftDesk()
+        desk.next = nil
+        let draft = try await premium(desk)
+        XCTAssertNil(draft.nextNumber)
+        await draft.save()
+        XCTAssertEqual(draft.cloud, .failed(APIError.offline.localizedDescription))
+        XCTAssertTrue(desk.saves.isEmpty)
+        desk.next = "INV-0104"
+        await draft.save()
+        XCTAssertEqual(draft.fields.number, "INV-0104")
+    }
+
+    @MainActor func testAnOlderInvoiceKeepsItsEmptyNumber() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk)
+        await draft.save()
+        let id = try XCTUnwrap(draft.saved?.id)
+        desk.forgetNumber(id)
+        try await draft.open(id)
+        XCTAssertEqual(draft.printed.number, "")
+        XCTAssertTrue(draft.isSaved)
+        await draft.countInvoices()
+        XCTAssertEqual(draft.offeredNumber, "INV-0104")
+        XCTAssertEqual(draft.printed.number, "", "It gets one only when the person says so")
+        draft.use(number: "INV-0104")
+        XCTAssertFalse(draft.isSaved)
+        // An earlier version becomes a new invoice with a number of its own.
+        _ = desk.overtake(id, client: "Harbor Café")
+        try await draft.open(id)
+        XCTAssertEqual(draft.fields.number, "")
+        XCTAssertTrue(draft.isNew)
+    }
+
+    @MainActor func testAnInvoiceIsKeptBeforeItGoesOut() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk), permit = draft.exportPermit
+        let went = await draft.keepFirst()
+        XCTAssertTrue(went)
+        XCTAssertTrue(draft.isSaved)
+        XCTAssertTrue(permit.isValid)
+
+        // A weak connection doesn't hold it back, and its number is taken all the same.
+        desk.next = "INV-0105"
+        draft.duplicate()
+        try await until { draft.nextNumber == "INV-0105" }
+        desk.refusal = 503
+        let wentOffline = await draft.keepFirst()
+        XCTAssertTrue(wentOffline)
+        XCTAssertFalse(draft.isSaved)
+        XCTAssertEqual(draft.fields.number, "INV-0105")
+
+        desk.refusal = nil
+        desk.used = ["INV-0105"]
+        let wentTwice = await draft.keepFirst()
+        XCTAssertFalse(wentTwice)
+        XCTAssertTrue(draft.isNumberUsed)
+    }
+
+    @MainActor func testFreeCountsOnThisDeviceAndTheTitleStays() {
+        let draft = store()
+        XCTAssertEqual(draft.printed.number, "INV-0001")
+        draft.keepNumber()
+        XCTAssertEqual(draft.fields.number, "INV-0001")
+        draft.use(title: "Tax invoice")
+        draft.use(number: "A7")
+        draft.keepNumber()
+        draft.startBlank()
+        XCTAssertEqual(draft.printed.number, "A8")
+        XCTAssertEqual(draft.printed.title, "Tax invoice")
+        XCTAssertTrue(draft.isBlank)
+        draft.flush()
+        let again = store()
+        XCTAssertEqual(again.printed.number, "A8")
+        XCTAssertEqual(again.usualTitle, "Tax invoice")
+        again.use(title: " ")
+        XCTAssertNil(again.usualTitle)
+        XCTAssertNil(again.content.document_title)
     }
 
     @MainActor func testOpeningDuplicatingAndDeleting() async throws {

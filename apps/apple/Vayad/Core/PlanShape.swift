@@ -14,7 +14,6 @@ struct PlanShape: Hashable, Sendable {
         let step: AutomationRule.Step
         let branches: [Branch]
         var width: Int { max(1, branches.count) }
-        var isMessage: Bool { step.sendsMessage }
         fileprivate var box: MapBox { .step(id) }
         /// Where the line leaves a step: from its branches when it has them.
         fileprivate var ends: [MapBox] { branches.isEmpty ? [box] : branches.indices.map { .branch(id, $0) } }
@@ -33,7 +32,9 @@ struct PlanShape: Hashable, Sendable {
             let branches = step.ownClauses(answer).map { Branch(when: $0.when, action: $0.then) } + [Branch(when: nil, action: step.otherwise)]
             return Item(index: index, id: key, step: step, branches: step.hasBranches(answer) ? branches : [])
         }
-        let place = items.firstIndex { $0.step.profile_checkpoint == 30 } ?? items.count - 1
+        // The service's plan keeps a check on day 30. A person's own plan can have any day last.
+        let place = items.firstIndex { $0.step.profile_checkpoint == 30 || ($0.step.schedule.anchor == .due_date && $0.step.schedule.offset_days == 30) }
+            ?? items.count - 1
         dates = Array(items[..<place])
         due = items[place]
         after = Array(items[(place + 1)...])
@@ -47,17 +48,18 @@ struct PlanShape: Hashable, Sendable {
     /// How many equal columns the widest row needs. A step with branches takes one for each.
     var columns: Int { max(3, dates.reduce(0) { $0 + $1.width }, 2 + lastWidth) }
 
-    /// The lines of the map. The numbers are the parts of a test run, in the order its light travels.
-    func links(people: Int, editable: Bool) -> [MapLink] {
+    /// The lines of the map. The numbers are the parts of a test run, in the order its light travels. `answers` says
+    /// whether something can follow "Paid in full" and "Needs review".
+    func links(people: Int, editable: Bool, answers: Bool = true) -> [MapLink] {
         let persons = (0..<people).map(MapBox.person), chain = [due] + after
         var links = (dates + chain).filter { !$0.branches.isEmpty }.map { MapLink(.split($0.id), from: [$0.box], to: $0.ends) }
-        links.append(MapLink(.dates, from: [.folders], to: dates.map(\.box)))
-        links.append(MapLink(.people, from: dates.flatMap(\.ends), to: persons))
+        if !dates.isEmpty { links.append(MapLink(.dates, from: [.folders], to: dates.map(\.box))) }
+        links.append(MapLink(.people, from: dates.isEmpty ? [.folders] : dates.flatMap(\.ends), to: persons))
         links.append(MapLink(.check, from: persons, to: [.check]))
         links.append(MapLink(.outcomes, from: [.check], to: [.paid, .answered, due.box]))
         for (index, item) in after.enumerated() { links.append(MapLink(.after(item.id), from: chain[index].ends, to: [item.box])) }
-        if thanks || editable { links.append(MapLink(.afterPaid, from: [.paid], to: [.afterPaid])) }
-        if answer != nil || editable { links.append(MapLink(.afterAnswer, from: [.answered], to: [.afterAnswer])) }
+        if thanks || (editable && answers) { links.append(MapLink(.afterPaid, from: [.paid], to: [.afterPaid])) }
+        if answer != nil || (editable && answers) { links.append(MapLink(.afterAnswer, from: [.answered], to: [.afterAnswer])) }
         if editable, let last = chain.last { links.append(MapLink(.end, from: last.ends, to: [.addLast])) }
         return links
     }

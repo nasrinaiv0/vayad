@@ -48,14 +48,14 @@ extension AccountService {
 }
 
 extension APIError {
-    /// What to say when a saved draft could not be opened, saved or deleted.
+    /// What to say when a saved invoice could not be opened, saved or deleted.
     static func draftWords(_ error: any Error) -> String {
         switch (error as? APIError)?.status {
-        case 401: "Sign in again to use your saved drafts."
-        case 404: "This saved draft isn’t available any more."
-        case 409: "A newer version of this draft exists. Your changes are still here."
-        case 413: "This draft is too large to save. Use a smaller logo or less text."
-        case 422: "Check the client, dates, prices and quantities, then save again."
+        case 401: String(localized: "Sign in again to open your invoices.")
+        case 404: String(localized: "This invoice is no longer available.")
+        case 409: String(localized: "There is a newer version of this invoice. Your changes are still on this device.")
+        case 413: String(localized: "This invoice is too large to save. Use a smaller logo or less text, then try again.")
+        case 422: String(localized: "Check the details, the prices and the items, then save again.")
         default: error.localizedDescription
         }
     }

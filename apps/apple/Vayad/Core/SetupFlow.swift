@@ -59,7 +59,7 @@ struct SetupFlow: Equatable {
         case .done: String(localized: "Setup complete. Tap Start invoicing.")
         case .sender: String(localized: "Enter your name for the invoice, then tap Continue.")
         case .invoice: String(localized: "Choose your currency and when payment is due, then tap Finish setup.")
-        case .ready: String(localized: "Setup complete. Tap Start invoicing. Add a client and items to review your draft.")
+        case .ready: String(localized: "Setup complete. Tap Start invoicing. Add a client and items, then check your invoice.")
         }
     }
 

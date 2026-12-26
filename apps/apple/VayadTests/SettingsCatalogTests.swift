@@ -60,9 +60,9 @@ final class SettingsCatalogTests: XCTestCase {
     func testLoggingOutNamesWhatOnlyThisDeviceHas() {
         XCTAssertEqual(DeviceOnlyRecords().lines, [])
         XCTAssertEqual(DeviceOnlyRecords(openDraft: true, clients: 1, nameOrLogo: true, chats: true).lines,
-                       ["Your open draft", "1 client", "Your business name and logo", "Your chats with Aries"])
+                       ["Your open invoice", "1 client", "Your business name and logo", "Your chats with Aries"])
         let paid = DeviceOnlyRecords(openDraft: true, clients: 4, nameOrLogo: true, premium: true)
-        XCTAssertEqual(paid.lines, ["Your open draft"], "Premium keeps clients and the business in the account")
+        XCTAssertEqual(paid.lines, ["Your open invoice"], "Premium keeps clients and the business in the account")
         XCTAssertTrue(paid.warning.hasSuffix("Everything saved to your account stays."))
         XCTAssertTrue(DeviceOnlyRecords(clients: 3).warning.contains("• 3 clients"))
         XCTAssertFalse(DeviceOnlyRecords().warning.contains("can’t get them back"))

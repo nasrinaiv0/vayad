@@ -37,7 +37,7 @@ struct ClientReminders: View {
     }
 
     @ViewBuilder private func row(_ estimate: ClientProfile.Estimate) -> some View {
-        let label = estimate.number.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Estimate")
+        let label = estimate.number.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Invoice")
         if let plan = desk.plan(for: estimate, of: client.id) {
             Button { sheet = .open(plan.id) } label: { VayadRow(verbatim: label, detail: plan.summary, icon: .bell, opens: true) }
                 .buttonStyle(.plain)

@@ -5,6 +5,7 @@ import Observation
 struct LocalContact: Identifiable {
     let id = UUID()
     let name: String
+    var email = ""
 }
 
 @MainActor @Observable
@@ -305,6 +306,7 @@ final class NativeAccount {
         draft = nil
         // Also while the app is still locked, when no draft is open yet.
         DraftDisk.standard.eraseAll()
+        PlanStudio.forget()
         activeGrant = nil
         pending = nil
         awaitingPlan = nil

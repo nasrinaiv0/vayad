@@ -55,7 +55,9 @@ struct ClientProfile: Decodable, Equatable, Sendable {
         let balance: String
         let state: State
         /// What is left while it is open, and the full amount after that.
-        var shown: String { [.due, .partly_paid, .overdue].contains(state) ? balance : total }
+        var shown: String { isOpen ? balance : total }
+        /// Something is left to pay, so a payment can be recorded.
+        var isOpen: Bool { state.isOpen }
     }
     struct Event: Decodable, Equatable, Sendable {
         enum Kind: String, Decodable, Sendable { case saved, updated, payment, reminder }

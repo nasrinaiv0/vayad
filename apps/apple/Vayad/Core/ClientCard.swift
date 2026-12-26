@@ -127,6 +127,22 @@ extension AccountService {
         try only(id, await database(.get, Self.row(id, grant), grant: grant))
     }
 
+    /// These clients with every way to reach them. One who was deleted since is not in the answer.
+    func cards(_ ids: [UUID], grant: Grant) async throws -> [ClientCard] {
+        var found: [ClientCard] = []
+        for start in stride(from: 0, to: ids.count, by: 50) {
+            let some = ids[start..<min(start + 50, ids.count)].map { $0.uuidString.lowercased() }.joined(separator: ",")
+            found += try await database(.get, Self.own(grant) + "&id=in.(\(some))", grant: grant) as [ClientCard]
+        }
+        return found
+    }
+
+    /// Clients with this name, whatever its capitals.
+    func cards(named name: String, grant: Grant) async throws -> [ClientCard] {
+        let wanted = name.replacing(#/[\\_%]/#) { "\\" + $0.output }.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        return try await database(.get, Self.own(grant) + "&name=ilike.\(wanted)&order=id.asc&limit=20", grant: grant)
+    }
+
     func addCard(_ card: ClientCard, grant: Grant) async throws {
         _ = try only(card.id, await database(.post, Self.cards, grant: grant, body: card, prefer: "return=representation"))
     }
@@ -137,8 +153,16 @@ extension AccountService {
         _ = try only(card.id, await database(.patch, Self.row(card.id, grant), grant: grant, body: changes, prefer: "return=representation"))
     }
 
+    /// Changes one detail only, so nothing else that was typed meanwhile is lost.
+    func changeCard(_ id: UUID, _ missing: SendWay.Missing, _ value: String, grant: Grant) async throws {
+        _ = try only(id, await database(.patch, Self.row(id, grant), grant: grant, body: [missing.rawValue: value], prefer: "return=representation"))
+    }
+
     private static func row(_ id: UUID, _ grant: Grant) -> String {
-        cards + "&workspace_id=is.null&owner_id=eq.\(grant.user.id.uuidString.lowercased())&id=eq.\(id.uuidString.lowercased())"
+        own(grant) + "&id=eq.\(id.uuidString.lowercased())"
+    }
+    private static func own(_ grant: Grant) -> String {
+        cards + "&workspace_id=is.null&owner_id=eq.\(grant.user.id.uuidString.lowercased())"
     }
 
     /// The database answers with the row it read or changed. No row means that there is none for this person.

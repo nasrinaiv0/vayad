@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// When it is issued, when it is due, and the currency of every amount.
+/// The invoice date, when it is due, and the currency of every amount.
 struct DatesPage: View {
     @Environment(DraftStore.self) private var draft
 
@@ -8,12 +8,12 @@ struct DatesPage: View {
         @Bindable var draft = draft
         Form {
             Section {
-                DatePicker("Issue date", selection: $draft.issueDate, displayedComponents: .date).frame(minHeight: Look.control)
+                DatePicker("Invoice date", selection: $draft.issueDate, displayedComponents: .date).frame(minHeight: Look.control)
                 Picker("Payment terms", selection: $draft.termsDays) {
                     ForEach(DraftContent.terms, id: \.self) { days in Text(verbatim: DraftForm.terms(days)).tag(days) }
                 }
                 .frame(minHeight: Look.control)
-                LabeledContent("Due", value: Dates.long(draft.form.due)).frame(minHeight: Look.control)
+                LabeledContent("Due date", value: Dates.long(draft.form.due)).frame(minHeight: Look.control)
             } footer: {
                 if let asked = draft.askedDays { Text("You asked for \(asked) days. This is the next choice Vayad has.") }
             }
@@ -120,7 +120,7 @@ struct PayPage: View {
     }
 }
 
-/// Who the invoice is from, its numbers, and fields of the person's own.
+/// Who the invoice is from, its reference, and fields of the person's own.
 struct SenderPage: View {
     @Environment(DraftStore.self) private var draft
     /// The name of a field that was typed but not added yet.
@@ -134,7 +134,6 @@ struct SenderPage: View {
         @Bindable var draft = draft
         Form {
             Section {
-                FieldRow("Draft number", text: $draft.fields.number, kind: .code)
                 FieldRow("Reference", text: $draft.fields.reference, kind: .code)
             } footer: { Text("These details change on this invoice only.") }
             .listRowBackground(Look.surface)

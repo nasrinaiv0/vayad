@@ -12,7 +12,7 @@ struct DeviceOnlyRecords: Equatable, Sendable {
 
     var lines: [String] {
         var lines: [String] = []
-        if openDraft { lines.append(String(localized: "Your open draft")) }
+        if openDraft { lines.append(String(localized: "Your open invoice")) }
         if !premium {
             if clients == 1 { lines.append(String(localized: "1 client")) }
             if clients > 1 { lines.append(String(localized: "\(clients) clients")) }

@@ -31,9 +31,9 @@ struct PrivacyCenter: View {
             Button("Request deletion", role: .destructive) { act { await desk.send(.deletion, $0, grant) } }
         } message: {
             if let email = grant.user.email {
-                Text("A person checks your request first, so nothing is deleted yet. You can cancel until they start. We aim to finish within 30 days and will email \(email).\n\nReminders and repeating drafts pause now. You can’t get your records back after we delete them.")
+                Text("A person checks your request first, so nothing is deleted yet. You can cancel until they start. We aim to finish within 30 days and will email \(email).\n\nReminders and recurring invoices pause now. You can’t get your records back after we delete them.")
             } else {
-                Text("A person checks your request first, so nothing is deleted yet. You can cancel until they start. We aim to finish within 30 days and will email you.\n\nReminders and repeating drafts pause now. You can’t get your records back after we delete them.")
+                Text("A person checks your request first, so nothing is deleted yet. You can cancel until they start. We aim to finish within 30 days and will email you.\n\nReminders and recurring invoices pause now. You can’t get your records back after we delete them.")
             }
         }
     }
@@ -43,7 +43,7 @@ struct PrivacyCenter: View {
         if let open {
             SettingsGroup("Your request") {
                 RequestProgress(request: open, email: grant.user.email)
-                SettingsText("Reminders and repeating drafts are paused. Everything else works until your account is deleted.")
+                SettingsText("Reminders and recurring invoices are paused. Everything else works until your account is deleted.")
                 if open.canBeCancelled {
                     Button("Cancel request") { act { await desk.cancel(open, $0, grant) } }.buttonStyle(.vayadQuiet).disabled(desk.isBusy)
                 }

@@ -1,9 +1,4 @@
 import SwiftUI
-#if os(iOS)
-import UIKit
-#else
-import AppKit
-#endif
 
 extension View {
     /// Opens the right app for `outgoing` with the text in it, and asks afterwards whether the person sent it.
@@ -71,12 +66,7 @@ private struct SendsReminders: ViewModifier {
 
     private func copyAndOpen(_ reminder: OutgoingReminder) {
         guard case .open(let opening) = way(reminder) else { return }
-        #if os(iOS)
-        UIPasteboard.general.string = opening.text
-        #else
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(opening.text, forType: .string)
-        #endif
+        Clipboard.copy(opening.text)
         open(opening, reminder)
     }
 

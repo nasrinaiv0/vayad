@@ -45,7 +45,7 @@ private struct DeviceSetup: View {
                 SettingsGroup("Payment due after") { PaymentDaysPicker(days: $days) }
             default:
                 SetupHeading("You’re all set", lead: draft.isBlank ? "\(currency) · \(days) days. Download the PDF before you log out."
-                    : "\(currency) · \(days) days. Your current draft stays unchanged. Download the PDF before you log out.")
+                    : "\(currency) · \(days) days. The invoice you started stays as it is. Download the PDF before you log out.")
             }
         }
         .onAppear {

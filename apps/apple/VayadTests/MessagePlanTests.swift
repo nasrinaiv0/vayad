@@ -135,16 +135,18 @@ import XCTest
         let plans = try plans()
         XCTAssertEqual(plans.map(\.summary), ["Ready to send", "Next reminder Jan 21 · Viber", "Paused", "Paid. Nothing left to send"])
         XCTAssertEqual(plans[0].name, "Dirk")
-        // An estimate without a number and without a saved client still has a name.
-        XCTAssertEqual(plans[3].name, "Estimate")
+        // An invoice without a number and without a saved client still has a name.
+        XCTAssertEqual(plans[3].name, "Invoice")
     }
 
     func testAMessageHoldsTheAmountOfToday() throws {
         let plan = try plans()[0], step = try XCTUnwrap(plan.readyStep)
         guard case .open(let opening) = plan.way(step, in: .whatsapp, from: sender, on: .iphone) else { return XCTFail("WhatsApp must open") }
-        XCTAssertEqual(opening.text, "Hi Dirk,\n\nA friendly reminder about this one.\n\nEST-104: PHP 10,000.00, due Jan 14, 2027\n\nWallet\n0900 000 0001\n\nNasrinAI Software Development")
+        XCTAssertEqual(opening.text, "Hi Dirk,\n\nA friendly reminder about this one.\n\nINV-0104: PHP 10,000.00, due Jan 14, 2027\n\nWallet\n0900 000 0001\n\nNasrinAI Software Development")
         XCTAssertTrue(opening.link.absoluteString.hasPrefix("https://wa.me/639170000001?text=Hi%20Dirk"))
         XCTAssertEqual(plan.way(step, in: .instagram, from: sender, on: .iphone), .missing(.instagram))
+        guard case .open(let mail) = plan.way(step, in: .email, from: sender, on: .iphone) else { return XCTFail("Email must open") }
+        XCTAssertTrue(mail.link.absoluteString.contains("subject=Invoice%20INV-0104%20from%20NasrinAI%20Software%20Development"), mail.link.absoluteString)
         // Without a saved client the person picks the chat in the other app.
         guard case .open(let picked) = try plans()[3].way(step, in: .whatsapp, from: sender, on: .iphone) else { return XCTFail("The person picks the chat") }
         XCTAssertTrue(picked.pick)
@@ -156,7 +158,7 @@ import XCTest
         await desk.load(service, grant)
         let dirk = try XCTUnwrap(UUID(uuidString: "cc000000-0000-4000-8000-000000000002"))
         func estimate(_ id: UUID, balance: String = "10000.00") -> ClientProfile.Estimate {
-            .init(id: id, number: "EST-104", due_date: "2027-01-14", currency: "PHP", total: "10000.00", balance: balance, state: .due)
+            .init(id: id, number: "INV-0104", due_date: "2027-01-14", currency: "PHP", total: "10000.00", balance: balance, state: .due)
         }
         let first = try XCTUnwrap(desk.plans.first)
         XCTAssertEqual(desk.plan(for: estimate(first.estimate_id), of: dirk)?.id, first.id)
@@ -179,7 +181,7 @@ import XCTest
         await desk.load(service, grant)
         XCTAssertEqual(desk.shape, .ready)
         XCTAssertEqual(desk.sender.name, "NasrinAI Software Development")
-        XCTAssertEqual(desk.ready.map(\.label), ["EST-104"])
+        XCTAssertEqual(desk.ready.map(\.label), ["INV-0104"])
         XCTAssertFalse(ServiceStub.requests.contains { $0.request.httpMethod == "POST" })
 
         let plan = try XCTUnwrap(desk.ready.first), step = try XCTUnwrap(plan.readyStep)

@@ -1,7 +1,7 @@
 import Foundation
 
-/// Everything on a saved draft, in the service's own names (DraftContent in draft_snapshots.py). It is a draft: saving
-/// one issues, sends and charges nothing. What a newer version added stays in `other` and goes back with the next save.
+/// Everything on a saved invoice, in the service's own names (DraftContent in draft_snapshots.py). Saving one sends
+/// and charges nothing. What a newer version added stays in `other` and goes back with the next save.
 struct DraftContent: Hashable, Sendable {
     struct Line: Codable, Hashable, Sendable {
         var description: String
@@ -49,6 +49,8 @@ struct DraftContent: Hashable, Sendable {
     var sender: Party?
     var customer: Party?
     var draft_number: String?
+    /// The person's own title above the number. Nil prints "Invoice".
+    var document_title: String?
     var reference: String?
     var payment_instructions: String?
     /// Up to three, and only with Premium. Nil when there are none.
@@ -82,7 +84,7 @@ extension DraftContent: Codable {
         init?(intValue: Int) { nil }
     }
     private enum Field: String, CaseIterable {
-        case client_name, payment_terms_days, invoice, sender, customer, draft_number, reference, payment_instructions,
+        case client_name, payment_terms_days, invoice, sender, customer, draft_number, document_title, reference, payment_instructions,
              payment_methods, policies, presentation, custom_fields, previous_draft_id
     }
 
@@ -96,6 +98,7 @@ extension DraftContent: Codable {
         sender = try maybe(.sender)
         customer = try maybe(.customer)
         draft_number = try maybe(.draft_number)
+        document_title = try maybe(.document_title)
         reference = try maybe(.reference)
         payment_instructions = try maybe(.payment_instructions)
         payment_methods = try maybe(.payment_methods)
@@ -117,6 +120,7 @@ extension DraftContent: Codable {
         try record.encodeIfPresent(sender, forKey: Key(.sender))
         try record.encodeIfPresent(customer, forKey: Key(.customer))
         try record.encodeIfPresent(draft_number, forKey: Key(.draft_number))
+        try record.encodeIfPresent(document_title, forKey: Key(.document_title))
         try record.encodeIfPresent(reference, forKey: Key(.reference))
         try record.encodeIfPresent(payment_instructions, forKey: Key(.payment_instructions))
         // The service refuses an empty list.

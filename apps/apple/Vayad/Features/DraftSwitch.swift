@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Another draft for the editor.
+/// Another invoice for the editor.
 enum DraftStart: Hashable {
     case blank
     case client(DraftClient)
     case saved(UUID)
     case prices(SavedDraft)
     case copy(UUID)
-    /// The open draft once more, as a new one.
+    /// The open invoice once more, as a new one.
     case copyOpen
 
     var opensSaved: Bool {
@@ -45,17 +45,17 @@ private struct DraftSwitch: ViewModifier {
                 request = nil
                 Task { await prepare(next) }
             }
-            .alert(question?.opensSaved == true ? "Open this saved draft?" : "Start a new invoice?", isPresented: asking, presenting: question) { next in
-                Button("Keep current draft", role: .cancel) {}
-                Button(next.opensSaved ? "Open saved draft" : "Start new invoice", role: .destructive) { Task { await start(next) } }
+            .alert(question?.opensSaved == true ? "Open this saved invoice?" : "Start a new invoice?", isPresented: asking, presenting: question) { next in
+                Button("Keep this invoice", role: .cancel) {}
+                Button(next.opensSaved ? "Open invoice" : "Start new invoice", role: .destructive) { Task { await start(next) } }
             } message: { _ in
                 if account.premium {
-                    Text("This replaces the current editor contents. Your saved workspace drafts stay available.")
+                    Text("This replaces the invoice you are writing. Your saved invoices stay in the list.")
                 } else {
-                    Text("This replaces the current draft on this device. Download a PDF first to keep a copy.")
+                    Text("This replaces the invoice on this device. Download the PDF first to keep a copy.")
                 }
             }
-            .alert("Draft not opened", isPresented: failed) { Button("Close", role: .cancel) {} } message: { Text(problem) }
+            .alert("The invoice didn’t open", isPresented: failed) { Button("Close", role: .cancel) {} } message: { Text(problem) }
     }
 
     private var asking: Binding<Bool> { Binding(get: { question != nil }, set: { if !$0 { question = nil } }) }
@@ -64,7 +64,7 @@ private struct DraftSwitch: ViewModifier {
     private var progress: some View {
         HStack(spacing: 10) {
             ProgressView()
-            Text("Opening draft…").vayadFont(.callout, .medium)
+            Text("Opening your invoice…").vayadFont(.callout, .medium)
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
         .vayadGlass()

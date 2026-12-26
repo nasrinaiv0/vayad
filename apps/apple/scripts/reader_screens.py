@@ -15,10 +15,15 @@ SCREENS = {
     "PhoneScreensTests/testNotificationScreens": (
         "phone-bell-seen-dark", "phone-bell", "phone-notices-clear", "phone-notices"),
     "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview": ("phone-review", "phone-filled"),
-    "InvoiceScreensTests/testTheListOfDrafts": ("invoice-list-dark", "invoice-list-free", "invoice-list"),
+    "InvoiceScreensTests/testTheListOfInvoices": (
+        "invoice-list-dark", "invoice-list-large", "invoice-list-free-new", "invoice-list-free-dark", "invoice-list-free", "invoice-list"),
     "InvoiceScreensTests/testTheEditorAndItsPages": (
-        "invoice-editor-new", "invoice-editor-dark", "invoice-editor", "invoice-line", "invoice-client", "invoice-sender", "invoice-large-text"),
+        "invoice-editor-new", "invoice-editor-dark", "invoice-editor", "invoice-line", "invoice-client", "invoice-sender",
+        "invoice-number-used-dark", "invoice-number", "invoice-title-dark", "invoice-title", "invoice-large-text"),
     "InvoiceScreensTests/testTheReview": ("invoice-review-dark", "invoice-review-free", "invoice-review"),
+    "InvoiceScreensTests/testSendingTheInvoice": (
+        "invoice-send-dark", "invoice-send-large", "invoice-send-message-dark", "invoice-send-message", "invoice-send-ask", "invoice-send-phone-dark",
+        "invoice-send-pdf", "invoice-send-reminders", "invoice-send"),
     "InvoiceScreensTests/testThePaymentMethods": (
         "invoice-payments-dark", "invoice-payments-free", "invoice-payments", "invoice-payment-new", "invoice-payment-edit"),
     "InvoiceScreensTests/testTheTemplates": (
@@ -31,10 +36,10 @@ SCREENS = {
         "work-client-design", "work-client", "work-payment-dark"),
     "WorkScreensTests/testAutomationScreens": (
         "work-automation-dark", "work-automation-large", "work-automation-wide", "work-automation-free", "work-automation",
-        "work-plan-step", "work-plan-checks-dark", "work-plan-add", "work-plan-flows-dark", "work-plan-details",
-        "work-plan-schedule", "work-plan-test-dark"),
+        "work-plan-clients-dark", "work-plan-clients", "work-plan-step", "work-plan-flows-dark", "work-plan-review", "work-plan-test-dark",
+        "work-reminders-start-dark", "work-reminders-start-large", "work-reminders-start"),
     "WorkScreensTests/testMessageScreens": (
-        "work-messages-dark", "work-messages-large", "work-messages", "work-message-plan",
+        "work-messages-dark", "work-messages-large", "work-messages", "work-reminders-change-dark", "work-message-plan",
         "work-reminder-form-dark", "work-reminder-form", "work-reminder-line"),
     "WorkScreensTests/testRoutineScreens": (
         "work-recurring-dark", "work-recurring", "work-history-new-dark", "work-history",

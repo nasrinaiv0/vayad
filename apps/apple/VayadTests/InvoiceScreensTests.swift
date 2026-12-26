@@ -4,7 +4,7 @@ import LocalAuthentication
 import XCTest
 @testable import Vayad
 
-/// The invoice pages with made-up drafts. The answers come from this file, so nothing is requested.
+/// The invoice pages with made-up invoices. The answers come from this file, so nothing is requested.
 @MainActor final class InvoiceScreensTests: XCTestCase {
     /// Holds a sign-in for this test only.
     private final class Pocket: SessionVault, @unchecked Sendable {
@@ -30,25 +30,35 @@ import XCTest
                                    {"name":"Card","details":"Visa and Mastercard","code":"https://pay.nasrinai.example/card"}],
                  "policies":"Payment is due within 30 days."}}]
                 """#)
+        case "/api/v1/personal/invoices/next-number": return .init(body: #"{"number":"INV-0105"}"#)
         case "/api/v1/draft/invoice-totals":
             return .init(body: #"""
                 {"currency":"PHP","kind":"provisional","subtotal":"48000.00","discount_total":"0.00","taxable_total":"48000.00","tax_total":"5760.00","total":"53760.00",
                  "lines":[{"gross":"36000.00","discount":"0.00","net":"36000.00","tax":"4320.00","total":"40320.00"},
                           {"gross":"12000.00","discount":"0.00","net":"12000.00","tax":"1440.00","total":"13440.00"}]}
                 """#)
-        case "/rest/v1/invoice_draft_snapshots":
-            if query.hasPrefix("select=previous_draft_id") { return .init(body: "[]") }
-            if query.hasPrefix("select=draft_id&") { return .init(body: "[" + ids.dropLast().map { "{\"draft_id\":\"\($0)\"}" }.joined(separator: ",") + "]") }
-            return .init(body: """
-                [{"draft_id":"\(ids[0])","client":"Dirk","number":"INV-0042","total":"53760.00","due":"2027-01-24"},
-                 {"draft_id":"\(ids[1])","client":"River Lane Studio","number":"INV-0041","total":"6000.00","due":"2027-01-08"},
-                 {"draft_id":"\(ids[2])","client":"Harbor Café","number":null,"total":"18500.00","due":"2027-01-02"}]
-                """)
-        case "/rest/v1/invoice_drafts":
-            let rows = zip(ids, ["25", "22", "19", "02"]).map { id, day in
-                "{\"id\":\"\(id)\",\"currency\":\"PHP\",\"created_at\":\"2026-12-\(day)T08:00:00Z\",\"items\":[{\"quantity\":\"1\",\"unit_price\":\"5.00\"}],\"archive\":null}"
+        case "/api/v1/personal/invoices":
+            if query.contains("state=paid") { return .init(body: #"{"invoices":[],"next":null}"#) }
+            // The days follow today, so the pictures say the same words every day.
+            func row(_ place: Int, _ client: String, _ number: String, _ total: String, left: String, in days: Int, _ state: String) -> String {
+                let due = Dates.adding(days, to: Dates.today())
+                return """
+                    {"id":"\(ids[place])","root_id":"\(ids[place])","number":\(number),"client_id":"\(ids[place])","client_name":"\(client)",
+                     "issue_date":"\(Dates.adding(-30, to: due))","due_date":"\(due)","currency":"PHP","total":"\(total)","balance":"\(left)","state":"\(state)",
+                     "saved_at":"2026-12-25T08:00:00Z"}
+                    """
             }
-            return .init(body: "[" + rows.joined(separator: ",") + "]")
+            return .init(body: #"{"next":null,"invoices":["# + [
+                row(0, "Dirk", "\"INV-0104\"", "53760.00", left: "53760.00", in: 30, "due"),
+                row(1, "River Lane Studio", "\"INV-0103\"", "6000.00", left: "2000.00", in: 1, "partly_paid"),
+                row(2, "Harbor Café", "\"INV-0102\"", "18500.00", left: "18500.00", in: -3, "overdue"),
+                row(3, "Luna Studio", "null", "9000.00", left: "0.00", in: -12, "paid"),
+            ].joined(separator: ",") + "]}")
+        case "/rest/v1/invoice_drafts":
+            return .init(body: "[{\"id\":\"\(ids[3])\",\"currency\":\"PHP\",\"created_at\":\"2026-08-02T08:00:00Z\",\"items\":[{\"quantity\":\"1\",\"unit_price\":\"5.00\"}],\"archive\":null}]")
+        case "/rest/v1/workspace_clients" where query.contains("name=ilike"):
+            return .init(body: #"[{"id":"\#(ids[0])","name":"Dirk","email":"dirk@example.com","phone":"+639170000001","messenger":"dirk","instagram":"","telegram":"","channel":"whatsapp","opted_out":false}]"#)
+        case "/api/v1/personal/messages": return .init(body: "[]")
         case "/api/v1/templates/VAY-001/draft.pdf": return .init(body: paper, type: "application/pdf")
         default: return .init(status: 404, body: "{}")
         }
@@ -56,9 +66,9 @@ import XCTest
 
     /// A small page in plain letters. It stands in for the service's PDF, so the review has something to show.
     nonisolated private static let paper: String = {
-        let words = [(28, 48, 770, "ESTIMATE"), (13, 48, 735, "NasrinAI Software Development"), (13, 48, 700, "Bill to: Dirk"),
+        let words = [(28, 48, 770, "INVOICE"), (13, 48, 735, "NasrinAI Software Development"), (13, 48, 700, "Bill to: Dirk"),
                      (12, 48, 640, "Booking website"), (12, 440, 640, "PHP 40,320.00"), (12, 48, 615, "Care plan, 3 months"),
-                     (12, 440, 615, "PHP 13,440.00"), (20, 48, 560, "Total"), (20, 396, 560, "PHP 53,760.00")]
+                     (12, 440, 615, "PHP 13,440.00"), (20, 48, 560, "Total due"), (20, 396, 560, "PHP 53,760.00")]
         let drawing = words.map { "BT /F1 \($0.0) Tf \($0.1) \($0.2) Td (\($0.3)) Tj ET" }.joined(separator: "\n")
         let parts = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
                      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
@@ -100,7 +110,7 @@ import XCTest
                        DraftLine(description: "Care plan, 3 months", quantity: "3", unit: "month", unitPrice: "4000.00", taxPercent: "12")]
     }
 
-    func testTheListOfDrafts() async throws {
+    func testTheListOfInvoices() async throws {
         let paid = try await account(paid: true)
         let draft = try XCTUnwrap(paid.draft)
         defer { paid.logout() }
@@ -108,12 +118,16 @@ import XCTest
         try await picture("list", list())
         fill(draft)
         try await picture("list-dark", dark: true, list())
+        try await picture("list-large", list().dynamicTypeSize(.accessibility2))
 
         let free = try await account(paid: false)
         let own = try XCTUnwrap(free.draft)
         defer { free.logout() }
+        func device() -> some View { NavigationStack { InvoicesView {} }.environment(free).environment(own) }
+        try await picture("list-free-new", device())
         fill(own)
-        try await picture("list-free", NavigationStack { InvoicesView {} }.environment(free).environment(own))
+        try await picture("list-free", device())
+        try await picture("list-free-dark", dark: true, device())
     }
 
     func testTheEditorAndItsPages() async throws {
@@ -128,6 +142,13 @@ import XCTest
         try await picture("line", shown(LineEditor(draft.lines[0].id, fresh: false) { _ in }))
         try await picture("client", shown(EditorClientPage { _ in }))
         try await picture("sender", shown(SenderPage()))
+        try await picture("number", shown(NumberPage()))
+        draft.usedNumber = "INV-0104"
+        draft.fields.number = "INV-0104"
+        try await picture("number-used-dark", dark: true, shown(NumberPage()))
+        draft.use(title: "Consulting invoice")
+        try await picture("title", shown(TitlePage()))
+        try await picture("title-dark", dark: true, shown(TitlePage()))
         try await picture("large-text", shown(EditorView()).dynamicTypeSize(.accessibility3))
     }
 
@@ -149,6 +170,31 @@ import XCTest
         fill(own)
         own.nameSender("Dirk")
         try await picture("review-free", review(free, own))
+    }
+
+    func testSendingTheInvoice() async throws {
+        let paid = try await account(paid: true)
+        let draft = try XCTUnwrap(paid.draft)
+        defer { paid.logout() }
+        fill(draft)
+        await draft.follow(premium: true, service: paid.service)
+        for _ in 0..<50 where draft.message == nil { try await Task.sleep(for: .milliseconds(100)) }
+        let message = try XCTUnwrap(draft.message), page = Data(Self.paper.utf8)
+        func send(_ path: SendSheet.Step..., handedOver: Bool = false) -> some View {
+            let desk = SendDesk(message, to: .init(name: "Dirk"), home: "PH")
+            if handedOver { desk.handOver() }
+            return SendSheet(invoice: OutgoingInvoice(file: InvoicePDF(page, permit: draft.exportPermit), desk: desk), path: path)
+                .environment(paid).environment(draft)
+        }
+        try await picture("send", send())
+        try await picture("send-dark", dark: true, send())
+        try await picture("send-large", send().dynamicTypeSize(.accessibility2))
+        try await picture("send-message", send(.write(.whatsapp)))
+        try await picture("send-message-dark", dark: true, send(.write(.messenger)))
+        try await picture("send-ask", send(.ask(.telegram, .telegram)))
+        try await picture("send-phone-dark", dark: true, send(.ask(.sms, .phone)))
+        try await picture("send-pdf", send(.pdf, handedOver: true))
+        try await picture("send-reminders", send(.reminders))
     }
 
     func testThePaymentMethods() async throws {

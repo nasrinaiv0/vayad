@@ -28,8 +28,6 @@ import XCTest
         let service = ServiceStub.service { seen in
             let path = seen.request.url?.path ?? "", query = seen.request.url?.query ?? ""
             if let own = answers.first(where: { path.hasSuffix($0.key) }) { return .init(body: own.value) }
-            if path == "/api/v1/automation/group-collection/template" { return .init(body: try PlanWorld.template()) }
-            if path == "/api/v1/automation/preview" { return .init(body: try PlanWorld.preview(seen.body)) }
             guard let body = Self.reply(path, query, new: new) ?? (new && path.hasPrefix("/rest/") ? "[]" : RoutineWorld.reply(path)) else { return .init(status: 404, body: #"{"detail":"Not here."}"#) }
             return .init(body: body)
         }
@@ -64,7 +62,8 @@ import XCTest
         case "/rest/v1/business_profiles": new ? "[]" : #"[{"profile":{"use":"business","name":"NasrinAI Software Development"}}]"#
         case "/rest/v1/invoice_drafts": new ? "[]" : drafts
         case "/rest/v1/invoice_draft_snapshots": query.hasPrefix("select=previous") ? "[]" : query.hasPrefix("select=draft_id&") ? whole : words
-        case "/rest/v1/workspace_clients": new ? "[]" : query.contains("&id=eq.") ? "[\(dirkCard)]" : clients
+        case "/rest/v1/workspace_clients": new ? "[]" : query.contains("&id=eq.") || query.contains("&id=in.") ? "[\(dirkCard)]" : clients
+        case "/api/v1/personal/invoices": new ? #"{"invoices":[],"next":null}"# : unpaid
         case "/api/v1/personal/clients/" + dirk: page
         default: nil
         }
@@ -84,18 +83,27 @@ import XCTest
     """
     private nonisolated static let alerts = """
     {"alerts":[
-      {"estimate_id":"\(draftID(2))","kind":"overdue","client_id":"\(river)","client_name":"River Lane Studio","number":"EST-102","currency":"PHP","balance":"4500.00","due_date":"\(day(-5))"},
-      {"estimate_id":"\(draftID(4))","kind":"due_today","client_id":"\(dirk)","client_name":"Dirk","number":"EST-104","currency":"PHP","balance":"10000.00","due_date":"\(day(0))"},
-      {"estimate_id":"\(draftID(5))","kind":"due_soon","client_id":null,"client_name":null,"number":"EST-105","currency":"PHP","balance":"2500.00","due_date":"\(day(2))"}],"more":1}
+      {"estimate_id":"\(draftID(2))","kind":"overdue","client_id":"\(river)","client_name":"River Lane Studio","number":"INV-0102","currency":"PHP","balance":"4500.00","due_date":"\(day(-5))"},
+      {"estimate_id":"\(draftID(4))","kind":"due_today","client_id":"\(dirk)","client_name":"Dirk","number":"INV-0104","currency":"PHP","balance":"10000.00","due_date":"\(day(0))"},
+      {"estimate_id":"\(draftID(5))","kind":"due_soon","client_id":null,"client_name":null,"number":"INV-0105","currency":"PHP","balance":"2500.00","due_date":"\(day(2))"}],"more":1}
     """
     private nonisolated static let drafts = "[" + (1...4).map {
         #"{"id":"\#(draftID($0))","currency":"PHP","created_at":"\#(day(-$0))T02:00:00.123456+00:00","items":[{"quantity":"1","unit_price":"5.00"}]}"#
     }.joined(separator: ",") + "]"
-    private nonisolated static let words = "[" + [("Haven Interiors", "EST-105", "12400.00"), ("Dirk", "EST-104", "10000.00"), ("Kape Norte", "EST-103", "2500.00")]
+    private nonisolated static let words = "[" + [("Haven Interiors", "INV-0105", "12400.00"), ("Dirk", "INV-0104", "10000.00"), ("Kape Norte", "INV-0103", "2500.00")]
         .enumerated().map { #"{"draft_id":"\#(draftID($0 + 1))","client":"\#($1.0)","number":"\#($1.1)","total":"\#($1.2)"}"# }
         .joined(separator: ",") + "]"
 
     private nonisolated static let whole = "[" + (1...3).map { #"{"draft_id":"\#(draftID($0))"}"# }.joined(separator: ",") + "]"
+
+    /// Two of Dirk's invoices, and one of a client who is not in the list yet.
+    private nonisolated static let unpaid = "{\"next\":null,\"invoices\":[" + [
+        (1, "INV-0104", "\"\(dirk)\"", "Dirk", 10, "10000.00", "due"), (2, "INV-0101", "\"\(dirk)\"", "Dirk", -1, "4500.00", "overdue"),
+        (3, "INV-0103", "null", "Kape Norte", 14, "2800.00", "due"),
+    ].map { n, number, client, name, due, amount, state in
+        #"{"id":"\#(draftID(n))","root_id":"\#(draftID(n))","number":"\#(number)","client_id":\#(client),"client_name":"\#(name)","issue_date":"\#(day(-14))","#
+            + #""due_date":"\#(day(due))","currency":"PHP","total":"\#(amount)","balance":"\#(amount)","state":"\#(state)","saved_at":"\#(day(-14))T02:00:00Z"}"#
+    }.joined(separator: ",") + "]}"
 
     private nonisolated static let dirkCard = """
     {"id":"\(dirk)","name":"Dirk","email":"dirk@example.com","phone":"+639170000001","messenger":"dirk.v","instagram":"","telegram":"dirk_v","channel":"whatsapp","opted_out":false}
@@ -105,12 +113,12 @@ import XCTest
     private nonisolated static let page = """
     {"id":"\(dirk)","name":"Dirk","email":"dirk@example.com","design":null,"estimate_count":3,
      "money":[{"currency":"PHP","collected":"12500.00","due":"10000.00","overdue":"0.00"}],
-     "estimates":[{"id":"\(draftID(4))","number":"EST-104","issue_date":"\(day(-14))","due_date":"\(day(0))","currency":"PHP","total":"10000.00","balance":"10000.00","state":"due"},
-                  {"id":"\(draftID(6))","number":"EST-098","issue_date":"\(day(-40))","due_date":"\(day(-26))","currency":"PHP","total":"9000.00","balance":"0.00","state":"paid"},
-                  {"id":"\(draftID(7))","number":"EST-091","issue_date":"\(day(-70))","due_date":"\(day(-56))","currency":"PHP","total":"3500.00","balance":"0.00","state":"paid"}],
-     "activity":[{"kind":"payment","at":"\(day(-3))T08:00:00Z","label":"EST-098","currency":"PHP","amount":"9000.00","paid_on":"\(day(-3))","payment_id":"\(draftID(8))"},
-                 {"kind":"reminder","at":"\(day(-5))T01:00:00Z","label":"EST-098"},
-                 {"kind":"saved","at":"\(day(-14))T02:00:00Z","label":"EST-104","currency":"PHP","amount":"10000.00"}]}
+     "estimates":[{"id":"\(draftID(4))","number":"INV-0104","issue_date":"\(day(-14))","due_date":"\(day(0))","currency":"PHP","total":"10000.00","balance":"10000.00","state":"due"},
+                  {"id":"\(draftID(6))","number":"INV-0098","issue_date":"\(day(-40))","due_date":"\(day(-26))","currency":"PHP","total":"9000.00","balance":"0.00","state":"paid"},
+                  {"id":"\(draftID(7))","number":"INV-0091","issue_date":"\(day(-70))","due_date":"\(day(-56))","currency":"PHP","total":"3500.00","balance":"0.00","state":"paid"}],
+     "activity":[{"kind":"payment","at":"\(day(-3))T08:00:00Z","label":"INV-0098","currency":"PHP","amount":"9000.00","paid_on":"\(day(-3))","payment_id":"\(draftID(8))"},
+                 {"kind":"reminder","at":"\(day(-5))T01:00:00Z","label":"INV-0098"},
+                 {"kind":"saved","at":"\(day(-14))T02:00:00Z","label":"INV-0104","currency":"PHP","amount":"10000.00"}]}
     """
 }
 #endif

@@ -52,7 +52,7 @@ struct ClientEditor: View {
             .confirmationDialog("Delete this client?", isPresented: $deleting, titleVisibility: .visible) {
                 Button("Delete client", role: .destructive) { Task { await delete() } }
                 Button("Keep client", role: .cancel) {}
-            } message: { Text("Your drafts keep the name. You can’t undo this.") }
+            } message: { Text("Your invoices keep the name. You can’t undo this.") }
         }
         .interactiveDismissDisabled(working != nil || form != ClientForm(card))
         .presentationDragIndicator(.visible)
@@ -60,18 +60,7 @@ struct ClientEditor: View {
 
     private var phone: some View {
         NamedField(name: "Phone (optional)", note: Text("For WhatsApp, Telegram and text messages."), problem: words(.phone)) {
-            HStack(spacing: 10) {
-                Button { choosesCountry = true } label: {
-                    HStack(spacing: 4) {
-                        Text(verbatim: PhoneNumber.code(of: form.region)).vayadFont(.body, .medium)
-                        VayadIcon(.chevronDown, size: 16).foregroundStyle(Look.muted)
-                    }
-                    .frame(minHeight: Look.control).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Country code \(PhoneNumber.code(of: form.region))")
-                TextField("Phone (optional)", text: $form.number).textContentType(.telephoneNumber).typesAddress(.phone)
-            }
+            PhoneEntry(name: "Phone (optional)", region: form.region, number: $form.number) { choosesCountry = true }
         }
     }
 
@@ -152,9 +141,33 @@ struct ClientEditor: View {
     }
 }
 
+/// A phone number behind the code of its country.
+struct PhoneEntry: View {
+    let name: LocalizedStringKey
+    let region: String
+    @Binding var number: String
+    let chooseCountry: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: chooseCountry) {
+                HStack(spacing: 4) {
+                    Text(verbatim: PhoneNumber.code(of: region)).vayadFont(.body, .medium)
+                    VayadIcon(.chevronDown, size: 16).foregroundStyle(Look.muted)
+                }
+                .frame(minHeight: Look.control).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Country code \(PhoneNumber.code(of: region))")
+            TextField(name, text: $number).textContentType(.telephoneNumber).typesAddress(.phone)
+        }
+    }
+}
+
 /// The country in front of a phone number.
-private struct CallingCodeList: View {
+struct CallingCodeList: View {
     @Binding var region: String
+    var place = String(localized: "Client")
     @State private var query = ""
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -176,7 +189,7 @@ private struct CallingCodeList: View {
             .accessibilityAddTraits(code == region ? .isSelected : [])
         }
         .searchable(text: $query, prompt: Text("Search countries"))
-        .innerPage("Country code", backTo: "Client")
+        .innerPage("Country code", backTo: place)
     }
 
     private var matches: [String] {
@@ -188,9 +201,9 @@ private struct CallingCodeList: View {
     private func name(_ region: String) -> String { locale.localizedString(forRegionCode: region) ?? region }
 }
 
-private enum AddressKind { case email, phone, plain }
+enum AddressKind { case email, phone, plain }
 
-private extension View {
+extension View {
     /// Addresses and usernames are typed as they are, on the keyboard that has their signs.
     @ViewBuilder func typesAddress(_ kind: AddressKind) -> some View {
         #if os(iOS)

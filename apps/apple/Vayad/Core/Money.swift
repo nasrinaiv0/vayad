@@ -98,7 +98,7 @@ enum Money {
 extension LineTotal {
     /// Share only the amounts checked against this response. The item price
     /// alone does not account for a discount or added tax.
-    func estimateDetail(currency: String) -> String {
+    func words(currency: String) -> String {
         var details = [String]()
         if discount != Money.zero(currency:currency) { details.append("Discount \(currency) \(discount)") }
         details.append("Tax \(currency) \(tax)")

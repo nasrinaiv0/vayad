@@ -45,7 +45,7 @@ struct ReminderLinePage: View {
     }
 
     private var text: ReminderText {
-        ReminderText(words: line.words, business: sender.name, label: estimate.number.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Estimate"),
+        ReminderText(words: line.words, business: sender.name, label: estimate.number.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Invoice"),
                      currency: estimate.currency, balance: estimate.balance, dueDate: estimate.due_date, payments: sender.payments)
     }
 

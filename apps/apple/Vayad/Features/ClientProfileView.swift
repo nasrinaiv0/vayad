@@ -47,10 +47,10 @@ struct ClientProfileView: View {
         .task(id: account.premium) { await load() }
         .refreshable { await load() }
         .sheet(item: $sheet) { shown($0).modifier(AppLockPrivacyCover()) }
-        .alert("Replace the current draft?", isPresented: $replacing) {
-            Button("Keep my draft", role: .cancel) {}
+        .alert("Start a new invoice?", isPresented: $replacing) {
+            Button("Keep editing", role: .cancel) {}
             Button("Replace", role: .destructive, action: startInvoice)
-        } message: { Text("You have an open draft. Replacing it can't be undone.") }
+        } message: { Text("This replaces the invoice you have open. You can’t undo this.") }
     }
 
     @ViewBuilder private var content: some View {
@@ -79,10 +79,10 @@ struct ClientProfileView: View {
         VStack(spacing: 8) {
             if account.premium {
                 Text("History isn’t available yet").vayadFont(.title3).accessibilityAddTraits(.isHeader)
-                Text("Payments and activity appear here once complete draft storage is on.").vayadFont(.subheadline).foregroundStyle(Look.muted)
+                Text("Payments and activity appear here once your account can save whole invoices.").vayadFont(.subheadline).foregroundStyle(Look.muted)
             } else {
                 Text("See what they paid and owe").vayadFont(.title3).accessibilityAddTraits(.isHeader)
-                Text("Premium keeps each client’s estimates, payments and own invoice design.").vayadFont(.subheadline).foregroundStyle(Look.muted)
+                Text("Premium keeps each client’s invoices, payments and own invoice design.").vayadFont(.subheadline).foregroundStyle(Look.muted)
                 NavigationLink("Compare plans") { PlanView() }.buttonStyle(.vayadQuiet).padding(.top, 6)
             }
         }

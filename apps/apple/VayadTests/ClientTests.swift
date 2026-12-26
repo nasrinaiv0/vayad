@@ -12,7 +12,7 @@ final class ClientTests: XCTestCase {
         {"id":"\(client)","name":"River Lane Studio","email":"","design":\(design),"estimate_count":1,
          "money":[{"currency":"PHP","collected":"500.00","due":"0.00","overdue":"0.00"}],
          "estimates":[{"id":"\(client)","number":null,"issue_date":"2026-12-01","due_date":"2026-12-20","currency":"PHP","total":"500.00","balance":"0.00","state":"paid"}],
-         "activity":[{"kind":"payment","at":"2026-12-24T08:00:00Z","label":"Estimate","currency":"PHP","amount":"500.00","paid_on":"2026-12-23","payment_id":"\(client)"}]}
+         "activity":[{"kind":"payment","at":"2026-12-24T08:00:00Z","label":"Invoice","currency":"PHP","amount":"500.00","paid_on":"2026-12-23","payment_id":"\(client)"}]}
         """
     }
 

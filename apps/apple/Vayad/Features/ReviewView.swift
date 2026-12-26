@@ -15,6 +15,8 @@ struct ReviewView: View {
     @State private var start: DraftStart?
     @State private var newer: NewerRevision?
     @State private var picksDesign = false
+    @State private var asksNumber = false
+    @State private var sending: OutgoingInvoice?
     @State private var printer = InvoicePrinter()
 
     var body: some View {
@@ -27,15 +29,17 @@ struct ReviewView: View {
         .toolbar { ToolbarItem(placement: .primaryAction) { more } }
         .task(id: Version(permit: ObjectIdentifier(draft.exportPermit), ready: draft.knowsBusiness, tries: tries)) { await prepare() }
         .onAppear { account.shareNotice = "" }
-        .fileExporter(isPresented: $exporting, document: file, contentType: .pdf, defaultFilename: draft.documentName, onCompletion: exported)
-        .confirmationDialog("Delete this draft?", isPresented: $deleting, titleVisibility: .visible) {
-            Button("Delete draft", role: .destructive) { act(delete) }
-            Button("Keep current draft", role: .cancel) {}
+        .fileExporter(isPresented: $exporting, document: file, contentType: .pdf, defaultFilename: draft.documentFile, onCompletion: exported)
+        .confirmationDialog("Delete this invoice?", isPresented: $deleting, titleVisibility: .visible) {
+            Button("Delete invoice", role: .destructive) { act(delete) }
+            Button("Keep invoice", role: .cancel) {}
         } message: {
-            Text("Delete this draft and its earlier revisions? This also cancels their schedules. Separate copies stay available.")
+            Text("This deletes the invoice and its earlier versions, and cancels its schedules. Copies you made stay.")
         }
         .startsDraft($start) { dismiss() }
+        .sheet(item: $sending) { SendSheet(invoice: $0).modifier(AppLockPrivacyCover()) }
         .navigationDestination(isPresented: $picksDesign) { DesignPicker() }
+        .navigationDestination(isPresented: $asksNumber) { NumberPage() }
         .navigationDestination(item: $newer) { NewerRevisionPage(revision: $0) }
         .sensoryFeedback(.success, trigger: kept) { _, now in now }
     }
@@ -46,20 +50,20 @@ struct ReviewView: View {
 
     @ViewBuilder private var page: some View {
         if draft.exceedsSavedPriceLimit {
-            EmptyState("No PDF for this amount", text: "Cloud saves and draft PDFs require unit prices below 10,000,000. Your estimate still shows the full amount.")
+            EmptyState("No PDF for this amount", text: "An invoice with a price of 10,000,000 or more can’t be saved to your account or made into a PDF yet.")
         } else {
             switch paper {
             case .loading, .empty: WaitingPaper()
             case .failed(let message): ScrollView { ErrorState(message: message) { tries += 1 } }
             case .ready(let file):
                 InvoicePages(pdf: file.bytes)
-                    .accessibilityLabel("Estimate preview")
+                    .accessibilityLabel("Invoice preview")
                     .transition(.opacity)
             }
         }
     }
 
-    /// The page follows the draft. A renewed sign-in keeps it.
+    /// The page follows the invoice. A renewed sign-in keeps it.
     private struct Version: Hashable {
         let permit: ObjectIdentifier
         let ready: Bool
@@ -91,7 +95,7 @@ struct ReviewView: View {
         VStack(spacing: 10) {
             words
             if draft.cloud == .conflict {
-                Button("Review latest revision") { act(compare) }.buttonStyle(.vayadPrimary)
+                Button("See the latest version") { act(compare) }.buttonStyle(.vayadPrimary)
             } else if account.premium {
                 Beside {
                     HStack(spacing: 8) {
@@ -99,9 +103,9 @@ struct ReviewView: View {
                         printButton
                     }
                     .fixedSize()
-                } trailing: { SendButton(file: file).frame(maxWidth: .infinity) }
+                } trailing: { sendButton.frame(maxWidth: .infinity) }
             } else {
-                Button { exporting = true } label: { Label("Download PDF", icon: .download).frame(maxWidth: .infinity) }
+                Button { act(download) } label: { Label("Download PDF", icon: .download).frame(maxWidth: .infinity) }
                     .buttonStyle(.vayadPrimary).disabled(file == nil)
                 NavigationLink("Compare plans") { PlanView() }.vayadFont(.footnote, .semibold).frame(minHeight: Look.control)
             }
@@ -132,20 +136,29 @@ struct ReviewView: View {
         if !account.shareNotice.isEmpty { return account.shareNotice }
         switch draft.cloud {
         case .saving: return String(localized: "Saving…")
-        case .conflict: return String(localized: "Another revision is available. Your current edits are still on this device.")
+        case .conflict: return String(localized: "There is a newer version of this invoice. Your changes are still on this device.")
         case .failed(let message): return message
         case .idle, .saved: break
         }
         if !note.isEmpty { return note }
-        guard account.premium else { return String(localized: "Draft only. With Premium you can also send and print it from here.") }
+        guard account.premium else { return String(localized: "Your invoice stays on this device. Download the PDF to keep a copy.") }
+        guard draft.savesInAccount else {
+            // Said only when the service answered, so nothing flashes by while it is asked.
+            return draft.capabilities == nil ? "" : String(localized: "Vayad can’t save invoices to your account right now. Yours stays on this device.")
+        }
         let client = draft.clientName.trimmed
-        return draft.savesInAccount && !kept && !client.isEmpty ? String(localized: "Saving also makes this design the default for \(client).")
-            : String(localized: "Draft estimate. Numbered invoice issuance is unavailable.")
+        if !kept, !client.isEmpty { return String(localized: "Saving also makes this design the default for \(client).") }
+        return String(localized: "This is the page your client gets.")
     }
 
     private var saveButton: some View {
         Button { act(save) } label: { Label(kept ? "Saved" : "Save", icon: kept ? .check : .cloudUpload) }
             .buttonStyle(.vayadQuiet).disabled(kept || !draft.canSave)
+    }
+
+    private var sendButton: some View {
+        Button { act(send) } label: { Label("Send", icon: .paperPlane).frame(maxWidth: .infinity) }
+            .buttonStyle(.vayadPrimary).disabled(file == nil)
     }
 
     private var printButton: some View {
@@ -160,14 +173,15 @@ struct ReviewView: View {
             Button { start = .copyOpen } label: { Label("Duplicate", systemSized: .copy) }
             Button { picksDesign = true } label: { Label("Change design", systemSized: .palette) }
             if account.premium {
-                Button { exporting = true } label: { Label("Download PDF", systemSized: .download) }.disabled(file == nil)
-                if let text = draft.estimateText {
-                    ShareLink(item: EstimateShare(text: text, permit: draft.exportPermit, confirm: { [account] in try await account.confirmShare() }),
+                Button { act(download) } label: { Label("Download PDF", systemSized: .download) }.disabled(file == nil)
+                if let text = draft.invoiceText {
+                    ShareLink(item: EstimateShare(text: text, permit: draft.exportPermit,
+                                                  confirm: { [account, draft, permit = draft.exportPermit] in try await account.letGo(of: draft, permit) }),
                               preview: SharePreview(draft.documentName)) { Label("Send as text", systemSized: .share) }
                 }
             }
             if draft.saved != nil, draft.capabilities?.draftPrivacy == true {
-                Button(role: .destructive) { deleting = true } label: { Label("Delete draft", systemSized: .trash) }
+                Button(role: .destructive) { deleting = true } label: { Label("Delete invoice", systemSized: .trash) }
             }
         } label: { VayadIcon(.more, size: 22).frame(minWidth: 30, minHeight: 30) }
         .accessibilityLabel("More")
@@ -187,17 +201,52 @@ struct ReviewView: View {
     }
 
     private func save() async {
-        guard await draft.save() else { return }
-        note = [String(localized: "Draft saved to your workspace."), await draft.keepLookForClient()].compactMap { $0 }.joined(separator: " ")
+        guard await draft.save() else {
+            asksNumber = draft.isNumberUsed
+            return
+        }
+        note = [String(localized: "Invoice saved."), await draft.keepLookForClient()].compactMap { $0 }.joined(separator: " ")
         kept = true
     }
 
+    /// The PDF of the invoice as it is kept now, or nil when it can't go out yet.
+    private func finished() async -> InvoicePDF? {
+        guard await draft.keepFirst() else {
+            asksNumber = draft.isNumberUsed
+            return nil
+        }
+        if file?.permit !== draft.exportPermit { await prepare() }
+        return file?.permit === draft.exportPermit ? file : nil
+    }
+
+    private func download() async { if await finished() != nil { exporting = true } }
+
     private func sendToPrinter() async {
-        guard let file else { return }
+        guard let file = await finished() else { return }
         do {
             let pdf = try await file.permit.release(file.bytes) { [account] in try await account.confirmShare() }
             if !printer.print(pdf, name: draft.documentName) { note = String(localized: "This device can’t print right now. Download the PDF instead.") }
         } catch {}
+    }
+
+    /// The plan is checked and the account keeps the invoice, so the message carries its final number.
+    private func send() async {
+        do { try await account.confirmShare() } catch { return }
+        guard let file = await finished() else { return }
+        if let message = draft.message {
+            sending = OutgoingInvoice(file: file, desk: SendDesk(message, to: party))
+        } else if case .failed(let words) = draft.totals {
+            note = words
+        } else {
+            note = String(localized: "The total is still on its way. Try again in a moment.")
+        }
+    }
+
+    /// The client by the name on the invoice, with the details printed under it.
+    private var party: DraftContent.Party {
+        var party = draft.printed.customer
+        party.name = draft.clientName
+        return party
     }
 
     private func delete() async {
@@ -220,27 +269,6 @@ struct ReviewView: View {
     }
 }
 
-/// The one place where an invoice leaves the app, for now through Apple's share sheet with the PDF.
-/// The choices of "send with" take the place of this button.
-struct SendButton: View {
-    let file: InvoicePDF?
-    @Environment(DraftStore.self) private var draft
-    @Environment(NativeAccount.self) private var account
-
-    var body: some View {
-        if let file {
-            ShareLink(item: InvoiceShare(pdf: file.bytes, name: draft.documentName, permit: file.permit,
-                                         confirm: { [account] in try await account.confirmShare() }),
-                      subject: Text(verbatim: draft.documentName), preview: SharePreview(draft.documentName)) { label }
-                .buttonStyle(.vayadPrimary)
-        } else {
-            Button {} label: { label }.buttonStyle(.vayadPrimary).disabled(true)
-        }
-    }
-
-    private var label: some View { Label("Send", icon: .paperPlane).frame(maxWidth: .infinity) }
-}
-
 /// An empty sheet of paper while the service draws the page.
 private struct WaitingPaper: View {
     var body: some View {
@@ -261,7 +289,7 @@ struct NewerRevision: Hashable {
     let draft: OpenedDraft
 }
 
-/// A newer revision from another device. Nothing typed here is lost before the person has chosen.
+/// A newer version from another device. Nothing typed here is lost before the person has chosen.
 private struct NewerRevisionPage: View {
     let revision: NewerRevision
     @Environment(DraftStore.self) private var draft
@@ -276,23 +304,23 @@ private struct NewerRevisionPage: View {
                 switch paper {
                 case .loading, .empty: WaitingPaper()
                 case .failed(let message): ScrollView { ErrorState(message: message) { tries += 1 } }
-                case .ready(let pdf): InvoicePages(pdf: pdf).accessibilityLabel("Latest workspace revision")
+                case .ready(let pdf): InvoicePages(pdf: pdf).accessibilityLabel("Latest version")
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             VStack(spacing: 10) {
-                Text("Restore your edits to review them before saving a new revision. Replacing them discards your local changes.")
+                Text("Restore your edits to check them before you save. The latest version replaces them for good.")
                     .vayadFont(.footnote).foregroundStyle(Look.muted).multilineTextAlignment(.center)
                 Button { draft.keepMine(over: revision.draft); dismiss() } label: { Text("Restore my edits").frame(maxWidth: .infinity) }
                     .buttonStyle(.vayadPrimary)
-                Button { draft.useLatest(revision.draft); dismiss() } label: { Text("Replace with latest revision").frame(maxWidth: .infinity) }
+                Button { draft.useLatest(revision.draft); dismiss() } label: { Text("Use the latest version").frame(maxWidth: .infinity) }
                     .buttonStyle(.vayadQuiet)
             }
             .padding(16)
             .background(Look.surface)
         }
         .background(Look.canvas)
-        .innerPage("Latest revision", backTo: String(localized: "Review"))
+        .innerPage("Latest version", backTo: String(localized: "Review"))
         .task(id: tries) {
             do {
                 let pdf = try await account.service.draftPDF(revision.draft.content, grant: draft.grant)

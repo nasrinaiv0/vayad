@@ -76,7 +76,7 @@ final class SavedDraftTests: XCTestCase {
                 XCTFail(body)
             } catch { XCTAssertEqual(error as? APIError, .decoding) }
         }
-        XCTAssertEqual(APIError.draftWords(APIError.server(409)), "A newer version of this draft exists. Your changes are still here.")
+        XCTAssertEqual(APIError.draftWords(APIError.server(409)), "There is a newer version of this invoice. Your changes are still on this device.")
         XCTAssertEqual(APIError.draftWords(APIError.offline), APIError.offline.localizedDescription)
     }
 

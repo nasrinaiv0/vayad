@@ -17,7 +17,7 @@ import XCTest
         """
         {"id":"\(client)","name":"Dirk","email":"dirk@example.com","design":null,"estimate_count":1,
          "money":[{"currency":"PHP","collected":"0.00","due":"500.00","overdue":"0.00"}],
-         "estimates":[{"id":"\(client)","number":"EST-104","issue_date":"2026-12-01","due_date":"2026-12-28","currency":"PHP","total":"500.00","balance":"500.00","state":"due"}],
+         "estimates":[{"id":"\(client)","number":"INV-0104","issue_date":"2026-12-01","due_date":"2026-12-28","currency":"PHP","total":"500.00","balance":"500.00","state":"due"}],
          "activity":[]}
         """
     }

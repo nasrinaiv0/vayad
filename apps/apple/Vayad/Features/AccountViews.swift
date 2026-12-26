@@ -73,7 +73,7 @@ struct ProfileSettings: View {
             if let grant = account.grant { ProfileNameGroup(grant: grant, service: account.service) }
             SettingsGroup("Plan & usage") {
                 FactRow("Plan", account.premium ? "Premium" : "Free")
-                FactRow("Your drafts", account.premium ? "On this device and in your account" : "On this device until you log out")
+                FactRow("Your invoices", account.premium ? "On this device and in your account" : "On this device until you log out")
                 FactRow("Accounts on this device", account.premium ? "Up to 3" : "1")
                 NavigationLink { PlanView() } label: { VayadRow(account.premium ? "Your plan" : "Compare plans", icon: .card) }
             }
@@ -89,7 +89,7 @@ struct ProfileSettings: View {
             Button("Cancel", role: .cancel) {}
             Button("Remove and log out", role: .destructive) { account.removeFromDevice() }
         } message: {
-            Text("This logs you out and frees one account spot. Drafts, contacts, chats and business details on this device are removed. Save or download anything you want to keep first. Your account itself stays.")
+            Text("This logs you out and frees one account spot. Your open invoice, contacts, chats and business details leave this device. Save or download anything you want to keep first. Your account itself stays.")
         }
     }
 }
@@ -173,7 +173,7 @@ private struct LogOutQuestion: ViewModifier {
     func body(content: Content) -> some View {
         content.alert("Log out and clear device data?", isPresented: $isPresented) {
             Button("Cancel", role: .cancel) {}
-            if records.openDraft { Button("Open the draft first") { AppRouter.shared.open(.newInvoice) } }
+            if records.openDraft { Button("Open the invoice first") { AppRouter.shared.open(.newInvoice) } }
             Button("Log out and clear", role: .destructive) { account.signOut() }
         } message: {
             Text(verbatim: records.warning)

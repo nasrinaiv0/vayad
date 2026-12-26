@@ -6,7 +6,7 @@ struct ReminderText: Equatable, Sendable {
     /// Viber cuts anything longer, without saying so.
     static let viberLimit = 200
     let words, business: String
-    /// The estimate's number, or "Estimate".
+    /// The invoice's number, or "Invoice".
     let label: String
     let currency, balance, dueDate: String
     let payments: [PaymentMethod]

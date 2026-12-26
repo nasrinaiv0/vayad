@@ -21,15 +21,6 @@ struct PendingDraft: Codable, Hashable, Sendable {
     }
 }
 
-/// What the list shows about a saved draft, in the words and amounts that the service stored.
-struct DraftSummary: Decodable, Hashable, Sendable {
-    let draft_id: UUID
-    let client: String?
-    let number: String?
-    let total: String?
-    let due: String?
-}
-
 extension AccountService {
     private static func path(_ id: UUID) -> String { "/api/v1/personal/drafts/" + id.uuidString.lowercased() }
 
@@ -64,18 +55,7 @@ extension AccountService {
             guard let next = opened.next else { return opened }
             current = next
         }
-        throw APIError.validation("Open a recent revision from Invoices.")
-    }
-
-    func summaries(of drafts: [SavedDraft], grant: Grant) async throws -> [UUID: DraftSummary] {
-        guard !drafts.isEmpty else { return [:] }
-        let ids = drafts.map { $0.id.uuidString.lowercased() }.joined(separator: ",")
-        let columns = ["draft_id", "client:snapshot->content->>client_name", "number:snapshot->content->>draft_number",
-                       "total:snapshot->totals->>total", "due:snapshot->content->invoice->>due_date"]
-            .joined(separator: ",").replacingOccurrences(of: ">", with: "%3E")
-        let path = "/rest/v1/invoice_draft_snapshots?select=\(columns)&owner_id=eq.\(grant.user.id.uuidString.lowercased())&draft_id=in.(\(ids))"
-        let rows: [DraftSummary] = try await database(.get, path, grant: grant)
-        return Dictionary(rows.map { ($0.draft_id, $0) }, uniquingKeysWith: { first, _ in first })
+        throw APIError.validation(String(localized: "Open a newer version from Invoices."))
     }
 
     /// The only place that calculates. A refusal says which entry to check.
@@ -117,11 +97,11 @@ extension APIError {
     /// What to do when there is no PDF.
     static func pdfWords(_ error: any Error) -> String {
         switch (error as? APIError)?.status {
-        case 401: "Sign in again to see your PDF."
-        case 403: "Your account can’t use this design. Choose the standard design and try again."
-        case 413: "This draft is too large for a PDF. Use fewer items or a smaller logo."
-        case 422: "The PDF couldn’t be made with this text. Check what you typed and try again."
-        default: "The PDF couldn’t be made. Check your connection and try again."
+        case 401: String(localized: "Sign in again to see your PDF.")
+        case 403: String(localized: "Your account can’t use this design. Choose the standard design and try again.")
+        case 413: String(localized: "This invoice is too large for a PDF. Use fewer items or a smaller logo.")
+        case 422: String(localized: "The PDF couldn’t be made with this text. Check what you typed and try again.")
+        default: String(localized: "The PDF couldn’t be made. Check your connection and try again.")
         }
     }
 }

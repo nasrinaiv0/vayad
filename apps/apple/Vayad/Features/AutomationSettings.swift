@@ -17,14 +17,14 @@ struct AutomationSettings: View {
                     VayadRow("Automated reminders", detail: "Plan a follow-up and see it first", icon: .calendar)
                 }
                 NavigationLink { RecurringView() } label: {
-                    VayadRow("Recurring invoices", detail: "Drafts that repeat on a schedule", icon: .repeating)
+                    VayadRow("Recurring invoices", detail: "Invoices that repeat on a schedule", icon: .repeating)
                 }
                 NavigationLink { AutomationHistoryView() } label: {
                     VayadRow("Automation history", detail: "What your schedules made", icon: .history)
                 }
             }
             SettingsGroup(title: Text("Aries"), note: Text(verbatim: note)) {
-                SettingsText("Aries is an AI assistant. It drafts, suggests and explains. It never sends, issues, pays or deletes anything for you.")
+                SettingsText("Aries is an AI assistant. It writes, suggests and explains. It never sends, issues, pays or deletes anything for you.")
                 Toggle(isOn: Binding { allowed } set: { choose($0) }) { Text("AI answers").vayadFont(.body) }
                     .tint(.green).disabled(isReady != true && !allowed)
             }

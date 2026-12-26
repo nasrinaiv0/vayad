@@ -69,11 +69,11 @@ extension SettingsPage {
     var purpose: String {
         switch self {
         case .profile: String(localized: "Name, email and plan")
-        case .logOut: String(localized: "Drafts and contacts leave this device")
+        case .logOut: String(localized: "Invoices and contacts leave this device")
         case .business: String(localized: "Logo, contact details and look")
         case .paymentMethods: String(localized: "How clients pay you")
         case .wording: String(localized: "Wording printed on your invoices")
-        case .invoiceDefaults: String(localized: "Due date, numbers and tax")
+        case .invoiceDefaults: String(localized: "Title, due date and tax")
         case .automation: String(localized: "Schedules, reminders and Aries")
         case .appearance: String(localized: "Theme and motion")
         case .region: String(localized: "Country and currency")
@@ -99,7 +99,7 @@ extension SettingsPage {
         case .business: String(localized: "business name company address phone website tagline tax number tin email sender branding logo design template onboarding setup")
         case .paymentMethods: String(localized: "qr code bank transfer wallet gcash paypal pay scan account number")
         case .wording: String(localized: "terms conditions policy late payment changes refunds delivery deposit ownership wording ready-made legal text")
-        case .invoiceDefaults: String(localized: "numbering tax discounts payment terms due net days vat rounding")
+        case .invoiceDefaults: String(localized: "title heading tax invoice billing statement numbering tax discounts payment terms due net days vat rounding")
         case .automation: String(localized: "ai assistant aries openrouter provider consent permission reminder schedule recurring follow up automation chat")
         case .appearance: String(localized: "theme dark light night mode motion animation reduce accessibility introduction film video")
         case .region: String(localized: "country currency money date format number locale formatting translate english")
@@ -122,7 +122,7 @@ extension SettingsPage {
         switch self {
         case .profile: [String(localized: "Plan & usage"), String(localized: "Remove from this device")]
         case .business: [String(localized: "Branding & logo"), String(localized: "Contact details"), String(localized: "Bank details")]
-        case .invoiceDefaults: [String(localized: "Payment terms"), String(localized: "Tax & discounts"), String(localized: "Invoice numbering")]
+        case .invoiceDefaults: [String(localized: "Title"), String(localized: "Payment terms"), String(localized: "Tax & discounts"), String(localized: "Invoice numbering")]
         case .automation: [String(localized: "AI answers"), String(localized: "Automated reminders")]
         case .appearance: [String(localized: "Theme"), String(localized: "Reduce motion"), String(localized: "Introduction film")]
         case .region: [String(localized: "Country or region"), String(localized: "Home currency")]

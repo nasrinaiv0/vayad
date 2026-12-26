@@ -19,6 +19,7 @@ final class RecurringDesk {
     private(set) var isBusy = false
     private var rows: [RecentDraft] = []
     private var page = 0
+    private static let mostPages = 10
 
     /// Whole drafts without a schedule.
     var free: [RecentDraft] {
@@ -26,11 +27,18 @@ final class RecurringDesk {
         return rows.filter { $0.summary != nil && !used.contains($0.id) }
     }
 
-    func load(_ service: AccountService, _ grant: AccountService.Grant) async {
+    /// `source` is the invoice that the person came from. Older pages are read until it is there.
+    func load(_ service: AccountService, _ grant: AccountService.Grant, for source: UUID? = nil) async {
         if shape == .failed { shape = .loading }
         await refresh(service, grant)
         guard shape == .ready, takesNew, drafts != .ready else { return }
         await older(service, grant)
+        guard let source, !rules.contains(where: { $0.source_draft_id == source }) else { return }
+        while hasOlder, page < Self.mostPages, !rows.contains(where: { $0.id == source }), !Task.isCancelled {
+            let last = page
+            await older(service, grant)
+            if page == last { return }
+        }
     }
 
     /// The schedules as they are now. Rows that are already there stay when the service can't be asked.
