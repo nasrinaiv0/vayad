@@ -74,9 +74,9 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 
 | Part | Files |
 | --- | --- |
-| Shell | `RootView`, `VayadApp`, `AppRouter`, `ChatStore`, `Notices`, `AssistantComposer`, `ChatSheet`, `NoticesView`, search |
+| Shell | `RootView`, `VayadApp`, `AppRouter`, `ChatStore`, `Notices`, `AssistantComposer`, `ChatSheet`, `ChatDesigns`, `DesignPictures`, `NoticesView`, search |
 | Invoices | `InvoiceBook` (the list and its states), `InvoiceNumber`, `InvoiceWords`, `InvoiceSection`, `InvoiceActions`, `NumberAndTitle`, `Stores`, `DraftDisk`, `DraftSaving`, `DraftCloud`, `Models`, `Money`, `InvoiceLogo`, `InvoicesView`, `EditorView`, `EstimateShare`, `InvoicePDF`, `TemplatesView`, `DecimalField`, `DraftCurrencyPicker`, `LogoPicker` |
-| Work | `Receivables`, `HomeFigures`, the `Plan…` files with `OwnPlan` (the person's own reminders as a map or a list), `ReminderOffer`, `ReminderStart`, `StartReminders`, `RunningReminders`, `MessagePlans`, `MessageDesk`, `SendDesk`, `SendSheet`, `SendPages`, `RecurringDesk`, `HomeView`, `OwedSection`, `ClientsView`, `ClientProfileView`, `ReminderPreviewView` |
+| Work | `Receivables`, `HomeFigures`, the `Plan…` files with `OwnPlan` (the person's own reminders as a map or a list), `ReminderOffer`, `ReminderStart`, `StartReminders`, `RunningReminders`, `MessagePlans`, `MessageDesk`, `SendDesk`, `SendSheet`, `SendPages`, `MessageLetter`, `RecurringDesk`, `HomeView`, `OwedSection`, `ClientsView`, `ClientProfileView`, `ReminderPreviewView` |
 | Settings | `SettingsView`, `SettingsCatalog` and the pages it lists, `BusinessSettings`, `BusinessSetup`, `SetupFlow`, `TermsSheet`, `AiConsent`, `ReportSheet`, `HelpCenter`, `PrivacyDesk`, `LockPage`, `WidgetSettingsView`, `PlanView`, `SetupView`, `SignInView`, `WelcomeView`, `UnlockView`, `PolicyDraftView`, `PrivacyCenter`, `AppleDisconnectRow`, the `Intro…` files, `AccountSlots`, `DeviceAppLock`, `SessionVault`, `PrivacyRecord` |
 | Base | Both `Shared` folders and every other file in `Core`. Ask for a change here instead of making a second version. |
 
@@ -93,6 +93,9 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 | The review page and the list (invoices) | The app the client uses (work) | `SendSheet` with an `OutgoingInvoice`. The person presses send there, so never say "sent". |
 | The map (work) | Reminders that run (work) | `StartFlow` asks which unpaid invoices, and `ReminderStart` makes one plan for each. Nothing starts before the person presses the button. |
 | A payment on a client's page (work) | Home and the widgets | `account.refreshOwed()` after the service answered |
+| Home (work) | The invoice list (invoices) | `RootView` keeps the wanted `InvoiceChoice` and gives it to `InvoicesView(wanted:)`. |
+| A reminder that is due (work) | The notices (shell) | `account.notices.messages.ready` is the one list. `MessageDesk.check` runs before every reminder goes out, so a paid invoice or an old plan sends nothing. |
+| A design in the chat (shell) | Templates (invoices) | `draft.useForNewInvoices(_:background:)`. Pictures live in `chats.pictures` until the app closes, and go when the chats go. |
 | Settings | Invoices | `changeProfile(grant) { … }` writes the business, logo, colours and payment methods. The editor reads them with `businessProfile(grant)`. |
 | Signing out (settings) | Everything | `NativeAccount` drops the invoice being made, chats, notices, the reminder map and widget figures. A new store that holds someone's data has to be dropped there too. |
 

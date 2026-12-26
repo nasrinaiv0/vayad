@@ -46,7 +46,7 @@ private struct CurrencyList: View {
     var body: some View {
         List {
             Section {
-                SearchBox("Name or code", words: $search)
+                SearchBox("Search currencies", words: $search)
                 if options.isEmpty { EmptyState("No matching currencies", button: "Clear search") { search = "" } }
                 ForEach(options) { currency in
                     Button { selection = currency.code; dismiss() } label: {

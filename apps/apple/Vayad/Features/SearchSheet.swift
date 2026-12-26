@@ -43,7 +43,7 @@ struct SearchSheet: View {
                 if groups.isEmpty { nothing }
             }
             .sheetTitle(Text("Search"))
-            .searchable(text: $desk.words, isPresented: $isTyping, placement: place, prompt: prompt)
+            .searchable(text: $desk.words, isPresented: $isTyping, placement: place, prompt: "Search Vayad")
             .onSubmit(of: .search) { if let first = groups.first?.results.first { open(first) } }
             .autocorrectionDisabled()
             .sheetClose { dismiss() }
@@ -58,10 +58,6 @@ struct SearchSheet: View {
         #else
         return .automatic
         #endif
-    }
-
-    private var prompt: LocalizedStringKey {
-        draft.savesInAccount ? "Search clients, invoices, settings…" : "Search clients and settings…"
     }
 
     private var failure: some View {

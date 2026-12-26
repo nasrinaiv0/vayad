@@ -16,7 +16,7 @@ struct ClientsView: View {
         MainPage("Clients", subtitle: account.premium ? "Your private client directory" : "On this device until you log out") {
             Button { adding = ClientCard() } label: { Label("Add client", icon: .plus, size: 18) }.buttonStyle(.vayadPrimary)
         } content: {
-            ListSearch(label: "Find a client", prompt: "Search clients by name", text: $query)
+            ListSearch(label: "Find a client", prompt: "Search clients", text: $query)
             if account.premium { cloud } else { local }
         }
         .navigationDestination(item: $opened) { ClientProfileView(id: $0.id, name: $0.name) }

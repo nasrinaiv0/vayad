@@ -7,7 +7,7 @@ struct ChatBar: View {
     let send: (String) -> Void
 
     var body: some View {
-        MessageBar(text: words, prompt: isDesign ? "Colors, mood or what to change…" : "Ask Aries…",
+        MessageBar(text: words, prompt: isDesign ? "Colors, mood or changes" : "Ask Aries…",
                    limit: isDesign ? AriesRequest.longestLook : ChatQuestion.questionLimit,
                    note: isDesign ? DesignNotice.words : nil, stop: chats.work == nil ? nil : { chats.stop() }, onSend: send) { EmptyView() }
             .frame(maxWidth: 704)

@@ -31,7 +31,7 @@ struct ZoneChooser: View {
             }
             if shown.isEmpty { Text("No time zone matches.").vayadFont(.subheadline).foregroundStyle(Look.muted) }
         }
-        .searchable(text: $search, prompt: "Find a time zone")
+        .searchable(text: $search, prompt: "Search time zones")
         .innerPage("Time zone")
     }
 }

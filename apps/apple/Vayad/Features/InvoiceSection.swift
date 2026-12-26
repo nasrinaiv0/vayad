@@ -12,7 +12,7 @@ struct InvoiceSection: View {
     var body: some View {
         Section {
             choices
-            if !book.isEmpty { SearchBox("Client or number", words: $book.words) }
+            if !book.isEmpty { SearchBox("Search invoices", words: $book.words) }
             StateView(state: book.state, loadingLabel: "Loading your invoices", retry: reload) { rows in
                 if rows.isEmpty { nothing }
                 ForEach(rows) { line($0) }

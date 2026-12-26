@@ -47,9 +47,9 @@ struct CountryPage: View {
         }
         .scrollContentBackground(.hidden).background(Look.canvas)
         #if os(iOS)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search country or code")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search countries")
         #else
-        .searchable(text: $query, prompt: "Search country or code")
+        .searchable(text: $query, prompt: "Search countries")
         #endif
         .innerPage("Country or territory", backTo: String(localized: "Language & region"))
     }
