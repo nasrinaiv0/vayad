@@ -34,7 +34,7 @@ struct StepForm: View {
             StepTiming(day: $day, count: $count)
             VStack(alignment: .leading, spacing: 8) {
                 ChoiceField(name: "App", choices: AutomationRule.Channel.allCases, current: app, label: \.label) { app = $0 }
-                if others { Toggle("Use this app for every message", isOn: $everywhere).vayadFont(.subheadline).frame(minHeight: Look.control) }
+                if others { Toggle("Use this app for every message", isOn: $everywhere).tint(.green).vayadFont(.subheadline).frame(minHeight: Look.control) }
             }
             NamedField(name: "Message", note: Text("Vayad starts with the client’s name, and adds the amount, the due date and how to pay.")) {
                 TextField("Message", text: text, prompt: Text(verbatim: ""), axis: .vertical).lineLimit(4...12).padding(.vertical, 12)

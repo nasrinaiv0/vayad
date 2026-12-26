@@ -13,7 +13,7 @@ struct FollowUpSection: View {
             SectionHeading("Follow up automatically") {
                 if desk.isOn, let data = desk.data {
                     Toggle("Send follow-ups", isOn: Binding(get: { !data.paused }, set: { pause(!$0) }))
-                        .labelsHidden().disabled(desk.isBusy)
+                        .labelsHidden().tint(.green).disabled(desk.isBusy)
                 }
             }
             switch desk.shape {

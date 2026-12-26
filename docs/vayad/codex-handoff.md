@@ -1,5 +1,13 @@
 # Vayad implementation queue
 
+**26 December 2026 — iPhone and iPad: what the first run on a Mac showed.** GitHub's simulators ran the finished app for the first time. 432 of 433 tests passed on each device. All 416 pictures were looked at, and these points are corrected. The corrections still need their own run on the Mac.
+
+- *The failed test.* `NativeAccount.startFresh` made the open invoice without the service of its account, so the first total went to the ordinary service. Both are the same in the app people use. `SessionTests.testTheInvoiceAsksTheServiceOfItsAccount` holds it now.
+- *iPad.* The five places stand at the bottom, as the contract asks. At the top Clients, the bell and the gear had no room. `RootView` gives the tabs the narrow layout, and the pages keep the real one.
+- *Small ones.* Countries are listed by name. Long names in the comparison of plans wrap. Apps on a client's page stand in even, centred rows (`CentredTiles`). Every switch is green, and a line with a switch is a `SwitchRow` (`Shared/Rows.swift`), which leaves no gap below it. An invoice without a date shows only when it is due.
+- *Sign in with Apple* is white on a dark page, also after the app changes its look (`.appleButtonLook(whileOpen:)`).
+- *Tests.* The pictures of the search wait for the answer. The simulator can hold the app for ten seconds while it looks for a keyboard.
+
 **26 December 2026 — boxes, sheets and sizes on the web and Android, second round.** Four sessions looked at the pictures by area and reported 66 points. One session corrected them, and another took new pictures at five sizes, light and dark, with ordinary and very long content. All 66 are closed. Only Chromium was used, no real phone.
 
 - *Sheets.* `.sheet:has(.sheet-foot)` keeps the focused field, and what is wrong with it, above the fixed button.

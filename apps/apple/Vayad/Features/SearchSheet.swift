@@ -10,11 +10,9 @@ struct SearchSheet: View {
     @State private var isTyping = false
     @State private var attempt = 0
 
-    init(words: String = "", open: @escaping (SearchResult) -> Void) {
+    init(desk: SearchDesk? = nil, open: @escaping (SearchResult) -> Void) {
         self.open = open
-        let desk = SearchDesk()
-        desk.words = words
-        _desk = State(initialValue: desk)
+        _desk = State(initialValue: desk ?? SearchDesk())
     }
 
     private struct Question: Equatable {

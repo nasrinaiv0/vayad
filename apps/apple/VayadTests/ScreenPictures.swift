@@ -44,6 +44,12 @@ enum SmallScreen {
         return bars(window).contains { $0.topItem?.title == title }
     }
 
+    /// The five places stand at the bottom, on an iPad too.
+    func placesAreBelow(_ window: UIWindow) -> Bool {
+        func bars(_ view: UIView) -> [UITabBar] { (view as? UITabBar).map { [$0] } ?? view.subviews.flatMap(bars) }
+        return bars(window).contains { !$0.isHidden && $0.items?.count == 5 && $0.convert($0.bounds, to: window).minY > window.bounds.midY }
+    }
+
     /// A hidden window still listens. Its app would take a request that is meant for the next one.
     func close(_ window: UIWindow) {
         window.rootViewController?.dismiss(animated: false)

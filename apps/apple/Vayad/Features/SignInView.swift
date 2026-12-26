@@ -131,7 +131,6 @@ private struct SignInEmail: View {
 private struct AppleSignIn: View {
     @Binding var isOpen: Bool
     @Environment(NativeAccount.self) private var account
-    @Environment(\.colorScheme) private var scheme
     @State private var expected: String?
 
     var body: some View {
@@ -148,7 +147,7 @@ private struct AppleSignIn: View {
             isOpen = false
             finish(result, state)
         }
-        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+        .appleButtonLook(whileOpen: expected != nil)
         .frame(height: 50).clipShape(Capsule())
         .onDisappear {
             if let expected { account.cancelAppleSignIn(expected) }

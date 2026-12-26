@@ -170,8 +170,7 @@ private struct ClientWays: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let columns = [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 150 : 76, maximum: 170), spacing: 8)]
-        LazyVGrid(columns: columns, spacing: 8) {
+        CentredTiles(narrowest: typeSize.isAccessibilitySize ? 140 : 76, widest: typeSize.isAccessibilitySize ? 170 : 104) {
             ForEach(card.ways, id: \.self) { app in
                 if let chat = card.chat(app) {
                     Link(destination: chat) {
@@ -179,7 +178,7 @@ private struct ClientWays: View {
                             VayadIcon(app.icon, size: 22)
                             Text(verbatim: app.label).vayadFont(.caption, .medium).lineLimit(2)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 60).padding(.horizontal, 4)
+                        .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity)
                         .background(Look.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .foregroundStyle(Look.ink)
@@ -187,7 +186,6 @@ private struct ClientWays: View {
                 }
             }
         }
-        .frame(maxWidth: CGFloat(max(card.ways.count, 1)) * (typeSize.isAccessibilitySize ? 170 : 100))
     }
 }
 

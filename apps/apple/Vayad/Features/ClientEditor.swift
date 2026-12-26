@@ -81,7 +81,7 @@ struct ClientEditor: View {
                         Text("Vayad prepares no reminders for this client.").vayadFont(.footnote).foregroundStyle(Look.muted)
                     }
                 }
-                .frame(minHeight: Look.control)
+                .tint(.green).frame(minHeight: Look.control)
             }
             .padding(.top, 12)
         } label: { Text("More ways to reach them").vayadFont(.body, .medium).foregroundStyle(Look.ink).frame(minHeight: Look.control) }

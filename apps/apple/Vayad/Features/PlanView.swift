@@ -97,7 +97,7 @@ private struct PlanComparison: View {
 
     private func row(_ feature: Feature) -> some View {
         GridRow {
-            Text(feature.name).vayadFont(.footnote, .medium).accessibilityHidden(true)
+            Text(feature.name).vayadFont(.footnote, .medium).fixedSize(horizontal: false, vertical: true).accessibilityHidden(true)
             Group {
                 if feature.isFree { Text(feature.free) } else { Text(verbatim: "—").foregroundStyle(Look.muted) }
             }

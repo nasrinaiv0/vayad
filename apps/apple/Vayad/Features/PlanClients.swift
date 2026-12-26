@@ -26,7 +26,7 @@ struct PlanClients: View {
     var body: some View {
         SheetForm {
             Text("Choose who gets reminders. You see every invoice before anything starts.").vayadFont(.subheadline).foregroundStyle(Look.muted)
-            Toggle("All my clients", isOn: $all).vayadFont(.body, .medium).frame(minHeight: Look.control)
+            Toggle("All my clients", isOn: $all).tint(.green).vayadFont(.body, .medium).frame(minHeight: Look.control)
             if !all { clients }
         }
         .formFoot {

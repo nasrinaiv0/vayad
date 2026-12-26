@@ -98,6 +98,11 @@ import XCTest
         XCTAssertEqual(LocalCountry.matching("zz", in: all), [])
     }
 
+    func testCountriesAreListedByName() {
+        let all = [LocalCountry(code: "AE", name: "United Arab Emirates"), .init(code: "AF", name: "Afghanistan"), .init(code: "AX", name: "Åland Islands"), .init(code: "AL", name: "Albania")]
+        XCTAssertEqual(LocalCountry.inOrder(all).map(\.code), ["AF", "AX", "AL", "AE"])
+    }
+
     func testTheChoiceForAiBelongsToOneAccount() throws {
         let suite = "vayad-tests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

@@ -96,10 +96,9 @@ struct PayPage: View {
 
     private func row(_ method: PaymentMethod) -> some View {
         let on = draft.fields.methods.contains(method), full = !on && draft.fields.methods.count >= PaymentMethod.most
-        return Toggle(isOn: Binding { on } set: { use(method, $0) }) {
-            VayadRow(Text(verbatim: method.name), detail: detail(method, full: full), icon: method.code == nil ? .card : .qrCode)
-        }
-        .disabled(full)
+        return SwitchRow(Text(verbatim: method.name), detail: detail(method, full: full), icon: method.code == nil ? .card : .qrCode,
+                         isOn: Binding { on } set: { use(method, $0) })
+            .disabled(full)
     }
 
     private func detail(_ method: PaymentMethod, full: Bool) -> Text {

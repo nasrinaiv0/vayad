@@ -38,8 +38,8 @@ enum AppTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// Five native tabs on every device: bottom tab bar on iPhone, floating tabs on iPad,
-/// window tabs on Mac. No sidebar, matching the approved five-destination contract.
+/// Five native tabs on every device: at the bottom on iPhone and iPad, in the window's bar on Mac. No sidebar, matching
+/// the approved five-destination contract.
 struct RootView: View {
     @State private var tab: AppTab = .home
     @State private var welcome = Welcome()
@@ -87,11 +87,14 @@ struct RootView: View {
                         }
                         .navigationDestination(item: page(of: item)) { screen(for: $0) }
                 }
+                .environment(\.horizontalSizeClass, width)
                 .tint(Look.tint)
                 .tabItem { Label(item.title, systemSized: item.icon) }
                 .tag(item)
             }
         }
+        // A wide iPad would put the tabs at the top. There Clients, the bell and the gear had no room left.
+        .environment(\.horizontalSizeClass, .compact)
         // The chosen tab has the colour of a link. Plain yellow could not be read on the light bar.
         .tint(Look.link)
         .onAppear {

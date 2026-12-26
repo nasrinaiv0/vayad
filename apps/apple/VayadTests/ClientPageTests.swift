@@ -232,6 +232,13 @@ import XCTest
         XCTAssertTrue(device.isEmpty, "Nothing about a client outlives its contact")
     }
 
+    func testNoAppIsLeftAloneUnderAFullRow() {
+        XCTAssertEqual((1...8).map { TileRows.perRow($0, fitting: 4) }, [1, 2, 3, 4, 3, 3, 4, 4])
+        XCTAssertEqual(TileRows.perRow(5, fitting: 9), 5)
+        XCTAssertEqual(TileRows.perRow(5, fitting: 1), 1)
+        XCTAssertEqual(TileRows.perRow(0, fitting: 0), 1)
+    }
+
     private struct NoVault: SessionVault {
         let holdsSession = false
         func save(_ session: SavedSession) -> Bool { false }

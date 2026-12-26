@@ -41,6 +41,7 @@ import XCTest
         case "/api/v1/capabilities": .init(body: #"{"verified_identity":true,"premium_designs":true,"ai_assistant":true,"ai_designs_configured":true,"ai_backgrounds_configured":true,"complete_drafts_configured":true}"#)
         case "/rest/v1/business_profiles": .init(body: #"[{"profile":{"use":"business","name":"NasrinAI Software Development"}}]"#)
         case "/rest/v1/workspace_clients", "/rest/v1/invoice_drafts": .init(body: "[]")
+        case "/api/v1/personal/invoices": .init(body: #"{"invoices":[],"next":null}"#)
         case "/api/v1/assistant/chat": .init(body: aries(seen))
         case "/api/v1/designs/generate": .init(body: designs)
         case "/api/v1/draft/invoice-totals": .init(body: totals)
@@ -99,12 +100,18 @@ import XCTest
         return account
     }
 
-    private func picture(_ name: String, title: String? = nil, dark: Bool = false, on screen: SmallScreen? = nil, _ view: some View) async throws {
+    private func picture(_ name: String, title: String? = nil, dark: Bool = false, on screen: SmallScreen? = nil,
+                         until ready: () -> Bool = { true }, check: (UIWindow) -> Void = { _ in }, _ view: some View) async throws {
         let window = try show(view, on: screen)
         if dark { window.overrideUserInterfaceStyle = .dark }
         defer { close(window) }
         try await Task.sleep(for: .seconds(1.5))
+        // The simulator can hold the app for seconds while it looks for a keyboard.
+        for _ in 0..<200 where !ready() { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(ready(), "\(name) never finished")
+        try await Task.sleep(for: .milliseconds(300))
         if let title { XCTAssertTrue(shows(title, in: window), "\(name) is a picture of another page") }
+        check(window)
         save(window, "shell-\(name)")
     }
 
@@ -158,13 +165,18 @@ import XCTest
         defer { paid.logout() }
         await draft.follow(premium: true, service: paid.service)
         XCTAssertTrue(draft.savesInAccount)
-        func search(_ words: String = "") -> some View { SearchSheet(words: words) { _ in }.environment(paid).environment(draft) }
-        try await picture("search", search())
-        try await picture("search-found", search("river"))
-        try await picture("search-found-dark", dark: true, search("river"))
-        try await picture("search-none", search("zebra"))
-        try await picture("search-side", on: .landscape, search("river"))
-        try await picture("search-large", search("river").environment(\.dynamicTypeSize, .accessibility2))
+        func search(_ name: String, _ words: String, dark: Bool = false, on screen: SmallScreen? = nil, size: DynamicTypeSize = .large) async throws {
+            let desk = SearchDesk()
+            desk.words = words
+            try await picture(name, dark: dark, on: screen, until: { if case .ready = desk.state { true } else { words.isEmpty } },
+                              SearchSheet(desk: desk) { _ in }.environment(paid).environment(draft).environment(\.dynamicTypeSize, size))
+        }
+        try await search("search", "")
+        try await search("search-found", "river")
+        try await search("search-found-dark", "river", dark: true)
+        try await search("search-none", "zebra")
+        try await search("search-side", "river", on: .landscape)
+        try await search("search-large", "river", size: .accessibility2)
     }
 
     private func settled(_ chats: ChatStore) async throws {
@@ -251,7 +263,7 @@ import XCTest
         XCTAssertEqual(AppTab.allCases.map(\.icon), [.home, .invoices, .templates, .automation, .clients])
         let paid = try await account(paid: true)
         defer { paid.logout() }
-        try await picture("tabs", app(paid))
+        try await picture("tabs", check: { XCTAssertTrue(self.placesAreBelow($0), "The five places aren’t all at the bottom") }, app(paid))
         try await picture("tabs-dark", dark: true, app(paid))
         let free = try await account(paid: false)
         defer { free.logout() }

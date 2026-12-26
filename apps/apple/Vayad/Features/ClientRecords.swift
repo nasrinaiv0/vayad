@@ -103,7 +103,7 @@ private struct EstimateRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let number = estimate.number, !number.isEmpty { Text(verbatim: number).vayadFont(.body, .medium) }
                 else { Text("Invoice").vayadFont(.body, .medium) }
-                Text("\(Dates.long(estimate.issue_date)) · Due \(Dates.short(estimate.due_date))").vayadFont(.footnote).foregroundStyle(Look.muted)
+                days.vayadFont(.footnote).foregroundStyle(Look.muted)
             }
         } balance: {
             Text(Money.format(string: estimate.shown, currency: estimate.currency)).vayadFont(.body, .semibold)
@@ -111,6 +111,11 @@ private struct EstimateRow: View {
         }
         .frame(minHeight: 48).contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var days: Text {
+        let due = Dates.short(estimate.due_date)
+        return estimate.issue_date.isEmpty ? Text("Due \(due)") : Text("\(Dates.long(estimate.issue_date)) · Due \(due)")
     }
 }
 

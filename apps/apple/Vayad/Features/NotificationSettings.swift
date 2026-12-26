@@ -36,9 +36,6 @@ struct NotificationSettings: View {
     private var waiting: LocalizedStringKey? { notices.isOn(.all) ? nil : "Turn on in-app notifications first." }
 
     private func toggle(_ name: LocalizedStringKey, _ detail: LocalizedStringKey, icon: VayadIcon.Name, _ choice: NoticeStore.Choice) -> some View {
-        Toggle(isOn: Binding(get: { notices.isOn(choice) }, set: { notices.change(choice, to: $0) })) {
-            VayadRow(name, detail: detail, icon: icon)
-        }
-        .tint(.green)
+        SwitchRow(Text(name), detail: Text(detail), icon: icon, isOn: Binding(get: { notices.isOn(choice) }, set: { notices.change(choice, to: $0) }))
     }
 }

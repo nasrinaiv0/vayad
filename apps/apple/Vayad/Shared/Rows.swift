@@ -120,6 +120,37 @@ struct VayadRow<Trailing: View>: View {
     }
 }
 
+/// One line of a list with a switch at the end. The words of a VayadRow name a narrow width as their best one, and a
+/// Toggle measures its height at that width. That left an empty strip under every line.
+///
+///     SwitchRow(Text("Overdue"), detail: Text("Payments that are past their due date."), icon: .clock, isOn: $overdue)
+struct SwitchRow: View {
+    private let title: Text
+    private let detail: Text?
+    private let icon: VayadIcon.Name?
+    @Binding private var isOn: Bool
+
+    init(_ title: Text, detail: Text? = nil, icon: VayadIcon.Name? = nil, isOn: Binding<Bool>) {
+        self.title = title
+        self.detail = detail
+        self.icon = icon
+        _isOn = isOn
+    }
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            HStack(spacing: Look.gap) {
+                if let icon { IconTile(icon) }
+                VStack(alignment: .leading, spacing: 1) {
+                    title.vayadFont(.body, .medium).foregroundStyle(Look.ink)
+                    detail?.vayadFont(.footnote).foregroundStyle(Look.muted)
+                }
+            }
+        }
+        .tint(.green).frame(minHeight: Look.control)
+    }
+}
+
 /// A short word about how something is doing, such as "Paid" or "3 days late".
 struct StatusChip: View {
     private let words: Text

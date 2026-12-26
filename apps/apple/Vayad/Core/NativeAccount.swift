@@ -283,7 +283,7 @@ final class NativeAccount {
     private func startFresh(_ result: AccountService.Grant) {
         draft?.cancel()
         contacts.removeAll()
-        draft = DraftStore(grant:result)
+        draft = DraftStore(grant: result, service: service)
     }
 
     func logout() {
