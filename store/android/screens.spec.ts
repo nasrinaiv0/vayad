@@ -40,9 +40,8 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () =>
     await expect(page.getByRole('heading', {level: 1}).first()).toBeVisible();
     await save(page, 'home');
     await page.getByRole('banner').getByRole('button', {name: /^Notifications/}).click();
-    await expect(page.getByRole('dialog', {name: 'Notifications'})).toContainText('River Lane Studio');
+    await expect(page.getByRole('main').getByRole('region', {name: 'Notifications', exact: true})).toContainText('River Lane Studio');
     await save(page, 'notices');
-    await page.keyboard.press('Escape');
     await page.goto('/#clients/' + RIVER);
     await expect(page.getByRole('heading', {level: 1, name: 'River Lane Studio'})).toBeVisible();
     await save(page, 'client');

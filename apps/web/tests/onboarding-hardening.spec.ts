@@ -175,8 +175,7 @@ test('clearing device data removes the business profile and storage reports it',
   await page.evaluate(() => localStorage.setItem('vayad.profile.guest', JSON.stringify({use: 'personal', name: 'Mara Santos', accountNumber: '0001234567'})));
   await page.reload();
   const storage = page.getByRole('region', {name: 'Storage on this device'});
-  await expect(storage.getByText('Preferences, draft, contacts and business details')).toBeVisible();
-  await expect(storage.getByText(/bank information/)).toBeVisible();
+  await expect(storage.getByText('Open draft, contacts, chats, business and payment details, and preferences')).toBeVisible();
   await page.goto('/#settings/clear');
   await page.getByRole('button', {name: 'Clear data on this device'}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Clear', exact: true}).click();

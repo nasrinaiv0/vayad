@@ -45,7 +45,7 @@ function Storage({owner, paid}: {owner: string; paid: boolean}) {
   return <Info rows={[
     ['Items stored', String(records.length)],
     ['Approximate size', bytes < 1024 ? 'Less than 1 KB' : Math.round(bytes / 1024).toLocaleString() + ' KB'],
-    ['Contents', 'Open draft, contacts, chats, business details and preferences'],
+    ['Contents', 'Open draft, contacts, chats, business and payment details, and preferences'],
     ['Without a connection', paid ? 'You can write in the open draft. Totals, saved drafts and clients need a connection.' : 'You can write in your draft. Totals and PDFs need a connection.'],
   ]} note="Logging out removes everything here except your preferences."/>;
 }

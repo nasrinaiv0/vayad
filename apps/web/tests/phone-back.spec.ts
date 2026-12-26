@@ -36,6 +36,15 @@ test('the phone Back closes a menu, then a sheet, then the page, and only then l
   await expect(page.getByRole('heading', {level: 1, name: 'Home'})).toBeVisible();
 });
 
+test('two quick presses of Back close the search and then leave the page', async ({page}) => {
+  await page.goto('/#clients');
+  await page.getByRole('banner').getByRole('button', {name: 'Search', exact: true}).click();
+  await expect(page.getByRole('dialog', {name: 'Search'})).toBeVisible();
+  expect(await page.evaluate(() => [window.vayadBack!(), window.vayadBack!()])).toEqual([true, true]);
+  await expect(page.getByRole('dialog', {name: 'Search'})).toBeHidden();
+  await expect(page).toHaveURL(/#home$/);
+});
+
 test('the phone Back leaves a panel, then Settings, and closes the assistant', async ({page}) => {
   await page.goto('/#invoices');
   await page.getByRole('banner').getByRole('button', {name: 'Settings', exact: true}).click();

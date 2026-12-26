@@ -18,6 +18,7 @@ export type Route =
   | {view: 'clients'}
   | {view: 'client'; id: string}
   | {view: 'settings'; section: string | null}
+  | {view: 'notifications'}
   | {view: 'help'}
   | {view: 'welcome'}
   | {view: 'premium'};
@@ -45,6 +46,7 @@ export function parseRoute(hash: string): Route {
     case 'automation': return {view: 'automation'};
     case 'clients': return safe ? {view: 'client', id: safe} : {view: 'clients'};
     case 'settings': return {view: 'settings', section: safe || null};
+    case 'notifications': return {view: 'notifications'};
     case 'help': return {view: 'help'};
     case 'welcome': return {view: 'welcome'};
     case 'premium': return {view: 'premium'};
@@ -65,6 +67,7 @@ export function routeHash(route: Route): string {
     case 'clients': return '#clients';
     case 'client': return '#clients/' + route.id;
     case 'settings': return route.section ? '#settings/' + route.section : '#settings';
+    case 'notifications': return '#notifications';
     case 'help': return '#help';
     case 'welcome': return '#welcome';
     case 'premium': return '#premium';
@@ -73,12 +76,12 @@ export function routeHash(route: Route): string {
 
 const PAGE_NAME: Record<Exclude<Route['view'], 'start'>, string> = {
   signin: 'Sign in', home: 'Home', invoices: 'Invoices', 'invoice-editor': 'New invoice', invoice: 'Invoice', templates: 'Templates',
-  automation: 'Automation', clients: 'Clients', client: 'Client', settings: 'Settings', help: 'Help', welcome: 'Set up', premium: 'Plans',
+  automation: 'Automation', clients: 'Clients', client: 'Client', notifications: 'Notifications', settings: 'Settings', help: 'Help', welcome: 'Set up', premium: 'Plans',
 };
 /** The name in the browser's tab and history. It never holds a client's name or an invoice number. */
 export const pageName = (route: Route): string => route.view === 'start' ? 'Vayad · Invoicing, minus the fuss' : PAGE_NAME[route.view] + ' · Vayad';
 
-/** Dock tab owning a route. Settings and Help keep the tab they were opened from. */
+/** Dock tab owning a route. Notifications, Settings and Help keep the tab they were opened from. */
 export function tabFor(route: Route, previous: Tab): Tab {
   switch (route.view) {
     case 'home': return 'Home';
@@ -118,11 +121,11 @@ export function navigate(route: Route, options: {replace?: boolean; retainOrigin
 }
 
 /** Pages inside another page. Each one shows Back and returns to where it was opened from. */
-const INNER: ReadonlySet<Route['view']> = new Set(['invoice-editor', 'invoice', 'client', 'settings', 'help', 'welcome', 'premium']);
+const INNER: ReadonlySet<Route['view']> = new Set(['invoice-editor', 'invoice', 'client', 'notifications', 'settings', 'help', 'welcome', 'premium']);
 
 const VIEW_NAME: Record<Route['view'], string> = {
   home: 'home', start: 'Vayad', signin: 'sign in', automation: 'automation', invoices: 'invoices', 'invoice-editor': 'your invoice', invoice: 'the invoice',
-  templates: 'templates', clients: 'clients', client: 'the client', settings: 'settings', help: 'help', welcome: 'setup', premium: 'premium',
+  templates: 'templates', clients: 'clients', client: 'the client', notifications: 'notifications', settings: 'settings', help: 'help', welcome: 'setup', premium: 'premium',
 };
 /** What Back says to a screen reader: the page it was opened from, or the page it falls back to. */
 export function backLabel(fallback: Route): `Back to ${string}` {

@@ -10,7 +10,8 @@ function change(next: readonly HTMLDialogElement[]) {
 const lift = (dialog: HTMLDialogElement) => change([...stack.filter(open => open !== dialog), dialog]);
 const drop = (dialog: HTMLDialogElement) => { if (stack.includes(dialog)) change(stack.filter(open => open !== dialog)); };
 
-export const topDialog = (): HTMLDialogElement | null => stack.at(-1) ?? null;
+/** A dialog that was just closed stays in the list until the browser says so, a moment later. It no longer counts. */
+export const topDialog = (): HTMLDialogElement | null => stack.filter(dialog => dialog.open).at(-1) ?? null;
 /** The dialog a message has to appear in to be seen, read out and tapped, or null when none is open. */
 export function useTopDialog(): HTMLDialogElement | null {
   return useSyncExternalStore(listener => {

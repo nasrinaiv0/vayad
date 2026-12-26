@@ -7,7 +7,6 @@ import type {DemoWorkspace} from '../../lib/workspace';
 import {useFollowUps} from '../followUps/followUps';
 import {fromAlert, fromFollowUps, fromSample, loadAlerts, type Notice, type OwedAlerts} from './notices';
 
-const NOTHING: ReadonlySet<string> = new Set();
 /** Coming back to the page asks again, but not more often than this. */
 const FRESH_MS = 5 * 60_000;
 
@@ -67,8 +66,9 @@ export function useNotices({device, owner, followUps, sample}: {
   const {owed, reload: reloadOwed} = useOwed(on ? owner : null);
   const {state: replies, reload: reloadReplies} = useFollowUps(on && followUps ? owner : null);
   const [marks, setMarks] = useState(() => ({device, seen: readSeen(device)}));
-  const seen = marks.device === device ? marks.seen : NOTHING;
-  useEffect(() => { setMarks(now => now.device === device ? now : {device, seen: readSeen(device)}); }, [device]);
+  // Another account on this device: its own marks, before anything is drawn with the old ones.
+  if (marks.device !== device) setMarks({device, seen: readSeen(device)});
+  const {seen} = marks;
 
   const items = useMemo((): Notice[] => {
     if (!on) return [];

@@ -37,7 +37,7 @@ export const Header = memo(function Header({title, subtitle, name, brand, synced
       <button type="button" className="icon-button header-search" aria-label="Search" aria-keyshortcuts="Control+k Meta+k"
         aria-haspopup="dialog" onClick={onSearch}><SearchSoft/></button>
       <button type="button" className="icon-button header-bell" aria-label={news > 0 ? `Notifications, ${news} new` : 'Notifications'}
-        data-news={news > 0} aria-haspopup="dialog" onClick={onNotifications}><BellSoft/></button>
+        data-news={news > 0} onClick={onNotifications}><BellSoft/></button>
       <button type="button" className="icon-button header-settings" aria-label="Settings" onClick={onSettings}><SettingsSoft size={23}/></button>
       <Glide to="pointed"/>
     </div>

@@ -50,7 +50,7 @@ const InvoiceDetail = lazy(() => import('../features/invoices/InvoiceDetail').th
 const InvoiceEditor = lazy(() => import('../features/invoices/InvoiceEditor').then(m => ({default: m.InvoiceEditor})));
 const InvoiceList = lazy(() => import('../features/invoices/InvoiceList').then(m => ({default: m.InvoiceList})));
 const ContactDialog = lazy(() => import('../features/clients/ContactDialog').then(m => ({default: m.ContactDialog})));
-const NotificationsSheet = lazy(() => import('../features/notifications/NotificationsSheet').then(m => ({default: m.NotificationsSheet})));
+const NotificationsPage = lazy(() => import('../features/notifications/NotificationsPage').then(m => ({default: m.NotificationsPage})));
 const SearchDialog = lazy(() => import('../features/search/SearchDialog').then(m => ({default: m.SearchDialog})));
 
 const ChatSheet = lazy(() => import('../features/chat/ChatSheet').then(m => ({default: m.ChatSheet})));
@@ -68,6 +68,7 @@ const TAB_ROUTE: Record<Tab, Route> = {Home: {view: 'home'}, Invoices: {view: 'i
 /** Pages inside a main page. They keep the bottom bar; Back takes the place of the account and the three tools. */
 function innerParent(route: Route): Route | null {
   if (route.view === 'client') return {view: 'clients'};
+  if (route.view === 'notifications') return {view: 'home'};
   return route.view === 'invoice' || route.view === 'invoice-editor' ? {view: 'invoices'} : null;
 }
 
@@ -175,7 +176,6 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const [allowHelp, setAllowHelp] = useAiConsent(user?.id ?? null);
   const helpAvailable = paid && !!user && !demoActive && capabilities?.ai_assistant === true;
   const [searchOpen, setSearchOpen] = useState(false);
-  const [noticesOpen, setNoticesOpen] = useState(false);
   const notices = useNotices({device: draftOwner, sample: data, followUps: capabilities?.follow_ups_configured === true,
     owner: paid && user && !demoActive && capabilities?.complete_drafts_configured === true ? user.id : null});
   /** Setup opened by itself for a new account, so someone who skipped the public page still gets the introduction. */
@@ -298,7 +298,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   // The bars keep the same handlers, so typing in the editor never draws them again.
   const showAccount = useStable(() => setAccount('switch'));
   const showSearch = useStable(() => setSearchOpen(true));
-  const showNotices = useStable(() => setNoticesOpen(true));
+  const showNotices = useStable(() => open({view: 'notifications'}));
   const showSettings = useStable(() => open({view: 'settings', section: null}));
   const leavePage = useStable(() => goBack(innerParent(route) ?? {view: 'home'}));
   const ask = useStable((text: string) => openChat({id: newId(), kind: 'message', text}));
@@ -338,6 +338,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       : <Clients onInvoiceClient={name => invoiceClient({name})} demoActive={false} user={user} onSignIn={() => setAccount('signin')} onOpen={open}/>; break;
     case 'settings': view = <Settings recurringSourceId={recurringSourceId} allowHelp={allowHelp && helpAvailable} setAllowHelp={setAllowHelp} section={route.section} user={user} demoActive={demoActive} draftOwner={draftOwner} onOpen={open}
       exitTo={TAB_ROUTE[tab]} onSignIn={() => setAccount('signin')}/>; break;
+    case 'notifications': view = <NotificationsPage key={draftOwner} notices={notices} paid={paid} onOpen={open}/>; break;
     case 'help': view = <Help onOpen={open}/>; break;
     case 'welcome': view = <FilmGate active={newcomer}>{!paid ? <DeviceSetup onClose={()=>goBack(beforeWelcome.current)}
       onStart={()=>navigate({view:'invoice-editor'},{replace:true})}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)}/>}</FilmGate>; break;
@@ -366,11 +367,10 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       <Dock active={tab} onSelect={selectTab}/>
     </div>
 
-    <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setNoticesOpen(false); setAccount('closed'); setNewClient(null); setChatOpen(false); }}>
+    <LoadBoundary area="dialog" kind="dialog" onClose={() => { setSearchOpen(false); setAccount('closed'); setNewClient(null); setChatOpen(false); }}>
     <Suspense fallback={<div role="status" className="dialog-wait">Opening…</div>}>
     {searchOpen && <SearchDialog owner={user && !demoActive ? user.id : null} savedDrafts={capabilities?.complete_drafts_configured === true} dirty={dirty}
       onNewInvoice={() => startDraft('blank')} onClose={() => setSearchOpen(false)} data={data} onOpen={open} onOpenDraft={startDraft}/>}
-    {noticesOpen && <NotificationsSheet notices={notices} paid={paid} onOpen={open} onClose={() => setNoticesOpen(false)}/>}
     {newClient && user && <ContactDialog owner={user.id} paid={paid} contact={{id: newClient, name: '', email: ''}} onClose={() => setNewClient(null)}
       onSaved={() => { setNewClient(null); open({view: 'client', id: newClient}); }}/>}
     {account !== 'closed' && <AccountDialog onOpen={open} key={account === 'signin' ? 'signin' : 'switch'} open startWithSignIn={account === 'signin'} onClose={() => setAccount('closed')}
