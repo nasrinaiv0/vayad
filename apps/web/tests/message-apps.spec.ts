@@ -202,6 +202,8 @@ test('a client’s plan says who sends each reminder, and hands them over from t
     const answer = await route.fetch();
     await route.fulfill({response: answer, json: {...await answer.json() as object, verified_identity: true, premium_designs: true, complete_drafts_configured: true, personal_summary_configured: true, message_apps: ['telegram']}});
   });
+  // The sign-in has to be finished, or the reload would interrupt it.
+  await expect(page.getByRole('heading', {name: 'Sign in to Vayad'})).toHaveCount(0);
   await page.reload();
   await page.goto('/#clients/' + DIRK.id);
   const card = page.getByRole('article', {name: 'Reminders for INV-0103'});
