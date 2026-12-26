@@ -83,6 +83,15 @@ class AppleWorkTests(unittest.TestCase):
         # Pulling down asks for the reminders too.
         self.assertIn("async let messages: Void = account.refreshMessages(draft.capabilities)", home[home.index("func refresh()"):])
 
+    def test_the_menu_of_the_review_has_the_order_of_the_web(self):
+        web = (ROOT / "apps/web/src/features/invoices/ReviewPage.tsx").read_text()
+        web = web[web.index("const items: MenuItem[]"):web.index("const note =")]
+        page = (FEATURES / "ReviewView.swift").read_text()
+        menu = page[page.index("private var more: some View"):page.index("// MARK: Doing it")]
+        # The iPhone can also send the invoice as text, which the web doesn't offer.
+        labels = [name for name in re.findall(r'(?<!\w)Label\("([^"]+)"', menu) if name not in ("Send as text", "Save the PDF")]
+        self.assertEqual(labels, re.findall(r"label: '([^']+)'", web))
+
     def test_there_is_one_question_before_reminders_go(self):
         web = (ROOT / "apps/web/src/features/automation/own/RunningCard.tsx").read_text()
         question, words = re.search(r'title="(Remove[^"]+)".*?description="([^"]+)"', web, re.S).groups()
