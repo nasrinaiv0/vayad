@@ -23,13 +23,14 @@ async function signIn(page: Page, paid: boolean) {
   const {login} = await prepare(page, paid);
   const current = profile();
   const sent: Array<{method: string; path: string; body: unknown}> = [];
-  let refuse = false;
+  let refuse = false, broken = false;
   await page.route('https://vayad-fixture.supabase.co/rest/v1/workspace_clients*', route =>
     route.fulfill({json: [{id: ID, name: current.name, email: current.email}]}));
   await page.route('**/api/v1/personal/clients/**', async route => {
     const request = route.request(), url = new URL(request.url());
     expect(request.headers().authorization).toMatch(/^Bearer /);
     if (request.method() !== 'GET') sent.push({method: request.method(), path: url.pathname, body: request.postDataJSON()});
+    if (broken && request.method() === 'GET') return route.fulfill({status: 503, json: {detail: 'Unavailable'}});
     if (refuse) { refuse = false; return route.fulfill({status: 409, json: {detail: 'The balance changed'}}); }
     if (url.pathname.endsWith('/design')) {
       current.design = request.postDataJSON();
@@ -49,7 +50,7 @@ async function signIn(page: Page, paid: boolean) {
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#clients');
-  return {sent, refuseOnce: () => { refuse = true; }};
+  return {sent, refuseOnce: () => { refuse = true; }, breakProfile: () => { broken = true; }};
 }
 
 test('a client opens to their details, money and history, with settings inside', async ({page}) => {
@@ -167,4 +168,21 @@ test('the whole estimate and its buttons fit one phone screen, and saving sets t
   await review.getByRole('button', {name: 'Save', exact: true}).click();
   await expect(review.getByRole('status')).toContainText('New invoices for Amihan Studio start with this design.');
   expect(sent.at(-1)!.body).toMatchObject({client_name: 'Amihan Studio', client_email: 'hello@amihan.example', design: {design: {name: 'Imperial Navy'}}});
+});
+
+test('saving never replaces a client’s design that could not be read', async ({page}) => {
+  const {sent, breakProfile} = await signIn(page, true);
+  breakProfile();
+  await page.goto('/#invoices/new');
+  await page.getByRole('button', {name: /^Bill to/}).click();
+  await page.getByRole('dialog').getByRole('button', {name: /Amihan Studio/}).click();
+  await expect(page.getByRole('button', {name: /^Bill to Amihan Studio/})).toBeVisible();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
+  await answerSender(page);
+  const review = reviewPage(page);
+  await expect(review.getByRole('article').first()).toBeVisible();
+  await expect(review).not.toContainText('Saving also makes this design the default');
+  await review.getByRole('button', {name: 'Save', exact: true}).click();
+  await expect(review.getByRole('status')).toContainText('Invoice saved.');
+  expect(sent.filter(({path}) => path.endsWith('/design'))).toEqual([]);
 });
