@@ -11,12 +11,12 @@ insert into public.workspace_clients(id,owner_id,name) values
 
 create function pg_temp.must(ok boolean, what text) returns void language plpgsql as $$ begin if ok is not true then raise exception '%', what; end if; end $$;
 create function pg_temp.did(n int) returns uuid language sql as $$ select ('fd000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
-create function pg_temp.save(who int, n int, number text, due text default '2026-12-31', previous int default null, client text default 'Dirk', total text default '100.00') returns void language plpgsql as $$
+create function pg_temp.save(who int, n int, number text, due text default '2026-12-31', previous int default null, client text default 'Dirk', total text default '100.00', currency text default 'PHP') returns void language plpgsql as $$
 begin
   perform vayad_private.persist_complete_draft(('fa000000-0000-4000-8000-00000000000' || who)::uuid, ('fb000000-0000-4000-8000-00000000000' || who)::uuid, 'aal1', pg_temp.did(n),
     jsonb_build_object('version', 1, 'totals', jsonb_build_object('total', total), 'content', jsonb_strip_nulls(jsonb_build_object('client_name', client,
       'draft_number', number, 'payment_terms_days', 30, 'previous_draft_id', case when previous is null then null else pg_temp.did(previous) end,
-      'invoice', jsonb_build_object('currency', 'PHP', 'issue_date', '2026-12-01', 'due_date', due,
+      'invoice', jsonb_build_object('currency', currency, 'issue_date', '2026-12-01', 'due_date', due,
         'items', jsonb_build_array(jsonb_build_object('quantity', '1', 'unit_price', total)))))));
   -- The order of saves decides which number is the newest. Inside one transaction the clock has to be moved by hand.
   update vayad_private.client_estimates set saved_at = timestamptz '2026-12-01' + n * interval '1 minute' where draft_id = pg_temp.did(n);
@@ -182,5 +182,30 @@ begin
   perform pg_temp.must(vayad_private.run_recurring_draft_rules(tomorrow) = 1, 'A repaired schedule stayed broken');
   perform pg_temp.must((select extract(day from next_run_at at time zone 'UTC') = extract(day from vayad_private.next_recurring_date(start_date, (tomorrow at time zone 'UTC')::date + 1, 'monthly')) from public.recurring_draft_rules
     where source_draft_id = pg_temp.did(300)), 'A repaired schedule lost its day in the month');
+end $$;
+
+-- What was recorded in one currency never counts in another.
+do $$
+declare
+  two constant uuid := 'fa000000-0000-4000-8000-000000000002';
+  s2 constant uuid := 'fb000000-0000-4000-8000-000000000002';
+  named text;
+begin
+  perform pg_temp.save(2, 400, 'CUR-1');
+  perform pg_temp.save(2, 401, 'CUR-1', previous => 400, currency => 'USD');  -- nothing is recorded yet
+  perform pg_temp.must(vayad_private.record_payment(two, s2, 'aal1', 'fe000000-0000-4000-8000-000000000400', pg_temp.did(401), 100, '2026-12-10') = 'saved', 'The payment was refused');
+  begin
+    perform pg_temp.save(2, 402, 'CUR-1', previous => 401, currency => 'PHP');
+    raise exception 'A payment of USD 100 counts as PHP 100';
+  exception when check_violation then
+    get stacked diagnostics named = constraint_name;
+    perform pg_temp.must(named = 'invoice_currency_paid', 'The refusal has no name');
+  end;
+  perform pg_temp.must(vayad_private.read_invoices(two, s2, 'aal1', 'paid', '2026-12-20', 'CUR-', null, 10) #>> '{0,currency}' = 'USD', 'The refused save changed the invoice');
+  perform pg_temp.save(2, 402, 'CUR-1', previous => 401, currency => 'USD', total => '150.00');  -- everything else can change
+  -- The person's download names the currency the payment was recorded in, not the one the invoice started with.
+  perform pg_temp.must((select record ->> 'currency' from vayad_private.personal_extras(two, 'recorded_payments') where id = 'fe000000-0000-4000-8000-000000000400') = 'USD', 'The download has the wrong currency');
+  perform vayad_private.remove_payment(two, s2, 'aal1', 'fe000000-0000-4000-8000-000000000400');
+  perform pg_temp.save(2, 403, 'CUR-1', previous => 402, currency => 'PHP');
 end $$;
 rollback;

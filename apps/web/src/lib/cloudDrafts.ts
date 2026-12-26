@@ -140,6 +140,9 @@ export async function deleteCompleteDraft(owner: string, id: string, signal: Abo
   await personalRequest(owner, draftPath(id), 'DELETE', (value): value is undefined => value === undefined, signal);
 }
 
+/** The service's own words when payments were recorded for an invoice and its currency changed. */
+const CURRENCY_PAID = 'This invoice has recorded payments. Keep its currency, or remove the payments first.';
+
 export function draftFailure(error: unknown): string {
   switch (error instanceof ApiError ? error.status : 0) {
     case 401: return 'Sign in again to open your invoices.';
@@ -147,7 +150,7 @@ export function draftFailure(error: unknown): string {
     case 404: return 'This invoice is no longer available.';
     case 409: return 'There is a newer version of this invoice. Your changes are still on this device.';
     case 413: return 'This invoice is too large to save. Use a smaller logo or less text, then try again.';
-    case 422: return 'Check the details, the prices and the items, then save again.';
+    case 422: return error instanceof ApiError && error.message === CURRENCY_PAID ? CURRENCY_PAID : 'Check the details, the prices and the items, then save again.';
     default: return 'Your invoices can’t be reached right now. Try again when you’re connected.';
   }
 }

@@ -35,7 +35,7 @@ select
     and 3 = (select count(*) from pg_proc p join (values
         ('vayad_private.export_verified_personal_records()','c178aed66a8f44232cd0441324c5f7ab4092bb8a920ba9dcf95b7030b3003543',true),
         ('vayad_private.export_client_records()','2ca59b5e7a1c854f25d26b294c03727df118bccad7a76cb7976cebf72be8b5cf',true),
-        ('vayad_private.personal_extras(uuid,text)','6ed3fd73b5440a7590b1fbbf11925baa623e724441a5f0aa070ab94cbcde73d0',false)
+        ('vayad_private.personal_extras(uuid,text)','3da970905061c02a521eae4ba601a8a1e8c9a7040600a3ed5b6f715b12aa67b8',false)
       ) part(signature,body,open) on p.oid=to_regprocedure(part.signature)
       where p.prolang=(select oid from pg_language where lanname='plpgsql')
         and p.provolatile='s' and p.proconfig=array['search_path=""']

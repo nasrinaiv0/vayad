@@ -77,6 +77,9 @@ final class SavedDraftTests: XCTestCase {
             } catch { XCTAssertEqual(error as? APIError, .decoding) }
         }
         XCTAssertEqual(APIError.draftWords(APIError.server(409)), "There is a newer version of this invoice. Your changes are still on this device.")
+        let paid = "This invoice has recorded payments. Keep its currency, or remove the payments first."
+        XCTAssertEqual(APIError.draftWords(APIError.server(422, paid)), paid)
+        XCTAssertEqual(APIError.draftWords(APIError.server(422, "Invalid complete draft content")), APIError.draftWords(APIError.server(422)))
         XCTAssertEqual(APIError.draftWords(APIError.offline), APIError.offline.localizedDescription)
     }
 

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
-import {answerSender, editLine, noHorizontalOverflow, reviewPage, setDetails} from './helpers';
+import {answerSender, backToEditor, editLine, noHorizontalOverflow, reviewPage, setDetails} from './helpers';
 import {invoices, keepBook, nextNumber, type Kept} from './invoiceBook';
 import {numberAfter} from '../src/features/invoices/numberRule';
 import {identity, prepare} from './sessionFixture';
@@ -109,6 +109,23 @@ test('an invoice that goes out is saved first, so its number is taken', async ({
   await reviewPage(page).getByRole('button', {name: 'Send', exact: true}).click();
   await expect(page.getByRole('dialog', {name: /Send/})).toBeVisible();
   expect(saved).toHaveLength(1);
+});
+
+test('an invoice with a recorded payment keeps its currency, and the page says why', async ({page}) => {
+  const {book} = await open(page, {kept: invoices(1, () => ({paid: '40.00'}))});
+  await page.goto('/#invoices');
+  await page.getByRole('button', {name: /^Haven Coffee INV-0101/}).click();
+  await setDetails(page, {currency: 'USD'});
+  await review(page);
+  await save(page);
+  await expect(reviewPage(page).getByText('This invoice has recorded payments. Keep its currency, or remove the payments first.')).toBeVisible();
+  expect(book).toHaveLength(1);
+  await backToEditor(page);
+  await setDetails(page, {currency: 'PHP'});
+  await editLine(page, 1, {unit_price: '120.00'});
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
+  await save(page);
+  await expect(reviewPage(page).getByRole('button', {name: 'Saved', exact: true})).toBeVisible();
 });
 
 test('a copy gets a number of its own', async ({page}) => {

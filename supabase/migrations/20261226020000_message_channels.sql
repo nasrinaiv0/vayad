@@ -654,9 +654,12 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   case p_section
   when 'recorded_payments' then return query
-    select p.id, jsonb_build_object('id', p.id, 'draft_id', p.draft_id, 'amount', p.amount::text, 'currency', d.currency,
+    -- An invoice can change its currency until its first payment, so the newest one is the currency of the payments.
+    select p.id, jsonb_build_object('id', p.id, 'draft_id', p.draft_id, 'amount', p.amount::text, 'currency', coalesce(e.currency, d.currency),
       'paid_on', p.paid_on, 'recorded_at', p.recorded_at)
-    from vayad_private.recorded_payments p join public.invoice_drafts d on d.id = p.draft_id where p.owner_id = p_owner;
+    from vayad_private.recorded_payments p join public.invoice_drafts d on d.id = p.draft_id
+      left join vayad_private.client_estimates e on e.root_id = p.draft_id and e.owner_id = p.owner_id and e.latest
+    where p.owner_id = p_owner;
   when 'client_designs' then return query
     select c.client_id, jsonb_build_object('client_id', c.client_id, 'design', c.design->'design',
       'has_background', coalesce(c.design->>'background', '') <> '', 'updated_at', c.updated_at)
