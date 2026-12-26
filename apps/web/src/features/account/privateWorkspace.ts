@@ -175,7 +175,7 @@ function isSavedDraft(row: unknown): row is SavedDraft {
     isDraftCurrency(d.currency) && Array.isArray(d.items) && d.items.length > 0 && d.items.length <= 50 &&
     d.items.every(x => x && typeof x.quantity === 'string' && typeof x.unit_price === 'string' &&
       /^(0|[1-9]\d{0,5})(\.\d{1,3})?$/.test(x.quantity) && Number(x.quantity) > 0 &&
-      /^(0|[1-9]\d{0,6})(\.\d{1,4})?$/.test(x.unit_price) &&
+      /^(0|[1-9]\d{0,8})(\.\d{1,4})?$/.test(x.unit_price) &&
       (x.unit_price.split('.')[1]?.length ?? 0) <= (currencyDigits(d.currency ?? '') ?? 0));
 }
 

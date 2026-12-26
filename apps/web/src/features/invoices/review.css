@@ -4,7 +4,7 @@
 .review-page .editor-preview { position: static; }
 .review-page .editor-preview > .pi { box-shadow: none; border-radius: var(--radius-sm); }
 .review-page .editor-preview > .paper { box-shadow: none; }
-.review-page > .fine-print, .review-limit { text-align: center; text-wrap: balance; }
+.review-page > .fine-print { text-align: center; text-wrap: balance; }
 .review-page > .panel-card:focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* On a phone the whole designed page fits between the title and the buttons (owner direction). */
 @media (max-width: 639px) and (min-height: 521px) {

@@ -485,12 +485,6 @@ export function priceAtCurrencyPrecision(price: string, currency: DraftCurrency)
   return minorUnits ? match[1] + '.' + match[2].slice(0, minorUnits) : match[1];
 }
 
-// DraftContent (saved drafts and PDF) uses a seven-digit price projection.
-// Calculation alone permits nine whole digits. Never shorten a financial input.
-export function exceedsSavedPriceLimit(draft: Draft): boolean {
-  return draft.lines.some(line => /^\d{8}/.test(line.unit_price.trim()));
-}
-
 export function draftPayload(draft: Draft) {
   return {
     currency: draft.currency,

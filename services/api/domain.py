@@ -17,7 +17,8 @@ from pydantic import (
 from .market_data import MINOR_UNITS
 
 Quantity = Annotated[str, StringConstraints(pattern=r"^(0|[1-9][0-9]{0,5})(\.[0-9]{1,3})?$")]
-Money = Annotated[str, StringConstraints(pattern=r"^(0|[1-9][0-9]{0,6})(\.[0-9]{1,4})?$")]
+# The same nine digits as Price in invoicing.py and valid_items in the database.
+Money = Annotated[str, StringConstraints(pattern=r"^(0|[1-9][0-9]{0,8})(\.[0-9]{1,4})?$")]
 # JSON carries ISO-8601 strings; accept them for dates while every other field stays strict.
 IsoDate = Annotated[date, Strict(False)]
 IsoDateTime = Annotated[datetime, Strict(False)]

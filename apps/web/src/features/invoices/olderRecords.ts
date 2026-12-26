@@ -7,7 +7,7 @@ import type {SavedDraft} from '../account/privateWorkspace';
 const MOST = 50;
 const isItem = (digits: number) => (value: unknown): value is SavedDraft['items'][number] => isObject(value) &&
   isString(value.quantity) && /^(0|[1-9]\d{0,5})(\.\d{1,3})?$/.test(value.quantity) && Number(value.quantity) > 0 &&
-  isString(value.unit_price) && /^(0|[1-9]\d{0,6})(\.\d{1,4})?$/.test(value.unit_price) && (value.unit_price.split('.')[1]?.length ?? 0) <= digits;
+  isString(value.unit_price) && /^(0|[1-9]\d{0,8})(\.\d{1,4})?$/.test(value.unit_price) && (value.unit_price.split('.')[1]?.length ?? 0) <= digits;
 const isRecord = (value: unknown): value is SavedDraft => isObject(value) && isUuid(value.id) && isString(value.created_at) && Number.isFinite(Date.parse(value.created_at)) &&
   isDraftCurrency(value.currency) && isArrayOf(value.items, isItem(currencyDigits(value.currency) ?? 0)) && value.items.length > 0 && value.items.length <= MOST;
 

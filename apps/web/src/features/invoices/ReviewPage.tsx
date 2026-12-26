@@ -7,7 +7,7 @@ import {BarAction} from '../../components/ui/PageBar';
 import {Icon, PageHeader} from '../../components/ui/primitives';
 import {useToast} from '../../components/ui/Toast';
 import {useDeviceRecords} from '../../lib/deviceRecords';
-import {exceedsSavedPriceLimit, useDraft} from '../../lib/draft';
+import {useDraft} from '../../lib/draft';
 import {useSubscription} from '../../lib/entitlement';
 import {isLegacyCurrency} from '../../lib/markets';
 import type {SnapshotFields} from '../../lib/snapshotFields';
@@ -48,7 +48,6 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
   const [open, setOpen] = useState<'send' | 'delete' | null>(null);
 
   const ready = totals.status === 'ready';
-  const tooLarge = exceedsSavedPriceLimit(draft);
   const complete = paid && capabilities?.complete_drafts_configured === true;
   const pricesOnly = paid && capabilities !== null && !complete && !draft.cloud && !draft.pendingSave && isLegacyCurrency(draft.currency);
   const kind: SaveKind = !user || !privateStorageConfigured ? null : complete ? 'complete' : pricesOnly ? 'prices' : null;
@@ -57,7 +56,7 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
   const saving = useDraftSaving({owner: user?.id ?? null, draft, fields, kind, designFor, onNumberUsed, onDeleted: onEdit});
   const pdf = useDraftPdf({owner: user?.id ?? null, draft, fields, mayShare: paid});
   const access = useShareAccess({open: true, version: draft, assertDocument: assertDraftCurrent, onStale: () => setOpen(null)});
-  const hasPdf = user !== null && !draft.legacy && canMakePdf(draft, fields);
+  const hasPdf = user !== null && !draft.legacy && canMakePdf(fields);
   const assertDocument = () => { assertCurrent(); assertDraftCurrent(); };
 
   /** Copying replaces the invoice on this device, so the original is saved first. */
@@ -70,7 +69,7 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
   }
   /** The number of an invoice that goes out is taken, so it is saved first. Answers with the page to hand over, or null to stop. */
   async function keepFirst(): Promise<PdfPage | null> {
-    if (kind !== 'complete' || tooLarge) return {draft, fields: onKeepNumber()};
+    if (kind !== 'complete') return {draft, fields: onKeepNumber()};
     if (draft.cloud && !dirty) return {draft, fields};
     const result = await saving.save();
     if (result.at === 'saved') return {draft: result.draft, fields: result.draft.snapshot ?? fields};
@@ -98,7 +97,7 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
     // The Android app has no print window. There the PDF is the way to paper.
     ...(paid && ready && !inApp() ? [{label: 'Print', icon: Printer, act: print}] : []),
     {label: 'Edit', icon: Pencil, act: onEdit},
-    ...(kind === 'complete' && ready && !tooLarge && !saving.conflict ? [{label: 'Duplicate', icon: Copy, act: () => void duplicate()}] : []),
+    ...(kind === 'complete' && ready && !saving.conflict ? [{label: 'Duplicate', icon: Copy, act: () => void duplicate()}] : []),
     {label: 'Change design', icon: LayoutTemplate, act: () => { saving.stop(); onDesign(); }},
     ...(user && draft.cloud && paid && capabilities?.draft_privacy_configured === true && !saving.conflict
       ? [{label: 'Delete invoice', icon: Trash, danger: true, act: () => setOpen('delete')}] : []),
@@ -118,11 +117,10 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
     <div className="editor-grid">
       <div className="editor-preview"><DraftPage {...page}/></div>
     </div>
-    {tooLarge && <p className="field-hint review-limit">An invoice with a price of 10,000,000 or more can’t be saved to your account or made into a PDF yet.</p>}
     <div className="editor-bar review-bar">
       <p role="status" className="review-status" data-saved={saving.saved || undefined}>{saving.busy || access.message || saving.message}</p>
       {saving.conflict ? <button type="button" className="button secondary" disabled={saving.busy !== ''} onClick={() => void saving.openLatest()}>See the latest version</button>
-        : kind && <button type="button" className="button secondary" disabled={saving.busy !== '' || saving.saved || !ready || tooLarge} onClick={() => void saving.save()}>
+        : kind && <button type="button" className="button secondary" disabled={saving.busy !== '' || saving.saved || !ready} onClick={() => void saving.save()}>
           <Icon as={saving.saved ? Check : CloudUpload} size={18}/>{saving.saved ? 'Saved' : 'Save'}</button>}
       {paid ? <button type="button" className="button primary" disabled={!ready || saving.busy !== ''} aria-disabled={access.checking} onClick={send}><Icon as={Send} size={18}/>Send</button>
         : hasPdf && <button type="button" className="button primary" disabled={!ready} onClick={download}><Icon as={Download} size={18}/>Download PDF</button>}
