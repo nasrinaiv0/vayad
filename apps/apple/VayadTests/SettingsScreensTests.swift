@@ -94,6 +94,7 @@ import XCTest
         try await picture("automation", shown(AutomationSettings(), paid))
         try await picture("region", shown(RegionSettings(), paid))
         try await picture("lock", shown(AppLockSettings(), paid))
+        try await picture("two-factor", shown(TwoFactorSettings(), paid))
         try await picture("devices", shown(DevicesSettings(), paid))
         try await picture("privacy", shown(PrivacySettings(), paid))
         try await picture("data", shown(DataSettings(), paid))

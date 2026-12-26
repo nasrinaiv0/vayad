@@ -18,7 +18,7 @@ final class SettingsCatalogTests: XCTestCase {
         XCTAssertEqual(pages(""), SettingsSection.allCases.flatMap(\.pages))
         XCTAssertEqual(pages("   "), pages(""))
         let signedOut = pages("", .init(signedIn: false))
-        for page in [SettingsPage.logOut, .business, .paymentMethods, .wording, .automation, .devices, .deleteAccount] { XCTAssertFalse(signedOut.contains(page)) }
+        for page in [SettingsPage.logOut, .business, .paymentMethods, .wording, .automation, .twoFactor, .devices, .deleteAccount] { XCTAssertFalse(signedOut.contains(page)) }
         XCTAssertFalse(pages("", .init(premium: false)).contains(.wording), "Terms need the account's business details")
         XCTAssertFalse(pages("", .init(premium: false)).contains(.notifications), "The bell shows what is saved in an account")
         XCTAssertFalse(pages("", .init(hasWidgets: false)).contains(.widgets))
@@ -36,6 +36,8 @@ final class SettingsCatalogTests: XCTestCase {
         XCTAssertEqual(pages("bell"), [.notifications])
         XCTAssertEqual(pages("erase").contains(.deleteAccount), true)
         XCTAssertEqual(pages("lost phone"), [.devices])
+        XCTAssertEqual(pages("2fa"), [.twoFactor])
+        XCTAssertEqual(pages("authenticator app"), [.twoFactor])
         XCTAssertEqual(pages("sign out").first, .logOut)
         XCTAssertEqual(pages("LOG OUT").first, .logOut)
         XCTAssertEqual(pages("zebra"), [])

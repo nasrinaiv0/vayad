@@ -108,6 +108,7 @@ extension SettingsPage {
         case .notifications: .bell
         case .widgets: .grid
         case .appLock: .lock
+        case .twoFactor: .key
         case .devices: .smartphone
         case .privacy: .shieldCheck
         case .data: .database
@@ -139,6 +140,7 @@ struct SettingsDestination: View {
         case .notifications: NotificationSettings(notices: account.notices)
         case .widgets: WidgetSettingsView(owed: account.owed, premium: account.premium)
         case .appLock: AppLockSettings()
+        case .twoFactor: TwoFactorSettings()
         case .devices: DevicesSettings()
         case .privacy: PrivacySettings()
         case .data: DataSettings()

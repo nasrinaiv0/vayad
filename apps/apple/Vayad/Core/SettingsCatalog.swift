@@ -6,7 +6,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     case profile, logOut
     case business, paymentMethods, wording, invoiceDefaults, automation
     case appearance, region, notifications, widgets
-    case appLock, devices, privacy
+    case appLock, twoFactor, devices, privacy
     case data, deleteAccount
     case help, support, terms, privacyPolicy, retention
     var id: Self { self }
@@ -32,7 +32,7 @@ enum SettingsSection: CaseIterable, Identifiable, Sendable {
         case .account: [.profile, .logOut]
         case .invoicing: [.business, .paymentMethods, .wording, .invoiceDefaults, .automation]
         case .preferences: [.appearance, .region, .notifications, .widgets]
-        case .signIn: [.appLock, .devices, .privacy]
+        case .signIn: [.appLock, .twoFactor, .devices, .privacy]
         case .data: [.data, .deleteAccount]
         case .help: [.help, .support, .terms, .privacyPolicy, .retention]
         }
@@ -54,6 +54,7 @@ extension SettingsPage {
         case .notifications: String(localized: "Notifications")
         case .widgets: String(localized: "Widgets & Siri")
         case .appLock: String(localized: "App lock")
+        case .twoFactor: String(localized: "Two-factor authentication")
         case .devices: String(localized: "Signed-in devices")
         case .privacy: String(localized: "Privacy & security")
         case .data: String(localized: "Data & storage")
@@ -81,6 +82,7 @@ extension SettingsPage {
         case .notifications: String(localized: "Alerts inside Vayad")
         case .widgets: String(localized: "Your Home Screen and Siri")
         case .appLock: String(localized: "Ask who it is when you come back")
+        case .twoFactor: String(localized: "A second step at sign-in")
         case .devices: String(localized: "Sign out everywhere else")
         case .privacy: String(localized: "Copy, correct or erase your data")
         case .data: String(localized: "Copies, backup and this device")
@@ -108,6 +110,7 @@ extension SettingsPage {
         case .notifications: String(localized: "alerts follow-ups push email in-app bell overdue due soon remind")
         case .widgets: String(localized: "widget home screen lock screen shortcuts siri voice amounts owed")
         case .appLock: String(localized: "face id touch id fingerprint biometric passcode unlock lock protect")
+        case .twoFactor: String(localized: "2fa mfa 2-step two-step authenticator app code password security protect hacked")
         case .devices: String(localized: "active sessions devices browsers lost stolen phone sign out other log out all")
         case .privacy: String(localized: "personal data permissions requests gdpr ccpa rights access export download correction rectify erasure block")
         case .data: String(localized: "sync synchronise cloud offline backup export download save copy file storage space clear erase records device data")
@@ -207,7 +210,7 @@ enum SettingsSearch {
 private extension SettingsSearch.Asker {
     func offers(_ page: SettingsPage) -> Bool {
         switch page {
-        case .logOut, .business, .paymentMethods, .devices, .deleteAccount: signedIn
+        case .logOut, .business, .paymentMethods, .twoFactor, .devices, .deleteAccount: signedIn
         case .wording, .automation, .notifications: signedIn && premium
         case .widgets: hasWidgets
         default: true

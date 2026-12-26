@@ -430,7 +430,7 @@
             {
                 "topic": "Account & privacy",
                 "heading": "How do I keep my account safe?",
-                "body": "On the web and Android, open Settings, then Two-factor authentication. Scan the code with an authenticator app. After that, signing in also needs a code from your phone.\n\nLost a phone, or used someone else’s computer? Open Signed-in devices and sign out the other devices."
+                "body": "Open Settings, then Two-factor authentication. Scan the code with an authenticator app, or copy the key into it. After that, signing in also needs a code from your phone.\n\nLost a phone, or used someone else’s computer? Open Signed-in devices and sign out the other devices."
             },
             {
                 "topic": "Account & privacy",
