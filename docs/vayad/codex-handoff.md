@@ -1,5 +1,12 @@
 # Vayad implementation queue
 
+**26 December 2026 — every box, placeholder, sheet and screen size.** The owner asked to audit them again in all features. A crawler opened every page, sheet and menu at nine sizes, also with very long names, text at 200%, right to left, a free account and the demo, and measured what was cut, overlapped, too small or too wide. The rules are in [frontend quality](frontend-quality.md#boxes-placeholders-and-sizes-owner-26-december-2026).
+
+- *Text.* 187 sizes of their own in 36 CSS files now use three tokens, and the smallest is 12 px. It was 10.5.
+- *Boxes.* Pickers and dates look like every other field. Fields in setup no longer stretch on a low screen.
+- *Room for long content.* `longAmount()` in `lib/format.ts` marks a row whose amount needs its own line on a phone. On Home and on the paper, long names, numbers and email addresses pushed the page sideways; they wrap now.
+- *Kept that way* by `sizes.spec.ts`.
+
 **26 December 2026 — the wording release (#59), checked before going live.** A separate session looked for faults in this release and found 19. Each was checked again, fixed and given a test where a test can see it.
 
 - *Numbers.* The database (`number_parts`, `number_after`) and the web app (`features/invoices/numberRule.ts`) count by one rule: the last digits, but not a year at the end. A number with no room left can't stop the daily run of repeating invoices; that copy is made without a number. Numbers sent before the account counted, or sent unsaved, are counted on the device, and the higher count wins. **iPhone:** `Core/InvoiceNumber.swift` needs the same rule, 422 in place of 409, and an empty next number.

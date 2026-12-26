@@ -40,6 +40,11 @@ export function formatDecimal(currency: string, value: string): string {
   return sign + symbolFor(currency) + group(whole.replace(/^0+(?=\d)/, '')) + cents;
 }
 
+/** "₱128,500.00" still fits beside a name on the narrowest phone. */
+const LONG_AMOUNT = 11;
+/** The `data-long` mark of a list row: its amount needs a line of its own on a phone. */
+export const longAmount = (amount: string | null | undefined) => (amount?.length ?? 0) > LONG_AMOUNT ? '' : undefined;
+
 /** Integer minor units -> exact decimal string ("1209603" PHP -> "12096.03"), no float maths. */
 export function minorToDecimal(currency: string, minor: number): string {
   const digits = digitsFor(currency);

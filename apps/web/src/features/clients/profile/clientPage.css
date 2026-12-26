@@ -39,7 +39,7 @@
 
 .client-records { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .client-records .row { grid-template-columns: minmax(0, 1fr) auto; min-height: 60px; }
-.client-records .row-end { display: grid; justify-items: end; gap: 3px; }
+@media (max-width: 479px) { .client-records .row[data-long] { grid-template-columns: minmax(0, 1fr); } }
 .client-records .fine-print { margin-block: 6px 4px; }
 .client-records .timeline { padding: 6px 4px; }
 .client-records .timeline li { grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; }

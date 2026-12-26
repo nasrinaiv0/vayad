@@ -5,7 +5,6 @@
 .home-cards > .card:not(.welcome) { align-content: start; padding: 8px 16px 12px; }
 .home-cards :is(.section-header, .total-head) { min-height: 44px; margin: 0; }
 .home-cards > .quick-start > h2 { display: flex; align-items: center; min-height: 44px; margin: 0; }
-.home-cards .row:has(.row-end) { grid-template-columns: auto minmax(0, 1fr) auto; }
 @media (min-width: 900px) {
   .home-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .home-cards > :last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -218,7 +217,6 @@ button.account-row:hover:not(:disabled) { background: var(--surface-2); }
 /* One height for the sheet, so the field stays put while the results change. */
 dialog.sheet:has(.search) { height: 680px; }
 .search-results { display: grid; align-content: start; gap: 8px; }
-.search-results .row:has(.row-end) { grid-template-columns: auto minmax(0, 1fr) auto; }
 .search-note { padding: 12px 4px; color: var(--muted); font-size: .9375rem; }
 .result-group { font-size: var(--label-size); letter-spacing: .01em; color: var(--muted); margin: 6px 0 2px; font-weight: 600; }
 
@@ -437,7 +435,6 @@ dialog.sheet:has(.search) { height: 680px; }
 
 .invoices .toolbar .search-field { min-width: 0; }
 .invoices .toolbar .search-field input { width: 0; }
-.invoices .row:not(.invoice-row):has(.row-end), .recent .row { grid-template-columns: auto minmax(0, 1fr) auto; }
 .invoices .row-item { min-width: 0; }
 .invoices .row-end { text-align: end; }
 .invoices .row-end small { white-space: nowrap; }
