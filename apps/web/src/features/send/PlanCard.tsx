@@ -4,6 +4,7 @@ import {MenuButton} from '../../components/ui/MenuButton';
 import {Badge, Icon} from '../../components/ui/primitives';
 import {formatDate, localToday} from '../../lib/format';
 import {channelLabel} from '../automation/channels';
+import {fromDue} from './planDays';
 import type {MessagePlan, PlannedMessage} from './plans';
 import {PlanTimeline, type TimelineItem} from './PlanTimeline';
 import {labelOf} from './reminderMessage';
@@ -25,7 +26,8 @@ function itemOf(step: PlannedMessage, plan: MessagePlan): TimelineItem {
     return {key, title, dot: <Icon as={Check} size={17}/>, tone: 'done', detail: `You sent it on ${formatDate(day, 'short')} · ${app}`};
   }
   if (step.status === 'skipped') return {key, title, dot: <Icon as={Minus} size={17}/>, detail: `Skipped · ${app}`};
-  return step.position === plan.ready ? {key, title, dot: step.position, tone: 'next', detail: `Ready to send · ${app}`} : {key, title, dot: step.position, detail: app};
+  return step.position === plan.ready ? {key, title, dot: step.position, tone: 'next', detail: `Ready to send · ${app}`}
+    : {key, title, dot: step.position, detail: `${fromDue(step.send_on, plan.due_date)} · ${app}`};
 }
 
 /** One plan as it stands: what was sent, what comes next, and how to stop it. */

@@ -21,7 +21,7 @@
 @media (forced-colors: active) { .letter { border: 1px solid CanvasText; } }
 
 .send-after { display: grid; justify-items: start; gap: 4px; color: var(--text-2); }
-.send-after .link-button { min-height: 44px; }
+.send-after .link-button { min-height: 44px; margin-inline-start: -2px; }
 .send-file { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
 .send-file strong { overflow-wrap: anywhere; }
 .send-copy { justify-self: center; min-height: 44px; }

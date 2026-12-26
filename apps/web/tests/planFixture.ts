@@ -21,8 +21,8 @@ export const estimate = (n: number, more: Partial<Estimate> = {}): Estimate => (
   currency: 'PHP', total: '4000.00', balance: '4000.00', state: 'due', ...more});
 
 /** A small copy of the service: it keeps the plans, and answers every change with the whole list. */
-export async function world(page: Page, {plans = [] as Plan[], estimates = [] as Estimate[], client = DIRK, share = true} = {}) {
-  const state = {plans, estimates, sent: [] as Array<{path: string; body: unknown}>, failing: 0, broken: false};
+export async function world(page: Page, {plans = [] as Plan[], estimates = [] as Estimate[], client = DIRK, share = true, broken = false} = {}) {
+  const state = {plans, estimates, sent: [] as Array<{path: string; body: unknown}>, failing: 0, broken};
   await watchOutside(page, {share});
   const session = await prepare(page, true);
   await page.context().route('https://vayad-fixture.supabase.co/rest/v1/business_profiles*', route => route.fulfill({json: [{profile: {use: 'business', name: 'NasrinAI Software Development',

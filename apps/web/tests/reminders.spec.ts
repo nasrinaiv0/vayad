@@ -16,6 +16,8 @@ test('a reminder that is ready goes out from Home with one tap, and only counts 
   const row = ready(page).getByRole('listitem');
   await expect(row).toContainText('Dirk');
   await expect(row).toContainText('EST-1 · ₱4,000.00 · was due');
+  // The line above the name never says that nothing is left to do.
+  await expect(page.getByRole('banner')).toContainText('1 ready to send', {timeout: 8000});
   await clean(page);
   await row.getByRole('button', {name: 'Open WhatsApp'}).click();
   await expect(asked(page)).toContainText('Opened in WhatsApp. Vayad can’t see what happens there.');
@@ -34,6 +36,7 @@ test('a reminder that is ready goes out from Home with one tap, and only counts 
   await asked(page).getByRole('button', {name: 'Yes, sent'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(ready(page)).toHaveCount(0);
+  await expect(page.getByRole('banner')).toContainText('All caught up');
   expect(state.sent).toEqual([{path: `/${plan(1).id}/steps/1`, body: {channel: 'whatsapp', sent: true}}]);
 });
 
@@ -168,9 +171,7 @@ test('a client who doesn’t want reminders gets none', async ({page}) => {
 });
 
 test('reminders that couldn’t be checked are never shown as none', async ({page}) => {
-  const state = await world(page, {estimates: [estimate(1)]});
-  state.broken = true;
-  await page.reload();
+  const state = await world(page, {broken: true});
   await page.getByRole('banner').getByRole('button', {name: /^Notifications/}).click();
   await expect(page.getByRole('alert')).toContainText('Vayad couldn’t check which reminders are ready. Check your connection.');
   await expect(page.getByText('You’re all caught up')).toHaveCount(0);
