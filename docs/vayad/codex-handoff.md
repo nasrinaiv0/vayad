@@ -1,5 +1,15 @@
 # Vayad implementation queue
 
+**26 December 2026 — boxes, sheets and sizes on the web and Android, second round.** Four sessions looked at the pictures by area and reported 66 points. One session corrected them, and another took new pictures at five sizes, light and dark, with ordinary and very long content. All 66 are closed. Only Chromium was used, no real phone.
+
+- *Sheets.* `.sheet:has(.sheet-foot)` keeps the focused field, and what is wrong with it, above the fixed button.
+- *Undo.* The note has one stylesheet, `automation/undoNote.css`, and stops above the tools and tabs.
+- *The sliding pill* measures parts of a pixel and from middle to middle (`lib/glide.ts`), so it also fits in a sheet that is still opening.
+- *The reminder map* counts steps and clients apart (`--steps`, `--columns`). Four clients fit at 320 px.
+- *Email addresses* go through `components/ui/Address.tsx`, which breaks them at the @ or a dot. `LinkRow.sub` accepts a node.
+- *Errors.* One shared rule turns a wrong field and its line red. `StepProblem.tsx` brings the message of a reminder into view.
+- *Known:* at 320 px with text at 200% the Review button is half under the message bar until the page moves a little.
+
 **26 December 2026 — iPhone and iPad: the last parts joined, and every box, field, sheet and size checked.** Two separate sessions compared the app with the web app and reported 55 points; all are corrected. Checked on Linux only: a type check of the screens, 355 tests of the core, 4,382 reminder texts. **Nobody has seen the new screens yet.** The simulator pictures come with the pull request; look at the names with `-small`, `-side`, `-large` and `work-long`.
 
 - *Sheets.* The main button of a form stands in one shared foot, `.formFoot` (`Features/WorkParts.swift`), above the keyboard. Put only the button and what went wrong in it. On a phone lying on its side it steps away while someone types.

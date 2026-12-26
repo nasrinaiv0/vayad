@@ -149,7 +149,7 @@
 /* With the keyboard open the words matter more than the picture. */
 :root[data-keyboard='open'] .chat-fox { display: none; }
 /* On a small phone the note about AI has to stay above the message bar. */
-@media (max-height: 600px) { .chat-fox img { width: auto; height: 64px; } }
+@media (max-height: 600px) { .chat-fox img { width: auto; height: 56px; } .chat-starts { margin-top: 6px; } .chat-starts button { min-height: 48px; } }
 @media (max-height: 480px) { .chat-fox { display: none; } }
 
 /* ---- Message bar ------------------------------------------------------------------------------------ */

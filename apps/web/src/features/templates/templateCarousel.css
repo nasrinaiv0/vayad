@@ -12,7 +12,8 @@
   scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: var(--radius-md);
 }
 @media (min-width: 600px) { .carousel { --around: 33rem; } }
-@media (max-height: 640px) { .carousel { --least: 8.5rem; } }
+/* On a short phone the name, the arrows and the button still stand above the message bar. */
+@media (max-height: 640px) { .carousel { --least: 7.5rem; gap: 6px; } }
 .carousel-track::-webkit-scrollbar { display: none; }
 .carousel-page { flex: none; width: var(--page); scroll-snap-align: center; scroll-snap-stop: always; }
 .carousel-page[aria-hidden='true'] { cursor: pointer; }

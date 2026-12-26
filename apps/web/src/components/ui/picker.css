@@ -30,7 +30,7 @@
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 44px; padding: 8px 10px;
   border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer;
 }
-.with-codes .picker-option { grid-template-columns: 40px minmax(0, 1fr) auto; }
+.with-codes .picker-option { grid-template-columns: max(40px, 1.6rem) minmax(0, 1fr) auto; }
 .picker-option:hover:not(:disabled), .picker-option:focus-visible { background: var(--hairline); outline: none; }
 .picker:has(input:focus) .searching .picker-option:hover:not(:disabled) { background: color-mix(in srgb, var(--hairline) 45%, transparent); }
 /* Return takes this one, so it looks more ready than the one under the pointer. */

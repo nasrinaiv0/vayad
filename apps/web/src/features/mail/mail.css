@@ -43,6 +43,7 @@
 .mail-hero p { margin: 0; color: var(--text-2); line-height: 1.45; max-width: 52ch; }
 .mail-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mail-section-head h2 { margin: 0; padding-inline: 4px; font-size: 1rem; font-weight: var(--weight-heading); }
+.mail-section-head + .mail-note { padding-inline: 4px; }
 .mail-avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
   background: var(--surface-3, var(--surface-2)); color: var(--text); font-weight: 650; font-size: var(--label-size); }
 .mail-add { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); }

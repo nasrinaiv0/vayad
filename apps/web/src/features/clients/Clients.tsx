@@ -12,6 +12,7 @@ import type {Route} from '../../lib/router';
 import {useWorkspaceData, type DemoClient} from '../../lib/workspace';
 import {workspace} from '../../utils/supabase/client';
 import {ClientSummary} from './ClientDetail';
+import {Address} from '../../components/ui/Address';
 import {ContactDialog} from './ContactDialog';
 import {cardOf, isContact, localContacts, newCard, type ClientCard} from './contacts';
 import {shownPhone} from './reach';
@@ -156,7 +157,7 @@ function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route
         : <ul className="rows">{contacts.map(contact => <li key={contact.id} className="row-item">
           <button type="button" className="row private-client" onClick={() => onOpen({view: 'client', id: contact.id})}>
             <Avatar name={contact.name}/>
-            <span className="row-main"><strong dir="auto">{contact.name}</strong><small>{contact.email || shownPhone(contact.phone) || 'No email or phone yet'}</small></span>
+            <span className="row-main"><strong dir="auto">{contact.name}</strong><small>{contact.email ? <Address email={contact.email}/> : shownPhone(contact.phone) || 'No email or phone yet'}</small></span>
             <Icon as={ChevronRight} size={18}/>
           </button>
         </li>)}</ul>}

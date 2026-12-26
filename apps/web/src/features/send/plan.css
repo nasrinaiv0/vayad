@@ -17,8 +17,10 @@
 .section-header + .plan-card { padding-block-start: 0; border-top: 0; }
 .plan-card > header { display: grid; grid-template-columns: minmax(0, max-content) minmax(max-content, 1fr) auto; align-items: center; gap: 0 8px; }
 .plan-card > header h3 { font-size: .9375rem; }
+/* The open choices leave the columns above them as they were. */
+.plan-card > header > .small-menu { contain: inline-size; }
 .plan-card > header .icon-button { margin-inline: auto -10px; background: transparent; color: var(--text-2); }
 .plan-card > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: var(--label-size); }
 .plan-card > footer .link-button { flex: none; min-height: 44px; }
-.section-header:has(+ .plan-card) { align-items: center; margin-bottom: 0; }
+.section-header:has(+ .plan-card) { flex-wrap: wrap; align-items: center; margin-bottom: 0; }
 .plan-start { display: grid; justify-items: start; gap: 12px; padding-block-end: 6px; color: var(--text-2); }

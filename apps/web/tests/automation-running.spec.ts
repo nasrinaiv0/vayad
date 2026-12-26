@@ -24,7 +24,7 @@ test('the reminders that are on say what comes next, and can pause and continue'
   await expect(badge(page)).toContainText('On for 2 invoices');
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).first()).toContainText('Ready to send · WhatsApp');
-  await expect(rows(page).last()).toContainText(/Next on .* · WhatsApp/);
+  await expect(rows(page).last()).toContainText(/Next on .*\u00a0· WhatsApp/);
   // On a phone the badge leads to them.
   await badge(page).getByRole('button', {name: 'On for 2 invoices'}).click();
   await expect(rows(page).first()).toBeInViewport();

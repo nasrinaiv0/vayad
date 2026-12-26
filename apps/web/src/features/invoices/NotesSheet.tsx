@@ -3,6 +3,7 @@ import {FileText} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon} from '../../components/ui/primitives';
 import {TermsPicker} from '../terms/TermsPicker';
+import {TERMS_EXAMPLE} from '../terms/terms';
 
 const LIMIT = 1000;
 
@@ -17,7 +18,7 @@ export function NotesSheet({notes, policies, onNotes, onPolicies, onPlans, onClo
       <label className="field"><span className="field-label">Notes</span>
         <textarea rows={3} value={notes} maxLength={LIMIT} placeholder="Thank you for your business" onChange={event => onNotes(event.target.value)}/></label>
       <label className="field"><span className="field-label">Terms and policies</span>
-        <textarea rows={5} value={policies} maxLength={LIMIT} onChange={event => { setEarlier(''); onPolicies(event.target.value); }}/></label>
+        <textarea rows={5} value={policies} maxLength={LIMIT} placeholder={TERMS_EXAMPLE} onChange={event => { setEarlier(''); onPolicies(event.target.value); }}/></label>
       <button type="button" className="button secondary block" onClick={() => setPicking(true)}><Icon as={FileText} size={18}/>Choose ready-made terms</button>
       <p role="status" className="field-hint">{earlier && <>Your earlier text was replaced. <button type="button" className="link-button" onClick={() => { onPolicies(earlier); setEarlier(''); }}>Undo</button></>}</p>
     </div>

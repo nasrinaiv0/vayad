@@ -157,8 +157,10 @@ test('the whole estimate and its buttons fit one phone screen, and saving sets t
         const paper = (await review.locator('.pi').boundingBox())!, save = (await review.getByRole('button', {name: 'Save', exact: true}).boundingBox())!;
     expect(paper.y + paper.height).toBeLessThanOrEqual(save.y);
     expect(save.y + save.height).toBeLessThan(height);
-    const tops = await Promise.all(['Save', 'Send'].map(async name => Math.round((await review.getByRole('button', {name, exact: true}).boundingBox())!.y)));
-    expect(new Set(tops).size).toBe(1);
+    // Both in one look: the page may still be settling into the new size.
+    const send = await review.getByRole('button', {name: 'Send', exact: true}).elementHandle();
+    const tops = await review.getByRole('button', {name: 'Save', exact: true}).evaluate((button, other) => [button, other!].map(one => one.getBoundingClientRect().top), send);
+    expect(tops[0]).toBe(tops[1]);
   }
   const review = reviewPage(page);
   await expect(review).toContainText('Saving also makes this design the default for Amihan Studio.');

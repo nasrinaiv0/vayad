@@ -20,7 +20,8 @@
 .back-button:active:not(:disabled) { transform: scale(.97); }
 .back-button:disabled { opacity: .45; }
 .back-button svg:dir(rtl) { transform: scaleX(-1); }
-.passed-title, #root .back-header h1 { font-size: 1.0625rem; font-weight: var(--weight-heading); letter-spacing: -.012em; line-height: 1.2; text-align: center; }
+/* Much larger text stops growing here where a word would break beside Back. */
+.passed-title, #root .back-header h1 { font-size: min(1.0625rem, 8vw); font-weight: var(--weight-heading); letter-spacing: -.012em; line-height: 1.2; text-align: center; }
 /* It keeps its place while hidden, so nothing moves when the large title passes beneath the bar. */
 .passed-title {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transform: translateY(6px);
@@ -350,6 +351,8 @@
   :root[data-glass='off'] #root > .bottom::before { content: none; }
   /* Below the soft edge, like the rest of the page: on a short page the bar starts under the tabs. */
   .bottom > .composer-wrap { grid-row: 6; justify-self: center; z-index: 1; margin-block: 4px 10px; max-width: calc(100% - 24px); }
+  /* The button that closes the menu comes up with it. */
+  .quick-menu { scroll-margin-block-end: 68px; }
   .bottom > .dock { grid-row: 7; position: sticky; bottom: env(safe-area-inset-bottom); z-index: 3; justify-self: center; margin-bottom: env(safe-area-inset-bottom); max-width: calc(100% - 24px); }
   /* The tabs alone have no message bar above them to hold the page back, so their edge is as strong as the top one. */
   #root > .bottom > .edge-blur { --veil-at: 34px; --glass-veil: color-mix(in srgb, var(--canvas) 92%, transparent);
@@ -367,6 +370,8 @@
   .quick-menu:has(> button:nth-of-type(4)) button { flex-basis: 40%; }
   .quick-menu button { justify-content: center; text-align: center; }
 }
+/* Three choices share one line down to 320 px. */
+@media (max-width: 359px) { .quick-menu button { padding-inline: 3px; } }
 @media (max-height: 540px), (max-width: 359px) {
   .composer.expanded .composer-field { max-height: 72px; }
 }

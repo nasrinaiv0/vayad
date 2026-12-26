@@ -1,19 +1,14 @@
-import {Fragment, type ReactNode} from 'react';
+import type {ReactNode} from 'react';
 import {ChevronRight} from 'lucide-react';
 import {Badge, Icon, type IconType} from '../../components/ui/primitives';
 import {channelLabel} from '../automation/channels';
+import {Address} from '../../components/ui/Address';
 import {shownPhone} from '../clients/reach';
 import {placeIcon, placeName, type Choice} from './apps';
 import type {Channel, Reach} from './links';
 
 const asks: Record<Channel, string> = {email: 'Add an email address', whatsapp: 'Add a number', messenger: 'Add a username', instagram: 'Add a username',
   viber: 'Add a number', telegram: 'Add a username', line: 'Add a number', sms: 'Add a number'};
-
-/** A long address goes to the next line after a dot or before the @, not in the middle of a word. */
-function Address({email}: {email: string}) {
-  const parts = email.match(/@?[^.@]*\.?/g)?.filter(Boolean) ?? [email];
-  return parts.map((part, i) => <Fragment key={i}>{i > 0 && <wbr/>}{part}</Fragment>);
-}
 
 /** What the person recognises the chat by. */
 function chatWith(place: Channel, to: Reach): ReactNode {
