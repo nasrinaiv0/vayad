@@ -26,13 +26,15 @@ async function begin(page: Page) {
  * like in timeline.ts: a browser no longer lists a movement that stands still outside its own time.
  */
 async function freeze(page: Page, seconds: number) {
-  await film(page).evaluate((el, at) => {
+  await film(page).evaluate(async (el, at) => {
     const reel = el as HTMLElement & {motions?: Animation[]};
     reel.motions ??= el.getAnimations({subtree: true}).filter(motion => {
       const part = motion.effect instanceof KeyframeEffect ? motion.effect.target : null;
       return part?.closest('[data-clock]') && !part.closest('[data-free]');
     });
     for (const motion of reel.motions) { motion.playbackRate = 0; motion.currentTime = at * 1000; }
+    // Measured only once it is drawn: a slow machine still had the moment before in place.
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   }, seconds);
 }
 /** Where the film's own clock stands, from the bar that fills during the whole scene. */

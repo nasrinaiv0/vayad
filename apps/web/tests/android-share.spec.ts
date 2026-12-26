@@ -21,7 +21,7 @@ test('Another app hands the invoice’s PDF to Android under its own name', asyn
   await sheet.getByRole('button', {name: /^Another app/}).click();
   await app('Another app').getByRole('button', {name: 'Choose an app'}).click();
   await expect(asked).toBeVisible();
-  expect(await given(page)).toEqual([{title: expect.stringContaining('EST-7'), name: 'EST-7-Dirk.pdf', base64: Buffer.from('%PDF-1.4\ncontent\n%%EOF').toString('base64')}]);
+  expect(await given(page)).toEqual([{title: expect.stringContaining('EST-7'), name: 'invoice-EST-7.pdf', base64: Buffer.from('%PDF-1.4\ncontent\n%%EOF').toString('base64')}]);
 });
 
 test('only one PDF or a text can be shared, and the page can tell before it asks', async ({page}) => {

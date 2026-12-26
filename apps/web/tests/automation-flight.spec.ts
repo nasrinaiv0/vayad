@@ -38,9 +38,11 @@ for (const width of [320, 1440]) test(`the plane stops over each automation step
     expect(Math.abs(plane.x - icons[stop]!.x), STOPS[stop]).toBeLessThan(3);
     expect(plane.y).toBeLessThan(icons[stop]!.y);
     expect(lights, STOPS[stop]).toEqual(STOPS.map((_, at) => at === stop ? 1 : 0));
-    // It comes to a full stop there: the frames beside this one show it in nearly the same place.
+    // It comes to a full stop there: the frames beside this one show it in nearly the same place over its icon.
+    // The card around it may still be sliding in, so the window is no measure.
     await hold(arrival + 60);
-    expect(Math.abs((await look()).plane.x - plane.x)).toBeLessThan(.5);
+    const later = await look();
+    expect(Math.abs((later.plane.x - later.icons[stop]!.x) - (plane.x - icons[stop]!.x))).toBeLessThan(.5);
   }
   // Between two stops it is up in the air, and the stop it left stays lit until it reaches the next.
   await hold(1025);
