@@ -6,21 +6,18 @@ struct AutomationTrial: Encodable, Equatable, Sendable {
     struct Facts: Encodable, Hashable, Sendable {
         var payment_status = AutomationRule.PaymentStatus.unpaid
         /// In minor units. Zero belongs to a paid invoice, and only to that.
-        var outstanding_minor: Int
+        var outstanding_minor = 2_500_000
         var overdue = false
         var days_past_due = 0
+        var sends_so_far = 0
+        var invoice_issued = true
+        var recipient_valid = true
+        var connection_healthy = true
         var reply_observed = false
         var disputed = false
         var payment_pending = false
         var proof_pending = false
-
-        init(_ trial: ReminderTrial) {
-            payment_status = trial.situation == .paid ? .paid : .unpaid
-            outstanding_minor = trial.balance
-            reply_observed = trial.situation == .reply
-            disputed = trial.situation == .dispute
-            proof_pending = trial.situation == .proof
-        }
+        var extension_requested = false
     }
 
     let rule: AutomationRule
@@ -50,7 +47,7 @@ struct AutomationForecast: Equatable, Sendable {
         /// "if", "else-if-1" to "else-if-5", "else", or "stopped".
         let branch: String
         let action: AutomationRule.Action
-        let route: ReminderPlan.Route
+        let route: AutomationRule.Route
         /// Why the action would not happen, in the service's words.
         let block: String?
 
@@ -78,7 +75,8 @@ struct AutomationForecast: Equatable, Sendable {
 
 // MARK: - The service's answer
 
-private struct ForecastAnswer: Decodable {
+/// The answer as it arrives. `AutomationForecast` checks it against the plan before anyone sees it.
+struct ForecastAnswer: Decodable {
     struct Occurrence: Decodable {
         let step_index: Int
         let step_name, local, utc, note: String
@@ -87,7 +85,7 @@ private struct ForecastAnswer: Decodable {
         let step_index: Int
         let step, branch: String
         let action: AutomationRule.Action
-        let path: ReminderPlan.Route
+        let path: AutomationRule.Route
         let blocked_by_safety: String?
 
         private enum CodingKeys: CodingKey { case step_index, step, branch, action, path, blocked_by_safety }
@@ -98,7 +96,7 @@ private struct ForecastAnswer: Decodable {
             step = try row.decode(String.self, forKey: .step)
             branch = try row.decode(String.self, forKey: .branch)
             action = try row.decode(AutomationRule.Action.self, forKey: .action)
-            path = try row.decode(ReminderPlan.Route.self, forKey: .path)
+            path = try row.decode(AutomationRule.Route.self, forKey: .path)
             // The service writes an explicit null. A missing hold must never look like a message that would go out.
             blocked_by_safety = try row.decode(String?.self, forKey: .blocked_by_safety)
         }
@@ -116,7 +114,7 @@ private struct ForecastAnswer: Decodable {
 
 extension AutomationForecast {
     /// Reads an answer about exactly this plan. An answer that doesn't fit it is refused as a whole.
-    fileprivate init(_ answer: ForecastAnswer, for rule: AutomationRule) throws {
+    init(_ answer: ForecastAnswer, for rule: AutomationRule) throws {
         guard answer.occurrences.count == rule.steps.count, answer.simulation.count == rule.steps.count,
               Set(answer.occurrences.map(\.step_index)).count == rule.steps.count else { throw APIError.decoding }
         var rows: [Row] = []
@@ -152,17 +150,5 @@ private extension AutomationForecast.Row {
         if branch == "else" { return action == step.otherwise }
         if branch == "if" { return action == step.clauses.first?.then }
         return step.clauses.indices.dropFirst().contains { branch == "else-if-\($0)" && step.clauses[$0].then == action }
-    }
-}
-
-extension AccountService {
-    /// The plan Vayad starts with. Nothing in it runs until the owner approves it.
-    func starterRule(_ grant: Grant) async throws -> AutomationRule {
-        try await vayad(.get, "/api/v1/automation/group-collection/template", grant: grant)
-    }
-
-    func tryOut(_ trial: AutomationTrial, grant: Grant) async throws -> AutomationForecast {
-        let answer: ForecastAnswer = try await vayad(.post, "/api/v1/automation/preview", grant: grant, body: trial)
-        return try AutomationForecast(answer, for: trial.rule)
     }
 }

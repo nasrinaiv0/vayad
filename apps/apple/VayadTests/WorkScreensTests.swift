@@ -5,11 +5,11 @@ import XCTest
 
 /// Home, Clients and Automation with a made-up account. Nothing is requested.
 @MainActor final class WorkScreensTests: XCTestCase {
-    private func picture(_ name: String, dark: Bool = false, _ view: some View) async throws {
+    private func picture(_ name: String, dark: Bool = false, after seconds: Double = 1.2, _ view: some View) async throws {
         let window = try show(view)
         if dark { window.overrideUserInterfaceStyle = .dark }
         defer { window.isHidden = true }
-        try await Task.sleep(for: .seconds(1.2))
+        try await Task.sleep(for: .seconds(seconds))
         save(window, "work-\(name)")
     }
 
@@ -49,6 +49,44 @@ import XCTest
         let new = try await WorkWorld(new: true)
         defer { new.close() }
         try await picture("clients-new", new.screen(list))
+    }
+
+    func testAutomationScreens() async throws {
+        let work = try await WorkWorld()
+        defer { work.close() }
+        let page = work.screen(ReminderPreviewView())
+        // The first picture shows the light on its way, the second where it ends.
+        try await picture("automation", after: 3, page)
+        try await picture("automation-dark", dark: true, after: 8, page)
+        try await picture("automation-large", page.dynamicTypeSize(.accessibility2))
+
+        let grant = try XCTUnwrap(work.account.grant), studio = PlanStudio.open(for: grant.user.id, issue: Date(), due: Date())
+        let firm = try XCTUnwrap(studio.starters.first { $0.id == .firm })
+        studio.use(firm)
+        for (kind, place) in [(PlanDraft.StepKind.condition, 5), (.stop, 7)] {
+            let plan = try XCTUnwrap(studio.plan)
+            XCTAssertTrue(studio.apply(plan.inserting(kind, at: place)))
+        }
+        try await picture("automation-wide", after: 8, page)
+        await studio.check(work.account.service, grant, after: .zero)
+        XCTAssertNotNil(studio.forecast)
+
+        let example = MessageExample(business: "NasrinAI Software Development", due: "Feb 14, 2027", amount: "₱25,000.00")
+        func sheet(_ sheet: PlanSheet) -> some View { work.sheet(PlanSheetView(sheet: sheet, studio: studio, currency: "PHP", example: example)) }
+        let keys = try XCTUnwrap(studio.plan?.keys)
+        try await picture("plan-step", sheet(.step(keys[1])))
+        try await picture("plan-checks-dark", dark: true, sheet(.step(keys[5])))
+        try await picture("plan-add", sheet(.add(2)))
+        try await picture("plan-flows-dark", dark: true, sheet(.starters))
+        try await picture("plan-details", sheet(.details))
+        try await picture("plan-schedule", work.screen(MainPage("Automation") {
+            SchedulePanel(studio: studio, plan: studio.plan ?? PlanDraft(PlanTests.template()), example: example)
+        }))
+        try await picture("plan-test-dark", dark: true, work.screen(MainPage("Automation") { DryRunPanel(studio: studio) }))
+
+        let free = try await WorkWorld(premium: false)
+        defer { free.close() }
+        try await picture("automation-free", free.screen(ReminderPreviewView()))
     }
 }
 #endif

@@ -90,11 +90,15 @@ struct SheetForm<Content: View>: View {
 /// Something that just happened, in one sentence.
 struct WorkNotice: Identifiable {
     let id = UUID()
-    let words: LocalizedStringResource
+    let words: String
     let isProblem: Bool
     let undo: (() -> Void)?
 
     init(_ words: LocalizedStringResource, isProblem: Bool = false, undo: (() -> Void)? = nil) {
+        self.init(verbatim: String(localized: words), isProblem: isProblem, undo: undo)
+    }
+
+    init(verbatim words: String, isProblem: Bool = false, undo: (() -> Void)? = nil) {
         self.words = words
         self.isProblem = isProblem
         self.undo = undo
@@ -136,7 +140,7 @@ private struct NoticeBar: View {
     var body: some View {
         HStack(spacing: 10) {
             VayadIcon(notice.isProblem ? .alertTriangle : .checkCircle, size: 18).foregroundStyle(notice.isProblem ? Look.late : Look.paid)
-            Text(notice.words).vayadFont(.subheadline, .medium).frame(maxWidth: .infinity, alignment: .leading)
+            Text(verbatim: notice.words).vayadFont(.subheadline, .medium).frame(maxWidth: .infinity, alignment: .leading)
             if let undo = notice.undo {
                 Button("Undo") {
                     undo()
@@ -148,6 +152,6 @@ private struct NoticeBar: View {
         .padding(.horizontal, 16).padding(.vertical, 4).frame(minHeight: 48)
         .vayadGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .frame(maxWidth: 480).padding(.horizontal, 16).padding(.top, 6)
-        .onAppear { AccessibilityNotification.Announcement(String(localized: notice.words)).post() }
+        .onAppear { AccessibilityNotification.Announcement(notice.words).post() }
     }
 }

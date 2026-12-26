@@ -20,6 +20,10 @@ SCREENS = {
     "WorkScreensTests/testClientScreens": (
         "work-clients-dark", "work-clients-new", "work-clients", "work-client-dark", "work-client-large", "work-client-settings",
         "work-client-design", "work-client", "work-payment-dark"),
+    "WorkScreensTests/testAutomationScreens": (
+        "work-automation-dark", "work-automation-large", "work-automation-wide", "work-automation-free", "work-automation",
+        "work-plan-step", "work-plan-checks-dark", "work-plan-add", "work-plan-flows-dark", "work-plan-details",
+        "work-plan-schedule", "work-plan-test-dark"),
     "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }
 

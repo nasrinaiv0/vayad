@@ -28,6 +28,8 @@ import XCTest
         let service = ServiceStub.service { seen in
             let path = seen.request.url?.path ?? "", query = seen.request.url?.query ?? ""
             if let own = answers.first(where: { path.hasSuffix($0.key) }) { return .init(body: own.value) }
+            if path == "/api/v1/automation/group-collection/template" { return .init(body: try PlanWorld.template()) }
+            if path == "/api/v1/automation/preview" { return .init(body: try PlanWorld.preview(seen.body)) }
             guard let body = Self.reply(path, query, new: new) else { return .init(status: 404, body: #"{"detail":"Not here."}"#) }
             return .init(body: body)
         }
