@@ -35,7 +35,7 @@ for (const [language, direction] of [['de', 'ltr'], ['ar', 'rtl']] as const) tes
   for (const path of PAGES) {
     await page.evaluate(hash => { location.hash = hash; }, path);
     await expect(page.locator('main, [role=main]').first()).toBeVisible();
-    await expect(page.locator('.skeleton')).toHaveCount(0);
+    await expect(page.locator('.skel, .skeleton')).toHaveCount(0);
     const found = await sticksOut(page);
     if (found.length) problems[path] = found;
   }

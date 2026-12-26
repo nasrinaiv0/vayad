@@ -370,6 +370,8 @@
 
 /* ---- Trend and month bars ------------------------------------------------------------------------ */
 .trend { width: 100%; height: 64px; margin-top: 8px; overflow: visible; }
+/* The months under the line run in the direction of reading, and the line has to go with them. */
+.trend:dir(rtl) { scale: -1 1; }
 .trend-grid { stroke: var(--hairline-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .trend-line { fill: none; stroke: var(--chart); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .trend-dot { fill: var(--chart); }

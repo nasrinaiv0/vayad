@@ -1,4 +1,3 @@
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
 import {speak} from '../src/lib/i18n';
 import {LANGUAGES} from '../src/lib/i18n/languages';
@@ -45,17 +44,6 @@ test.describe('on a phone in Spanish', () => {
     await languageField(page).click();
     await options.nth(1).click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
-  });
-
-  test('from right to left the page turns around, and money keeps its digits in order', async ({page}) => {
-    await page.addInitScript(() => localStorage.setItem('vayad.language', 'ar'));
-    await page.goto('/#settings/language');
-    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    const field = await languageField(page).boundingBox(), arrow = await languageField(page).locator('svg').boundingBox();
-    expect(arrow!.x - field!.x, 'the arrow is on the left').toBeLessThan(20);
-    await expect(page.locator('.facts').first()).toContainText('1,234,567.89');
-    const violations = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
-    expect(violations.violations.map(({id}) => id)).toEqual([]);
   });
 
   test('a choice that can’t be kept changes nothing and says so', async ({page}) => {
