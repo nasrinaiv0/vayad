@@ -30,7 +30,7 @@ import XCTest
             if let own = answers.first(where: { path.hasSuffix($0.key) }) { return .init(body: own.value) }
             if path == "/api/v1/automation/group-collection/template" { return .init(body: try PlanWorld.template()) }
             if path == "/api/v1/automation/preview" { return .init(body: try PlanWorld.preview(seen.body)) }
-            guard let body = Self.reply(path, query, new: new) else { return .init(status: 404, body: #"{"detail":"Not here."}"#) }
+            guard let body = Self.reply(path, query, new: new) ?? (new && path.hasPrefix("/rest/") ? "[]" : RoutineWorld.reply(path)) else { return .init(status: 404, body: #"{"detail":"Not here."}"#) }
             return .init(body: body)
         }
         let owed = OwedStore(file: OwedFile(folder: nil), defaults: defaults, fetch: { _ in Data((new ? Self.nothingOwed : Self.owed).utf8) })
@@ -63,7 +63,7 @@ import XCTest
         case "/api/v1/personal/summary": new ? #"{"currencies":[],"personal_client_count":0}"# : summary
         case "/rest/v1/business_profiles": new ? "[]" : #"[{"profile":{"use":"business","name":"NasrinAI Software Development"}}]"#
         case "/rest/v1/invoice_drafts": new ? "[]" : drafts
-        case "/rest/v1/invoice_draft_snapshots": query.hasPrefix("select=previous") ? "[]" : words
+        case "/rest/v1/invoice_draft_snapshots": query.hasPrefix("select=previous") ? "[]" : query.hasPrefix("select=draft_id&") ? whole : words
         case "/rest/v1/workspace_clients": new ? "[]" : query.contains("&id=eq.") ? "[\(dirkCard)]" : clients
         case "/api/v1/personal/clients/" + dirk: page
         default: nil
@@ -94,6 +94,8 @@ import XCTest
     private nonisolated static let words = "[" + [("Haven Interiors", "EST-105", "12400.00"), ("Dirk", "EST-104", "10000.00"), ("Kape Norte", "EST-103", "2500.00")]
         .enumerated().map { #"{"draft_id":"\#(draftID($0 + 1))","client":"\#($1.0)","number":"\#($1.1)","total":"\#($1.2)"}"# }
         .joined(separator: ",") + "]"
+
+    private nonisolated static let whole = "[" + (1...3).map { #"{"draft_id":"\#(draftID($0))"}"# }.joined(separator: ",") + "]"
 
     private nonisolated static let dirkCard = """
     {"id":"\(dirk)","name":"Dirk","email":"dirk@example.com","phone":"+639170000001","messenger":"dirk.v","instagram":"","telegram":"dirk_v","channel":"whatsapp","opted_out":false}

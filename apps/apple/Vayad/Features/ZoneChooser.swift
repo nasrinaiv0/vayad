@@ -1,0 +1,37 @@
+import SwiftUI
+
+/// Every time zone this device knows, with the common business ones first.
+struct ZoneChooser: View {
+    @Binding var zone: String
+    @State private var search = ""
+    @Environment(\.dismiss) private var dismiss
+
+    private static let common = ["Asia/Manila", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney", "Europe/London", "America/New_York", "America/Los_Angeles", "UTC"]
+    private static let all = common + TimeZone.knownTimeZoneIdentifiers.filter { !common.contains($0) }
+
+    private var shown: [String] {
+        let words = search.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: " ", with: "_")
+        return words.isEmpty ? Self.all : Self.all.filter { $0.localizedCaseInsensitiveContains(words) }
+    }
+
+    var body: some View {
+        List {
+            ForEach(shown, id: \.self) { name in
+                Button {
+                    zone = name
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text(verbatim: name.replacingOccurrences(of: "_", with: " ")).vayadFont(.body).foregroundStyle(Look.ink)
+                        Spacer()
+                        if name == zone { VayadIcon(.check, size: 18).foregroundStyle(Look.link) }
+                    }
+                }
+                .accessibilityAddTraits(name == zone ? .isSelected : [])
+            }
+            if shown.isEmpty { Text("No time zone matches.").vayadFont(.subheadline).foregroundStyle(Look.muted) }
+        }
+        .searchable(text: $search, prompt: "Find a time zone")
+        .innerPage("Time zone")
+    }
+}

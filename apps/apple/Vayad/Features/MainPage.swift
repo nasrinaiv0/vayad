@@ -53,6 +53,20 @@ extension View {
     }
 }
 
+/// The cards of a page that opens from one of the main pages.
+struct CardPage<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Look.gap) { content() }
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
+                .frame(maxWidth: 640).frame(maxWidth: .infinity)
+        }
+        .background(Look.canvas)
+    }
+}
+
 /// Two groups of cards: one above the other on a phone, side by side where both have room.
 struct CardColumns<First: View, Second: View>: View {
     @ViewBuilder let first: () -> First

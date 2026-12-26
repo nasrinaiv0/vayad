@@ -88,5 +88,26 @@ import XCTest
         defer { free.close() }
         try await picture("automation-free", free.screen(ReminderPreviewView()))
     }
+
+    func testRoutineScreens() async throws {
+        let work = try await WorkWorld()
+        defer { work.close() }
+        try await picture("recurring", work.screen(RecurringView()))
+        try await picture("recurring-dark", dark: true, work.screen(RecurringView()))
+        try await picture("history", work.screen(AutomationHistoryView()))
+
+        let new = try await WorkWorld(new: true)
+        defer { new.close() }
+        try await picture("history-new-dark", dark: true, new.screen(AutomationHistoryView()))
+
+        let follows = try await WorkWorld(answers: ["/api/v1/capabilities": RoutineWorld.capabilities(followUps: true)])
+        defer { follows.close() }
+        try await picture("follow-ups", after: 3, follows.screen(ReminderPreviewView()))
+        try await picture("follow-ups-dark", dark: true, after: 3, follows.screen(ReminderPreviewView()))
+        let grant = try XCTUnwrap(follows.account.grant), desk = FollowUpDesk()
+        await desk.load(follows.account.service, grant)
+        let asked = try XCTUnwrap(desk.data?.items.first { $0.reason == .question })
+        try await picture("follow-up", follows.sheet(FollowUpSheet(item: asked, desk: desk)))
+    }
 }
 #endif

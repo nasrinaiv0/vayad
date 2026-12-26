@@ -141,21 +141,28 @@ extension AccountService {
 
     /// The newest copies of the last saved drafts. An earlier revision of a draft is left out.
     func recentDrafts(_ count: Int, grant: Grant) async throws -> [RecentDraft] {
-        let rows = try await savedDrafts(.active, grant: grant).drafts.filter { !$0.earlier }.prefix(count)
-        let whole = rows.filter(\.complete).map { $0.id.uuidString.lowercased() }
-        let own = grant.user.id.uuidString.lowercased()
-        var summaries: [UUID: RecentDraft.Summary] = [:]
-        if !whole.isEmpty {
-            // Only these three values. A whole draft can hold a picture.
-            let found: [DraftWords] = try await database(
-                .get, "/rest/v1/invoice_draft_snapshots?select=draft_id,client:snapshot-%3Econtent-%3E%3Eclient_name,"
-                    + "number:snapshot-%3Econtent-%3E%3Edraft_number,total:snapshot-%3Etotals-%3E%3Etotal"
-                    + "&owner_id=eq.\(own)&draft_id=in.(\(whole.joined(separator: ",")))", grant: grant)
-            for words in found { summaries[words.draft_id] = words.summary }
-        }
+        try await recent(savedDrafts(.active, grant: grant).drafts.filter { !$0.earlier }.prefix(count), grant: grant)
+    }
+
+    /// Saved drafts with the words that tell them apart.
+    func recent(_ rows: some Collection<SavedDraft>, grant: Grant) async throws -> [RecentDraft] {
+        let found = try await summaries(of: rows.filter(\.complete).map(\.id), grant: grant)
         return rows.map {
-            RecentDraft(id: $0.id, currency: $0.currency, savedAt: $0.created_at, items: $0.items.count, summary: summaries[$0.id])
+            RecentDraft(id: $0.id, currency: $0.currency, savedAt: $0.created_at, items: $0.items.count, summary: found[$0.id])
         }
+    }
+
+    /// Whose draft each one is, its number and its total. Only these three values: a whole draft can hold a picture.
+    func summaries(of drafts: [UUID], grant: Grant) async throws -> [UUID: RecentDraft.Summary] {
+        guard !drafts.isEmpty else { return [:] }
+        let own = grant.user.id.uuidString.lowercased(), ids = drafts.map { $0.uuidString.lowercased() }.joined(separator: ",")
+        let found: [DraftWords] = try await database(
+            .get, "/rest/v1/invoice_draft_snapshots?select=draft_id,client:snapshot-%3Econtent-%3E%3Eclient_name,"
+                + "number:snapshot-%3Econtent-%3E%3Edraft_number,total:snapshot-%3Etotals-%3E%3Etotal"
+                + "&owner_id=eq.\(own)&draft_id=in.(\(ids))", grant: grant)
+        var summaries: [UUID: RecentDraft.Summary] = [:]
+        for words in found { summaries[words.draft_id] = words.summary }
+        return summaries
     }
 }
 

@@ -176,7 +176,7 @@ struct RecentDraftsCard: View {
 }
 
 /// Whose draft it is, its number and date, and its total.
-private struct RecentDraftRow: View {
+struct RecentDraftRow: View {
     let row: RecentDraft
 
     var body: some View {

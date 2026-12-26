@@ -1,21 +1,44 @@
 import SwiftUI
 
-/// Automation: a plan for collecting one invoice, as a map or a list. It is a preview. Nothing here sends a message,
-/// and a business's shared workflows are not part of it.
+/// Automation: the follow-ups that run, and a plan for collecting one invoice, as a map or a list. The plan is a
+/// preview. Nothing in it sends a message, and a business's shared workflows are not part of it.
 struct ReminderPreviewView: View {
+    private enum Page: Hashable { case plans, recurring, history }
     @Environment(NativeAccount.self) private var account
     @Environment(DraftStore.self) private var draft
-    @State private var comparing = false
+    @State private var page: Page?
+    @State private var notice: WorkNotice?
+    /// The service can send follow-ups. Until it says so, the page doesn't mention them.
+    @State private var followsUp = false
 
     var body: some View {
-        MainPage("Automation") {
+        MainPage("Automation", action: { if account.premium { links } }) {
             if account.premium, let grant = account.grant {
-                PlanPage(studio: .open(for: grant.user.id, issue: draft.issueDate, due: draft.dueDate)).id(grant.user.id)
+                if followsUp { FollowUpSection { notice = $0 }.id(grant.user.id) }
+                PlanPage(studio: .open(for: grant.user.id, issue: draft.issueDate, due: draft.dueDate), notice: $notice).id(grant.user.id)
             } else {
-                EmptyState("Automation", text: "Preview scheduled invoices and reminders.", button: "Compare plans") { comparing = true }.card()
+                EmptyState("Automation", text: "Preview scheduled invoices and reminders.", button: "Compare plans") { page = .plans }.card()
             }
         }
-        .navigationDestination(isPresented: $comparing) { PlanView() }
+        .workNotice($notice)
+        .task(id: account.premium) {
+            if account.premium, let grant = account.grant, let now = try? await account.service.capabilities(grant) { followsUp = now.followUps }
+        }
+        .navigationDestination(item: $page) { page in
+            switch page {
+            case .plans: PlanView()
+            case .recurring: RecurringView()
+            case .history: AutomationHistoryView()
+            }
+        }
+    }
+
+    private var links: some View {
+        HStack(spacing: 0) {
+            IconButton("Recurring invoices", icon: .calendar) { page = .recurring }
+            IconButton("History", icon: .history) { page = .history }
+        }
+        .foregroundStyle(Look.inkSoft)
     }
 }
 
@@ -24,8 +47,8 @@ private struct PlanPage: View {
     @Environment(DraftStore.self) private var draft
     @Environment(\.dynamicTypeSize) private var typeSize
     let studio: PlanStudio
+    @Binding var notice: WorkNotice?
     @State private var sheet: PlanSheet?
-    @State private var notice: WorkNotice?
     /// Nil until the person chooses. Very large text starts with the list, because a map can't hold it.
     @State private var asList: Bool?
 
@@ -42,7 +65,6 @@ private struct PlanPage: View {
             if let grant = account.grant { await studio.check(account.service, grant) }
         }
         .onChange(of: studio.note) { tell() }
-        .workNotice($notice)
         .sheet(item: $sheet) { item in
             PlanSheetView(sheet: item, studio: studio, currency: draft.currency, example: example).modifier(AppLockPrivacyCover())
         }
