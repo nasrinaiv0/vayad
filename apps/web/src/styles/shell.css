@@ -13,7 +13,7 @@
 /* The arrow of Back stands on the page's edge, not its hit area. */
 .app-header.inner > .back-button { margin-inline-start: -8px; }
 .back-button {
-  display: inline-flex; align-items: center; gap: 1px; justify-self: start; min-height: 44px; padding: 0 12px 0 4px;
+  display: inline-flex; align-items: center; gap: 1px; justify-self: start; min-height: 44px; padding: 0 12px 0 4px; white-space: nowrap;
   border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text);
   font-size: .9375rem; font-weight: var(--weight-action); transition: transform var(--dur-fast) var(--ease-spring);
 }

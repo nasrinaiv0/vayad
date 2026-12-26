@@ -7,11 +7,14 @@ import ts from 'typescript';
 export const root = resolve(import.meta.dirname, '../..');
 export const LANGUAGES = resolve(root, 'contracts/languages');
 
-/** The app and, when asked, files outside it, so that a tool can be tried on a sample. */
-export function openApp(also: readonly string[] = []): ts.Program {
+/** The app, or only these files and what they import, so that a tool can be tried on a sample. */
+export function openApp(only?: readonly string[]): ts.Program {
   const {config} = ts.readConfigFile(resolve(root, 'tsconfig.json'), ts.sys.readFile);
   const {fileNames, options} = ts.parseJsonConfigFileContent(config, ts.sys, root);
-  return ts.createProgram([...new Set([...fileNames, ...also])], options);
+  const program = ts.createProgram(only ?? fileNames, options);
+  // Only the type checker tells every part of a file what it is in, and the tools ask that all the time.
+  program.getTypeChecker();
+  return program;
 }
 
 /** The files with words in them: the app itself, without its tests. */
