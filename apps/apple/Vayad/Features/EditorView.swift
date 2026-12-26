@@ -3,7 +3,7 @@ import SwiftUI
 /// The invoice being written, in the order people think of it: who, what, when, how to pay and what else to say.
 /// Every total comes from the service. This is a draft estimate, not an issued invoice.
 struct EditorView: View {
-    enum Page: Hashable { case client, line(UUID, fresh: Bool), dates, pay, notes, sender, review }
+    enum Page: Hashable { case client, line(UUID, fresh: Bool), dates, design, pay, notes, sender, review }
 
     @Environment(DraftStore.self) private var draft
     @Environment(\.dismiss) private var dismiss
@@ -56,6 +56,7 @@ struct EditorView: View {
         case .client: ClientPage(choose: choose)
         case .line(let id, let fresh): LineEditor(id, fresh: fresh, remove: remove)
         case .dates: DatesPage()
+        case .design: DesignPicker()
         case .pay: PayPage()
         case .notes: NotesPage()
         case .sender: SenderPage()
@@ -193,6 +194,7 @@ private struct EditorOptions: View {
     var body: some View {
         Section {
             row("Dates and currency", when, .calendar, .dates)
+            row("Design", design, .palette, .design)
             row("How to pay", pay, .card, .pay)
             row("Notes and terms", said, .terms, .notes)
             row("Sender and references", from, .person, .sender)
@@ -209,6 +211,12 @@ private struct EditorOptions: View {
     private var when: Text {
         let form = draft.form, terms = form.terms ?? DraftForm.terms(form.days)
         return form.days == 0 ? Text(verbatim: "\(terms) · \(form.currency)") : Text("Due \(Dates.short(form.due)) · \(terms) · \(form.currency)")
+    }
+
+    private var design: Text {
+        let look = draft.printed.look
+        if let id = look.catalog_template?.id, id != DraftContent.standard { return Text("An earlier design") }
+        return look.design.map { Text(verbatim: $0.name) } ?? Text("Standard")
     }
 
     private var pay: Text {

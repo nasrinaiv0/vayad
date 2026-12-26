@@ -148,5 +148,41 @@ import XCTest
         own.nameSender("Dirk")
         try await picture("review-free", review(free, own))
     }
+
+    func testTheTemplates() async throws {
+        let paid = try await account(paid: true)
+        let draft = try XCTUnwrap(paid.draft)
+        defer { paid.logout() }
+        fill(draft)
+        await draft.follow(premium: true, service: paid.service)
+        func shown(_ page: some View, _ account: NativeAccount, _ draft: DraftStore) -> some View {
+            NavigationStack { page }.environment(account).environment(draft)
+        }
+        try await picture("templates", shown(TemplatesView {}, paid, draft))
+        try await picture("templates-dark", dark: true, shown(TemplatesView {}, paid, draft))
+        try await picture("design", shown(DesignPicker(), paid, draft))
+        let designs = try PremiumCollection.bundled(), page = PaperContent.sample(seller: "NasrinAI Software Development")
+        func customise(_ part: CustomiseDesign.Part) -> some View {
+            CustomiseDesign(base: designs[0], start: nil, content: page, background: "", logoColours: [], part: part) { _ in nil } onClose: { _ in }
+        }
+        try await picture("customise", customise(.colours))
+        try await picture("customise-text", customise(.text))
+
+        let free = try await account(paid: false)
+        let own = try XCTUnwrap(free.draft)
+        defer { free.logout() }
+        let choices = DesignChoice.all(mine: [], collection: designs)
+        try await picture("templates-locked", GeometryReader { space in
+            NavigationStack {
+                ScrollView {
+                    DesignCarousel(choices: choices, used: choices[0].id, content: page, premium: false, room: space.size, around: 420,
+                                   shown: .constant(choices[1].id), use: { _ in })
+                }
+            }
+        }.environment(free).environment(own))
+        try await picture("templates-all", ScrollView {
+            DesignGrid(choices: choices, used: choices[0].id, content: page, background: "", premium: true) { _ in }.padding(16)
+        })
+    }
 }
 #endif

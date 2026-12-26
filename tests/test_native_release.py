@@ -32,8 +32,8 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertIn("Sign in to create an invoice", welcome)
         self.assertIn("Browse templates", welcome)
         templates = (apple / "Features/TemplatesView.swift").read_text()
-        self.assertIn("Sign in to use Standard", templates)
         self.assertNotIn("temporary draft", templates)
+        self.assertIn("Sign in to use this", (apple / "Features/DesignCarousel.swift").read_text())
         app = (apple / "VayadApp.swift").read_text()
         self.assertIn("if let grant = account.grant, let draft = account.draft", app)
         self.assertEqual(app.count("AccountGate {"), 2)
@@ -303,6 +303,7 @@ class NativeReleaseTests(unittest.TestCase):
                 "testTheListOfDrafts": ("list", "list-dark", "list-free"),
                 "testTheEditorAndItsPages": ("editor-new", "editor", "editor-dark", "line", "client", "sender", "large-text"),
                 "testTheReview": ("review", "review-dark", "review-free"),
+                "testTheTemplates": ("templates", "templates-dark", "templates-locked", "templates-all", "design", "customise", "customise-text"),
             }.items():
                 shown = []
                 for name in names:

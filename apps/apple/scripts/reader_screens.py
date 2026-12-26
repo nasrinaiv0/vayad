@@ -19,6 +19,9 @@ SCREENS = {
     "InvoiceScreensTests/testTheEditorAndItsPages": (
         "invoice-editor-new", "invoice-editor-dark", "invoice-editor", "invoice-line", "invoice-client", "invoice-sender", "invoice-large-text"),
     "InvoiceScreensTests/testTheReview": ("invoice-review-dark", "invoice-review-free", "invoice-review"),
+    "InvoiceScreensTests/testTheTemplates": (
+        "invoice-templates-dark", "invoice-templates-locked", "invoice-templates-all", "invoice-templates", "invoice-design",
+        "invoice-customise-text", "invoice-customise"),
     "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }
 

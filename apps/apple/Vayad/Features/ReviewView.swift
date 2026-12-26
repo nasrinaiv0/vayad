@@ -14,6 +14,7 @@ struct ReviewView: View {
     @State private var deleting = false
     @State private var start: DraftStart?
     @State private var newer: NewerRevision?
+    @State private var picksDesign = false
     @State private var printer = InvoicePrinter()
 
     var body: some View {
@@ -34,6 +35,7 @@ struct ReviewView: View {
             Text("Delete this draft and its earlier revisions? This also cancels their schedules. Separate copies stay available.")
         }
         .startsDraft($start) { dismiss() }
+        .navigationDestination(isPresented: $picksDesign) { DesignPicker() }
         .navigationDestination(item: $newer) { NewerRevisionPage(revision: $0) }
         .sensoryFeedback(.success, trigger: kept) { _, now in now }
     }
@@ -156,6 +158,7 @@ struct ReviewView: View {
         Menu {
             Button { dismiss() } label: { Label("Edit", systemSized: .pencil) }
             Button { start = .copyOpen } label: { Label("Duplicate", systemSized: .copy) }
+            Button { picksDesign = true } label: { Label("Change design", systemSized: .palette) }
             if account.premium {
                 Button { exporting = true } label: { Label("Download PDF", systemSized: .download) }.disabled(file == nil)
                 if let text = draft.estimateText {
