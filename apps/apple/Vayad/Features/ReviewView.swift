@@ -22,6 +22,8 @@ struct ReviewView: View {
     var body: some View {
         VStack(spacing: 0) {
             page.frame(maxWidth: .infinity, maxHeight: .infinity)
+                // On an iPad the print panel points here, just under the menu it is chosen from.
+                .overlay(alignment: .topTrailing) { PrintAnchor(printer: printer).frame(width: 1, height: 1).padding(.trailing, 32).accessibilityHidden(true) }
             bar
         }
         .background(Look.canvas)
@@ -97,13 +99,16 @@ struct ReviewView: View {
             if draft.cloud == .conflict {
                 Button("See the latest version") { act(compare) }.buttonStyle(.vayadPrimary)
             } else if account.premium {
-                Beside {
-                    HStack(spacing: 8) {
-                        if draft.savesInAccount { saveButton }
-                        printButton
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Look.gap) {
+                        if draft.savesInAccount { saveButton().fixedSize() }
+                        sendButton
                     }
-                    .fixedSize()
-                } trailing: { sendButton.frame(maxWidth: .infinity) }
+                    VStack(spacing: 8) {
+                        sendButton
+                        if draft.savesInAccount { saveButton(wide: true) }
+                    }
+                }
             } else {
                 Button { act(download) } label: { Label("Download PDF", icon: .download).frame(maxWidth: .infinity) }
                     .buttonStyle(.vayadPrimary).disabled(file == nil)
@@ -151,20 +156,14 @@ struct ReviewView: View {
         return String(localized: "This is the page your client gets.")
     }
 
-    private var saveButton: some View {
-        Button { act(save) } label: { Label(kept ? "Saved" : "Save", icon: kept ? .check : .cloudUpload) }
+    private func saveButton(wide: Bool = false) -> some View {
+        Button { act(save) } label: { Label(kept ? "Saved" : "Save", icon: kept ? .check : .cloudUpload).frame(maxWidth: wide ? .infinity : nil) }
             .buttonStyle(.vayadQuiet).disabled(kept || !draft.canSave)
     }
 
     private var sendButton: some View {
         Button { act(send) } label: { Label("Send", icon: .paperPlane).frame(maxWidth: .infinity) }
             .buttonStyle(.vayadPrimary).disabled(file == nil)
-    }
-
-    private var printButton: some View {
-        Button { act(sendToPrinter) } label: { Label("Print", icon: .print) }
-            .buttonStyle(.vayadQuiet).disabled(file == nil)
-            .background { PrintAnchor(printer: printer) }
     }
 
     private var more: some View {
@@ -174,6 +173,7 @@ struct ReviewView: View {
             Button { picksDesign = true } label: { Label("Change design", systemSized: .palette) }
             if account.premium {
                 Button { act(download) } label: { Label("Download PDF", systemSized: .download) }.disabled(file == nil)
+                Button { act(sendToPrinter) } label: { Label("Print", systemSized: .print) }.disabled(file == nil)
                 if let text = draft.invoiceText {
                     ShareLink(item: EstimateShare(text: text, permit: draft.exportPermit,
                                                   confirm: { [account, draft, permit = draft.exportPermit] in try await account.letGo(of: draft, permit) }),
@@ -317,7 +317,9 @@ private struct NewerRevisionPage: View {
                     .buttonStyle(.vayadQuiet)
             }
             .padding(16)
+            .frame(maxWidth: 560).frame(maxWidth: .infinity)
             .background(Look.surface)
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         }
         .background(Look.canvas)
         .innerPage("Latest version", backTo: String(localized: "Review"))
