@@ -1,0 +1,44 @@
+"""Settings on iPhone and iPad: the names and the order of the web and Android app."""
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).parents[1]
+SWIFT = ROOT / "apps/apple/Vayad"
+WEB = ROOT / "apps/web/src/features/settings"
+# What only an iPhone or iPad has.
+OWN = {"Widgets & Siri", "App lock"}
+
+
+class AppleSettingsTests(unittest.TestCase):
+    def setUp(self):
+        self.catalog = (SWIFT / "Core/SettingsCatalog.swift").read_text()
+        self.web = (WEB / "settingsCatalog.ts").read_text()
+
+    def names(self, kind: str) -> dict[str, str]:
+        block = self.catalog[self.catalog.index(f"    var {kind}: String {{"):]
+        block = block[:block.index("\n    }\n")]
+        return dict(re.findall(r'case \.(\w+): String\(localized: "([^"]+)"\)', block))
+
+    def test_sections_and_pages_follow_the_web_app(self):
+        sections = re.findall(r"\{title: '([^']+)', rows:", self.web)
+        self.assertEqual(list(self.names("title").values()), sections)
+        titles = dict(re.findall(r'case \.(\w+): String\(localized: "([^"]+)"\)', self.catalog[self.catalog.index("extension SettingsPage"):]
+                                 .split("var purpose")[0]))
+        order = re.findall(r"\.(\w+)", "".join(re.findall(r"case \.\w+: \[([^\]]*)\]", self.catalog.split("extension SettingsPage")[0])))
+        shown = [titles[page] for page in order]
+        labels = re.findall(r"label: '([^']+)'", self.web)
+        self.assertEqual([name for name in shown if name not in OWN], [name for name in labels if name in shown])
+        self.assertEqual(set(shown) - set(labels), OWN)
+
+    def test_settings_have_no_system_symbols_stars_or_gradients(self):
+        for name in ("SettingsView", "SettingsParts", "AccountViews", "AppearanceSettings", "InvoiceDefaultsSettings", "RegionSettings",
+                     "SecuritySettings", "DataSettings", "SupportSettings", "PlanView"):
+            source = (SWIFT / f"Features/{name}.swift").read_text()
+            for word in ("systemImage", "systemName", "crown", "sparkle", "Gradient(", ".yellow"):
+                self.assertNotIn(word, source, name)
+
+
+if __name__ == "__main__":
+    unittest.main()
