@@ -172,8 +172,8 @@ Rehearse with a test account before the first real request.
 After restoring a backup, run the command again for every deletion completed since that
 backup. The request numbers and dates stay for this. Note them before you restore.
 
-Apple disconnection stays off until all of these are in place: the reviewed
-[grant SQL](../../supabase/proposals/apple-deletion-grant.sql), the draft
+Apple disconnection stays off until all of these are in place: the migration
+[20261226043000_apple_deletion_grant.sql](../../supabase/migrations/20261226043000_apple_deletion_grant.sql), the draft
 connection above, and the server secrets `VAYAD_APPLE_TEAM_ID`,
 `VAYAD_APPLE_KEY_ID`, `VAYAD_APPLE_PRIVATE_KEY` (the Sign in with Apple key) and
 `VAYAD_APPLE_GRANT_KEY` (32 random bytes, base64url). Losing the grant key makes
