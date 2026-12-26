@@ -5,8 +5,8 @@ import XCTest
 
 /// Home, Clients and Automation with a made-up account. Nothing is requested.
 @MainActor final class WorkScreensTests: XCTestCase {
-    private func picture(_ name: String, dark: Bool = false, after seconds: Double = 1.2, _ view: some View) async throws {
-        let window = try show(view)
+    private func picture(_ name: String, dark: Bool = false, on screen: SmallScreen? = nil, after seconds: Double = 1.2, _ view: some View) async throws {
+        let window = try show(view, on: screen)
         if dark { window.overrideUserInterfaceStyle = .dark }
         defer { close(window) }
         try await Task.sleep(for: .seconds(seconds))
@@ -29,6 +29,19 @@ import XCTest
         try await picture("home-free-dark", dark: true, home(free))
         guard case .ready(let report) = work.account.owed.state else { return XCTFail("Nothing owed") }
         try await picture("owed", work.screen(OwedPage(report: report)))
+    }
+
+    /// The longest name, number and amount on the narrowest phone. Nothing runs off the screen or breaks inside a number.
+    func testLongContentOnASmallPhone() async throws {
+        let work = try await WorkWorld(long: true)
+        defer { work.close() }
+        let home = work.screen(HomeView(onNewInvoice: {}, onSetup: {}, onOpen: { _ in }, onOwed: { _ in }, onOpenDraft: { _ in }, onNotices: {}))
+        try await picture("long-home", on: .narrow, home)
+        try await picture("long-home-large", on: .narrow, home.dynamicTypeSize(.accessibility3))
+        let notices = work.account.notices
+        try await picture("long-notices", on: .narrow, work.screen(NoticesView(notices: notices, retry: {}) { _ in }))
+        guard case .ready(let report) = work.account.owed.state else { return XCTFail("Nothing owed") }
+        try await picture("long-owed-large", on: .narrow, work.screen(OwedPage(report: report)).dynamicTypeSize(.accessibility3))
     }
 
     func testClientScreens() async throws {

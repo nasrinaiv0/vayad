@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Home in the order of the web and Android app: the open invoice, what needs a look, the money, the last invoices, shortcuts.
+/// Home in the order of the web and Android app: the open invoice, the reminders that are ready, what needs a look, the
+/// money, the last invoices, shortcuts.
 struct HomeView: View {
     let onNewInvoice: () -> Void
     let onSetup: () -> Void
@@ -15,6 +16,7 @@ struct HomeView: View {
     @Environment(NativeAccount.self) private var account
     @Environment(DraftStore.self) private var draft
     @State private var figures = HomeFigures()
+    @State private var told: WorkNotice?
 
     var body: some View {
         MainPage("Home") {
@@ -24,6 +26,7 @@ struct HomeView: View {
             if !draft.isBlank { ResumeCard(draft: draft, open: onNewInvoice) }
             if account.premium { premium } else { free }
         }
+        .workNotice($told)
         .task(id: account.premium) { await retry { await figures.load($0, $1) } }
         .refreshable { await refresh() }
     }
@@ -59,8 +62,10 @@ struct HomeView: View {
         }
     }
 
-    /// The same payments and the same switches as in the bell.
+    /// The same reminders, payments and switches as in the bell.
     @ViewBuilder private var attention: some View {
+        let messages = account.notices.messages
+        if !messages.ready.isEmpty { ReadyNotices(plans: messages.ready, desk: messages) { told = $0 } }
         let payments = account.notices.late + account.notices.soon
         if !payments.isEmpty {
             AttentionCard(payments: payments, more: account.notices.more, all: onNotices, invoices: onOpen.map { open in { open(.invoices) } })

@@ -31,6 +31,7 @@ SCREENS = {
         "invoice-customise-text", "invoice-customise"),
     "WorkScreensTests/testHomeScreens": (
         "work-home-dark", "work-home-large", "work-home-new", "work-home-free-dark", "work-home", "work-owed"),
+    "WorkScreensTests/testLongContentOnASmallPhone": ("work-long-home-large", "work-long-home", "work-long-notices", "work-long-owed-large"),
     "WorkScreensTests/testClientScreens": (
         "work-clients-dark", "work-clients-new", "work-clients", "work-client-dark", "work-client-large", "work-client-settings",
         "work-client-design", "work-client", "work-payment-dark"),

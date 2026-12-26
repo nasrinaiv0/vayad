@@ -207,7 +207,7 @@ private struct StartDone: View {
                     .vayadFont(.body, .semibold)
             }
             .accessibilityElement(children: .combine)
-            Text("You find each message under “Ready to send” in Automation and on the client’s page.").vayadFont(.subheadline).foregroundStyle(Look.muted)
+            Text("You find each message under “Ready to send” on Home, in Notifications and on the client’s page.").vayadFont(.subheadline).foregroundStyle(Look.muted)
         }
         if start.failed.isEmpty {
             Button(action: close) { Text("Done").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)

@@ -3,6 +3,12 @@ import SwiftUI
 import XCTest
 @testable import Vayad
 
+/// The smallest iPhone, also with its largest display setting, and the same phone on its side.
+enum SmallScreen {
+    case narrow, landscape
+    var size: CGSize { self == .narrow ? CGSize(width: 320, height: 568) : CGSize(width: 667, height: 375) }
+}
+
 /// Shows a real screen with made-up content and keeps a picture of it. Names must be listed in `reader_screens.py`.
 @MainActor extension XCTestCase {
     func save(_ window: UIWindow, _ name: String) {
@@ -16,12 +22,18 @@ import XCTest
         add(attachment)
     }
 
-    /// Every page gets the app lock, as it does from `VayadApp`. A page without it would stop the app.
-    func show(_ view: some View) throws -> UIWindow {
+    /// Every page gets the app lock, as it does from `VayadApp`. A page without it would stop the app. `screen` is a
+    /// smaller screen than the one the test runs on.
+    func show(_ view: some View, on screen: SmallScreen? = nil) throws -> UIWindow {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: view.vayadLook().environment(DeviceAppLock()))
         window.overrideUserInterfaceStyle = .light
+        if let screen {
+            window.frame = CGRect(origin: .zero, size: screen.size)
+            window.traitOverrides.horizontalSizeClass = .compact
+            window.traitOverrides.verticalSizeClass = screen == .landscape ? .compact : .regular
+        }
         window.makeKeyAndVisible()
         return window
     }
