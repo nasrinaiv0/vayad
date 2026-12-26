@@ -78,7 +78,7 @@
 .authenticator-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 
 /* ---- Appearance -------------------------------------------------------------------------------------- */
-.theme-cards { --glide: var(--selected-surface); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(80px, 5.4rem)), 1fr)); gap: var(--space-2); }
+.theme-cards { --glide: var(--selected-surface); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr)); gap: var(--space-2); }
 .theme-card {
   display: grid; gap: var(--space-2); justify-items: stretch; padding: 6px 6px 8px; min-height: var(--control);
   border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-2);
@@ -109,6 +109,7 @@
 @media (max-width: 480px) {
   .settings .field-row.two { grid-template-columns: minmax(0, 1fr); }
   .settings .facts div { display: grid; gap: 2px; }
+  .settings .facts dt { max-width: none; }
   .settings .facts dd { text-align: start; }
 }
 @media (min-width: 360px) and (max-width: 480px) {

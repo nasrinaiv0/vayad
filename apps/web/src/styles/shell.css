@@ -367,6 +367,8 @@
   .quick-menu:has(> button:nth-of-type(4)) button { flex-basis: 40%; }
   .quick-menu button { justify-content: center; text-align: center; }
 }
+/* Three choices share one line down to 320 px. */
+@media (max-width: 359px) { .quick-menu button { padding-inline: 3px; } }
 @media (max-height: 540px), (max-width: 359px) {
   .composer.expanded .composer-field { max-height: 72px; }
 }

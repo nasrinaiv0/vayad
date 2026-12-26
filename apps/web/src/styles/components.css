@@ -708,11 +708,11 @@ dialog.sheet { margin-block: auto; bottom: var(--keyboard-inset, 0px); max-heigh
   --round: var(--radius-md); --glide: var(--surface); position: relative; z-index: auto; inset: auto; flex: 1 0 100%; grid-column: 1 / -1; min-width: 0; margin: 4px 0 10px; padding: 4px;
   display: flex; flex-wrap: wrap; background: var(--surface-2); box-shadow: none;
 }
-.small-menu.in-row button { flex: 1 0 auto; justify-content: center; min-height: 44px; border-radius: var(--radius-sm); font-size: var(--label-size); }
-/* Two in a row on a phone, so each choice keeps its whole name and the menu stays short. */
+.small-menu.in-row button { flex: 1 0 auto; justify-content: center; gap: 6px; min-height: 44px; padding-inline: 8px; border-radius: var(--radius-sm); font-size: var(--label-size); }
+/* Two in a row on a phone, each column as wide as its longest name, so the menu stays short. The narrowest phone and large text get one column. */
 @media (max-width: 699px) {
-  .small-menu.in-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); }
+  .small-menu.in-row { display: grid; grid-template-columns: minmax(0, 1fr); }
   .small-menu.in-row button { justify-content: flex-start; }
 }
-@media (max-width: 479px) { .small-menu.in-row button { padding-inline: 8px; gap: 6px; } }
+@media (min-width: 22.5em) and (max-width: 699px) { .small-menu.in-row { grid-template-columns: repeat(2, auto); } }
 @media (forced-colors: active) { .small-menu { border: 1px solid ButtonText; } }
