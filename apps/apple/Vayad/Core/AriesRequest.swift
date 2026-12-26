@@ -30,8 +30,8 @@ enum AriesRequest: Equatable, Sendable {
     private static let name = #"([\p{L}][\p{L}\p{N}&'’.\- ]{1,60}?)(?=[,.;:!?]|\s+[\d×@"# + money + #"]|\s+(?:at|x|for|due|net|payable|within)\b|\s*$)"#
     /// "Invoice Dirk …". Words that follow "invoice" without being anyone's name are left out.
     private static let lead = #"^\s*(?:please\s+)?(?:invoice|bill|charge(?=.*\d))\s+(?:to\s+)?(?!(?:for|to|of|me|us|is|are|it|an?|the|my|our|list|history|status|numbers?|numbering|"#
-        + #"templates?|designs?|layouts?|settings|page|details|totals?|terms|polic(?:y|ies)|reminders?|payments?|drafts?|titles?|logos?|colou?rs?|currency|tax|help|pdf|copy|"#
-        + #"and|or|due|overdue|paid|unpaid)\b)"# + name
+        + #"templates?|designs?|layouts?|settings|page|details|totals?|terms|polic(?:y|ies)|reminders?|payments?|titles?|logos?|colou?rs?|currency|tax|help|pdf|copy|"#
+        + #"drafts?|and|or|due|overdue|paid|unpaid)\b)"# + name
     private static let startsWithInvoice = #"^\s*(?:please\s+)?(?:invoice|bill)\s+for\s+[\p{L}]"#
     /// When it is due is read by `SentenceNumbers`. Its numbers are no price.
     private static let due = #"[,;]?\s*\b(?:(?:and|is)\s+)?(?:due|payable|net|within)\b(?:\s+(?:in|within|on|by|at|upon|the|next|of|receipt|today|tomorrow|now|days?|weeks?|months?|"#
