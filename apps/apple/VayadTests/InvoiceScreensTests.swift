@@ -1,0 +1,98 @@
+#if os(iOS)
+import SwiftUI
+import LocalAuthentication
+import XCTest
+@testable import Vayad
+
+/// The invoice pages with made-up drafts. The answers come from this file, so nothing is requested.
+@MainActor final class InvoiceScreensTests: XCTestCase {
+    /// Holds a sign-in for this test only.
+    private final class Pocket: SessionVault, @unchecked Sendable {
+        private var saved: SavedSession?
+        init(_ person: UUID) { saved = SavedSession(refreshToken: "saved", person: person, appleIdentifier: nil) }
+        var holdsSession: Bool { saved != nil }
+        func save(_ session: SavedSession) -> Bool { saved = session; return true }
+        func open(_ context: LAContext?) async throws -> SavedSession? { saved }
+        func erase() { saved = nil }
+    }
+    nonisolated private static let ids = (0..<4).map { UUID(uuidString: "cd000000-0000-4000-8000-00000000010\($0)")! }
+
+    nonisolated private static func answer(_ seen: ServiceStub.Seen) -> ServiceStub.Answer {
+        let path = seen.request.url?.path ?? "", query = seen.request.url?.query(percentEncoded: false) ?? ""
+        switch path {
+        case "/api/v1/capabilities":
+            return .init(body: #"{"verified_identity":true,"premium_designs":true,"complete_drafts_configured":true,"draft_privacy_configured":true}"#)
+        case "/rest/v1/business_profiles":
+            return .init(body: #"""
+                [{"profile":{"use":"business","name":"NasrinAI Software Development","tagline":"Software for small teams","category":"technology",
+                 "email":"hello@nasrinai.example","bankName":"Harbor Bank","accountName":"NasrinAI Software Development","accountNumber":"0012 3456",
+                 "policies":"Payment is due within 30 days."}}]
+                """#)
+        case "/api/v1/draft/invoice-totals":
+            return .init(body: #"""
+                {"currency":"PHP","kind":"provisional","subtotal":"48000.00","discount_total":"0.00","taxable_total":"48000.00","tax_total":"5760.00","total":"53760.00",
+                 "lines":[{"gross":"36000.00","discount":"0.00","net":"36000.00","tax":"4320.00","total":"40320.00"},
+                          {"gross":"12000.00","discount":"0.00","net":"12000.00","tax":"1440.00","total":"13440.00"}]}
+                """#)
+        case "/rest/v1/invoice_draft_snapshots":
+            if query.hasPrefix("select=previous_draft_id") { return .init(body: "[]") }
+            if query.hasPrefix("select=draft_id&") { return .init(body: "[" + ids.dropLast().map { "{\"draft_id\":\"\($0)\"}" }.joined(separator: ",") + "]") }
+            return .init(body: """
+                [{"draft_id":"\(ids[0])","client":"Dirk","number":"INV-0042","total":"53760.00","due":"2027-01-24"},
+                 {"draft_id":"\(ids[1])","client":"River Lane Studio","number":"INV-0041","total":"6000.00","due":"2027-01-08"},
+                 {"draft_id":"\(ids[2])","client":"Harbor Café","number":null,"total":"18500.00","due":"2027-01-02"}]
+                """)
+        case "/rest/v1/invoice_drafts":
+            let rows = zip(ids, ["25", "22", "19", "02"]).map { id, day in
+                "{\"id\":\"\(id)\",\"currency\":\"PHP\",\"created_at\":\"2026-12-\(day)T08:00:00Z\",\"items\":[{\"quantity\":\"1\",\"unit_price\":\"5.00\"}],\"archive\":null}"
+            }
+            return .init(body: "[" + rows.joined(separator: ",") + "]")
+        default: return .init(status: 404, body: "{}")
+        }
+    }
+
+    /// A signed-in person with a plan. Nothing is saved outside this test.
+    private func account(paid: Bool) async throws -> NativeAccount {
+        let person = UUID(), suite = "vayad-pictures." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let grant = AccountService.Grant(access_token: "test", expiresAt: Date().addingTimeInterval(300),
+                                         user: .init(id: person, email: nil, factors: nil))
+        let account = NativeAccount(service: ServiceStub.service { Self.answer($0) }, vault: Pocket(person), slots: AccountSlots(defaults: defaults),
+                                    checks: .init(renew: { _, _ in grant }, validate: { _, grant in grant }, subscribed: { _, _ in paid }))
+        await account.resume()
+        return account
+    }
+
+    private func picture(_ name: String, dark: Bool = false, _ view: some View) async throws {
+        let window = try show(view)
+        if dark { window.overrideUserInterfaceStyle = .dark }
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .seconds(1.5))
+        save(window, "invoice-\(name)")
+    }
+
+    private func fill(_ draft: DraftStore) {
+        draft.currency = "PHP"
+        draft.clientName = "Dirk"
+        draft.lines = [DraftLine(description: "Booking website", quantity: "1", unit: "project", unitPrice: "36000.00", taxPercent: "12"),
+                       DraftLine(description: "Care plan, 3 months", quantity: "3", unit: "month", unitPrice: "4000.00", taxPercent: "12")]
+    }
+
+    func testTheListOfDrafts() async throws {
+        let paid = try await account(paid: true)
+        let draft = try XCTUnwrap(paid.draft)
+        defer { paid.logout() }
+        func list() -> some View { NavigationStack { InvoicesView {} }.environment(paid).environment(draft) }
+        try await picture("list", list())
+        fill(draft)
+        try await picture("list-dark", dark: true, list())
+
+        let free = try await account(paid: false)
+        let own = try XCTUnwrap(free.draft)
+        defer { free.logout() }
+        fill(own)
+        try await picture("list-free", NavigationStack { InvoicesView {} }.environment(free).environment(own))
+    }
+}
+#endif

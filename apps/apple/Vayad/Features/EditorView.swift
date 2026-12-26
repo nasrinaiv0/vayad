@@ -18,6 +18,7 @@ struct EditorView: View {
     var body: some View {
         @Bindable var draft = draft
         Form {
+            Section { DraftStatus() }
             Section("From") {
                 LogoPicker(logo:$draft.logo)
                 TextField("Business name or your name", text:$draft.senderName)
@@ -94,7 +95,7 @@ struct EditorView: View {
                 }
                 Button("Start a new draft", role:.destructive) { confirmReset = true }
             } footer: {
-                Text("Vayad processes this draft to create your PDF. Save a copy before you log out.")
+                Text("Vayad processes this draft to create your PDF. Your draft stays on this device until you sign out.")
             }
         }
         .formStyle(.grouped)
@@ -114,7 +115,7 @@ struct EditorView: View {
             error = ""
             saved = false
             do {
-                let body = try JSONEncoder().encode(DownloadContent(draft:draft))
+                let body = try JSONEncoder().encode(draft.content)
                 let data = try await AccountService.workspace("/api/v1/templates/VAY-001/draft.pdf", grant:grant,
                                                                body:body, pdf:true)
                 guard !Task.isCancelled, permit.isValid, account.isOpen(for: grant) else { return }
@@ -143,7 +144,8 @@ struct EditorView: View {
             Button("Keep editing", role:.cancel) {}
             Button("Start new", role:.destructive) { saved = false; error = ""; draft.reset() }
         } message: { Text("Download a copy before replacing this draft.") }
-        .navigationTitle("New invoice")
+        .keepsDraft()
+        .navigationTitle(draft.saved == nil ? "New invoice" : "Saved draft")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {

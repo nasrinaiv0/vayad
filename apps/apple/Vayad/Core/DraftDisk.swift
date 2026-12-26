@@ -1,0 +1,65 @@
+import Foundation
+
+/// The draft as this device keeps it, so nothing typed is lost when the app closes.
+struct DeviceDraft: Codable, Equatable, Sendable {
+    /// Nil when nothing is typed.
+    var form: DraftForm?
+    /// The revision it was opened from, with everything this app doesn't know.
+    var opened: DraftContent?
+    var saved: SavedLink?
+    /// A save that went out without an answer yet. The same one goes out again.
+    var pending: PendingDraft?
+    /// Free keeps the name and logo here. Premium has them in the business profile.
+    var name = ""
+    var logo: Data?
+
+    static let empty = DeviceDraft()
+}
+
+/// One small file for each account, on this device only. iOS encrypts it while the device is locked, and it stays out
+/// of backups. Signing out erases it.
+struct DraftDisk: Sendable {
+    private let folder: URL
+    static let standard = DraftDisk(folder: (FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        ?? FileManager.default.temporaryDirectory).appending(path: "Drafts"))
+
+    init(folder: URL) { self.folder = folder }
+
+    private func file(_ owner: UUID) -> URL { folder.appending(path: owner.uuidString.lowercased() + ".json") }
+
+    func read(_ owner: UUID) -> DeviceDraft? {
+        guard let data = try? Data(contentsOf: file(owner)) else { return nil }
+        return try? JSONDecoder().decode(DeviceDraft.self, from: data)
+    }
+
+    func write(_ draft: DeviceDraft, owner: UUID) throws {
+        guard draft != .empty else { return try erase(owner) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        #if canImport(Darwin)
+        let options: Data.WritingOptions = [.atomic, .completeFileProtection]
+        #else
+        let options: Data.WritingOptions = .atomic
+        #endif
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        try encoder.encode(draft).write(to: file(owner), options: options)
+        #if canImport(Darwin)
+        var written = file(owner), values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try written.setResourceValues(values)
+        #endif
+    }
+
+    func erase(_ owner: UUID) throws {
+        guard FileManager.default.fileExists(atPath: file(owner).path) else { return }
+        try FileManager.default.removeItem(at: file(owner))
+    }
+
+    /// One person is signed in at a time. Whatever someone else left behind goes.
+    func eraseAll(except owner: UUID? = nil) {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for left in files where left.lastPathComponent != owner.map({ file($0).lastPathComponent }) {
+            try? FileManager.default.removeItem(at: left)
+        }
+    }
+}
