@@ -5,6 +5,9 @@ branch `claude/email-connections-production`. In production, Gmail and Outlook s
 the steps below are done. Connecting an account never sends mail. Sending stays off in code
 (`LIVE_PROVIDERS_VERIFIED = False` in `services/api/mail.py`) until a separate, explicit approval.
 
+This page is about a **business workspace's** mailbox. For a person's own mailbox and for WhatsApp, Messenger and the
+other apps, see [own accounts](own-accounts-setup.md).
+
 Never paste a client secret, key or database password into a chat, an issue or a commit. Enter them only
 in Google Cloud, Microsoft Entra, Supabase and Vercel.
 
