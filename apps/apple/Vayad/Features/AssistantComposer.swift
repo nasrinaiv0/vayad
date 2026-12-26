@@ -66,6 +66,7 @@ struct MessageBar<Accessory: View>: View {
 struct AssistantComposer: View {
     var onSend: (String) -> Void
     var onNewInvoice: () -> Void
+    var onAddClient: () -> Void
     var onTemplates: () -> Void
     @State private var text = ""
 
@@ -73,6 +74,7 @@ struct AssistantComposer: View {
         MessageBar(text: $text, prompt: "Ask Aries…", onSend: onSend) {
             Menu {
                 Button(action: onNewInvoice) { Label("New invoice", systemSized: .invoice) }
+                Button(action: onAddClient) { Label("Add client", systemSized: .personAdd) }
                 Button(action: onTemplates) { Label("Browse templates", systemSized: .grid) }
             } label: {
                 VayadIcon(.add)

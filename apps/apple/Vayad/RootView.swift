@@ -40,15 +40,20 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     /// One sheet at a time. Changing it closes the open one and shows the next.
     private enum Sheet: String, Identifiable {
-        case setup, chat, settings, account, editor, notices
+        case setup, chat, search, client, settings, account, editor, notices
         var id: Self { self }
     }
+    /// A page that opens inside a main page, with Back.
+    private enum Page: Hashable {
+        case client(UUID, name: String), settings(SettingsPage)
+    }
     @State private var sheet: Sheet?
+    @State private var pages: [AppTab: Page] = [:]
     @State private var start: DraftStart?
     @State private var clientSearch = ""
     @State private var opensClient = false
-    /// Waits for the chat to close, because a question can't appear while a sheet is leaving.
-    @State private var waiting: InvoiceIdea?
+    /// Waits for the open sheet to close, because a question can't appear while a sheet is leaving.
+    @State private var afterSheet: (() -> Void)?
     @State private var replacement: InvoiceIdea?
     private let router = AppRouter.shared
     @Environment(DraftStore.self) private var draft
@@ -63,10 +68,11 @@ struct RootView: View {
                         .toolbar { header(for: item) }
                         .safeAreaInset(edge: .bottom) {
                             if account.premium {
-                                AssistantComposer(onSend: { draft.chats.send($0); sheet = .chat },
-                                                  onNewInvoice: { sheet = .editor }, onTemplates: { tab = .templates })
+                                AssistantComposer(onSend: { draft.chats.send($0); sheet = .chat }, onNewInvoice: { start = .blank },
+                                                  onAddClient: { sheet = .client }, onTemplates: { show(.templates) })
                             }
                         }
+                        .navigationDestination(item: page(of: item)) { screen(for: $0) }
                 }
                 .tint(Look.tint)
                 .tabItem { Label(item.title, systemSized: item.icon) }
@@ -93,7 +99,7 @@ struct RootView: View {
             Task { await greet() }
         }
         .startsDraft($start) { sheet = .editor }
-        .sheet(item: $sheet, onDismiss: { replacement = waiting; waiting = nil }) { sheet in
+        .sheet(item: $sheet, onDismiss: goOn) { sheet in
             screen(for: sheet).modifier(AppLockPrivacyCover())
         }
         .alert("Replace the current draft?", isPresented: Binding(get: { replacement != nil }, set: { if !$0 { replacement = nil } }),
@@ -108,7 +114,12 @@ struct RootView: View {
         switch sheet {
         case .setup: SetupView { self.sheet = .editor }.scrollIndicators(.hidden, axes:.vertical)
         case .chat:
-            ChatSheet(onNewInvoice: { self.sheet = .editor }, onTemplates: { self.sheet = nil; tab = .templates }, onReview: review)
+            ChatSheet(onNewInvoice: { self.sheet = .editor }, onTemplates: { self.sheet = nil; show(.templates) }, onReview: review)
+        case .search: SearchSheet { found in close { open(found) } }
+        case .client:
+            ClientEditor(card: ClientCard(), isNew: true) { change in
+                if case .saved(let client) = change { pages[tab] = .client(client.id, name: client.name) }
+            }
         case .settings: NavigationStack { SettingsView() }
         case .account: AccountSheet()
         case .editor: NavigationStack { EditorView() }
@@ -122,8 +133,59 @@ struct RootView: View {
             draft.fill(idea)
             sheet = .editor
         } else {
-            waiting = idea
-            sheet = nil
+            close { replacement = idea }
+        }
+    }
+
+    private func close(then next: @escaping () -> Void) {
+        guard sheet != nil else { return next() }
+        afterSheet = next
+        sheet = nil
+    }
+
+    private func goOn() {
+        let next = afterSheet
+        afterSheet = nil
+        next?()
+    }
+
+    // MARK: Pages
+
+    private func page(of item: AppTab) -> Binding<Page?> {
+        Binding(get: { pages[item] }, set: { pages[item] = $0 })
+    }
+
+    @ViewBuilder private func screen(for page: Page) -> some View {
+        switch page {
+        case .client(let id, let name): ClientProfileView(id: id, name: name)
+        case .settings(let page): SettingsDestination(page: page)
+        }
+    }
+
+    /// Goes to the main page itself, not to a page that was left open inside it.
+    private func show(_ item: AppTab) {
+        pages[item] = nil
+        tab = item
+    }
+
+    private func open(_ found: SearchResult) {
+        switch found {
+        case .client(let contact): pages[tab] = .client(contact.id, name: contact.name)
+        case .invoice(let invoice): start = .saved(invoice.id)
+        case .setting(let match, _): pages[tab] = .settings(match.page)
+        case .action(let action): open(action)
+        }
+    }
+
+    private func open(_ action: SearchAction) {
+        switch action {
+        case .resume: sheet = .editor
+        case .newInvoice: start = .blank
+        case .invoices: show(.invoices)
+        case .templates: show(.templates)
+        case .clients: show(.clients)
+        case .reminders: show(.automation)
+        case .help: pages[tab] = .settings(.help)
         }
     }
 
@@ -134,10 +196,10 @@ struct RootView: View {
         case .newInvoice: sheet = .editor
         case .owed:
             sheet = nil
-            tab = .home
+            show(.home)
         case .client(let name):
             sheet = nil
-            tab = .clients
+            show(.clients)
             clientSearch = name
             opensClient = true
         }
@@ -147,7 +209,7 @@ struct RootView: View {
     @ViewBuilder private func screen(for item: AppTab) -> some View {
         switch item {
         case .home:
-            HomeView(onNewInvoice: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { tab = $0 },
+            HomeView(onNewInvoice: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
                      onOpenDraft: { start = .saved($0) }, onNotices: { sheet = .notices })
         case .invoices: InvoicesView(onNewInvoice: { sheet = .editor })
         case .templates: TemplatesView(onOpenDraft: { sheet = .editor })
@@ -175,7 +237,7 @@ struct RootView: View {
     private func open(_ place: HeaderPlace) {
         switch place {
         case .account: sheet = .account
-        case .search: break
+        case .search: sheet = .search
         case .notifications: sheet = .notices
         case .settings: sheet = .settings
         }

@@ -25,7 +25,7 @@ import XCTest
         defer { draft.cancel() }
         // The bar that sits above the tabs.
         let home = try show(Color(.systemGroupedBackground).ignoresSafeArea().safeAreaInset(edge: .bottom) {
-            AssistantComposer(onSend: { _ in }, onNewInvoice: {}, onTemplates: {})
+            AssistantComposer(onSend: { _ in }, onNewInvoice: {}, onAddClient: {}, onTemplates: {})
         })
         try await Task.sleep(for: .seconds(1))
         save(home, "chat-bar")

@@ -18,12 +18,29 @@ import XCTest
     }
     nonisolated private static let person = UUID()
 
+    nonisolated private static let clients = #"""
+        [{"id":"cc000000-0000-4000-8000-000000000001","name":"River Lane Studio","email":"hello@example.com"},
+         {"id":"cc000000-0000-4000-8000-000000000003","name":"Riverside Books","email":""}]
+        """#
+    nonisolated private static let invoices = #"""
+        {"invoices":[{"id":"cd000000-0000-4000-8000-000000000001","root_id":"cd000000-0000-4000-8000-000000000001","number":"INV-0102",
+                      "client_id":"cc000000-0000-4000-8000-000000000001","client_name":"River Lane Studio","issue_date":"2026-11-26","due_date":"2026-12-10",
+                      "currency":"PHP","total":"9000.00","balance":"4500.00","state":"overdue","saved_at":"2026-11-26T08:00:00Z"}],"next":null}
+        """#
+
     nonisolated private static func answer(_ seen: ServiceStub.Seen) -> ServiceStub.Answer {
+        let finds = seen.request.url?.query(percentEncoded: false)?.localizedCaseInsensitiveContains("river") == true
+        if finds, seen.request.url?.path == "/rest/v1/workspace_clients" { return .init(body: clients) }
+        if finds, seen.request.url?.path == "/api/v1/personal/invoices" { return .init(body: invoices) }
+        return start(seen)
+    }
+
+    nonisolated private static func start(_ seen: ServiceStub.Seen) -> ServiceStub.Answer {
         switch seen.request.url?.path ?? "" {
         case "/auth/v1/user": .init(body: "{\"id\":\"\(person)\",\"user_metadata\":{\"display_name\":\"Dirk\"}}")
         case "/api/v1/capabilities": .init(body: #"{"verified_identity":true,"premium_designs":true,"ai_assistant":true,"complete_drafts_configured":true}"#)
         case "/rest/v1/business_profiles": .init(body: #"[{"profile":{"use":"business","name":"NasrinAI Software Development"}}]"#)
-        case "/rest/v1/clients", "/rest/v1/invoice_drafts": .init(body: "[]")
+        case "/rest/v1/workspace_clients", "/rest/v1/invoice_drafts": .init(body: "[]")
         default: .init(status: 404, body: "{}")
         }
     }
@@ -102,6 +119,20 @@ import XCTest
     /// The whole app after signing in.
     private func app(_ account: NativeAccount) throws -> some View {
         RootView().environment(account).environment(try XCTUnwrap(account.draft)).environment(DeviceAppLock()).vayadLook()
+    }
+
+    func testTheSearch() async throws {
+        let paid = try await account(paid: true)
+        let draft = try XCTUnwrap(paid.draft)
+        defer { paid.logout() }
+        await draft.follow(premium: true, service: paid.service)
+        XCTAssertTrue(draft.savesInAccount)
+        func search(_ words: String = "") -> some View { SearchSheet(words: words) { _ in }.environment(paid).environment(draft) }
+        try await picture("search", search())
+        try await picture("search-found", search("river"))
+        try await picture("search-found-dark", dark: true, search("river"))
+        try await picture("search-none", search("zebra"))
+        try await picture("search-large", search("river").environment(\.dynamicTypeSize, .accessibility2))
     }
 
     func testTheTabs() async throws {

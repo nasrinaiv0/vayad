@@ -50,6 +50,7 @@ enum HeaderPlace { case account, search, notifications, settings }
     }
 
     @ViewBuilder private var tools: some View {
+        HeaderTool("Search", icon: .search) { open(.search) }.keyboardShortcut("k", modifiers: .command)
         NoticesButton(news: news) { open(.notifications) }
         #if os(iOS)
         // A Mac has its settings in the app's own menu.
