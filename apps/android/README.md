@@ -84,11 +84,13 @@ The app disables cleartext traffic, file access and backup. It registers a
 
 The built-in Premium designs come from the same data-free catalog as the
 service in `contracts/templates/premium-collection.json`. Public templates are
-read-only. Creating or editing a draft requires sign-in.
+read-only. Making or changing an invoice requires sign-in.
 The installed web build uses the Keystore bridge for the session and keeps
 temporary auth state in memory. A missing bridge disables sign-in. Email codes
 are the only Android sign-in route until verified return links are tested.
 Document exports check session ownership after returning from the system picker.
+Sharing opens Android's own share window. `SharedFiles` lends that one file
+through a `FileProvider`. Files older than an hour go with the next share.
 The public legal, deletion and support pages are packaged for offline reading.
 
 The [acceptance checklist](../../docs/vayad/native-acceptance.md) covers the

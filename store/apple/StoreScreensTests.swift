@@ -39,7 +39,7 @@ import XCTest
         try Replies.answerEverything(from: folder.appending(path: "world.json"))
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let grant = AccountService.Grant(access_token: "store", expiresAt: Date().addingTimeInterval(3600),
-                                         user: .init(id: Self.person, email: "hello@luna.example", factors: nil), refresh_token: "store")
+                                         user: .init(id: Self.person, email: "hello@example.com", factors: nil), refresh_token: "store")
         let owed = OwedStore(file: OwedFile(folder: nil), defaults: defaults)
         owed.showsAmounts = true
         account = NativeAccount(vault: Vault(), slots: AccountSlots(defaults: defaults),
@@ -80,10 +80,8 @@ import XCTest
         try await photograph("home", app)
         try await photograph("home-dark", dark: true, app)
         try await photograph("designs", app) { window in try Self.select(tab: 2, in: window) }
-        // Vayad asks for the dates only while it is in front, and a window made by a test never says so.
-        try await photograph("automation", app.environment(\.scenePhase, .active), needs: "/api/v1/automation/preview") { window in
-            try Self.select(tab: 3, in: window)
-        }
+        // Vayad reads the reminders again only while it is in front, and a window made by a test never says so.
+        try await photograph("automation", app.environment(\.scenePhase, .active)) { window in try Self.select(tab: 3, in: window) }
         try await photograph("widget-settings", app.sheet(isPresented: .constant(true)) {
             NavigationStack { WidgetSettingsView(owed: self.account.owed, premium: true) }
         })
@@ -226,9 +224,9 @@ private final class Replies: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         guard let url = request.url else { return }
         Self.lock.withLock { _ = Self.asked.insert(url.path) }
-        // A question about one column of a table has its own reply.
-        let column = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "select" }?.value ?? ""
-        let body = Self.world[url.path + "?select=" + column] ?? Self.world[url.path]
+        // A question about one column, or about invoices in one state, has its own reply.
+        let about = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { ["select", "state"].contains($0.name) }
+        let body = about.flatMap { Self.world["\(url.path)?\($0.name)=\($0.value ?? "")"] } ?? Self.world[url.path]
         if body == nil { print("No made-up reply for \(url.path)") }
         let response = HTTPURLResponse(url: url, statusCode: body == nil ? 404 : 200, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!

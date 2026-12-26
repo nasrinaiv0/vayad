@@ -51,13 +51,26 @@ class WordTests(unittest.TestCase):
         self.assertEqual(len(store_check.word_problems("google-play/full-description", "Also on iPhone")), 1)
         self.assertEqual(store_check.word_problems("google-play/full-description", "Works on Android, at 1,500 an hour"), [])
 
+    def test_an_invoice_is_never_called_a_draft_or_an_estimate(self):
+        for text in ("Draft an invoice", "Invoices & Estimates", "Keep saved drafts in one place", "Send quotations"):
+            self.assertEqual(len(store_check.word_problems("app-store/description", text)), 1, text)
+        self.assertEqual(store_check.word_problems("app-store/description", "Make an invoice and send it"), [])
+
+    def test_what_is_new_is_short_enough_for_google(self):
+        self.assertEqual(store_check.word_problems("google-play/whats-new", "a" * 500), [])
+        self.assertIn("500", store_check.word_problems("google-play/whats-new", "a" * 501)[0])
+
     def test_keywords_do_not_waste_room(self):
-        self.assertEqual(store_check.word_problems("app-store/keywords", "quote,small business,pdf"), [])
-        self.assertEqual(len(store_check.word_problems("app-store/keywords", "quote, pdf")), 1)
-        self.assertEqual(len(store_check.word_problems("app-store/keywords", "quote,quote")), 1)
+        self.assertEqual(store_check.word_problems("app-store/keywords", "bill,small business,pdf"), [])
+        self.assertEqual(len(store_check.word_problems("app-store/keywords", "bill, pdf")), 1)
+        self.assertEqual(len(store_check.word_problems("app-store/keywords", "bill,bill")), 1)
 
 
 class ListingTests(unittest.TestCase):
+    def test_every_text_is_checked(self):
+        files = {f"{path.parent.name}/{path.stem}" for path in (store_check.STORE / "listing").rglob("*.txt")}
+        self.assertEqual(files, set(store_check.LENGTHS))
+
     def test_everything_in_the_store_folder_can_be_uploaded(self):
         self.assertEqual(store_check.problems(), [])
 

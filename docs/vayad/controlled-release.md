@@ -1,4 +1,4 @@
-# Controlled draft release
+# Controlled release
 
 Updated 25 December 2026. Codex implementation. Review is specific to each candidate. For the native builds, follow the [mobile acceptance checklist](native-acceptance.md). These checks do not promote a deployment. Since 24 December 2026 a merge to `main` deploys to production by itself. The verified production alias is dpl_BrosWeETfhfVnrrvGevZZ24AY89U (5b6e2de50e5d84ac02351dccd786f0e034e3ec79), released on 23 December 2026 with the owner's approval. The one before it was dpl_3cgJJwqfzssP4ne9GKQM8rGtax9G (727c0d0131331de49aba4d213efa556622267bfc). Re-resolve it immediately before any release. No activation is authorized by a READY build or a successful smoke test.
 
@@ -13,6 +13,16 @@ Updated 25 December 2026. Codex implementation. Review is specific to each candi
 5. Wait for the deployment of the merge commit to be ready, then run `python tools/release_check.py production vayad.nasrinai.com <commit>` from a clean checkout of `main`, open the site and look at the runtime errors.
 
 If the build fails, the previous version stays live. If the new version is faulty, use Vercel's rollback to the noted deployment, unless the release notes say that it can't read what the new one saved. Then correct forward. #59 is such a release once somebody has saved an invoice with a title of their own. Vercel stops giving new `main` deployments the live domain after a rollback, until someone promotes one.
+
+## Releasing real invoices
+
+The release that calls an invoice an invoice has one database update of its own, `20261226010000_real_invoices.sql`. Every step waits for the owner's yes.
+
+1. Apply it before the merge, after the updates with lower numbers. The version that is live now keeps working. The only change people of that version can meet is that a number they used before is refused, with its general message.
+2. Merge, then check the deployment as above. Save two invoices with a test account: the second gets the next number by itself, and typing the first one's number again is refused with "This invoice number is already used. Choose another one."
+3. Open an invoice that was saved before the update. Its amounts, number and design must be the same, and the page now says "Invoice".
+
+To go back, return to the noted deployment and leave the update in place.
 
 ## Releasing privacy requests and account deletion
 
@@ -38,7 +48,7 @@ To go back after step 3, return to the noted deployment and leave the migrations
 python tools/release_check.py preview "$PREVIEW_HOST" "$APPROVED_SHA"
 ```
 
-The script verifies remote main over HTTPS before and after checking health, capabilities and settings. All three responses must independently identify the same commit, return JSON without caching and match the locked draft baseline. In production, saved drafts are on and email, mailboxes and follow-ups are off. In a preview, saved drafts are off as well. The expected public AI flag is true. This does not test inference or authorize usage. A flag change needs a separate reviewed profile. Verify the built web entry, auth callback, draft persistence and provider health independently. The current preview configuration is insufficient for account acceptance.
+The script verifies remote main over HTTPS before and after checking health, capabilities and settings. All three responses must independently identify the same commit, return JSON without caching and match the settings in `tools/release_check.py`. In production, saved invoices are on (`complete_drafts_configured`) and email, mailboxes and follow-ups are off. In a preview, saved invoices are off as well. The check, its file names and the answer `draft-only` keep their older names. The expected public AI flag is true. This does not test inference or authorize usage. A flag change needs a separate reviewed profile. Verify the built web entry, auth callback, saving an invoice and provider health independently. The current preview configuration is insufficient for account acceptance.
 
 5. Require explicit owner promotion approval tied to the commit, deployment, production scopes and recorded recovery deployment. Reverify main has not moved, checks are current and the DB baseline is compatible. Never promote preview secrets or sandbox resources into production. After an approved production deployment re-resolve the alias and revision, then run the production check immediately and observe error rates, auth failures, cron runs and queue health.
 

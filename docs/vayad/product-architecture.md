@@ -8,7 +8,7 @@ Exactly five primary destinations: Home, Invoices, Templates, Automation, Client
 
 ## Logical modules
 - Home: issued/collected/outstanding/overdue and client counts; period filters, collection trends, recent invoices, shortcuts, upcoming automation. Separate currencies unless an explicit dated FX conversion is shown.
-- Invoices: drafts, approval, validated immutable issuance, export, sending, payment tracking, credit/void history.
+- Invoices: approval, validated immutable issuance, export, sending, payment tracking, credit/void history. [What an invoice is today](invoice-workflows.md#what-an-invoice-is-today) says how much of this is built.
 - Templates: versioned category definitions, reusable fields/layout components, original or licensed assets, visual previews.
 - Automation: workflow versions, scheduling, execution history, channel health, and collection exceptions.
 - Clients: contacts, statements, invoices, payments, timelines and collection analytics by day/week/month/quarter/year.
@@ -19,7 +19,7 @@ React and TypeScript shared frontend, CSS design tokens, responsive PWA plus Cap
 
 ## Modern language and service boundaries
 TypeScript and Python are the primary programming languages, as requested by the product owner. SQL remains necessary for database constraints, queries and migrations; native Swift/Kotlin adapters are limited to capabilities that require them.
-- TypeScript: strict mode, React UI, shared components, CSS tokens, PWA/Capacitor shell, local draft state, typed client, browser and native bridge integration. No client-side authoritative financial or access decisions.
+- TypeScript: strict mode, React UI, shared components, CSS tokens, PWA/Capacitor shell, the unfinished invoice kept on the device, typed client, browser and native bridge integration. No client-side authoritative financial or access decisions.
 - Python: proposed FastAPI API, Pydantic validated request/response schemas, authoritative Decimal calculations with explicit rounding, document generation, AI tool orchestration and durable background jobs. Use typed interfaces, static analysis and pytest. Avoid a duplicate Node API or duplicate business rules.
 - Contract: versioned OpenAPI schema generated from authoritative Python API models; generate TypeScript client/types and fail CI on contract drift. Use explicit decimal strings or validated minor-unit amounts plus ISO currency codes across boundaries. No binary floating-point money calculation.
 - Data: PostgreSQL transactions, constraints, workspace-scoped policies and explicit service authorization. Atomic issuance and payment reconciliation. Private object storage with narrowly scoped signed access.
