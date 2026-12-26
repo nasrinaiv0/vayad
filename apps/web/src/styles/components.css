@@ -357,6 +357,8 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .sheet-close:hover:not(:disabled) { background: transparent; }
 .sheet-close:hover:not(:disabled)::before { background: var(--surface-3); }
 .sheet-foot { bottom: 0; margin-block-end: -20px; padding: 12px var(--pad) 20px; }
+/* A field that gets the focus stops between the title and the buttons, with its message in sight. */
+.sheet:has(.sheet-foot) { scroll-padding-block: calc(var(--bar) + 28px) calc(5rem + 30px); }
 .sheet-description { color: var(--muted); font-size: var(--label-size); }
 .sheet-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 @media (min-width: 600px) { .sheet-body { --pad: 24px; } .sheet-head { padding-block: 10px 6px; padding-inline-end: 14px; } }

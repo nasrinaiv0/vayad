@@ -1,4 +1,5 @@
 import {useId, useRef, useState, type FormEvent} from 'react';
+import {flushSync} from 'react-dom';
 import {Dialog} from '../../components/ui/Dialog';
 import {useDraft} from '../../lib/draft';
 import {usePreferences} from '../../lib/preferences';
@@ -47,11 +48,13 @@ export function ContactDialog({owner, paid, contact, waysKnown = true, isNew = c
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (confirming) return;
-    const fields = new FormData(event.currentTarget);
+    const sent = event.currentTarget, fields = new FormData(sent);
     const name = String(fields.get('name') ?? '').trim();
     const email = String(fields.get('email') ?? '').trim();
     const read = readWays(ways);
-    setProblem('problem' in read ? read.problem : null);
+    // On a small screen the wrong field can be out of sight, so it comes up with its message.
+    flushSync(() => setProblem('problem' in read ? read.problem : null));
+    sent.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
     if (!name) { setError('Enter a client name.'); return; }
     if ('problem' in read) { setError(''); return; }
     void run('save', 'Could not save this client. Your entries are still here.', signal => {
