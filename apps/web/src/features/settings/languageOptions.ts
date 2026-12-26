@@ -1,4 +1,4 @@
-import type {PickerOption} from '../../components/ui/SearchPicker';
+import {fold, type PickerOption} from '../../components/ui/pickerOptions';
 import {language, t} from '../../lib/i18n';
 import type {Language} from '../../lib/i18n/languages';
 import {languages} from '../../lib/markets';
@@ -11,8 +11,9 @@ function namesIn(code: string): (named: string) => string | null {
   return named => names.of(named) ?? null;
 }
 
+/** "Español" and "español" are the same word, so it is said once. */
 const option = (code: string, name: string, translated: string, also: readonly string[]): PickerOption =>
-  ({code, name, lang: code, also: [translated, ...also], ...(translated === name ? {} : {note: translated})});
+  ({code, name, lang: code, also: [translated, ...also], ...(fold(translated) === fold(name) ? {} : {note: translated})});
 
 /** The languages Vayad itself can speak. */
 export function appLanguages(offered: readonly Language[]): readonly PickerOption[] {

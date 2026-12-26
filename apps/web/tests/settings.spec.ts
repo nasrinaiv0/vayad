@@ -220,8 +220,8 @@ test('catalog preferences persist and format drafts at their ISO currency precis
   await expect(sheet).toBeHidden();
   await expect(country).toContainText('Japan');
   await page.goto('/#settings/language');
-  await page.getByRole('button', {name: /^Language of dates and numbers/}).click();
-  sheet = page.getByRole('dialog', {name: 'Language of dates and numbers'});
+  await page.getByRole('button', {name: /^Dates and numbers/}).click();
+  sheet = page.getByRole('dialog', {name: 'Dates and numbers'});
   await sheet.getByRole('searchbox', {name: 'Search language'}).fill('Japanese');
   await sheet.getByRole('button', {name: '日本語 Japanese'}).click();
   await expect(page.getByText('Vayad’s own words are in English.', {exact: false})).toBeVisible();

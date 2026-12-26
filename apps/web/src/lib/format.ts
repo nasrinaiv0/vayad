@@ -66,9 +66,10 @@ export function formatMinor(currency: string, minor: number, options: {cents?: b
   return sign + symbolFor(currency) + group(whole) + (showCents ? decimalPart(fraction) : '');
 }
 
-/** Short axis label: 1,850,000 minor PHP -> "₱18.5K". */
+/** Short axis label: 1,850,000 minor PHP -> "₱18.5K". Other languages count in their own steps, like 万 for ten thousand. */
 export function formatCompact(currency: string, minor: number): string {
-  const major = minor / 10 ** (digitsFor(currency));
+  const major = minor / 10 ** (digitsFor(currency)), locale = displayLocale();
+  if (!locale.startsWith('en')) return symbolFor(currency) + new Intl.NumberFormat(locale, {notation: 'compact', maximumFractionDigits: 1}).format(major);
   const units: Array<[number, string]> = [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
   for (const [size, suffix] of units) {
     if (Math.abs(major) >= size) {
@@ -132,19 +133,25 @@ export function formatMonth(yyyyMm: string): string {
   return Number.isNaN(value.getTime()) ? yyyyMm : dateFormat('month').format(value);
 }
 
+/** English keeps the day before the month and a 24-hour clock here. Every other language brings its own order. */
+function instantLocale(): string {
+  const locale = displayLocale();
+  return locale.startsWith('en') ? 'en-GB' : locale;
+}
+
 /** Aware ISO instant rendered in a named IANA zone, e.g. "Thu 17 Jan, 09:00". */
 export function formatInstant(iso: string, timeZone: string): string {
   const value = new Date(iso);
   if (Number.isNaN(value.getTime())) return iso;
-  return new Intl.DateTimeFormat('en-GB', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone}).format(value);
+  return new Intl.DateTimeFormat(instantLocale(), {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', calendar: 'gregory', timeZone}).format(value);
 }
 
 /** The same instant in pieces, for layouts that place the day and the time apart. */
 export function instantParts(iso: string, timeZone: string): {date: string; day: string; month: string; weekday: string; time: string} {
   const value = new Date(iso);
   if (Number.isNaN(value.getTime())) return {date: iso.slice(0, 10), day: iso.slice(8, 10), month: '', weekday: '', time: iso.slice(11, 16)};
-  const parts = new Map(new Intl.DateTimeFormat('en-GB', {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-    hour12: false, timeZone}).formatToParts(value).map(part => [part.type, part.value]));
+  const parts = new Map(new Intl.DateTimeFormat(instantLocale(), {weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+    hourCycle: 'h23', calendar: 'gregory', timeZone}).formatToParts(value).map(part => [part.type, part.value]));
   const get = (type: Intl.DateTimeFormatPartTypes) => parts.get(type) ?? '';
   return {date: new Intl.DateTimeFormat('en-CA', {timeZone, year: 'numeric', month: '2-digit', day: '2-digit'}).format(value),
     day: get('day'), month: get('month'), weekday: get('weekday'), time: get('hour') + ':' + get('minute')};
@@ -153,7 +160,7 @@ export function instantParts(iso: string, timeZone: string): {date: string; day:
 export function formatToday(iso: string, timeZone: string): string {
   const value = new Date(iso);
   if (Number.isNaN(value.getTime())) return '';
-  return new Intl.DateTimeFormat('en-GB', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone}).format(value);
+  return new Intl.DateTimeFormat(instantLocale(), {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', calendar: 'gregory', timeZone}).format(value);
 }
 
 export function initials(name: string): string {
