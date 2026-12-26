@@ -18,15 +18,19 @@ test('the legal texts load only when one is opened', async ({page}) => {
   expect(texts).toHaveLength(1);
 });
 
-test('a policy that can’t load offers the public page', async ({page}) => {
-  await page.route('**/policies/documents.json*', route => route.abort());
-  await page.goto('http://127.0.0.1:4174/');
-  await page.getByRole('button', {name: 'Terms of Service', exact: true}).click();
-  const failed = page.getByRole('dialog', {name: 'This didn’t load'});
-  await expect(failed.getByRole('link', {name: 'Read it on the website'})).toHaveAttribute('href', '/terms');
-  await failed.getByRole('button', {name: 'Close', exact: true}).last().click();
-  await expect(failed).toBeHidden();
-});
+for (const [online, title] of [[true, 'This didn’t load'], [false, 'You’re offline']] as const) {
+  test(`a policy that can’t load offers the public page when the device is ${online ? 'online' : 'offline'}`, async ({page}) => {
+    // The browser reports the network of the machine that runs the test, and the checks run without one.
+    await page.addInitScript(value => Object.defineProperty(navigator, 'onLine', {get: () => value}), online);
+    await page.route('**/policies/documents.json*', route => route.abort());
+    await page.goto('http://127.0.0.1:4174/');
+    await page.getByRole('button', {name: 'Terms of Service', exact: true}).click();
+    const failed = page.getByRole('dialog', {name: title});
+    await expect(failed.getByRole('link', {name: 'Read it on the website'})).toHaveAttribute('href', '/terms');
+    await failed.getByRole('button', {name: 'Close', exact: true}).last().click();
+    await expect(failed).toBeHidden();
+  });
+}
 
 test('an amount in pesos doesn’t fetch every accented letter', async ({page}) => {
   const fonts: string[] = [];
