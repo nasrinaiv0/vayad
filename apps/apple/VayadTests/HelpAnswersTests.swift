@@ -12,6 +12,13 @@ final class HelpAnswersTests: XCTestCase {
         XCTAssertEqual(everything.first?.answers.first?.heading, "Where do I start?")
     }
 
+    func testTheDocumentsNameNoOtherPlatform() throws {
+        let pages = try XCTUnwrap(ReaderPage.bundled)
+        let texts = pages.values.flatMap(\.sections).map(\.body) + HelpLibrary.answers.map(\.body)
+        XCTAssertFalse(texts.contains { $0.contains("Android") })
+        XCTAssertTrue(texts.contains { $0.hasPrefix("With Premium, open Automation on the web or in this app.") })
+    }
+
     func testASearchNeedsEveryWordInAnyOrder() {
         let answers = [HelpAnswer(topic: "Payments", heading: "How do I add a QR code?", body: "It doesn’t collect money."),
                        HelpAnswer(topic: "Start", heading: "Who can sign in?", body: "Anyone. Café owners too.")]

@@ -72,6 +72,7 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 - Ask the person before the first question goes to Aries AI, and keep that choice for one account.
 - Every control is at least 44 points, has a name for VoiceOver and works at the largest text size.
 - Use only what works on iOS 17. Newer things go behind `if #available`.
+- Never name another mobile platform or its store. Apple refuses it (guideline 2.3.10). `PlatformWords` leaves those parts out of the shared policies and help.
 
 ## Which part owns which file
 

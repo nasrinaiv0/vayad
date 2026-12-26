@@ -23,8 +23,7 @@ enum HelpLibrary {
             struct Page: Decodable { let sections: [HelpAnswer] }
             let support: Page
         }
-        guard let url = Bundle.main.url(forResource: "documents", withExtension: "json"), let data = try? Data(contentsOf: url) else { return [] }
-        return (try? JSONDecoder().decode(Library.self, from: data))?.support.sections ?? []
+        return PlatformWords.documents.flatMap { try? JSONDecoder().decode(Library.self, from: $0) }?.support.sections ?? []
     }()
 
     /// Every topic, or only the answers that contain all the words asked for.

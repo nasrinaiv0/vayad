@@ -61,7 +61,7 @@ struct PrivacyCenter: View {
             SettingsText("Issued invoices and the records of a business you share, because the law or the other members need them. We take your name off its history where we can. We also keep that you asked and when we did it, without your name.")
         }
         SettingsGroup("Before you ask") {
-            SettingsText("Save a copy of what you need. If you pay through the App Store or Google Play, cancel there. Deleting your account doesn’t stop a store subscription.")
+            SettingsText("Save a copy of what you need. If you pay through an app store, cancel in the store where you paid. Deleting your account doesn’t stop a store subscription.")
             PersonalCopyButton(grant: grant)
             if open == nil {
                 if desk.isTaking {

@@ -52,6 +52,21 @@ class AppleBaseTests(unittest.TestCase):
             found += [f"{source.name}: {words}" for part in parts for words in sentence.findall(part)]
         self.assertFalse(found, "Write String(localized: …) for\n" + "\n".join(found))
 
+    def test_the_app_names_no_other_platform(self):
+        """Apple's guideline 2.3.10. The website keeps the full documents."""
+        others = r"Android|Google Play|Play Store|Windows|Samsung|Huawei"
+        for source in (path for part in ("Vayad", "Shared", "VayadWidgets") for path in (APPLE / part).rglob("*.swift")):
+            code = re.sub(r"(?m)//.*$", "", source.read_text())
+            if source.name != "PlatformWords.swift":
+                self.assertNotRegex(code, others, source.name)
+        documents = (ROOT / "contracts/policies/documents.json").read_text()
+        rules = re.findall(r'\("([^"]+)", "([^"]*)"\)', (APPLE / "Vayad/Core/PlatformWords.swift").read_text())
+        self.assertGreater(len(rules), 5)
+        for theirs, ours in rules:
+            self.assertIn(theirs, documents, "A rule without its text")
+            documents = documents.replace(theirs, ours)
+        self.assertNotRegex(documents, others)
+
     def test_the_app_has_one_window(self):
         # One sign-in, one lock and one place for links to open belong to the whole app.
         self.assertIn("UIApplicationSupportsMultipleScenes: false", (APPLE / "project.yml").read_text())

@@ -17,7 +17,7 @@ struct ReaderPage: Decodable {
     let status: String?
     let version: String?
     let sections: [Section]
-    static let bundled = reference("documents", as: [String: ReaderPage].self)
+    static let bundled = PlatformWords.documents.flatMap { try? JSONDecoder().decode([String: ReaderPage].self, from: $0) }
 }
 
 struct LocalCurrency: Identifiable {

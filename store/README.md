@@ -117,6 +117,7 @@ What a reviewer is likely to check, and where Vayad stands. **Missing** means do
 | 2.1(a) | Finished app, working links, demo account | **Missing**: a demo account with Premium. Sign-in uses an email code, so agree with the owner how a reviewer gets one, and write it in *Notes for Review* |
 | 2.3.1, 2.3.2 | Show only what the app offers, and say what needs a purchase | **Missing**: purchases. Until they exist, take Premium out of the texts and pictures, or wait |
 | 2.3.6 | Honest age rating | Our terms say 18 and over. Answer the questions about AI and web access from the build |
+| 2.3.10 | Name no other mobile platform, in the app and in the texts and pictures of the store | The policies and the help leave those parts out in this app (`PlatformWords`), and the website keeps the full text. `tests/test_apple_base.py` checks it |
 | 3.1.1 | Unlock features only with in-app purchase | Nothing is sold anywhere yet. The app has no link to buy elsewhere. Tell the reviewer that QR codes on an invoice are how a client pays the business. They unlock nothing in Vayad |
 | 3.1.2 | Say what a subscription gives, its price and its length before asking | **Missing** with purchases, together with *Restore* and *Manage subscription* |
 | 4.2 | More than a website in a frame | A native SwiftUI app with widgets, Siri and on-device reading |

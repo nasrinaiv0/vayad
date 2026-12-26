@@ -146,7 +146,10 @@ class AppleSettingsTests(unittest.TestCase):
         ours = (SWIFT / "Features/PrivacyCenter.swift").read_text()
         for name in ("What we delete", "What stays, and why", "Before you ask"):
             text = re.search(rf"<h\d[^>]*>{name}</h\d>\s*<p>(.*?)</p>", page)[1]
-            self.assertIn(re.sub(r"<[^>]+>|\{' '\}", "", text).strip(), ours)
+            # The app names no other platform's store.
+            words = re.sub(r"<[^>]+>|\{' '\}", "", text).strip().replace(
+                "If you pay through the App Store or Google Play, cancel there.", "If you pay through an app store, cancel in the store where you paid.")
+            self.assertIn(words, ours)
 
     def test_setup_has_the_web_apps_steps_and_words(self):
         web = "".join((WEB.parent / f"onboarding/{name}.tsx").read_text() for name in ("Onboarding", "steps", "DeviceSetup", "DesignStep"))
