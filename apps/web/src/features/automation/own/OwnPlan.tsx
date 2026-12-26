@@ -1,6 +1,7 @@
 import {useCallback, useMemo, useRef, useState} from 'react';
 import {X} from 'lucide-react';
 import {ErrorState, Icon} from '../../../components/ui/primitives';
+import {useDeviceRecords} from '../../../lib/deviceRecords';
 import type {Draft} from '../../../lib/draft';
 import {localToday} from '../../../lib/format';
 import {useMediaQuery} from '../../../lib/media';
@@ -17,7 +18,7 @@ import {insertStep} from '../planModel';
 import type {Working} from '../planState';
 import {PlanTitle} from '../PlanTitle';
 import {UndoNote} from '../UndoNote';
-import type {Timeline} from '../useHistory';
+import {startOf, type Timeline} from '../useHistory';
 import {usePlanChanges} from '../usePlanChanges';
 import {useWorkspaceOptions} from '../useWorkspaceOptions';
 import {firstDraft, flowOf} from './ownFlows';
@@ -26,12 +27,17 @@ import {OwnSheets, type OwnSheet} from './OwnSheets';
 import {caseLabel, OwnTest, useOwnTest} from './OwnTest';
 import {planState} from './ownState';
 import {RunningCard} from './RunningCard';
+import {savedPlan, savePlan} from './savedMap';
 import {useInvoiceLink} from './useInvoiceLink';
 import {useRunning} from './useRunning';
 import './ownPlan.css';
 
 const NONE: ReadonlySet<number> = new Set(), NO_WORDS: ReadonlyMap<number, readonly string[]> = new Map();
 const nothing = () => undefined;
+function savedTimeline(owner: string): Timeline<Working> | undefined {
+  const working = savedPlan(owner);
+  return working && startOf(working);
+}
 
 /** The reminders a person plans for their own clients and sends themselves, from the map to the invoices they run for. */
 export function OwnPlan({owner, businesses, switchBusiness, onOpen, onOpenInvoice}: {
@@ -46,11 +52,21 @@ export function OwnPlan({owner, businesses, switchBusiness, onOpen, onOpenInvoic
   const [view, setView] = useState<PlanView>('map');
   const wide = useMediaQuery('(min-width: 1024px)');
   const canvas = useRef<HTMLDivElement>(null), aside = useRef<HTMLElement>(null);
-  const keep = useCallback((next: Timeline<Working>) => keepPlan(owner, next), [owner]);
-  const changes = usePlanChanges({initial, canvas, busy: false, onChange: nothing, recalled: () => recallPlan(owner), keep});
-  const {working} = changes, {plan, scope} = working;
-  const [start] = useState(scope);
-  const {source, failure, retry} = useWorkspaceOptions(undefined, owner, false, null, start), {options, whose} = source;
+  const {assertCurrent} = useDeviceRecords();
+  const [saved, setSaved] = useState(true);
+  const keep = useCallback((next: Timeline<Working>) => {
+    try { assertCurrent(); } catch { return; } // Signed out in another tab. Nothing of this account is written any more.
+    keepPlan(owner, next);
+    setSaved(savePlan(owner, next.now));
+  }, [owner, assertCurrent]);
+  const changes = usePlanChanges({initial, canvas, busy: false, onChange: nothing, recalled: () => recallPlan(owner) ?? savedTimeline(owner), keep});
+  const {plan, scope: planned} = changes.working;
+  const [start] = useState(planned);
+  const {ready, source, failure, retry} = useWorkspaceOptions(undefined, owner, false, null, start), {options, whose} = source;
+  // A saved map can still name a client who was deleted since. Nobody has to clear them away by hand.
+  const scope = useMemo(() => ready ? {...planned, client_ids: planned.client_ids?.filter(id => options.clients.some(client => client.id === id)) ?? []} : planned,
+    [ready, planned, options.clients]);
+  const working = {...changes.working, scope};
   const test = useOwnTest(plan);
   const updates = useMemo(() => plans.status === 'ready' ? changesFor(remindersOf(plan), plans.plans, localToday()) : [], [plan, plans]);
   const map = useCollectionMap({plan, scope, options, whose, matchedClient: undefined, editable: true});
@@ -90,6 +106,7 @@ export function OwnPlan({owner, businesses, switchBusiness, onOpen, onOpenInvoic
       <RunningCard running={running} opening={link.opening} canChange={updates.some(({status}) => status === 'ready')} onInvoice={plan => void link.open(plan)}
         onClient={id => onOpen({view: 'client', id})} onUse={() => setSheet({kind: 'change', updates})}/>
       <OwnTest test={test} plan={plan}/>
+      <p className="fine-print plan-truth">{saved ? 'Your plan is saved on this device.' : 'This device can’t keep your plan. It resets when you close Vayad.'}</p>
     </aside>
     {sheet && <OwnSheets owner={owner} sheet={sheet} working={working} source={source} emailNote="" show={setSheet} save={changes.change} apply={changes.apply}
       command={changes.command} test={path => test.setCase(path === 'paid' ? 'paid' : 'reply')} onOpen={onOpen}/>}

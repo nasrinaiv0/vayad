@@ -8,6 +8,9 @@ import {StepTiming} from '../StepTiming';
 import {withApp} from './ownFlows';
 import {LONGEST_STEP, remindersOf, usualWords} from './ownPlan';
 
+/** Signs without a shape, which a pasted text can bring along. The service refuses them. */
+const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f]/g;
+
 /** One reminder of a person's own plan: its day, its app and what it says. */
 export function OwnStep({plan, index, emailNote, save, command, close}: {
   plan: Plan; index: number; emailNote: string; save: (change: Change) => void; command: (command: StepCommand, index: number) => void; close: () => void;
@@ -23,7 +26,7 @@ export function OwnStep({plan, index, emailNote, save, command, close}: {
   const others = remindersOf(plan).some((other, i) => i !== index && other.app !== app);
   const words = written ?? usualWords(schedule.offset_days);
   const submit = () => {
-    const text = words.trim();
+    const text = words.replace(HIDDEN, '').trim();
     if (!text) return setProblem('Write something in the message.');
     const {channel: _, ...rest} = step;
     const change = saveReminder(others && everywhere ? withApp(plan, app) : plan, index, {...rest, schedule, ...(app === 'email' ? {} : {channel: app})}, text === usualWords(schedule.offset_days) ? undefined : text);

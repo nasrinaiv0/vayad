@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {ErrorState} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
+import {useDeviceRecords} from '../../lib/deviceRecords';
 import type {Draft} from '../../lib/draft';
 import {usePlanRequest} from '../../lib/planRequest';
 import type {Route} from '../../lib/router';
@@ -8,6 +9,7 @@ import {useWorkspaceData} from '../../lib/workspace';
 import {collectionPath, memberships, message, type Membership, type Rule} from './collection';
 import {OwnPlan} from './own/OwnPlan';
 import {PlanEditor} from './PlanEditor';
+import {planSession} from './planMemory';
 import {isCollectionRule} from './ruleValidation';
 import './automation.css';
 
@@ -21,6 +23,7 @@ export function GroupCollection({owner, onOpen, onOpenInvoice}: {owner: string |
   const [access, setAccess] = useState('');
   const [attempt, retry] = useState(0);
   const {capabilities} = useWorkspaceData();
+  useDeviceRecords(); // Clearing the records gives them a new version, and the map on screen starts again with it.
   useEffect(() => {
     const controller = new AbortController();
     const {signal} = controller;
@@ -33,7 +36,7 @@ export function GroupCollection({owner, onOpen, onOpenInvoice}: {owner: string |
   }, [owner, attempt, request]);
   const member = businesses.find(b => b.id === business && b.owner === owner);
   const noAccess = access && <ErrorState message={access} onRetry={() => retry(attempt + 1)}/>;
-  if (owner && !member) return <>{noAccess}<OwnPlan key={owner} owner={owner} businesses={businesses} switchBusiness={setBusiness} onOpen={onOpen} onOpenInvoice={onOpenInvoice}/></>;
+  if (owner && !member) return <>{noAccess}<OwnPlan key={planSession(owner) ?? owner} owner={owner} businesses={businesses} switchBusiness={setBusiness} onOpen={onOpen} onOpenInvoice={onOpenInvoice}/></>;
   if (error) return <ErrorState message={error} onRetry={() => retry(attempt + 1)}/>;
   if (!template) return <PanelSkeleton rows={5} label="Loading collection schedule"/>;
   return <>
