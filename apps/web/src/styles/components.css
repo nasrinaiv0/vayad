@@ -292,6 +292,12 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .skel-row:last-child { border-bottom: 0; }
 .skel-row .bone { --i: inherit; }
 .skel-end { display: grid; justify-items: end; gap: 8px; }
+/* The room of the rows of ready.css: on a phone their button stands below the words. */
+.ready-wait .skel-row:last-child { padding-block-end: 6px; }
+@media (max-width: 599px) {
+  .ready-wait .skel-row { align-items: start; min-height: calc(74px + var(--control)); }
+  .ready-wait .skel-row:last-child { min-height: calc(68px + var(--control)); }
+}
 .skel-kpi { display: flex; align-items: center; gap: 12px; }
 .home .skel-total { display: grid; gap: 10px; }
 .skel-detail-head { display: flex; align-items: center; gap: 14px; }
