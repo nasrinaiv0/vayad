@@ -111,6 +111,18 @@ test('a lost answer is not called sent, and the stored request appears', async (
   await expect(page.getByText('private database detail')).toHaveCount(0);
 });
 
+test('when the requests can’t be read, the page still explains deletion and says nothing has changed', async ({page}) => {
+  const session = await prepare(page);
+  await page.route('https://vayad-fixture.supabase.co/rest/v1/rpc/*privacy*', route => route.fulfill({status: 500, json: {message: 'private database detail'}}));
+  await session.login();
+  await page.getByText('Skip for now').click();
+  await page.evaluate(() => { location.hash = '#settings/delete'; });
+  await expect(page.getByRole('alert')).toContainText('We couldn’t check your requests. Nothing has changed.');
+  for (const heading of ['What we delete', 'What stays, and why', 'Before you ask']) await expect(page.getByRole('heading', {name: heading})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Try again'})).toBeVisible();
+  await expect(page.getByText('private database detail')).toHaveCount(0);
+});
+
 test('while requests are closed, email is offered and nothing can be sent', async ({page}) => {
   await open(page, 'privacy', [], false);
   await expect(page.getByRole('link', {name: 'Email us'})).toHaveAttribute('href', /^mailto:dpo@nasrinai\.com/);
