@@ -96,6 +96,9 @@ let left = {owner: '', search: '', page: 0};
 
 function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route) => void}) {
   const paid=useSubscription();
+  const {capabilities} = useWorkspaceData();
+  // Business workspaces are switched off for customers. A way in stands here only where the service has them.
+  const business = paid && capabilities?.group_collection_sandbox_configured === true;
   const toast = useToast();
   const [activity, setActivity] = useState(false);
   const [contacts, setContacts] = useState<ClientCard[]>([]);
@@ -167,7 +170,7 @@ function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route
         <button type="button" className="button secondary" disabled={!more} onClick={() => setPage(n => n + 1)}>Next</button>
       </div>}
     </section>
-    {paid && <button className="link-button client-history" type="button" aria-haspopup="dialog" onClick={() => setActivity(true)}><Icon as={History} size={16}/>Business collection history</button>}
+    {business && <button className="link-button client-history" type="button" aria-haspopup="dialog" onClick={() => setActivity(true)}><Icon as={History} size={16}/>Business collection history</button>}
     {editing && <ContactDialog owner={owner} paid={paid} contact={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); toast('Client added', 'success'); onOpen({view: 'client', id: editing.id}); }}/>}
   </section>;
 }

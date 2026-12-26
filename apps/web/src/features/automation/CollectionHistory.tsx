@@ -129,7 +129,7 @@ export default function CollectionHistory({owner,children}:{owner:string;childre
     <Segmented label="History type" value={tab} onChange={setTab}
       options={[{value:'collections',label:'Collections'},{value:'drafts',label:'Recurring invoices'}]}/>
     {visible && (tab==='collections'?<>
-      <p className="fine-print">Sandbox records · No live emails are sent.</p>
+      <p className="fine-print">Practice records. No emails are sent.</p>
       <ManagedCollections owner={owner}/>
     </>:children)}
   </div>;

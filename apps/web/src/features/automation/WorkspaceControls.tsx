@@ -21,7 +21,7 @@ export function BusinessActivity({owner}:{owner:string}) {
   return <div className="form-stack">
     {error && <p role="alert">{error} <button className="link-button" onClick={()=>void fetchScopes()}>Retry</button></p>}
     {busy && <p role="status">Checking access…</p>}
-    {workspaces && (!workspaces.length ? <p>No business workspaces for this account.</p> :
+    {workspaces && (!workspaces.length ? <p>You don’t share a business yet.</p> :
       <label className="field"><span className="field-label">Business workspace</span><select value={selected} onChange={e=>select(e.target.value)}>
         <option value="">Select a workspace</option>{workspaces.map(w=><option key={w.id} value={w.id}>{w.name}</option>)}
       </select></label>)}

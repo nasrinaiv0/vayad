@@ -57,6 +57,8 @@ test('a client opens to their details, money and history, with settings inside',
   const row = page.getByRole('listitem').filter({hasText: 'Amihan Studio'});
   await expect(row.getByRole('button')).toHaveCount(1);
   await expect(row).not.toContainText('Edit');
+  // Business workspaces are switched off, so nothing leads to them.
+  await expect(page.getByRole('button', {name: /history/i})).toHaveCount(0);
   await row.getByRole('button').click();
   await expect(page).toHaveURL(new RegExp('#clients/' + ID));
   await expect(page.getByRole('heading', {level: 1, name: 'Amihan Studio'})).toBeVisible();
