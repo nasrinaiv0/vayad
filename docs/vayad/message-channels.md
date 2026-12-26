@@ -26,10 +26,10 @@ real page again before switching anything on. This is a summary for builders, no
 
 ## Rules for every reminder
 
-- It names the business, the estimate, the amount and the due date. No offers, no threats, never Vayad as the collector.
+- It names the business, the invoice, the amount and the due date. No offers, no threats, never Vayad as the collector.
 - Personal texts to Philippine numbers go without links, because at least one network blocks them.
 - Automatic reminders need the client's own agreement for that app, with its date and wording, and stop at once on STOP or its equivalents,
-  when the estimate is paid or archived, and when the owner pauses. They go out between 9:00 and 20:00 in the client's time, at most three a week.
+  when the invoice is paid or archived, and when the owner pauses. They go out between 9:00 and 20:00 in the client's time, at most three a week.
 - The owner sees and approves every text and every client before automatic sending starts (Google Play spam policy, Apple 5.1.2).
 - The apps never ask for permission to read or send SMS or to read all contacts.
 - India stays "ready to send" only.

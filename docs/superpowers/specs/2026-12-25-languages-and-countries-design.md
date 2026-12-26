@@ -9,10 +9,10 @@ The owner, 25 December 2026: "make vayad available translated to all languages a
 ## What a person gets
 1. **Language.** One list, each language in its own name, the device's language first. Languages with a translation change the whole app. Bisaya is listed as "Cebuano (Bisaya)" and found under both names. A language without a translation is not offered as an app language. It stays available as a format for dates and numbers.
 2. **Country.** Every country and territory, no cut-off, the ones used before and the device's on top, search by name in the app's language, English, or code. Kosovo is added. Choosing a country shows what Vayad would set with it (currency, date order and, when it has a translation, the language) and one button, "Use these". Nothing changes silently, and saved drafts keep their currency.
-3. **An honest line per country.** Vayad makes drafts and estimates everywhere. Official tax invoices are not available yet, in any country, and the page says so for the chosen one.
+3. **An honest line per country.** Vayad makes invoices everywhere and doesn't register them with a tax authority in any country. The page says so for the chosen one. (Changed on 26 December, see [real invoices](2026-12-26-real-invoices-design.md).)
 
 ## Rules
-- The English text is the key: `t('Save draft')`, `t('{count, plural, one {# draft} other {# drafts}}', {count})`. English needs no file.
+- The English text is the key: `t('Save invoice')`, `t('{count, plural, one {# invoice} other {# invoices}}', {count})`. English needs no file.
 - One file per language in `contracts/languages/`, shared by the website, Android and iPhone. The Apple string catalog is made from it by a tool.
 - The language is loaded before the app starts, so text in constants is right too. Changing it reloads the page after everything typed has been saved.
 - Never translated: what people typed, client names, invoice numbers, Vayad, Aries, app names, and stored codes.
@@ -24,7 +24,7 @@ The owner, 25 December 2026: "make vayad available translated to all languages a
 - Aries answers in the language someone writes in, and starts in the app's language.
 
 ## How a translation is made and checked
-Every text is collected with the place it appears. A translator works from that list and a word list (draft, estimate, reminder, due, overdue, paid), then a second reader who hasn't seen the first one's notes translates a sample back. A program refuses a file with a missing or changed placeholder, a wrong plural form, an empty text, or a button text that is much longer than the English. The app is then photographed at 320 px in the longest and the tallest languages and from right to left. The translations are made by a computer, and Settings says so and offers "Report a wrong word". A person who speaks the language should read them before the store listing offers that language.
+Every text is collected with the place it appears. A translator works from that list and a word list (invoice, reminder, due, overdue, paid), then a second reader who hasn't seen the first one's notes translates a sample back. A program refuses a file with a missing or changed placeholder, a wrong plural form, an empty text, or a button text that is much longer than the English. The app is then photographed at 320 px in the longest and the tallest languages and from right to left. The translations are made by a computer, and Settings says so and offers "Report a wrong word". A person who speaks the language should read them before the store listing offers that language.
 
 ## Order
 1. Text tools, the pickers and the country data, while the redesign is still being built.

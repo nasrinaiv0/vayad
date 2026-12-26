@@ -16,7 +16,7 @@ Four parts of the app are built on the files below. Read this first, then change
 | The service | `AccountService().vayad(.get, "/api/v1/…", grant: grant)` | `Core/ServiceRequest.swift` |
 | The account database | `AccountService().database(…)` | `Core/ServiceRequest.swift` |
 
-Most requests already have a name of their own: `businessProfile`, `changeProfile`, `savedDrafts`, `openDraft`, `save`, `deleteDraft`, `contacts`, `client`, `record`, `changeDesign`, `askAries`, `writeTerms`, `starterRule`, `tryOut`, `capabilities`.
+Most requests already have a name of their own: `businessProfile`, `changeProfile`, `invoices`, `nextInvoiceNumber`, `openDraft`, `save`, `deleteDraft`, `contacts`, `client`, `record`, `changeDesign`, `askAries`, `writeTerms`, `starterRule`, `tryOut`, `capabilities`.
 
 ## One page
 
@@ -61,6 +61,8 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 ## Rules
 
 - The service decides. Never add up money, choose a plan or say that something was sent, paid or saved before it answered.
+- Say invoice. "Draft" and "estimate" are names in the code (`DraftStore`, `ClientProfile.Estimate`), never words on a screen, on paper or in a message. Take the title, the name and the file name from `InvoiceWords`, which has the same rules as `invoice_words.py`.
+- Show the next number, but count it as used only after the service has saved the invoice. A number that is taken comes back as 409 with a sentence for the person.
 - Keep what you don't know. `BusinessProfile`, `DraftContent` and `AutomationRule` write back every field, also those of a newer app. Change the value you read, never build a new one over it.
 - Keep a `DraftSave` and a `ReceivedPayment` until the service answered, and send the same one again. A new one counts twice.
 - A capability that is missing is off. An answer card this version doesn't know is left out, and its words stay.
@@ -73,8 +75,8 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 | Part | Files |
 | --- | --- |
 | Shell | `RootView`, `VayadApp`, `AppRouter`, `ChatStore`, `Notices`, `AssistantComposer`, `ChatSheet`, `NoticesView`, search |
-| Invoices | `Stores`, `DraftDisk`, `DraftSaving`, `DraftCloud`, `Models`, `Money`, `InvoiceLogo`, `InvoicesView`, `EditorView`, `EstimateShare`, `InvoicePDF`, `TemplatesView`, `DecimalField`, `DraftCurrencyPicker`, `LogoPicker` |
-| Work | `Receivables`, `HomeFigures`, the `Plan…` files (map, list and steps of a plan), `MessagePlans`, `RecurringDesk`, `HomeView`, `OwedSection`, `ClientsView`, `ClientProfileView`, `ReminderPreviewView` |
+| Invoices | `InvoiceBook` (the list and its states), `InvoiceNumber`, `InvoiceWords`, `InvoiceSection`, `InvoiceActions`, `NumberAndTitle`, `Stores`, `DraftDisk`, `DraftSaving`, `DraftCloud`, `Models`, `Money`, `InvoiceLogo`, `InvoicesView`, `EditorView`, `EstimateShare`, `InvoicePDF`, `TemplatesView`, `DecimalField`, `DraftCurrencyPicker`, `LogoPicker` |
+| Work | `Receivables`, `HomeFigures`, the `Plan…` files with `OwnPlan` (the person's own reminders as a map or a list), `ReminderOffer`, `ReminderStart`, `StartReminders`, `RunningReminders`, `MessagePlans`, `MessageDesk`, `SendDesk`, `SendSheet`, `SendPages`, `RecurringDesk`, `HomeView`, `OwedSection`, `ClientsView`, `ClientProfileView`, `ReminderPreviewView` |
 | Settings | `SettingsView`, `SettingsCatalog` and the pages it lists, `BusinessSettings`, `BusinessSetup`, `SetupFlow`, `TermsSheet`, `AiConsent`, `ReportSheet`, `HelpCenter`, `PrivacyDesk`, `LockPage`, `WidgetSettingsView`, `PlanView`, `SetupView`, `SignInView`, `WelcomeView`, `UnlockView`, `PolicyDraftView`, `PrivacyCenter`, `AppleDisconnectRow`, the `Intro…` files, `AccountSlots`, `DeviceAppLock`, `SessionVault`, `PrivacyRecord` |
 | Base | Both `Shared` folders and every other file in `Core`. Ask for a change here instead of making a second version. |
 
@@ -84,15 +86,17 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 | --- | --- | --- |
 | Aries or the sentence reader (shell) | The editor (invoices) | `ChatMessage.Action.reviewInvoice(InvoiceIdea)`. An `AnswerCard.draft` becomes one too. The person checks it before it is saved. |
 | Aries (shell) | Templates and Automation | `AnswerCard.design`, `.reminders` and `.page` only open a page. Nothing is made or scheduled there by itself. |
-| A notice (shell) | A client's page (work) | `ClientProfileView(id:name:)`. A notice's `estimate_id` is the first saved version, so don't open that as the draft. |
+| A notice (shell) | A client's page (work) | `ClientProfileView(id:name:)`. A notice's `estimate_id` is the first save of the invoice, so don't open that one. |
 | A widget or Siri | Any page | `AppRouter.shared.open(…)`. The shell takes it once the account is open. |
-| Any page | The editor (invoices) | `@State var start: DraftStart?` with `.startsDraft($start) { … }`. It keeps the open draft safe: it is saved in the account first, or the person is asked. |
-| Saving an estimate (invoices) | A client's usual look (work) | `keepDesign(_:for:email:grant:)` with the design that was saved |
+| Any page | The editor (invoices) | `@State var start: DraftStart?` with `.startsDraft($start) { … }`. It keeps the open invoice safe: it is saved in the account first, or the person is asked. |
+| Saving an invoice (invoices) | A client's usual look (work) | `keepDesign(_:for:email:grant:)` with the design that was saved |
+| The review page and the list (invoices) | The app the client uses (work) | `SendSheet` with an `OutgoingInvoice`. The person presses send there, so never say "sent". |
+| The map (work) | Reminders that run (work) | `StartFlow` asks which unpaid invoices, and `ReminderStart` makes one plan for each. Nothing starts before the person presses the button. |
 | A payment on a client's page (work) | Home and the widgets | `account.refreshOwed()` after the service answered |
 | Settings | Invoices | `changeProfile(grant) { … }` writes the business, logo, colours and payment methods. The editor reads them with `businessProfile(grant)`. |
-| Signing out (settings) | Everything | `NativeAccount` drops drafts, chats, notices and widget figures. A new store that holds someone's data has to be dropped there too. |
+| Signing out (settings) | Everything | `NativeAccount` drops the invoice being made, chats, notices, the reminder map and widget figures. A new store that holds someone's data has to be dropped there too. |
 
-`AutomationRule` with `AutomationForecast` reads any plan, and `PlanDraft` changes one. `tools/verify_apple_reminders.py` compares them with the service.
+`AutomationRule` with `AutomationForecast` reads the plan of a business workspace, and `PlanDraft` changes one. No screen shows them now. `tools/verify_apple_reminders.py` compares them with the service.
 
 ## Checks
 

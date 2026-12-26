@@ -1,6 +1,6 @@
 # Vayad production runbook
 
-The web app serves the approved draft-only build. Consult the current [Codex release record](codex-readiness.md) for the deployment SHA, database history and release blockers. Steps marked ★ require separate owner authorization.
+The web app serves personal accounts and their [invoices](invoice-workflows.md#what-an-invoice-is-today). Business workspaces, their issuing of invoices and payment collection are switched off. The health answer still calls that `draft-only`. Consult the current [Codex release record](codex-readiness.md) for the deployment SHA, database history and release blockers. Steps marked ★ require separate owner authorization.
 
 ## 1. Release gates (all must be true)
 
@@ -112,7 +112,9 @@ hosting require separate acceptance.
 
 `VAYAD_DEMO_FIXTURES` must be unset in production (the API also refuses it when `VERCEL_ENV=production`).
 
-### Complete personal drafts ★
+### Saved invoices ★
+
+The code calls a saved invoice a complete draft.
 
 After the migration and backup gates, verify that `vayad_draft_login` has no application table access and can assume only `vayad_draft_api`. Avoid granting the API role to browser or provider roles. Every server connection checks the hostname and trusts only Supabase's published authority, `services/api/supabase-ca.crt`, which expires on 26 April 2031. A test fails 180 days before that.
 
