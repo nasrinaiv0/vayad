@@ -123,7 +123,7 @@ def test_activity_lists_what_happened_newest_first_without_private_ids(db: Datab
     db.profile["reminders"] = [{"label": "EST-1", "sent_at": "2026-12-02T01:00:00+00:00"}]
     activity = db.read().json()["activity"]
     assert [(a["kind"], a["label"], a["amount"]) for a in activity] == [
-        ("payment", "Estimate", "400.00"), ("reminder", "EST-1", None), ("updated", "Estimate", "1000.00")]
+        ("payment", "Invoice", "400.00"), ("reminder", "EST-1", None), ("updated", "Invoice", "1000.00")]
     assert activity[0]["payment_id"] == PAYMENT and activity[0]["paid_on"] == str(TODAY)
     assert "root_id" not in db.read().text
 
@@ -161,7 +161,7 @@ def test_an_impossible_payment_is_refused(db: Database, values: dict[str, object
 
 
 @pytest.mark.parametrize(("answer", "status", "words"), [
-    ("too_much", 409, "more than"), ("stale", 409, "changed"), ("conflict", 409, "changed"), ("missing", 404, "estimate")])
+    ("too_much", 409, "more than"), ("stale", 409, "changed"), ("conflict", 409, "changed"), ("missing", 404, "invoice")])
 def test_a_refused_payment_says_why(db: Database, answer: str, status: int, words: str) -> None:
     assert db.profile
     db.profile["estimates"] = [estimate(1)]

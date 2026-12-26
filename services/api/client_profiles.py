@@ -124,6 +124,19 @@ class _Client(_Stored):
     email: str
 
 
+def invoice_state(total: Decimal, paid: Decimal, due_date: date, archived: bool, today: date) -> State:
+    """The one rule for every list. An invoice is overdue from the day after its due date."""
+    if archived:
+        return "archived"
+    if total <= 0:
+        return "nothing_to_pay"
+    if paid >= total:
+        return "paid"
+    if today > due_date:
+        return "overdue"
+    return "partly_paid" if paid > 0 else "due"
+
+
 class _Estimate(_Stored):
     id: UUID
     root_id: UUID
@@ -139,22 +152,14 @@ class _Estimate(_Stored):
 
     @property
     def label(self) -> str:
-        return self.number or "Estimate"
+        return self.number or "Invoice"
 
     @property
     def balance(self) -> Decimal:
         return max(self.total - self.paid, Decimal(0))
 
     def state(self, today: date) -> State:
-        if self.archived:
-            return "archived"
-        if self.total <= 0:
-            return "nothing_to_pay"
-        if self.balance <= 0:
-            return "paid"
-        if today > self.due_date:
-            return "overdue"
-        return "partly_paid" if self.paid > 0 else "due"
+        return invoice_state(self.total, self.paid, self.due_date, self.archived, today)
 
     def shown(self, amount: Decimal) -> str:
         return str(money(amount, self.currency))
@@ -272,8 +277,8 @@ def change_design(client_id: UUID, body: ClientDesign, actor: PersonalOwner) -> 
 
 
 REFUSED = {
-    "missing": (404, "This estimate is no longer available"),
-    "stale": (409, "This estimate changed. Review the latest one first."),
+    "missing": (404, "This invoice is no longer available"),
+    "stale": (409, "This invoice changed. Review the latest one first."),
     "conflict": (409, "This payment changed. Refresh and try again."),
     "too_much": (409, "That is more than the balance left to pay"),
 }

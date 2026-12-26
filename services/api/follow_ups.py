@@ -243,7 +243,7 @@ def start_follow_up(request: NewFollowUp, user: Identity) -> FollowUp:
     texts: dict[str, str] = {reminder.kind: reminder.text for reminder in plan.reminders}
     details = {
         "mailbox_address": box.address, "client_address": email.to, "business": head.sender, "subject": head.subject,
-        "label": (email.draft.draft_number or "Estimate")[:80], "message_id": message_id(digest, box.address),
+        "label": (email.draft.draft_number or "Invoice")[:80], "message_id": message_id(digest, box.address),
         "amount": f"{email.draft.invoice.currency} {_amount(totals.total, len(totals.total.partition('.')[2]))}",
         "due_date": str(due), "time_zone": plan.time_zone,
         # A date the client chooses is followed by one more "after" reminder, so there is always a text for it.

@@ -172,7 +172,7 @@ def test_a_reminder_goes_out_in_the_same_conversation(job: Job) -> None:
     link = f"https://vayad.example/#pay-date/{choice_token(decode_key(ENV['VAYAD_MAIL_STATE_KEY']), item)}"
     for part, name in ((html.get_content(), "Hi &lt;Ana&gt;,<br>due text"), (text.get_content().replace("\r\n", "\n"), "Hi <Ana>,\ndue text")):
         assert name in part and link in part and "Choose when to pay" in part and "PHP 224.00" in part and "Jan 10, 2027" in part
-        assert "not a tax invoice" in part
+        assert "Invoice EST-22: PHP 224.00" in part and "not a tax invoice" not in part
     assert "<Ana>" not in html.get_content() and "<Studio>" not in html.get_content()
 
 

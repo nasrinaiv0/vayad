@@ -29,6 +29,8 @@ PNG_PREFIX = "data:image/png;base64,"
 PNG_HEADER = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
 ClientName = Annotated[str, StringConstraints(max_length=120, pattern=r"^[^\x00-\x1f\x7f]*$")]
 Reference = Annotated[str, StringConstraints(max_length=80, pattern=r"^[^\x00-\x1f\x7f]*$")]
+DocumentTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40,
+                                                pattern=r"^[^\x00-\x1f\x7f]+$")]
 ContactValue = Annotated[str, StringConstraints(max_length=254, pattern=r"^[^\x00-\x1f\x7f]*$")]
 CustomFieldName = Annotated[str, StringConstraints(min_length=1, max_length=64,
                                                   pattern=r"^[^\x00-\x1f\x7f]+$")]
@@ -127,6 +129,10 @@ class DraftContent(StrictModel):
     # canonical bytes and replay identity.
     sender: DraftParty | None = Field(default=None, exclude_if=is_missing)
     customer: DraftParty | None = Field(default=None, exclude_if=is_missing)
+    document_title: DocumentTitle | None = Field(
+        default=None, exclude_if=is_missing,
+        description="The title printed on the invoice. Without one it is Invoice.",
+    )
     draft_number: Reference | None = Field(default=None, exclude_if=is_missing)
     reference: Reference | None = Field(default=None, exclude_if=is_missing)
     payment_instructions: OptionalText | None = Field(default=None, exclude_if=is_missing)

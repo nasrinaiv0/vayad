@@ -46,7 +46,7 @@ def test_only_static_help_and_approved_routing_reach_provider() -> None:
     assert payload["provider"] == {"data_collection": "deny", "zdr": True}
     assert payload["models"] == list(DEFAULT_MODELS)
     assert payload["messages"][1] == {
-        "role": "user", "content": "Explain how to start an editable invoice draft in Vayad.",
+        "role": "user", "content": "Explain how to start a new invoice in Vayad.",
     }
     assert b"JPY" not in raw and b"2031-12-26" not in raw and SUBJECT.encode() not in raw
 
@@ -195,7 +195,7 @@ def test_receipt_records_success_and_provider_failure_without_request_details(
     assert ok.json() == {"source": "model", "proposal": {"kind": "answer", "text": "Open the invoice editor."}}
     assert events == [
         ("reserve", SUBJECT),
-        ("post", "Explain how to start an editable invoice draft in Vayad."),
+        ("post", "Explain how to start a new invoice in Vayad."),
         ("record", True),
     ]
 

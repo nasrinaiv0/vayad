@@ -50,7 +50,7 @@ begin
       'draft_number', 'EST-1', 'payment_terms_days', 30, 'customer', jsonb_build_object('email', 'pay@north.example.test'), 'invoice', jsonb_build_object(
         'currency', 'PHP', 'issue_date', '2026-12-01', 'due_date', '2026-12-31', 'items', '[{"quantity":"1","unit_price":"100.00"}]'::jsonb)));
     perform vayad_private.persist_complete_draft(p, p, 'aal1', pg_temp.thing(10 + n), estimate);
-    perform vayad_private.persist_complete_draft(p, p, 'aal1', pg_temp.thing(20 + n), estimate);
+    perform vayad_private.persist_complete_draft(p, p, 'aal1', pg_temp.thing(20 + n), jsonb_set(estimate, '{content,draft_number}', '"EST-2"'));
     perform vayad_private.record_payment(p, p, 'aal1', pg_temp.thing(30 + n), pg_temp.thing(10 + n), 40.00, '2026-12-05');
     perform vayad_private.save_client_design(p, p, 'aal1', pg_temp.thing(n), '{"design":{"template":"plain"}}');
     insert into public.invoice_draft_archive(draft_id, owner_id) values (pg_temp.thing(20 + n), p);
