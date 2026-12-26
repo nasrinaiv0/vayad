@@ -218,9 +218,8 @@ def _why(step: Step, page: _Page, accounts: Mapping[Way, SavedAccount], setup: M
         return "asked"
     if step.send_on < datetime.now(UTC).date() - timedelta(days=1):
         return "past"
-    if page.on is not None and page.on.current and step.position not in page.on.positions:
-        return "new"
-    return problem(provider, step.words, page.facts)
+    wrong = problem(provider, step.words, page.facts)
+    return "new" if wrong is None and page.on is not None and page.on.current and step.position not in page.on.positions else wrong
 
 
 def _sending(db: Database, actor: VerifiedPrincipal, plan_id: UUID, setup: MessageSetup | None) -> Sending:
@@ -234,10 +233,12 @@ def _sending(db: Database, actor: VerifiedPrincipal, plan_id: UUID, setup: Messa
     for step in facts.steps:
         account, result = facts.accounts.get(step.channel), done.get(step.position)
         why = _why(step, page, accounts, setup)
-        text = text_for(account.provider, step.words, facts, page.balance) if account is not None and why is None else reminder(step.words, facts, page.balance)
+        # What waits for a yes is shown exactly the way it would go out, just like what already has one.
+        exact = why in (None, "new")
+        text = text_for(account.provider, step.words, facts, page.balance) if account is not None and exact else reminder(step.words, facts, page.balance)
         messages.append(PlannedSend(
             position=step.position, send_on=step.send_on, channel=step.channel, text=text, by="vayad" if why is None else "you", why=why,
-            sms_parts=sms_parts(text) if step.channel == "sms" and why is None else None, open=step.position in page.open,
+            sms_parts=sms_parts(text) if step.channel == "sms" and exact else None, open=step.position in page.open,
             result=None if result is None else result.status, result_at=None if result is None else result.at))
     return Sending(
         plan_id=plan_id, client_id=UUID(facts.client_id) if facts.client_id else None, client=facts.client, label=facts.label, amount=facts.amount(page.balance),

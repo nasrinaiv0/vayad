@@ -128,6 +128,8 @@ def test_an_sms_shows_what_the_network_counts(db: Database, tables: Answers) -> 
     both = {"ways": [agreement("sms")], "reachable": {"sms": "semaphore"}}
     [message] = plan(db, tables, step(1, 0, "sms"), **both)["messages"]
     assert (message["by"], message["sms_parts"]) == ("vayad", 2) and message["text"].startswith("NasrinAI Software Development\n\n")
+    later = plan(db, tables, step(1, 0, "sms"), step(2, 7, "sms"), step(3, 14, "sms", "Pay at pay.example.com"), on={"approved_at": AT, "positions": [1], "current": True}, **both)["messages"]
+    assert [(one["why"], one["sms_parts"]) for one in later] == [(None, 2), ("new", 2), ("link", None)]
     [message] = plan(db, tables, step(1, 0, "sms", "Pay at pay.example.com"), **both)["messages"]
     assert (message["by"], message["why"], message["sms_parts"]) == ("you", "link", None)
 
@@ -175,6 +177,7 @@ def test_a_change_after_the_approval_is_shown(db: Database, tables: Answers) -> 
     on = {"approved_at": AT, "positions": [1], "current": True}
     both = plan(db, tables, step(1), step(2, 7), on=on)
     assert both["state"] == "on" and [message["why"] for message in both["messages"]] == [None, "new"]
+    assert both["messages"][1]["text"].endswith("Reply STOP to stop these reminders.")  # exactly what a yes would send
     assert plan(db, tables, step(1), on=on | {"current": False})["state"] == "changed"
     done = plan(db, tables, step(1), on=on, open=[], results=[{"position": 1, "channel": "telegram", "status": "unknown", "reason": None, "at": AT}])["messages"][0]
     assert (done["result"], done["open"]) == ("unknown", False) and approve(db, [1]).status_code == 409
