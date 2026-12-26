@@ -20,6 +20,8 @@ SCREENS = {
     "SettingsScreensTests/testTheBusinessAndItsTerms": (
         "settings-business-dark", "settings-business-large", "settings-business", "settings-wording", "settings-terms-dark", "settings-terms",
         "settings-consent", "settings-country"),
+    "SettingsScreensTests/testSetupOfABusinessAndOfOnePerson": ("settings-setup-business-dark", "settings-setup-business"),
+    "SettingsScreensTests/testSetupOnThisDevice": ("settings-setup-large", "settings-setup"),
     "SettingsScreensTests/testABusinessOnThisDeviceOnly": ("settings-business-free",),
     "SettingsScreensTests/testThePagesOfSettings": (
         "settings-appearance-dark", "settings-appearance", "settings-defaults", "settings-region", "settings-lock", "settings-devices",

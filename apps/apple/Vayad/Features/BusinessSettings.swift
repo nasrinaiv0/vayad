@@ -91,6 +91,7 @@ private struct AccountBusiness: View {
         Task {
             do {
                 try await form.save(account.service, grant)
+                account.draft?.carry(form.profile)
                 answer = SettingsAnswer(words: String(localized: "Business details saved."))
                 if thenLeave { dismiss() }
             } catch {
@@ -103,18 +104,22 @@ private struct AccountBusiness: View {
 /// The logo or the name, and what kind of business it is.
 struct MarkGroup: View {
     @Bindable var form: BusinessForm
+    /// Setup asks for this on its own page and has its own heading.
+    var isInSetup = false
     let say: (SettingsAnswer?) -> Void
     @State private var logo: InvoiceLogo?
 
     private var isBusiness: Bool { form.profile.use == .business }
 
     var body: some View {
-        SettingsGroup("Your logo or name", note: "Your logo or name tops every invoice.") {
-            Picker("Vayad is for", selection: Binding { form.profile.use } set: { form.profile.change(to: $0) }) {
-                Text("A business").tag(BusinessProfile.Use.business)
-                Text("Personal use").tag(BusinessProfile.Use.personal)
+        SettingsGroup(isInSetup ? nil : "Your logo or name", note: isInSetup ? nil : "Your logo or name tops every invoice.") {
+            if !isInSetup {
+                Picker("Vayad is for", selection: Binding { form.profile.use } set: { form.profile.change(to: $0) }) {
+                    Text("A business").tag(BusinessProfile.Use.business)
+                    Text("Personal use").tag(BusinessProfile.Use.personal)
+                }
+                .vayadFont(.body)
             }
-            .vayadFont(.body)
             LogoPicker(logo: Binding { logo } set: { take($0) })
             SettingsField(isBusiness ? "Business name" : "Your name", text: $form.profile[.name], prompt: isBusiness ? "NasrinAI Software Development" : "Dirk")
             if isBusiness { kind }
@@ -147,22 +152,31 @@ struct MarkGroup: View {
     }
 }
 
-private struct ReachGroup: View {
+struct ReachGroup: View {
     @Bindable var form: BusinessForm
+    var isInSetup = false
+    @State private var showsMore = false
 
     var body: some View {
-        SettingsGroup("How clients reach you", note: "Optional. Shown on every invoice.") {
+        SettingsGroup(isInSetup ? nil : "How clients reach you", note: isInSetup ? nil : "Optional. Shown on every invoice.") {
             SettingsField("Email", text: $form.profile[.email], kind: .email)
             SettingsField("Contact number", text: $form.profile[.phone], kind: .phone)
             SettingsField(form.profile.use == .business ? "Business address" : "Address", text: $form.profile[.address], lines: 2...4)
-            SettingsField("Website", text: $form.profile[.website], prompt: "https://", kind: .website)
-            SettingsField("Tax number (TIN)", text: $form.profile[.taxId], kind: .digits)
-            SettingsField("Tagline", text: $form.profile[.tagline], prompt: "Strategy · Operations · Growth")
+            if isInSetup {
+                DisclosureGroup(isExpanded: $showsMore) { more } label: { Text("Website, tax number and tagline").vayadFont(.body) }
+            } else { more }
         }
+        .onAppear { if ![.website, .taxId, .tagline].allSatisfy({ form.profile[$0].isEmpty }) { showsMore = true } }
+    }
+
+    @ViewBuilder private var more: some View {
+        SettingsField("Website", text: $form.profile[.website], prompt: "https://", kind: .website)
+        SettingsField("Tax number (TIN)", text: $form.profile[.taxId], kind: .digits)
+        SettingsField("Tagline", text: $form.profile[.tagline], prompt: "Strategy · Operations · Growth")
     }
 }
 
-private struct PayGroup: View {
+struct PayGroup: View {
     @Bindable var form: BusinessForm
 
     var body: some View {
@@ -184,6 +198,14 @@ private struct LookGroup: View {
         SettingsGroup("Invoice design", note: "Choose or change it in Templates.") {
             FactRow("Design", verbatim: form.profile.design?.name ?? String(localized: "Vayad’s own paper"))
         }
+    }
+}
+
+extension DraftStore {
+    /// The open invoice shows the business as it was just saved.
+    func carry(_ business: BusinessProfile) {
+        senderName = business.name
+        logo = DraftImage.logo(business.logo).flatMap { InvoiceLogo($0) }
     }
 }
 

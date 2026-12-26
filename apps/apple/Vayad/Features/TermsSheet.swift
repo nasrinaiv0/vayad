@@ -74,9 +74,9 @@ struct TermsOptions: View {
 
     @ViewBuilder private func buttons(_ option: AnswerCard.Terms) -> some View {
         Button(current == option.text ? "In use" : "Use this") { onUse(option.text) }
-            .buttonStyle(.vayadQuiet).accessibilityHint(Text(verbatim: option.title))
+            .buttonStyle(.vayadQuiet).accessibilityHint(option.title)
         if let both = TermsWording.adding(option.text, below: text) {
-            Button("Add below mine") { onUse(both) }.buttonStyle(.vayadQuiet).accessibilityHint(Text(verbatim: option.title))
+            Button("Add below mine") { onUse(both) }.buttonStyle(.vayadQuiet).accessibilityHint(option.title)
         }
     }
 }

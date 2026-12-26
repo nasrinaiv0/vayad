@@ -102,6 +102,20 @@ import XCTest
         try await picture("country", shown(CountryPage(country: .constant("PH")), paid))
     }
 
+    func testSetupOfABusinessAndOfOnePerson() async throws {
+        let paid = try await account(paid: true), draft = try XCTUnwrap(paid.draft)
+        defer { paid.logout() }
+        try await picture("setup-business", SetupView {}.environment(paid).environment(draft))
+        try await picture("setup-business-dark", dark: true, SetupView {}.environment(paid).environment(draft))
+    }
+
+    func testSetupOnThisDevice() async throws {
+        let free = try await account(paid: false), draft = try XCTUnwrap(free.draft)
+        defer { free.logout() }
+        try await picture("setup", SetupView {}.environment(free).environment(draft))
+        try await picture("setup-large", SetupView {}.environment(free).environment(draft).environment(\.dynamicTypeSize, .accessibility2))
+    }
+
     func testABusinessOnThisDeviceOnly() async throws {
         let free = try await account(paid: false)
         defer { free.logout() }

@@ -34,7 +34,7 @@ class AppleSettingsTests(unittest.TestCase):
 
     def test_settings_have_no_system_symbols_stars_or_gradients(self):
         for name in ("SettingsView", "SettingsParts", "AccountViews", "AppearanceSettings", "InvoiceDefaultsSettings", "RegionSettings",
-                     "BusinessSettings", "WordingSettings", "TermsSheet", "AiConsentQuestion", "ReportSheet", "SettingsFields", "SecuritySettings", "DataSettings", "SupportSettings", "PlanView"):
+                     "BusinessSettings", "WordingSettings", "TermsSheet", "SetupView", "SetupParts", "BusinessSetup", "AiConsentQuestion", "ReportSheet", "SettingsFields", "SecuritySettings", "DataSettings", "SupportSettings", "PlanView"):
             source = (SWIFT / f"Features/{name}.swift").read_text()
             for word in ("systemImage", "systemName", "crown", "sparkle", "Gradient(", ".yellow"):
                 self.assertNotIn(word, source, name)
@@ -53,6 +53,16 @@ class AppleSettingsTests(unittest.TestCase):
             for text in words:
                 self.assertIn(text, swift)
         self.assertGreaterEqual(len(re.findall(r"<dt>", web)), 3)
+
+    def test_setup_has_the_web_apps_steps_and_words(self):
+        web = "".join((WEB.parent / f"onboarding/{name}.tsx").read_text() for name in ("Onboarding", "steps", "DeviceSetup", "DesignStep"))
+        swift = "".join((SWIFT / f"{name}.swift").read_text() for name in ("Core/SetupFlow", "Features/BusinessSetup", "Features/SetupView", "Features/BusinessSettings"))
+        for title in ("How will you use Vayad?", "Your business", "Your details", "How clients reach you", "How clients pay you", "Your premium design",
+                      "You’re all set", "Who’s invoicing?", "Your usual invoice"):
+            self.assertIn(title, web)
+            self.assertIn(f'"{title}"', swift)
+        flow = re.search(r"const FLOW: readonly Step\[\] = \[([^\]]+)\]", web).group(1)
+        self.assertIn("steps: [" + ", ".join("." + step for step in re.findall(r"'(\w+)'", flow)) + "]", swift)
 
 
 if __name__ == "__main__":

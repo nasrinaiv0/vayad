@@ -116,3 +116,8 @@ extension BusinessProfile {
         }
     }
 }
+
+extension AccountService.Person {
+    /// The address they signed in with, unless Apple made it up to hide theirs.
+    var shownEmail: String { email.flatMap { $0.hasSuffix("@privaterelay.appleid.com") ? nil : $0 } ?? "" }
+}
