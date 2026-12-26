@@ -77,6 +77,17 @@ export async function answerSender(page: Page, name = 'River Lane') {
   await expect(ask).toBeHidden();
 }
 
+/** The page that shows the invoice as the client gets it, and what waits in its menu. */
+export const reviewPage = (page: Page) => page.getByRole('region', {name: 'Review', exact: true});
+export async function fromReviewMenu(page: Page, name: string) {
+  await page.getByRole('button', {name: 'More for this invoice'}).click();
+  await page.getByRole('menuitem', {name, exact: true}).click();
+}
+export async function backToEditor(page: Page) {
+  await page.getByRole('banner').getByRole('button', {name: 'Back to your invoice'}).click();
+  await expect(reviewPage(page)).toHaveCount(0);
+}
+
 /** The pill that slides between the buttons of a group (components/ui/Glide.tsx). */
 export const slow = (page: Page, time = '6s') => page.evaluate(value => document.documentElement.style.setProperty('--dur-slow', value), time);
 export const layer = (group: Locator) => group.locator(':scope > .glide');

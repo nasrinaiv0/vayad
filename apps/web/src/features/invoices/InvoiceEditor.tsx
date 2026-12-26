@@ -1,9 +1,9 @@
-import {lazy, Suspense, useState} from 'react';
+import {Activity, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Pencil} from 'lucide-react';
 import {DispatchMark} from '../../components/ui/DispatchMark';
 import {Icon, PageHeader} from '../../components/ui/primitives';
-import {addDays, exceedsSavedPriceLimit, isBlankDraftLine, priceAtCurrencyPrecision, useDraft, useDraftTotals, type DraftLine} from '../../lib/draft';
+import {addDays, isBlankDraftLine, priceAtCurrencyPrecision, useDraft, useDraftTotals, type DraftLine} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency} from '../../lib/markets';
 import {navigate} from '../../lib/router';
 import {emptyParty} from '../../lib/snapshotFields';
@@ -11,12 +11,9 @@ import {useWorkspaceData} from '../../lib/workspace';
 import {InvoiceSchedule} from '../automation/InvoiceSchedule';
 import {UndoNote, type Note} from '../automation/UndoNote';
 import type {Contact} from '../clients/contacts';
-import {ShareDialog} from '../share/ShareDialog';
 import {ClientSheet} from './ClientSheet';
 import {DatesSheet} from './DatesSheet';
 import {DesignSheet} from './DesignSheet';
-import {DraftPdfDownload} from './DraftPdfDownload';
-import {estimateText} from './draftText';
 import {EditorBar, TotalParts} from './EditorBar';
 import {EditorOptions, type OptionSheet} from './EditorOptions';
 import {EditorPreview} from './EditorPreview';
@@ -26,25 +23,24 @@ import {LineSheet} from './LineSheet';
 import {NotesSheet} from './NotesSheet';
 import {pageContent} from './pageContent';
 import {PaySheet} from './PaySheet';
-import {ReviewDialog} from './ReviewDialog';
+import {ReviewPage} from './ReviewPage';
 import {SenderDialog} from './SenderDialog';
 import {SenderSheet} from './SenderSheet';
 import {useClientDesign} from './useClientDesign';
 import type {SendNumber} from './useDraftEmail';
 import {useInvoiceFields} from './useInvoiceFields';
+import {useReviewStep} from './useReviewStep';
 import './editor.css';
 
-const EmailDialog = lazy(() => import('./EmailDialog').then(m => ({default: m.EmailDialog})));
 const MOST_LINES = 50;
 type Sheet = 'client' | OptionSheet;
-type Step = 'name' | 'review' | 'share' | 'email';
 interface Removed { line: DraftLine; index: number }
 
 /** The invoice being written, in the order people think of it: who, what, when, how it looks and how to pay. */
 export function InvoiceEditor({user, clientNames, sellerName, personalBranding, onRecurring}: {
   user: User | null; clientNames: readonly string[]; sellerName: string; personalBranding: boolean; onRecurring: (id: string) => void;
 }) {
-  const {draft, update, addLine, removeLine, restoreLine, remember, saveState, saveDraftSender, assertDraftCurrent} = useDraft();
+  const {draft, update, addLine, removeLine, restoreLine, remember, saveState, saveDraftSender} = useDraft();
   const {capabilities} = useWorkspaceData();
   const {fields, kept, edit, template, locked, premium, paid, profile, logo} = useInvoiceFields({sellerName, branded: personalBranding});
   const {state: totals, retry} = useDraftTotals(draft);
@@ -54,7 +50,8 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   // What was typed but not added yet outlives its sheet.
   const [search, setSearch] = useState('');
   const [newField, setNewField] = useState('');
-  const [leaving, setLeaving] = useState<Step | null>(null);
+  const [naming, setNaming] = useState(false);
+  const {reviewing, openReview, closeReview} = useReviewStep();
   // Kept when the sheet closes, so trying again after an unknown result cannot send the same email twice.
   const [sendNumber] = useState<SendNumber>(() => {
     const number = {current: crypto.randomUUID() as string, next: () => (number.current = crypto.randomUUID())};
@@ -67,11 +64,9 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const inclusive = draft.lines.some(item => item.tax_inclusive);
   const editingIndex = draft.lines.findIndex(item => item.id === line?.id);
   const savedSource = paid && user && capabilities?.complete_drafts_configured && !draft.pendingSave ? draft.cloud?.id : undefined;
-  const canEmail = Boolean(paid && user && ready && !draft.legacy && !exceedsSavedPriceLimit(draft) &&
-    (capabilities?.invoice_email_configured || capabilities?.mailboxes_configured));
+  // A page without a name or logo has no sender, so the review first asks who the invoice is from.
+  const named = invoiceMark(fields) !== null;
   const closeSheet = () => setSheet(null);
-  /** A dialog reports that it closed a moment later, so it may only clear its own step, never the next one. */
-  const stop = (step: Step) => () => setLeaving(now => now === step ? null : now);
   const toPlans = () => { setSheet(null); navigate({view: 'premium'}); };
 
   function chooseClient({id, name, email}: Contact) {
@@ -108,10 +103,21 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     saveDraftSender(name);
     if (draft.snapshot) edit(now => ({...now, sender: {...(now.sender ?? emptyParty), name},
       ...(now.presentation ? {presentation: {...now.presentation, sender_label: name}} : {})}));
-    setLeaving('review');
+    setNaming(false);
+    openReview();
   }
 
-  return <section className="editor" aria-labelledby="editor-title">
+  const page = {draft, fields, totals, due, branded: personalBranding, seller: sellerName, logo};
+  const nameDialog = naming && <SenderDialog onClose={() => setNaming(false)} onName={nameSender} {...(personalBranding ? {onLogo: () => navigate({view: 'welcome'})} : {})}/>;
+  const designSheet = sheet === 'design' && <DesignSheet kept={kept} fields={fields} sellerName={sellerName} onEdit={edit} onPlans={toPlans} onClose={closeSheet}
+    content={pageContent({draft, fields, due, totals, logo})}/>;
+  const review = reviewing && (named || draft.cloud !== undefined);
+
+  return <>
+    {review && <ReviewPage {...page} user={user} number={sendNumber} named={named} onName={() => setNaming(true)} onEdit={closeReview} onDesign={() => setSheet('design')}/>}
+    {/* The editor stays behind the review, so nothing chosen or typed in it is lost on the way there and back. */}
+    <Activity mode={review ? 'hidden' : 'visible'}>
+    <section className="editor" aria-labelledby="editor-title">
     <PageHeader title={draft.cloud ? 'Saved draft' : 'New invoice'} subtitle={<SaveState state={saveState}/>}/>
     <h2 id="editor-title" className="visually-hidden">Invoice draft</h2>
     {saveState === 'unavailable' && <p role="alert" className="card panel-card">This device can’t save your changes. Keep this page open until your invoice is sent or saved.</p>}
@@ -132,39 +138,27 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
         {paid && <InvoiceSchedule draft={draft} due={due} templateName={template?.name ?? fields.presentation?.design?.name ?? 'Standard design'}
           {...(savedSource ? {onRecurring: () => onRecurring(savedSource)} : {})}/>}
         {paid && user && draft.cloud && capabilities?.draft_privacy_configured === true && !ready &&
-          <button type="button" className="button secondary block" onClick={() => setLeaving('review')}>Manage saved draft</button>}
+          <button type="button" className="button secondary block" onClick={openReview}>Manage saved draft</button>}
         <p className="fine-print">Draft estimate only. Vayad calculates totals online.</p>
-        <EditorBar currency={draft.currency} totals={totals} onRetry={retry} onReview={() => setLeaving(invoiceMark(fields) ? 'review' : 'name')}>
+        <EditorBar currency={draft.currency} totals={totals} onRetry={retry} onReview={() => named ? openReview() : setNaming(true)}>
           <UndoNote note={undo} close={() => setRemoved(null)} onUndo={() => { if (removed) restoreLine(removed.line, removed.index); setRemoved(null); }}/>
         </EditorBar>
       </div>
-      <EditorPreview draft={draft} fields={fields} totals={totals} due={due} branded={personalBranding} seller={sellerName} logo={logo}/>
+      <EditorPreview {...page}/>
     </div>
 
     {sheet === 'client' && <ClientSheet owner={user?.id ?? null} sample={clientNames} name={draft.clientName} fields={kept} search={search} onSearch={setSearch}
       onChoose={chooseClient} onEdit={(name, customer) => edit(now => ({...now, customer}), {clientName: name})} onClose={closeSheet}/>}
     {sheet === 'dates' && <DatesSheet onCurrency={changeCurrency} onClose={closeSheet}/>}
-    {sheet === 'design' && <DesignSheet kept={kept} fields={fields} sellerName={sellerName} onEdit={edit} onPlans={toPlans} onClose={closeSheet}
-      content={pageContent({draft, fields, due, totals, logo})}/>}
     {sheet === 'pay' && <PaySheet kept={kept} profile={profile} premium={premium} offersPlans={user !== null} onEdit={edit} onPlans={toPlans} onClose={closeSheet}/>}
     {sheet === 'notes' && <NotesSheet notes={draft.notes} policies={kept.policies ?? ''} onNotes={notes => update({notes})}
       onPolicies={policies => edit(now => ({...now, policies: policies || null}))} onPlans={toPlans} onClose={closeSheet}/>}
     {sheet === 'sender' && <SenderSheet fields={kept} newField={newField} onNewField={setNewField} onEdit={edit} onClose={closeSheet}/>}
     {line && editingIndex >= 0 && <LineSheet index={editingIndex} totals={totals} canAdd={draft.lines.length < MOST_LINES} onAdd={newLine} onRemove={removeItem} onClose={closeLine}/>}
-
-    {leaving === 'name' && <SenderDialog onClose={stop('name')} onName={nameSender} {...(personalBranding ? {onLogo: () => navigate({view: 'welcome'})} : {})}/>}
-    <ReviewDialog open={leaving === 'review'} onClose={stop('review')} draft={draft} totals={totals} user={user} sellerName={sellerName} sellerLogo={logo} branded={personalBranding} due={due}
-      fields={fields} completeEnabled={paid && capabilities?.complete_drafts_configured === true}
-      legacyEnabled={paid && capabilities !== null && capabilities.complete_drafts_configured !== true}
-      privacyEnabled={paid && capabilities?.draft_privacy_configured === true} onShare={() => setLeaving('share')}/>
-    {paid && <ShareDialog documentVersion={draft} assertDocument={assertDraftCurrent} open={leaving === 'share'} onClose={stop('share')} fileName="draft-estimate" subtitle={(draft.clientName || 'No client') + ' · Draft estimate'}
-      subject="Draft estimate" text={estimateText(draft, totals)}
-      draftDownload={user && ready && !draft.legacy && <DraftPdfDownload owner={user.id} draft={draft} fields={fields}/>}
-      {...(canEmail ? {onEmail: () => setLeaving('email')} : {})}/>}
-    {canEmail && leaving === 'email' && <Suspense fallback={null}><EmailDialog draft={draft} fields={fields} number={sendNumber} assertDocument={assertDraftCurrent}
-      onClose={stop('email')} onSent={() => { setLeaving(null); sendNumber.next(); }}
-      onConnect={() => { setLeaving(null); navigate({view: 'settings', section: 'connected'}); }}/></Suspense>}
-  </section>;
+    </section>
+    </Activity>
+    {designSheet}{nameDialog}
+  </>;
 }
 
 function SaveState({state}: {state: ReturnType<typeof useDraft>['saveState']}) {

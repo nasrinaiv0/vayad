@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {editLine} from './helpers';
+import {backToEditor, editLine, fromReviewMenu, reviewPage} from './helpers';
 
 test('search opens the editor, and the estimate can be reviewed and shared', async ({page}) => {
   await page.goto('/');
@@ -9,30 +9,25 @@ test('search opens the editor, and the estimate can be reviewed and shared', asy
   await editLine(page, 1, {description: 'Design review', quantity: '3', unit_price: '9.25'});
   await expect(page.getByRole('button', {name: /^Edit line 1: Design review/})).toContainText('₱27.75');
   await page.getByRole('button', {name: 'Review', exact: true}).click();
-  const review = page.getByRole('dialog', {name: 'Review draft'});
+  const review = reviewPage(page);
   await expect(review.getByRole('article')).toContainText('₱27.75');
-  await review.getByRole('button', {name: 'Share estimate'}).click();
-  const share = page.getByRole('dialog', {name: 'Share invoice'});
-  // The summary leaves only through an explicit choice; record the address each app would receive.
-  await page.evaluate(() => { HTMLAnchorElement.prototype.click = function () { document.body.dataset.opened = this.href; }; });
-  await share.getByRole('button', {name: 'Email', exact: true}).click();
-  await expect(page.locator('body')).toHaveAttribute('data-opened', /^mailto:.*3%20%C3%97%20PHP%209\.25.*27\.75/);
-  await expect(share.getByRole('button', {name: 'Save as PDF or print'})).toBeEnabled();
-  await expect(share).toContainText('draft-estimate.pdf');
-  // Messaging destinations are labelled as a text summary; unsupported formats are not offered.
-  await expect(share.getByText('Send a text summary')).toBeVisible();
-  await expect(share.getByRole('radio')).toHaveCount(0);
-  await share.getByRole('button', {name: 'Telegram', exact: true}).click();
-  await expect(page.locator('body')).toHaveAttribute('data-opened', /^https:\/\/t\.me\/share\/url\?url=https%3A%2F%2Fvayad\.nasrinai\.com&text=/);
-  // Saving as PDF names the file after the document, then restores the page title.
+  await expect(page).toHaveURL(/#invoices\/new\?step=review$/);
+  // Nothing leaves before an explicit choice; record the address each app would receive.
+  await page.evaluate(() => { window.open = url => { document.body.dataset.opened = String(url); return null; }; });
+  await review.getByRole('button', {name: 'Send'}).click();
+  const send = page.getByRole('dialog', {name: 'Send', exact: true});
+  await expect(page.locator('body')).not.toHaveAttribute('data-opened');
+  await send.getByRole('button', {name: /^WhatsApp/}).click();
+  await expect(page.locator('body')).toHaveAttribute('data-opened', /^https:\/\/wa\.me\//);
+  await page.getByRole('dialog', {name: 'Did you send it?'}).getByRole('button', {name: 'Not yet'}).click();
+  // Printing names the file after the document, then restores the page title.
   await page.evaluate(() => { (window as unknown as {printed: string[]}).printed = []; window.print = () => { (window as unknown as {printed: string[]}).printed.push(document.title); window.dispatchEvent(new Event('afterprint')); }; });
   const title = await page.title();
-  await share.getByRole('button', {name: 'Save as PDF or print'}).click();
-  await expect(share).toBeHidden();
+  await fromReviewMenu(page, 'Print');
   await expect.poll(() => page.evaluate(() => (window as unknown as {printed: string[]}).printed)).toEqual(['draft-estimate']);
   expect(await page.title()).toBe(title);
-  await page.keyboard.press('Escape');
-  await expect(share).toBeHidden();
+  await backToEditor(page);
+  await expect(page.getByRole('button', {name: 'Review', exact: true})).toBeFocused();
 });
 
 test('search finds fictional invoices and clients and navigates to them', async ({page}) => {

@@ -12,7 +12,7 @@ export function EditorBar({currency, totals, onRetry, onReview, children}: {
     {problem && <p role="alert" className="inline-error">{totals.message}{totals.status === 'error' && <> <button type="button" className="link-button" onClick={onRetry}>Retry</button></>}</p>}
     <div className="editor-total"><span id="editor-total">Total</span>
       <strong data-testid="quote-total" aria-live="polite" aria-labelledby="editor-total">{totals.status === 'ready' ? formatDecimal(currency, totals.totals.total) : totals.status === 'loading' ? 'Calculating…' : 'Not calculated'}</strong></div>
-    <button type="button" className="button primary" disabled={totals.status !== 'ready'} onClick={onReview}>Review</button>
+    <button type="button" className="button primary" data-review disabled={totals.status !== 'ready'} onClick={onReview}>Review</button>
   </div>;
 }
 

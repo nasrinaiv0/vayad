@@ -1,5 +1,6 @@
 import type {Draft, DraftLine, TotalsState} from '../../lib/draft';
-import {formatDecimal, symbolFor} from '../../lib/format';
+import {formatDecimal, localToday, symbolFor} from '../../lib/format';
+import type {SnapshotFields} from '../../lib/snapshotFields';
 import type {PaperLine} from './InvoicePaper';
 
 export function lineDetail(line: DraftLine, currency: string): string {
@@ -36,4 +37,10 @@ export function draftPaperLines(draft: Draft, totals: TotalsState): PaperLine[] 
     detail: lineDetail(line, draft.currency),
     amount: totals.status === 'ready' ? totals.totals.lines[i]?.total ?? '' : '',
   }));
+}
+
+/** A new invoice with the same client, items and look. It has its own date, and no number until it gets one. */
+export function copyOf(draft: Draft, fields: SnapshotFields): Draft {
+  const {cloud: _cloud, pendingSave: _pending, draftOrigin: _origin, legacy: _legacy, ...content} = draft;
+  return {...content, issueDate: localToday(), snapshot: {...fields, draft_number: null}};
 }

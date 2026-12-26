@@ -213,13 +213,13 @@ for (const status of [401,403] as const) {
     await page.goto('/#invoices/new');
     await page.getByRole('button',{name:'Review',exact:true}).click();
     await answerSender(page);
-    await page.getByRole('button',{name:'Download draft PDF'}).click();
+    await page.getByRole('button',{name:'Download PDF'}).click();
     if (status===401) {
       await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();
       await expect(page.locator('.app-header,.bill-to,[role=dialog]')).toHaveCount(0);
     } else {
       await expect(page.getByText(/Check your account’s access to this design/)).toBeVisible();
-      await expect(page.getByRole('button',{name:'Download draft PDF'})).toBeEnabled();
+      await expect(page.getByRole('button',{name:'Try again'})).toBeEnabled();
     }
   });
 }

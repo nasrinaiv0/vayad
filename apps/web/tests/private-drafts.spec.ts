@@ -1,4 +1,4 @@
-import {answerSender, completeEmailSignIn} from './helpers';
+import {answerSender, completeEmailSignIn, backToEditor} from './helpers';
 import {test, expect} from '@playwright/test';
 
 test('private workspace sign-in and draft save use the signed-in identity',async({page})=>{
@@ -63,12 +63,11 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   await page.clock.runFor(2000);
   await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  await page.getByRole('button',{name:'Save private draft'}).click();
+  await page.getByRole('button',{name:'Save draft'}).click();
   await expect(page.getByRole('status').filter({hasText:'Saved to your workspace'})).toBeVisible();
   expect(stored).toBe(true);
   expect(refreshed).toBe(true);
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog',{name:'Review draft'})).toBeHidden();
+  await backToEditor(page);
   await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Clients',exact:true}).click();
   await page.getByRole('button',{name:'Add client'}).click();
   let dialog=page.getByRole('dialog');

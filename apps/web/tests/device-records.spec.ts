@@ -213,7 +213,7 @@ for (const kind of ['invoice PDF','personal records'] as const) {
         await action(page,'Review').click();
         await answerSender(page);
       }
-      await action(page,isPdf?'Download draft PDF':'Download personal records').click();
+      await action(page,isPdf?'Download PDF':'Download personal records').click();
       await expect.poll(()=>fetched).toBe(true);
       const result=isPdf?/PDF unavailable|device data changed/i:/Could not finish saving|Download incomplete|device data changed/i;
       await expect(page.getByText(result).first()).toBeVisible();
@@ -258,8 +258,8 @@ for(const acceptLoss of [false,true]) {
   });
 }
 
-for (const [sheet, change] of [['review','reset'], ['share','logout'], ['review','navigate'], ['share','current']] as const) {
-  test('Premium print from '+sheet+' rechecks the document after '+change,async ({page})=>{
+for (const change of ['reset','logout','navigate','current'] as const) {
+  test('Premium print from the review rechecks the document after '+change,async ({page})=>{
     const now = Date.UTC(2026,11,21,4);
     await page.clock.install({time:new Date(now)});
     const {login}=await prepare(page,true);
@@ -268,8 +268,8 @@ for (const [sheet, change] of [['review','reset'], ['share','logout'], ['review'
     await page.goto('/#invoices/new');
     await action(page,'Review').click();
     await answerSender(page);
-    if (sheet==='share') await action(page,'Share estimate').click();
-    const print=action(page,sheet==='share'?'Save as PDF or print':'Print estimate');
+    await page.getByRole('button',{name:'More for this invoice'}).click();
+    const print=page.getByRole('menuitem',{name:'Print',exact:true});
     await expect(print).toBeEnabled();
     await page.clock.pauseAt(now+120_000);
     const title=await page.title();

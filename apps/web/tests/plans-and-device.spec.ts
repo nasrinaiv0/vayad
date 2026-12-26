@@ -1,6 +1,6 @@
 import {prepare,identity} from './sessionFixture';
 import {expect, test} from '@playwright/test';
-import {answerSender} from './helpers';
+import {answerSender, reviewPage} from './helpers';
 import AxeBuilder from '@axe-core/playwright';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
@@ -85,9 +85,9 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await expect(page.getByText(/Schedule an email|Schedule a follow-up/)).toHaveCount(0);
   await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  const review=page.getByRole('dialog',{name:'Review draft'});
-  await expect(review.getByRole('button',{name:'Download draft PDF'})).toBeVisible();
-  await expect(review.getByRole('button',{name:/Share|Print|Save private/})).toHaveCount(0);
+  const review=reviewPage(page);
+  await expect(review.getByRole('button',{name:'Download PDF'})).toBeVisible();
+  await expect(review.getByRole('button',{name:/Send|Save draft/})).toHaveCount(0);
   expect(requests).toEqual([]);
 });
 
@@ -347,13 +347,14 @@ test('a Free web download celebrates the handoff without claiming that the file 
   await page.goto('/#invoices/new');
   await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  const review=page.getByRole('dialog',{name:'Review draft'});
+  const review=reviewPage(page);
   const download=page.waitForEvent('download');
-  await review.getByRole('button',{name:'Download draft PDF'}).click();
-  expect((await download).suggestedFilename()).toBe('vayad-draft.pdf');
-  await expect(review.getByRole('status').filter({hasText:'Download started.'})).toBeVisible();
-  await expect(review.locator('.fox-chase[data-moment=success]')).toHaveCount(1);
-  await expect(review).not.toContainText('PDF saved.');
+  await review.getByRole('button',{name:'Download PDF'}).click();
+  expect((await download).suggestedFilename()).toBe('draft-estimate.pdf');
+  const sheet=page.getByRole('dialog',{name:'Your PDF'});
+  await expect(sheet.getByRole('status').filter({hasText:'Download started.'})).toBeVisible();
+  await expect(sheet.locator('.fox-chase[data-moment=success]')).toHaveCount(1);
+  await expect(sheet).not.toContainText('PDF saved.');
 });
 
 test('a Free Android download requires an explicit file selection, including after cancellation',async ({page})=>{
@@ -378,18 +379,20 @@ test('a Free Android download requires an explicit file selection, including aft
   await page.goto('/#invoices/new');
   await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  const download=page.getByRole('button',{name:'Download draft PDF'});
+  const download=page.getByRole('button',{name:'Download PDF'});
   await expect(download).toBeVisible();
   await download.click();
-  await expect(download).toBeEnabled();
+  const again=page.getByRole('dialog',{name:'Your PDF'}).getByRole('button',{name:'Save',exact:true});
+  await expect(again).toBeEnabled();
   const saved=()=>page.evaluate(()=>(window as unknown as {saved:unknown[]}).saved);
   expect(await saved()).toEqual([]);
   await expect(page.getByText('PDF saved.')).toHaveCount(0);
   await expect(page.getByText('Download started.')).toHaveCount(0);
-  await download.click();
+  await again.click();
   await expect.poll(saved).toEqual([{ticket:'chosen-on-device',base64:Buffer.from(pdf).toString('base64')}]);
   await expect(page.getByText('PDF saved.')).toBeVisible();
-  expect(count).toBe(2);
+  // The page is made once; a second try only opens the file window again.
+  expect(count).toBe(1);
   await expect(page.getByRole('button',{name:/Share invoice/})).toHaveCount(0);
 });
 
@@ -407,7 +410,7 @@ test('logging out while the file picker is open cancels access to the previous d
   await page.goto('/#invoices/new');
   await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  await page.getByRole('button',{name:'Download draft PDF'}).click();
+  await page.getByRole('button',{name:'Download PDF'}).click();
   await page.waitForFunction(()=> 'selectFile' in window);
   const other=await page.context().newPage();
   await other.goto('http://127.0.0.1:4174/#home');
@@ -591,10 +594,10 @@ test('Free opens an older draft with Standard and keeps its original content for
   await expect(page.locator('.bill-to')).toContainText('Previous client');
   await expect(page.getByText(/Standard replaces the previous design/)).toBeVisible();
   await page.getByRole('button',{name:'Review',exact:true}).click();
-  const review=page.getByRole('dialog',{name:'Review draft'});
+  const review=reviewPage(page);
   await expect(review.locator('.catalog-paper')).toHaveCount(0);
   const pdf=page.waitForRequest('**/templates/*/draft.pdf*');
-  await review.getByRole('button',{name:'Download draft PDF'}).click();
+  await review.getByRole('button',{name:'Download PDF'}).click();
   const request=await pdf;
   expect(request.url()).toMatch(/templates\/VAY-001\/draft\.pdf\?orientation=portrait$/);
   const content=request.postDataJSON();
@@ -613,7 +616,7 @@ test('declined totals keep review locked until the signed service succeeds',asyn
   const review=page.getByRole('button',{name:'Review',exact:true});
   await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
   await expect(review).toBeDisabled();
-  await expect(page.getByRole('button',{name:'Download draft PDF'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Download PDF'})).toHaveCount(0);
   await page.unroute(totals);
   const retry=page.waitForRequest(totals);
   await page.getByRole('button',{name:'Retry',exact:true}).first().click();
@@ -681,7 +684,7 @@ test('inconsistent totals never reach review, even with a successful response',a
   const review=page.getByRole('button',{name:'Review',exact:true});
   await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
   await expect(review).toBeDisabled();
-  await expect(page.getByRole('button',{name:'Download draft PDF'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Download PDF'})).toHaveCount(0);
   await page.unroute(endpoint);
   await page.getByRole('button',{name:'Retry',exact:true}).first().click();
   await expect(review).toBeEnabled();
@@ -731,7 +734,7 @@ test('after Premium ends, a draft with payment methods still downloads, without 
   await expect(page.locator('.bill-to')).toContainText('Previous client');
   await page.getByRole('button', {name: 'Review', exact: true}).click();
   const pdf = page.waitForRequest('**/templates/*/draft.pdf*');
-  await page.getByRole('dialog', {name: 'Review draft'}).getByRole('button', {name: 'Download draft PDF'}).click();
+  await reviewPage(page).getByRole('button', {name: 'Download PDF'}).click();
   // The service refuses a draft with payment methods from an account without Premium.
   expect((await pdf).postDataJSON().payment_methods ?? null).toBeNull();
   expect(await page.evaluate(k => localStorage.getItem(k), key)).toContain('GCash');

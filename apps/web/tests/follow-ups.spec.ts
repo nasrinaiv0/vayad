@@ -159,8 +159,8 @@ test('after an email went out, every date and message is approved before reminde
   await page.goto('/#invoices/new');
   await page.reload();
   await page.getByRole('button', {name: 'Review', exact: true}).click();
-  await page.getByRole('button', {name: 'Share estimate'}).click();
-  await page.getByRole('button', {name: 'Email to client'}).click();
+  await page.getByRole('button', {name: 'Send', exact: true}).click();
+  await page.getByRole('dialog', {name: 'Send'}).getByRole('button', {name: /^Email/}).click();
   await page.getByRole('button', {name: 'Send email'}).click();
   await page.getByRole('dialog', {name: 'Email sent'}).getByRole('button', {name: 'Follow up'}).click();
   const sheet = page.getByRole('dialog', {name: 'Follow up'});

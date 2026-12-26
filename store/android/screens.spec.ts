@@ -66,7 +66,7 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () =>
     await expect(page.getByTestId('quote-total')).toHaveText('₱10,000.00');
     await save(page, 'invoice');
     await page.getByRole('button', {name: 'Review', exact: true}).click();
-    await expect(page.getByRole('dialog', {name: 'Review draft'}).locator('article.pi')).toBeVisible();
+    await expect(page.getByRole('region', {name: 'Review', exact: true}).locator('article.pi')).toBeVisible();
     await save(page, 'preview');
   });
 
