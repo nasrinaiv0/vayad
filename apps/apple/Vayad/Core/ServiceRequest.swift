@@ -109,7 +109,7 @@ extension AccountService {
                 try vayadRequest(body == nil ? .get : .post, path, token: $0.access_token, body: body, accept: type)
             }
         } catch APIError.server(422, let words) where path == "/api/v1/draft/invoice-totals" {
-            throw APIError.validation(words ?? "Check quantities, prices and percentages.")
+            throw APIError.validation(words ?? String(localized: "Check quantities, prices and percentages."))
         }
         guard reply.status == 200, reply.type == type else { throw APIError.decoding }
         if pdf {

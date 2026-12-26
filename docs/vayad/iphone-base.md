@@ -59,7 +59,7 @@ struct ChooseClient: View {
 }
 ```
 
-Words of the app go in as plain text, so they can be translated. Words of a person go in as `verbatim`.
+Words of the app go in as plain text, so they can be translated. Words of a person go in as `verbatim`. Where the app keeps a sentence as a `String`, as everywhere in `Core`, write `String(localized:)`: `tests/test_apple_base.py` checks it.
 
 ## Rules
 

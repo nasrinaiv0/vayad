@@ -21,7 +21,7 @@ final class ClientList {
             (page, hasMore, state) = (0, found.hasMore, found.contacts.isEmpty ? .empty : .ready(found.contacts))
         } catch {
             guard !Task.isCancelled, asked == request else { return }
-            state = .failed("Your client directory could not be loaded.")
+            state = .failed(String(localized: "Your client directory could not be loaded."))
         }
     }
 

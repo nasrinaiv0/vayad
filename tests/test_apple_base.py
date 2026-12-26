@@ -33,6 +33,25 @@ class AppleBaseTests(unittest.TestCase):
         self.assertIn(f"UIAppFonts: [{', '.join(files)}]", (APPLE / "project.yml").read_text())
         self.assertEqual(sorted(files), sorted(path.name for path in (APPLE / "Vayad/Resources/Fonts").iterdir()))
 
+    def test_every_sentence_can_be_translated(self):
+        """A sentence that reaches the screen as a plain String would stay English in every language."""
+        kept = {
+            "AppleInvoiceReader.swift": "Tells Apple Intelligence what to look for.",
+            "IntroScene.swift": "The lines of the film, timed for English.",
+            "InvoiceWords.swift": "Printed on the invoice, in the language of the invoice.",
+            "InvoiceNumber.swift": "What the service answers. It is only compared.",
+        }
+        inside = r'(?:[^"\\]|\\\((?:[^()"]|\([^()]*\))*\)|\\[^(])*'
+        sentence = re.compile(rf'(?<!localized: )"([A-Z]{inside} {inside}[.?!…])"')
+        plain = re.compile(r"^( *)(?:[a-z@].*)?(?:var \w+: String\??|func .*-> String\??) \{(?:.*\}$|\n(?:.*\n)*?\1\})", re.MULTILINE)
+        found = []
+        for source in sorted(path for part in ("Vayad", "Shared", "VayadWidgets") for path in (APPLE / part).rglob("*.swift") if path.name not in kept):
+            code = re.sub(r"(?m)^\s*//.*$", "", source.read_text())
+            # A view looks up its words in the person's language. A plain String is shown as it is.
+            parts = [code] if source.parent.name == "Core" else [part[0] for part in plain.finditer(code)]
+            found += [f"{source.name}: {words}" for part in parts for words in sentence.findall(part)]
+        self.assertFalse(found, "Write String(localized: …) for\n" + "\n".join(found))
+
     def test_the_app_has_one_window(self):
         # One sign-in, one lock and one place for links to open belong to the whole app.
         self.assertIn("UIApplicationSupportsMultipleScenes: false", (APPLE / "project.yml").read_text())

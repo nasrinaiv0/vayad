@@ -35,9 +35,9 @@ struct ChatQuestion: Encodable, Equatable, Sendable {
     init(_ chat: [Turn], currency: String, today: String = Dates.today(), canDesign: Bool) throws {
         guard let last = chat.last, last.by == .person,
               !last.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        else { throw APIError.validation("Write a message first.") }
+        else { throw APIError.validation(String(localized: "Write a message first.")) }
         guard last.text.utf16.count <= Self.questionLimit else {
-            throw APIError.validation("Use at most \(Self.questionLimit) characters.")
+            throw APIError.validation(String(localized: "Use at most \(Self.questionLimit) characters."))
         }
         guard !PrivateDetails.found(in: last.text) else { throw APIError.validation(PrivateDetails.warning) }
         var turns = chat.filter { !$0.text.isEmpty && !PrivateDetails.found(in: $0.text) }.suffix(Self.turnLimit).map {
@@ -78,7 +78,7 @@ struct ChatAnswer: Decodable, Equatable, Sendable {
 
 /// Something in an answer that the person can open and check. A card never does anything by itself.
 enum AnswerCard: Hashable, Sendable {
-    static let nothingDone = "Aries can’t send, issue, pay or delete anything. Nothing was changed."
+    static let nothingDone = String(localized: "Aries can’t send, issue, pay or delete anything. Nothing was changed.")
 
     /// One line of a draft. The numbers are plain decimals in the person's own currency.
     struct Draft: Decodable, Hashable, Sendable {
@@ -220,12 +220,12 @@ extension APIError {
     /// Why Aries AI could not answer. What works on this device takes over.
     static func assistantWords(_ error: any Error) -> String {
         switch error as? APIError {
-        case .offline: "You are offline."
+        case .offline: String(localized: "You are offline.")
         case .validation(let words): words
-        case .server(401, _), .server(403, _): "Sign in again to use Aries AI."
+        case .server(401, _), .server(403, _): String(localized: "Sign in again to use Aries AI.")
         case .server(422, let words?): words
-        case .server(429, _): "The AI service has reached its limit. Try again later."
-        default: "Aries AI is unavailable right now."
+        case .server(429, _): String(localized: "The AI service has reached its limit. Try again later.")
+        default: String(localized: "Aries AI is unavailable right now.")
         }
     }
 }

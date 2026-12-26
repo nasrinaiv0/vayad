@@ -32,7 +32,7 @@ struct OwedCard: View {
         }
     }
 
-    private var note: String? {
+    private var note: LocalizedStringKey? {
         guard let snapshot else { return "Open Vayad to see who owes you." }
         if !snapshot.premium { return "Premium shows what clients owe you." }
         return snapshot.due + snapshot.overdue == 0 ? "All clear. Nobody owes you right now." : nil
