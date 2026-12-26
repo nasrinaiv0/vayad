@@ -1,5 +1,14 @@
 # Vayad implementation queue
 
+**26 December 2026 — reminders a business lets Vayad send itself, all switched off.** The owner asked for sending on as many apps as possible. A business connects its own Telegram, WhatsApp, LINE, Semaphore or Twilio account, the client agrees on `/#reminders/<key>`, the person turns on "Send for me" after seeing every text, and a job every 15 minutes sends each reminder at most once. No real service has been contacted. Overview, the owner's steps and costs: [message channels](message-channels.md).
+
+- *Database.* `20261226020000_message_channels.sql` only adds. It goes to the live database shortly before its merge, with the owner's approval. Two fingerprints in `draft-release-check.sql` changed, because export and deletion of an account cover the new records.
+- *Settings.* All are missing by default, see the [runbook](production-runbook.md#4-secrets-and-configuration-). The sentences for the policies come first, one way at a time.
+- *On a client's page* a plan offers "Send for me" while `message_apps` in the capabilities isn't empty. A reminder that Vayad sent says what the app answered, never "You sent it" (`PlanCard.tsx`, `message-apps.spec.ts`).
+- *Not there yet:* the iPhone and iPad app has no Message apps page. A client's yes or stop shows in "Send for me", not on their profile.
+
+**26 December 2026 — reading from right to left.** Names, invoice numbers and the arrow of a picker stood on the wrong side in Arabic, Persian and Urdu. `base.css` now lets a name keep its own direction while it stands where its lines start. No language is offered yet.
+
 **26 December 2026 — every box, placeholder, sheet and screen size.** The owner asked to audit them again in all features. A crawler opened every page, sheet and menu at nine sizes, also with very long names, text at 200%, right to left, a free account and the demo, and measured what was cut, overlapped, too small or too wide. The rules are in [frontend quality](frontend-quality.md#boxes-placeholders-and-sizes-owner-26-december-2026).
 
 - *Text.* 187 sizes of their own in 36 CSS files now use three tokens, and the smallest is 12 px. It was 10.5.

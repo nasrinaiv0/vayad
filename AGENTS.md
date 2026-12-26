@@ -1,5 +1,12 @@
 # AGENTS.md — Vayad coding-agent responsibility charter
 
+> **Owner decision, 26 December 2026. Real invoices.** Vayad makes invoices. No screen,
+> paper, message or store text says "draft" or "estimate", and the paper carries no
+> disclaimer. The title and the way of numbering are the person's own. Settings, Help and
+> the terms say once that Vayad doesn't register invoices with a tax authority. Business
+> workspaces stay switched off. Names in code stay. See
+> [what an invoice is today](docs/vayad/invoice-workflows.md#what-an-invoice-is-today).
+
 > **Owner decision, 25 December 2026. App builds.** A merge to `main` that changes the
 > iPhone app also signs a build and uploads it to TestFlight. A merge that changes the web
 > or Android app makes a signed AAB to download. Before asking for a merge, say which of

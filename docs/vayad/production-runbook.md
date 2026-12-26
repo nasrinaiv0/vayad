@@ -106,6 +106,8 @@ hosting require separate acceptance.
 | `VAYAD_FOLLOW_UPS_ENABLED=1`, `VAYAD_FOLLOW_UP_DATABASE_URL` | API server | Automatic follow-ups. Default off. Needs the mailbox variables. The dedicated `vayad_follow_up_login` is `noinherit` and may only set the role `vayad_follow_up_runner`. |
 | `CRON_SECRET` | API server | At least 32 random characters. Vercel sends it with the scheduled run every 15 minutes. Without it no reminder goes out. |
 | `VAYAD_GMAIL_READING_ENABLED=1` | API server | Only after Google has approved `gmail.readonly` for this app. Until then follow-ups are not offered for Gmail. |
+| `VAYAD_MESSAGES_ENABLED=1`, `VAYAD_MESSAGES_DATABASE_URL` | API server | Automatic reminders through a business's own Telegram, LINE, WhatsApp or SMS account. Default off. The dedicated `vayad_message_login` is `noinherit` and may only set the role `vayad_message_runner`. Needs the mail keys, `VAYAD_PUBLIC_ORIGIN` and `CRON_SECRET`. |
+| `VAYAD_TELEGRAM_ENABLED=1`, `VAYAD_LINE_ENABLED=1`, `VAYAD_WHATSAPP_ENABLED=1`, `VAYAD_SEMAPHORE_ENABLED=1`, `VAYAD_TWILIO_ENABLED=1` | API server | One switch for each way to send. Only the value `1` counts. Add the way's sentences to the policies first, see [message channels](message-channels.md). |
 | Webhook signing secrets (2 for rotation) | Worker/API env | ≥ 32 bytes; rotate by adding the new one first |
 | OAuth client IDs/secrets | Worker env (secret manager) | Refresh tokens stored as `vault://` references only |
 | iOS signing assets | Codemagic signing | The manual `apple-ios-archive` workflow exports a signed IPA |
