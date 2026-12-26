@@ -1,3 +1,4 @@
+import {DateField} from '../../components/ui/DateField';
 import {Dialog} from '../../components/ui/Dialog';
 import {Chips} from '../../components/ui/primitives';
 import {SearchPicker} from '../../components/ui/SearchPicker';
@@ -14,8 +15,7 @@ export function DatesSheet({onCurrency, onClose}: {onCurrency: (code: string) =>
   const terms = TERMS.includes(draft.termsDays) ? TERMS : [...TERMS, draft.termsDays];
   return <Dialog open live onClose={onClose} title="Dates and currency" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
     <div className="form-stack">
-      <label className="field"><span className="field-label">Invoice date</span>
-        <input type="date" value={draft.issueDate} required onChange={event => event.target.value && update({issueDate: event.target.value})}/></label>
+      <DateField label="Invoice date" value={draft.issueDate} onChange={issueDate => update({issueDate})}/>
       <div className="field"><span className="field-label" aria-hidden="true">Payment terms</span>
         <div className="terms-choices"><Chips label="Payment terms" value={String(draft.termsDays)} options={terms.map(days => ({value: String(days), label: termsLabel(days)}))}
           onChange={value => update({termsDays: Number(value), printedTerms: termsLabel(Number(value))})}/></div>

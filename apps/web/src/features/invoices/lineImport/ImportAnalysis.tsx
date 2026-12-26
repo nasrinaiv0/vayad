@@ -1,5 +1,6 @@
 import {useMemo, useState, type ReactNode} from 'react';
 import {AlertTriangle, CheckCircle2, Info, ShieldCheck} from 'lucide-react';
+import {DateField} from '../../../components/ui/DateField';
 import {Dialog} from '../../../components/ui/Dialog';
 import {Icon} from '../../../components/ui/primitives';
 import {termsLabel, useDraftTotals, type Draft} from '../../../lib/draft';
@@ -84,8 +85,7 @@ export function ImportAnalysis({rows, start, lines, skipped, unitPriceColumn, so
           <select value={termsDays} onChange={e => setTermsDays(TERMS_DAYS.find(d => d === Number(e.target.value)) ?? 30)}>
             {TERMS_DAYS.map(d => <option key={d} value={d}>{termsLabel(d)}</option>)}
           </select></label>
-        <label className="field span-2"><span className="field-label">Invoice date</span>
-          <input type="date" value={issueDate} required onChange={e => e.target.value && setIssueDate(e.target.value)}/></label>
+        <DateField className="field span-2" label="Invoice date" value={issueDate} onChange={setIssueDate}/>
         <label className="field span-2"><span className="field-label">Notes (optional)</span>
           <textarea rows={2} maxLength={1000} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Thank you for your business"/></label>
       </div>

@@ -54,8 +54,10 @@ export interface PendingDraftSave {
 export const CURRENCIES = LEGACY_DRAFT_CURRENCIES;
 const MAX_LINES = 50;
 
+/** A day that isn't one comes back unchanged, because a page has to survive it. */
 export function addDays(iso: string, days: number): string {
   const value = new Date(iso + 'T00:00:00Z');
+  if (Number.isNaN(value.getTime())) return iso;
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 }
