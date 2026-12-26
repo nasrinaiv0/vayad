@@ -134,9 +134,9 @@ class _Row(StrictModel):
 
 _ROWS = TypeAdapter(list[_Row])
 REFUSED = {
-    "missing": (404, "This estimate is no longer available"),
-    "running": (409, "This estimate already has reminders"),
-    "settled": (409, "Nothing is left to pay on this estimate"),
+    "missing": (404, "This invoice is no longer available"),
+    "running": (409, "This invoice already has reminders"),
+    "settled": (409, "Nothing is left to pay on this invoice"),
     "full": (409, "You have 200 reminder plans. Remove one before you add another."),
 }
 

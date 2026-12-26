@@ -109,7 +109,7 @@ def follow_up(call: Any) -> None:
 
         token = follow_ups.choice_token(mailbox_store.require_setup().state_key, follow_ups.UUID(made["id"]))
         page = call("/api/v1/pay-date/lookup", {"token": token})
-        assert (page["label"], page["pay_on"], page["choices_left"]) == ("EST-22", None, 3)
+        assert (page["label"], page["pay_on"], page["choices_left"]) == ("INV-22", None, 3)
         assert call("/api/v1/pay-date/choose", {"token": token, "date": page["earliest"]})["choices_left"] == 2
         call("/api/v1/pay-date/lookup", {"token": "a" * 43}, 404)
         make_due()

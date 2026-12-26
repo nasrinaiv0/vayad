@@ -382,7 +382,7 @@
 }
 .paper .paper-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .paper .paper-rule { display: block; width: 32px; height: 3px; border-radius: var(--radius-pill); background: var(--paper-accent); margin-bottom: 8px; }
-.paper h3 { font-size: 1.15rem; font-weight: 600; letter-spacing: .02em; color: #111827; }
+.paper h3 { overflow-wrap: anywhere; font-size: 1.15rem; font-weight: 600; letter-spacing: .02em; color: #111827; }
 .paper .paper-number { color: #5b6473; font-family: var(--font-mono); font-size: 0.72rem; }
 .paper .paper-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .paper .paper-parties div { display: grid; gap: 2px; min-width: 0; }
@@ -406,6 +406,9 @@
 .paper .paper-totals dt { color: #5b6473; }
 .paper .paper-grand { margin-top: 8px; padding-top: 10px !important; border-top: var(--line) solid #e6e9ef; color: var(--paper-accent); font-weight: 600; font-size: 0.86rem; }
 .paper .paper-grand dt { color: var(--paper-accent) !important; letter-spacing: .04em; }
+.paper .paper-grand { flex-wrap: wrap; align-items: baseline; }
+/* Twice the size of an item's amount, as on the Premium designs. */
+.paper .paper-grand dd { margin-inline-start: auto; font-size: 1.56rem; font-weight: 700; letter-spacing: -.01em; white-space: normal; overflow-wrap: anywhere; }
 .paper .paper-foot { color: #6b7280; font-size: 0.66rem; }
 
 /* ---- Mascot ----------------------------------------------------------------------------------------- */

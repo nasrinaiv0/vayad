@@ -212,9 +212,9 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
       <aside className="editor-preview desk-only-block" aria-label="Live preview">
         <div className="card preview-card">
           <p className="block-title">Live preview</p>
-          <DesignedPaper source={draft} fields={fields} branded={personalBranding} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency}
+          <DesignedPaper source={draft} fields={fields} branded={personalBranding} number="" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency}
             issueDate={draft.issueDate} dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null}
-            discount={ready?.discount_total ?? null} beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
+            discount={ready?.discount_total ?? null} beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null}/>
         </div>
       </aside>
     </div>
@@ -329,11 +329,11 @@ function RevisionChoice({latest, choose}: {latest: Draft; choose: (source: 'loca
   return <>
     <h3 ref={heading} tabIndex={-1}>Latest workspace revision</h3>
     <p className="field-hint">Restore your edits to review them before saving a new revision. Replacing them discards your local changes.</p>
-    <DesignedPaper source={latest} branded number="DRAFT" status="" seller="Your business" client={latest.clientName}
+    <DesignedPaper source={latest} branded number="" status="" seller="Your business" client={latest.clientName}
       currency={latest.currency} issueDate={latest.issueDate} dueDate={addDays(latest.issueDate, latest.termsDays)}
       lines={draftPaperLines(latest, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
       beforeTax={latest.lines.some(line => line.tax_inclusive) ? ready?.taxable_total ?? null : null}
-      tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
+      tax={ready?.tax_total ?? null} total={ready?.total ?? null}/>
     {totals.status === 'loading' && <p role="status">Checking totals…</p>}
     {(totals.status === 'error' || totals.status === 'invalid') && <p role="alert" className="inline-error">{totals.message}
       {totals.status === 'error' && <button type="button" className="link-button" onClick={retry}>Retry</button>}</p>}
@@ -484,9 +484,9 @@ function ReviewDialog({open, onClose, draft, totals, user, sellerName, sellerLog
     <div className="review">
       {revisionNotice && <p tabIndex={-1} ref={notice} role="status" className="field-hint">{revisionNotice}</p>}
       <div className="review-paper" role="group" aria-label="Estimate preview" tabIndex={0}>
-        <DesignedPaper source={draft} fields={fields} branded={branded} number="DRAFT" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
+        <DesignedPaper source={draft} fields={fields} branded={branded} number="" status="" seller={sellerName} logo={sellerLogo} client={draft.clientName} currency={draft.currency} issueDate={draft.issueDate}
           dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
-          beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null} draft/>
+          beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null}/>
       </div>
       {aboveLimit && <p role="status" className="field-hint">Cloud saves and draft PDFs require unit prices below 10,000,000. Your estimate still shows the full amount.</p>}
       {confirmDelete ? <div className="review-confirm">

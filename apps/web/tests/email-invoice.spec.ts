@@ -56,7 +56,7 @@ test('a reviewed draft is emailed once, after the person confirms it', async ({p
   await start(page);
   for (const value of Object.values(envelope)) await expect(sheet.getByText(value, {exact: true})).toBeVisible();
   await expect(sheet.getByLabel('To')).toHaveValue('accounts@example.test');
-  await expect(sheet).toContainText('not a tax invoice');
+  await expect(sheet).not.toContainText('tax invoice');
   expect(sent).toEqual([]);
   await sheet.getByLabel('Message (optional)').fill('Hello,\nhere it is.');
   await send(page).click();
