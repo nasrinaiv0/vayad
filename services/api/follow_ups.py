@@ -27,9 +27,9 @@ from pydantic import AfterValidator, AwareDatetime, Field, StringConstraints
 from .auth import Identity
 from .client_mail import ReadFailed, ReadRefused, check_reading
 from .database import HOSTNAME, validate_database_url
-from .design_pdf import _amount
 from .domain import IsoDate, StrictModel
 from .invoice_email import EmailRequest, _digest, _sender, envelope
+from .invoice_words import amount_of
 from .invoicing import compute_totals
 from .mail import MailCredentialUnavailable
 from .mailbox_send import Result, message_id, open_mailbox
@@ -244,7 +244,7 @@ def start_follow_up(request: NewFollowUp, user: Identity) -> FollowUp:
     details = {
         "mailbox_address": box.address, "client_address": email.to, "business": head.sender, "subject": head.subject,
         "label": (email.draft.draft_number or "Invoice")[:80], "message_id": message_id(digest, box.address),
-        "amount": f"{email.draft.invoice.currency} {_amount(totals.total, len(totals.total.partition('.')[2]))}",
+        "amount": f"{email.draft.invoice.currency} {amount_of(totals.total, len(totals.total.partition('.')[2]))}",
         "due_date": str(due), "time_zone": plan.time_zone,
         # A date the client chooses is followed by one more "after" reminder, so there is always a text for it.
         "wording": {"after": plan.weekly, **texts, "weekly": plan.weekly, "chosen": plan.chosen},

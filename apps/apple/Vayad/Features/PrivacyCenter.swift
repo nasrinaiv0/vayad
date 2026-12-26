@@ -55,7 +55,7 @@ struct PrivacyCenter: View {
             }
         }
         SettingsGroup("What we delete") {
-            SettingsText("Your sign-in, drafts, clients, recorded payments, designs, business details, connected mailboxes and follow-ups. We also remove Vayad’s access to your Google mailbox.")
+            SettingsText("Your sign-in, saved invoices, clients, recorded payments, designs, business details, connected mailboxes and follow-ups. We also remove Vayad’s access to your Google mailbox.")
         }
         SettingsGroup("What stays, and why") {
             SettingsText("Issued invoices and the records of a business you share, because the law or the other members need them. We take your name off its history where we can. We also keep that you asked and when we did it, without your name.")

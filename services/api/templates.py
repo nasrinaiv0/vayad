@@ -22,7 +22,7 @@ from .domain import (
     quantum,
 )
 from .draft_snapshots import DraftContent, DraftParty
-from .invoice_words import file_name, name_of, title_of
+from .invoice_words import amount_of, day_of, file_name, name_of, sums_of, title_of
 from .invoicing import TotalsError, compute_totals
 from .pdf_document import Orientation, PdfDocument, PdfUnavailable, UnsupportedPdf, render_document
 
@@ -203,6 +203,7 @@ def _party_text(party: DraftParty | None, fallback_name: str = "") -> str:
 def complete_document(entry: Source, draft: DraftContent, orientation: Orientation) -> PdfDocument:
     invoice = draft.invoice
     totals = compute_totals(invoice)
+    digits = len(totals.total.partition(".")[2])
     style = registry.designs[entry.id]
     rows: list[tuple[str, ...]] = []
     for line, total in zip(invoice.items, totals.lines, strict=True):
@@ -216,13 +217,13 @@ def complete_document(entry: Source, draft: DraftContent, orientation: Orientati
         if Decimal(line.tax_percent) or line.tax_inclusive:
             mode = "Tax included at " if line.tax_inclusive else "Tax at "
             descriptions.append(mode + line.tax_percent + "%")
-        rows.append(("\n".join(descriptions), line.quantity, line.unit_price, total.discount,
-                     total.tax, total.total))
+        rows.append(("\n".join(descriptions), line.quantity, *(amount_of(value, digits) for value in
+                     (line.unit_price, total.discount, total.tax, total.total))))
     details = [
         (f"Invoice number: {draft.draft_number}" if draft.draft_number else "",
          f"Reference: {draft.reference}" if draft.reference else ""),
-        (f"Invoice date: {invoice.issue_date}", f"Due date: {invoice.due_date}"),
-        (f"Currency: {invoice.currency}", f"Payment terms: {draft.payment_terms_days} days"),
+        (f"Invoice date: {day_of(invoice.issue_date)}", f"Due date: {day_of(invoice.due_date)}"),
+        (f"Currency: {invoice.currency}", ""),
     ]
     presentation = draft.presentation
     seller = _party_text(draft.sender)
@@ -234,16 +235,14 @@ def complete_document(entry: Source, draft: DraftContent, orientation: Orientati
     sections = [("Terms", invoice.terms), ("Terms & policies", draft.policies or ""), ("Notes", invoice.notes),
                 ("Payment instructions", draft.payment_instructions or "")]
     sections.extend((draft.custom_fields or {}).items())
-    amounts = [
-        ("Subtotal", totals.subtotal), ("Discounts", totals.discount_total),
-        ("Before tax", totals.taxable_total), ("Tax", totals.tax_total), ("Total due", totals.total),
-    ]
+    amounts = [(label, f"{'-' if label == 'Discount' else ''}{invoice.currency} {amount_of(value, digits)}")
+               for label, value in (*sums_of(draft, totals), ("Total due", totals.total))]
     return PdfDocument(
         orientation, entry.name, style.layout, style.accent, seller,
         _party_text(draft.customer, draft.client_name), details,
         ("Description", "Qty", "Unit price", "Discount", "Tax", "Amount"),
         (.32, .10, .145, .145, .125, .165), rows,
-        [(label, f"{invoice.currency} {value}") for label, value in amounts],
+        amounts,
         [(label, value) for label, value in sections if value],
         logo_png=presentation.logo_png if presentation else None,
         mark=(draft.sender.name if draft.sender else "") or (presentation.sender_label if presentation else ""),

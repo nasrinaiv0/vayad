@@ -18,7 +18,7 @@ struct DataSettings: View {
             }
             if let grant = account.grant {
                 SettingsGroup("Personal records") {
-                    SettingsText("Everything saved to your account: drafts, clients, recorded payments, business details, schedules and requests. Keep the file private.")
+                    SettingsText("Everything saved to your account: invoices, clients, recorded payments, business details, schedules and requests. Keep the file private.")
                     PersonalCopyButton(grant: grant)
                     NavigationLink { SettingsDestination(page: .privacy) } label: { VayadRow("Ask for something else", icon: .shieldCheck) }
                 }

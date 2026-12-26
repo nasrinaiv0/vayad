@@ -23,8 +23,8 @@ export function TotalParts({currency, totals, inclusive}: {currency: string; tot
   const ready = totals.status === 'ready' ? totals.totals : null;
   const money = (value: string | undefined) => value === undefined ? '—' : formatDecimal(currency, value);
   return <div className="card summary"><dl>
-    <div><dt>{inclusive ? 'Quoted subtotal' : 'Subtotal'}</dt><dd>{money(ready?.subtotal)}</dd></div>
-    {ready && !isZero(ready.discount_total) && <div><dt>Discounts</dt><dd>−{money(ready.discount_total)}</dd></div>}
+    <div><dt>Subtotal</dt><dd>{money(ready?.subtotal)}</dd></div>
+    {ready && !isZero(ready.discount_total) && <div><dt>Discount</dt><dd>−{money(ready.discount_total)}</dd></div>}
     {inclusive && <div><dt>Subtotal before tax</dt><dd>{money(ready?.taxable_total)}</dd></div>}
     <div><dt>{inclusive ? 'Tax (included where marked)' : 'Tax'}</dt><dd>{money(ready?.tax_total)}</dd></div>
   </dl></div>;

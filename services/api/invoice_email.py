@@ -32,10 +32,9 @@ from fastapi import APIRouter, HTTPException
 from pydantic import AfterValidator, Field, Strict, StringConstraints
 
 from .auth import Identity, VerifiedPrincipal
-from .design_pdf import _amount, _day
 from .domain import StrictModel
 from .draft_snapshots import MAX_SNAPSHOT_BYTES, DraftContent
-from .invoice_words import file_name, name_of
+from .invoice_words import amount_of, day_of, file_name, name_of, sums_of
 from .invoicing import InvoiceTotals, compute_totals
 from .mail import valid_email
 from .mailbox_send import OutgoingMail, open_mailbox, send_once
@@ -197,21 +196,16 @@ def _text(draft: DraftContent, message: str, head: EmailEnvelope, closing: str) 
     totals = compute_totals(invoice)
     digits = len(totals.total.partition(".")[2])
     rows = [(line.description, amount.total) for line, amount in zip(invoice.items, totals.lines, strict=True)]
-    rows.append(("Subtotal", totals.subtotal))
-    if totals.discount_total.strip("0."):
-        rows.append(("Discount", "-" + totals.discount_total))
-    if totals.tax_total.strip("0."):
-        inclusive = any(line.tax_inclusive for line in invoice.items)
-        rows.append(("Tax (included where marked)" if inclusive else "Tax", totals.tax_total))
-    lines = [message, "", _headline(draft, totals), "", *(f"{label}: {_amount(value, digits)}" for label, value in rows),
+    rows.extend((label, "-" + value if label == "Discount" else value) for label, value in sums_of(draft, totals))
+    lines = [message, "", _headline(draft, totals), "", *(f"{label}: {amount_of(value, digits)}" for label, value in rows),
              "", f"The PDF is attached: {head.attachment}", "", closing]
     return "\n".join(lines).strip() + "\n"
 
 
 def _headline(draft: DraftContent, totals: InvoiceTotals) -> str:
     digits = len(totals.total.partition(".")[2])
-    return (f"{name_of(draft)} from {_seller(draft)}: {draft.invoice.currency} {_amount(totals.total, digits)}, "
-            f"due {_day(draft.invoice.due_date)}")
+    return (f"{name_of(draft)} from {_seller(draft)}: {draft.invoice.currency} {amount_of(totals.total, digits)}, "
+            f"due {day_of(draft.invoice.due_date)}")
 
 
 def compose(draft: DraftContent, message: str, head: EmailEnvelope, *, shown: int, more: int) -> tuple[str, str]:

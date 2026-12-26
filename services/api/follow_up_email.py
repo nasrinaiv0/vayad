@@ -2,7 +2,7 @@
 from datetime import date
 from html import escape
 
-from .design_pdf import _day
+from .invoice_words import day_of
 from .mailbox_send import OutgoingMail
 
 BUTTON = "Choose when to pay"
@@ -14,7 +14,7 @@ def compose_reminder(*, business: str, address: str, to: str, subject: str, mess
     """Everything a person typed is escaped, and nothing is loaded from the web. The first email had the invoice itself."""
     # Reminders set up before 26 December 2026 may have kept the word "Estimate" where there was no number.
     name = "Invoice" if label.lower() in ("estimate", "invoice") else label if label.lower().startswith("invoice ") else f"Invoice {label}"
-    headline = f"{name}: {amount}, due {_day(due_date)}"
+    headline = f"{name}: {amount}, due {day_of(due_date)}"
     closing = f"Sent automatically for {business} with Vayad. Reply to this email to reach them, or to stop these reminders."
     html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
