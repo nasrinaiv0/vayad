@@ -24,7 +24,7 @@ export function OwnSheets({owner, sheet, working, source, emailNote, show, save,
   const {plan, scope} = working, close = () => show();
   switch (sheet.kind) {
     case 'scope': return <ScopeSheet view={sheet.view} scope={scope} source={source} editable close={close} {...(sheet.then ? {action: 'Continue'} : {})}
-      save={next => { save({...working, scope: next}); show(sheet.then && (next.all_clients || next.client_ids?.length) ? {kind: 'start'} : undefined); }}/>;
+      save={next => { save({...working, scope: next}); show(sheet.then ? {kind: 'start'} : undefined); }}/>;
     case 'step': {
       const index = plan.keys.indexOf(sheet.key);
       return index < 0 ? null : <OwnStep plan={plan} index={index} emailNote={emailNote} close={close}

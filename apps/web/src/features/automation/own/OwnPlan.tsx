@@ -16,6 +16,7 @@ import {keepPlan, recallPlan} from '../planMemory';
 import {insertStep} from '../planModel';
 import type {Working} from '../planState';
 import {PlanTitle} from '../PlanTitle';
+import {hasClients} from '../ScopeSheet';
 import {UndoNote} from '../UndoNote';
 import {startOf, type Timeline} from '../useHistory';
 import {usePlanChanges} from '../usePlanChanges';
@@ -83,7 +84,7 @@ export function OwnPlan({owner, businesses, switchBusiness, onOpen, onOpenInvoic
     first?.focus({preventScroll: true});
     first?.scrollIntoView({block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth'});
   };
-  const chosen = scope.all_clients || !!scope.client_ids?.length;
+  const chosen = hasClients(scope);
   const cannot = capabilities && !canStart ? 'Reminders can’t start right now. Try again later.' : '';
 
   return <div className="collection-layout">
