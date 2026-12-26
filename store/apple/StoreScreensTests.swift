@@ -24,6 +24,9 @@ import XCTest
         }
     }
 
+    /// The made-up figures did not load: a request found another way out than `Replies`.
+    private struct NoFigures: Error {}
+
     private nonisolated static let person = UUID()
     private var folder: URL!
     private var account: NativeAccount!
@@ -47,7 +50,7 @@ import XCTest
         account.setupOffered = true
         await account.refreshOwed()
         await account.refreshNotices()
-        guard case .ready = account.owed.state, case .ready = account.notices.state else { return XCTFail("The made-up figures did not load") }
+        guard case .ready = account.owed.state, case .ready = account.notices.state else { throw NoFigures() }
         draft = DraftStore(grant: grant, chats: ChatStore(reader: Reader()))
         draft.senderName = "NasrinAI Software Development"
     }

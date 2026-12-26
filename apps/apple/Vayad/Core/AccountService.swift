@@ -150,12 +150,14 @@ struct AccountService: Sendable {
     private struct Challenge: Decodable { let id: UUID }
     static let accounts = URL(string: "https://zeuvupohuhhmlwhcomnb.supabase.co")!
     let key: String
-    let session: URLSession?
+    private let ownSession: URLSession?
+    /// Starts with the first request. Opening the app must not start it: the store pictures put their answers in just after that.
+    var session: URLSession? { ownSession ?? Self.live }
     /// Tests give it a session of their own.
     init(key: String = Bundle.main.object(forInfoDictionaryKey:"VayadAuthKey") as? String ?? "",
-         session: URLSession? = Self.live) {
+         session: URLSession? = nil) {
         self.key = key
-        self.session = session
+        ownSession = session
     }
     static func accepts(_ key: String) -> Bool {
         key.hasPrefix("sb_publishable_") && key.count > "sb_publishable_".count &&
@@ -180,7 +182,7 @@ struct AccountService: Sendable {
               data.count < 1024 else { throw APIError.decoding }
         let config = try JSONDecoder().decode(PublicConfig.self, from:data)
         guard Self.accepts(config.publishable) else { throw APIError.decoding }
-        return Self(key:config.publishable, session:session)
+        return Self(key:config.publishable, session:ownSession)
     }
 
     func request(_ path: String, grant: Grant, body: [String:String]? = nil) async throws -> Data {
