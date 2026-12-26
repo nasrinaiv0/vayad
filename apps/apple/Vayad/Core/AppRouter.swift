@@ -4,6 +4,8 @@ import Observation
 /// Where a widget, Siri or a picture test asked to go.
 enum AppRoute: Equatable, Sendable {
     case newInvoice, owed, notices
+    /// The invoice that is being written, for someone who wants to finish it before logging out.
+    case openInvoice
     case client(String)
 
     init?(url: URL) {

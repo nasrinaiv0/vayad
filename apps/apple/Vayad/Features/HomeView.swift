@@ -4,6 +4,8 @@ import SwiftUI
 /// money, the last invoices, shortcuts.
 struct HomeView: View {
     let onNewInvoice: () -> Void
+    /// Goes back to the invoice that is open.
+    let onResume: () -> Void
     let onSetup: () -> Void
     /// Goes to another main page. A row that needs it is left out while there is none.
     var onOpen: ((AppTab) -> Void)?
@@ -23,7 +25,7 @@ struct HomeView: View {
             if account.premium, figures.shape == .work || !draft.isBlank { newInvoice }
         } content: {
             if !account.premium { Label("Free", icon: .smartphone, size: 16).vayadFont(.footnote, .bold).foregroundStyle(Look.link) }
-            if !draft.isBlank { ResumeCard(draft: draft, open: onNewInvoice) }
+            if !draft.isBlank { ResumeCard(draft: draft, open: onResume) }
             if account.premium { premium } else { free }
         }
         .workNotice($told)

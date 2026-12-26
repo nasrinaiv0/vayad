@@ -14,7 +14,7 @@ import XCTest
     }
 
     func testHomeScreens() async throws {
-        func home(_ world: WorkWorld) -> some View { world.screen(HomeView(onNewInvoice: {}, onSetup: {}, onOpen: { _ in }, onOwed: { _ in }, onOpenDraft: { _ in }, onNotices: {})) }
+        func home(_ world: WorkWorld) -> some View { world.screen(HomeView(onNewInvoice: {}, onResume: {}, onSetup: {}, onOpen: { _ in }, onOwed: { _ in }, onOpenDraft: { _ in }, onNotices: {})) }
         let work = try await WorkWorld()
         defer { work.close() }
         try await picture("home", home(work))
@@ -35,7 +35,7 @@ import XCTest
     func testLongContentOnASmallPhone() async throws {
         let work = try await WorkWorld(long: true)
         defer { work.close() }
-        let home = work.screen(HomeView(onNewInvoice: {}, onSetup: {}, onOpen: { _ in }, onOwed: { _ in }, onOpenDraft: { _ in }, onNotices: {}))
+        let home = work.screen(HomeView(onNewInvoice: {}, onResume: {}, onSetup: {}, onOpen: { _ in }, onOwed: { _ in }, onOpenDraft: { _ in }, onNotices: {}))
         try await picture("long-home", on: .narrow, home)
         try await picture("long-home-large", on: .narrow, home.dynamicTypeSize(.accessibility3))
         let notices = work.account.notices

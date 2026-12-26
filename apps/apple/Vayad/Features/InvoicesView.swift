@@ -4,7 +4,8 @@ import SwiftUI
 struct InvoicesView: View {
     /// The choice that an amount on Home asked for.
     @Binding var wanted: InvoiceChoice?
-    let onNewInvoice: () -> Void
+    /// Shows the editor with the invoice that is open now.
+    let onEditor: () -> Void
     let onDesigns: () -> Void
     @Environment(NativeAccount.self) private var account
     @Environment(DraftStore.self) private var draft
@@ -13,9 +14,9 @@ struct InvoicesView: View {
     @State private var asked: InvoiceAction?
     @State private var comparing = false
 
-    init(wanted: Binding<InvoiceChoice?> = .constant(nil), onNewInvoice: @escaping () -> Void, onDesigns: @escaping () -> Void) {
+    init(wanted: Binding<InvoiceChoice?> = .constant(nil), onEditor: @escaping () -> Void, onDesigns: @escaping () -> Void) {
         _wanted = wanted
-        self.onNewInvoice = onNewInvoice
+        self.onEditor = onEditor
         self.onDesigns = onDesigns
     }
 
@@ -27,7 +28,7 @@ struct InvoicesView: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
             }
-            if account.premium { saved } else { DeviceInvoice(open: onNewInvoice, compare: { comparing = true }, designs: onDesigns) }
+            if account.premium { saved } else { DeviceInvoice(open: onEditor, compare: { comparing = true }, designs: onDesigns) }
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
@@ -38,7 +39,7 @@ struct InvoicesView: View {
         .navigationTitle("Invoices")
         .safeAreaInset(edge: .bottom) { if account.premium { UndoMove(book: book) } }
         .invoiceActions($asked, book: book)
-        .startsDraft($start, onOpen: onNewInvoice)
+        .startsDraft($start, onOpen: onEditor)
         .navigationDestination(isPresented: $comparing) { PlanView() }
         .onChange(of: wanted, initial: true) {
             guard let wanted else { return }
@@ -59,7 +60,7 @@ struct InvoicesView: View {
 
     @ViewBuilder private var saved: some View {
         if !draft.isBlank {
-            Section { ContinueDraft(open: onNewInvoice) }.listRowBackground(Look.surface)
+            Section { ContinueDraft(open: onEditor) }.listRowBackground(Look.surface)
         }
         if keepsWhole {
             InvoiceSection(book: book, start: $start) { asked = $0 }

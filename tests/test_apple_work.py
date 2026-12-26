@@ -28,6 +28,13 @@ class AppleWorkTests(unittest.TestCase):
         swift = (CORE / "ReminderDraft.swift").read_text()
         self.assertEqual([line for line in words if f'"{line}"' not in swift], [])
 
+    def test_new_invoice_never_opens_the_old_one(self):
+        root = (CORE.parent / "RootView.swift").read_text()
+        starts = re.findall(r"onNewInvoice: \{ ([^}]+) \}", root) + re.findall(r"case \.newInvoice: (.+)", root)
+        self.assertEqual(len(starts), 5)
+        for step in starts:
+            self.assertIn("begin(.blank)", step)
+
 
 if __name__ == "__main__":
     unittest.main()
