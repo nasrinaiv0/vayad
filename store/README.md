@@ -31,7 +31,7 @@ Upload the numbered pictures in order. One invoice folds itself into Vayad's pla
 
 ## Before you send the listing for review
 
-- **Make the pictures again first.** The pictures in this folder were made before Vayad called an invoice an invoice. `world.py`, the captions and the capture tools are ready for the new ones, see [Make them again](#make-them-again).
+- **Make the pictures again first.** The pictures in this folder were made before Vayad called an invoice an invoice. `world.py`, the captions and the capture tools are ready for the new ones, see [Make them again](#make-them-again). `python3 tools/store_check.py` refuses the old ones.
 - **Picture 4 shows real reminders.** The person starts them, Vayad gets each one ready on its day, and the person sends it. The caption is "Reminders, ready to send." Never write that Vayad sends them by itself.
 - **Premium can't be bought in the app yet.** Most pictures show Premium features and say so. Add in-app purchases first, or a reviewer can reject the app for showing something nobody can buy.
 - Give the reviewer a test account with Premium.
@@ -146,5 +146,6 @@ These points come from searches of Google's help pages, which could not be opene
 2. **Android screens.** `npx playwright test --config store/android/playwright.config.ts` photographs the app that the Android build wraps, in Chromium. It isn't an Android device.
 3. **Pictures.** `node store/art/build.ts` draws everything. Add part of a file name to draw only that. Captions are in `art/screens.ts`, headers in `art/headers.ts`, the paper folds in `art/fold.ts`.
 4. **Check.** `python3 tools/store_check.py` checks sizes, see-through pixels, text lengths and wording. `tests/test_store.py` runs it in every pull request.
+5. **Look at every picture yourself.** Then run `python3 tools/store_check.py --looked-at` and commit `looked-at.txt` with the pictures. From then on the check complains again as soon as a caption, the example business or a capture step changes.
 
 The fox and the icon are the original artwork. The names, clients and amounts are made up.
