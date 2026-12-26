@@ -16,6 +16,13 @@ struct DataSettings: View {
                 FactRow("Contents", "Open draft, contacts, chats, business name, logo and preferences")
                 FactRow("Without a connection", "You can write in your draft. Totals and PDFs need a connection.")
             }
+            if let grant = account.grant {
+                SettingsGroup("Personal records") {
+                    SettingsText("Everything saved to your account: drafts, clients, recorded payments, business details, schedules and requests. Keep the file private.")
+                    PersonalCopyButton(grant: grant)
+                    NavigationLink { SettingsDestination(page: .privacy) } label: { VayadRow("Ask for something else", icon: .shieldCheck) }
+                }
+            }
             SettingsGroup("Clear records") {
                 SettingsText("Removes the open draft, contacts and chats from this device. What is saved to your account stays there.")
                 Button("Clear data on this device") { asking = true }.buttonStyle(.vayadDanger).disabled(account.draft == nil)

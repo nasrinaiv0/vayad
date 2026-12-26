@@ -38,6 +38,7 @@ struct BusinessSetup: View {
         }
         .sheet(isPresented: $choosingTerms) {
             TermsSheet(text: form.profile.policies, business: form.profile.category) { form.profile.policies = $0 }
+                .modifier(AppLockPrivacyCover())
         }
     }
 

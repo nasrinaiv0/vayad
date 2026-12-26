@@ -67,25 +67,40 @@ struct DevicesSettings: View {
     }
 }
 
-/// Copy, correct or erase what Vayad keeps.
+/// A copy of what is saved, questions to a person, and the choices about data.
 struct PrivacySettings: View {
     @Environment(NativeAccount.self) private var account
+    @State private var consent = AiConsent.shared
+    @State private var desk = PrivacyDesk()
+    @State private var chosen: PrivacyKind?
 
     var body: some View {
         SettingsForm {
-            SettingsGroup(note: "Request a copy, correct data or follow the status of an erasure request.") {
-                if let grant = account.grant {
-                    NavigationLink { PrivacyCenter(grant: grant) } label: { VayadRow("Privacy requests", detail: "Ask us, and see how it is going", icon: .mail) }
+            if let grant = account.grant {
+                SettingsGroup("Get a copy of your data") {
+                    SettingsText("Everything saved to your account: drafts, clients, recorded payments, business details, schedules and requests. Keep the file private.")
+                    PersonalCopyButton(grant: grant)
                 }
+                AskUsGroups(desk: desk, chosen: $chosen, retry: load)
             }
-            SettingsGroup("Your choices", note: "Your private records open only in your own account.") {
-                opens(.appLock)
+            SettingsGroup("Your choices", note: "Your private records open only in your own account. Lock your device with a passcode to protect what is on it.") {
+                if let person = account.grant?.user.id, account.premium {
+                    NavigationLink { SettingsDestination(page: .automation) } label: {
+                        VayadRow("Aries and AI", detail: consent.allows(person) ? "AI answers are on" : "AI answers are off", icon: .aries)
+                    }
+                }
                 opens(.privacyPolicy)
-                opens(.deleteAccount)
+                if account.grant != nil { opens(.deleteAccount) }
             }
         }
         .innerPage("Privacy & security", backTo: String(localized: "Settings"))
+        .task(id: account.grant?.user.id) { await load() }
+        .sheet(item: $chosen) { kind in
+            if let grant = account.grant { RequestSheet(kind: kind, grant: grant, desk: desk).modifier(AppLockPrivacyCover()) }
+        }
     }
+
+    private func load() async { if let grant = account.grant { await desk.load(account.service, grant) } }
 
     private func opens(_ page: SettingsPage) -> some View {
         NavigationLink { SettingsDestination(page: page) } label: {

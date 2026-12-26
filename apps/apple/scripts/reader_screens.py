@@ -24,6 +24,8 @@ SCREENS = {
     "SettingsScreensTests/testSetupOnThisDevice": ("settings-setup-large", "settings-setup"),
     "SettingsScreensTests/testSigningIn": (
         "settings-front-dark", "settings-front", "settings-signin-dark", "settings-signin-large", "settings-signin", "settings-code"),
+    "SettingsScreensTests/testRequestsAboutTheOwnData": ("settings-requests", "settings-deletion-asked"),
+    "SettingsScreensTests/testAskingForDeletion": ("settings-deletion-dark", "settings-deletion-large", "settings-deletion"),
     "SettingsScreensTests/testABusinessOnThisDeviceOnly": ("settings-business-free",),
     "SettingsScreensTests/testThePagesOfSettings": (
         "settings-appearance-dark", "settings-appearance", "settings-defaults", "settings-automation", "settings-region", "settings-lock", "settings-devices",

@@ -34,7 +34,7 @@ class AppleSettingsTests(unittest.TestCase):
 
     def test_settings_have_no_system_symbols_stars_or_gradients(self):
         for name in ("SettingsView", "SettingsParts", "AccountViews", "AppearanceSettings", "InvoiceDefaultsSettings", "RegionSettings",
-                     "BusinessSettings", "WordingSettings", "TermsSheet", "SetupView", "SetupParts", "BusinessSetup", "AiConsentQuestion", "ReportSheet", "SettingsFields", "AutomationSettings", "SignInView", "SignInCode", "UnlockView", "WelcomeView", "SecuritySettings", "DataSettings", "SupportSettings", "PlanView"):
+                     "BusinessSettings", "WordingSettings", "TermsSheet", "SetupView", "SetupParts", "BusinessSetup", "AiConsentQuestion", "ReportSheet", "SettingsFields", "AutomationSettings", "SignInView", "SignInCode", "PrivacyCenter", "PrivacyRequestViews", "AppleDisconnectRow", "ReaderSheet", "UnlockView", "WelcomeView", "SecuritySettings", "DataSettings", "SupportSettings", "PlanView"):
             source = (SWIFT / f"Features/{name}.swift").read_text()
             for word in ("systemImage", "systemName", "crown", "sparkle", "Gradient(", ".yellow"):
                 self.assertNotIn(word, source, name)
@@ -59,6 +59,25 @@ class AppleSettingsTests(unittest.TestCase):
             for text in words:
                 self.assertIn(text, swift)
         self.assertGreaterEqual(len(re.findall(r"<dt>", web)), 3)
+
+    def test_requests_have_the_web_apps_words(self):
+        """Names, purposes and what each request does come from the same sentences."""
+        core = (SWIFT / "Core/PrivacyRequests.swift").read_text() + (SWIFT / "Core/PrivacyRecord.swift").read_text()
+        ask = (WEB / "AskUs.tsx").read_text()
+        words = [text for pair in re.findall(r"sub: '([^']+)',\s*text: '([^']+)'", ask) for text in pair]
+        data = (WEB / "privacyRequestData.ts").read_text()
+        for block in ("REQUEST_NAMES", "REQUEST_STATES"):
+            words += re.findall(r": '([^']+)'", re.search(rf"{block}[^=]*= \{{(.*?)\}}", data, re.S)[1])
+        self.assertGreater(len(words), 12)
+        for text in words:
+            self.assertIn(f'"{text}"', core)
+
+    def test_the_person_reads_what_deletion_means(self):
+        page = " ".join((WEB / "AccountDeletion.tsx").read_text().split())
+        ours = (SWIFT / "Features/PrivacyCenter.swift").read_text()
+        for name in ("What we delete", "What stays, and why", "Before you ask"):
+            text = re.search(rf"<h\d[^>]*>{name}</h\d>\s*<p>(.*?)</p>", page)[1]
+            self.assertIn(re.sub(r"<[^>]+>|\{' '\}", "", text).strip(), ours)
 
     def test_setup_has_the_web_apps_steps_and_words(self):
         web = "".join((WEB.parent / f"onboarding/{name}.tsx").read_text() for name in ("Onboarding", "steps", "DeviceSetup", "DesignStep"))

@@ -36,6 +36,7 @@ struct WordingSettings: View {
         .onChange(of: form.profile.policies) { if hasChanges, !form.isSaving { answer = nil } }
         .sheet(isPresented: $choosing) {
             TermsSheet(text: form.profile.policies, business: form.profile.category) { form.profile.policies = $0 }
+                .modifier(AppLockPrivacyCover())
         }
     }
 

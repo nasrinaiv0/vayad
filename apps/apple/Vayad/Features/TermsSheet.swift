@@ -149,6 +149,7 @@ private struct WriteTermsPage: View {
             Button { reporting = true } label: { VayadRow("Report this wording", icon: .alertCircle, opens: true) }.buttonStyle(.plain)
                 .sheet(isPresented: $reporting) {
                     ReportSheet(feature: .terms, answer: options.map { $0.title + "\n" + $0.text }.joined(separator: "\n\n"), grant: grant)
+                        .modifier(AppLockPrivacyCover())
                 }
         }
     }

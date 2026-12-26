@@ -30,18 +30,31 @@ import XCTest
         case "/auth/v1/user": .init(body: "{\"id\":\"\(person)\",\"user_metadata\":{\"display_name\":\"Dirk\"}}")
         case "/api/v1/settings/status": .init(body: #"{"capabilities":{"ai_assistant":true,"mailboxes_configured":true}}"#)
         case "/rest/v1/business_profiles": .init(body: business)
+        case "/rest/v1/rpc/privacy_intake_available": .init(body: "true")
         default: .init(status: 404, body: "{}")
         }
     }
 
+    /// Requests of five days ago, so the pictures never show a date that has passed.
+    nonisolated private static func asked(_ rows: [(kind: String, status: String)]) -> String {
+        let day = 86_400.0, sent = Date(timeIntervalSinceNow: -5 * day), due = Date(timeIntervalSinceNow: 25 * day)
+        let written = sent.formatted(.iso8601), promised = due.formatted(.iso8601.year().month().day())
+        return "[" + rows.map {
+            "{\"id\":\"\(UUID())\",\"kind\":\"\($0.kind)\",\"status\":\"\($0.status)\",\"created_at\":\"\(written)\",\"due_on\":\"\(promised)\",\"on_hold\":false}"
+        }.joined(separator: ",") + "]"
+    }
+
     /// A signed-in person with a plan. Nothing is saved outside this test.
-    private func account(paid: Bool) async throws -> NativeAccount {
+    private func account(paid: Bool, asked: [(kind: String, status: String)] = []) async throws -> NativeAccount {
+        let requests = Self.asked(asked)
         let suite = "vayad-pictures." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         let grant = AccountService.Grant(access_token: "test", expiresAt: Date().addingTimeInterval(300),
                                          user: .init(id: Self.person, email: "dirk@nasrinai.example", factors: nil))
-        let account = NativeAccount(service: ServiceStub.service { Self.answer($0) }, vault: Pocket(Self.person), slots: AccountSlots(defaults: defaults),
+        let account = NativeAccount(service: ServiceStub.service { seen in
+            seen.request.url?.path == "/rest/v1/rpc/read_privacy_requests" ? .init(body: requests) : Self.answer(seen)
+        }, vault: Pocket(Self.person), slots: AccountSlots(defaults: defaults),
                                     checks: .init(renew: { _, _ in grant }, validate: { _, grant in grant }, subscribed: { _, _ in paid }),
                                     owed: OwedStore(file: OwedFile(folder: nil), defaults: defaults, fetch: { _ in throw CancellationError() }))
         await account.resume()
@@ -129,6 +142,23 @@ import XCTest
         try await picture("signin-dark", dark: true, shown(SignInView(), nobody))
         try await picture("signin-large", shown(SignInView(), nobody).environment(\.dynamicTypeSize, .accessibility2))
         try await picture("code", shown(ScrollView { SignInCode(email: "dirk@nasrinai.example").padding(24) }.background(Look.canvas), nobody))
+    }
+
+    func testRequestsAboutTheOwnData() async throws {
+        let person = try await account(paid: true, asked: [("erasure", "in_review"), ("account_deletion", "received"), ("access", "completed")])
+        defer { person.logout() }
+        let grant = try XCTUnwrap(person.grant)
+        try await picture("requests", shown(PrivacySettings(), person))
+        try await picture("deletion-asked", shown(PrivacyCenter(grant: grant), person))
+    }
+
+    func testAskingForDeletion() async throws {
+        let person = try await account(paid: false)
+        defer { person.logout() }
+        let grant = try XCTUnwrap(person.grant)
+        try await picture("deletion", shown(PrivacyCenter(grant: grant), person))
+        try await picture("deletion-dark", dark: true, shown(PrivacyCenter(grant: grant), person))
+        try await picture("deletion-large", shown(PrivacyCenter(grant: grant), person).environment(\.dynamicTypeSize, .accessibility2))
     }
 
     func testABusinessOnThisDeviceOnly() async throws {
