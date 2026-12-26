@@ -1,10 +1,11 @@
 import {android} from '../../utils/android';
 import {useCallback, useEffect, useRef, useState} from 'react';
-import type {AuthError, Session, User} from '@supabase/supabase-js';
+import {isAuthSessionMissingError, type AuthError, type Session, type User} from '@supabase/supabase-js';
 import {fixtureWorkspace, sessionRecordPresent, validSession, workspace} from '../../utils/supabase/client';
 import {priceAtCurrencyPrecision, type Draft} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {isObject, observeSessionDenial} from '../../lib/api';
+import {forgetAccounts, leaveForGood} from '../../lib/leftRecords';
 import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {parseSignInReturn, signInFailure, type SignInReturn} from './signInReturn';
 export type {SignInReturn} from './signInReturn';
@@ -107,12 +108,16 @@ export function useWorkspaceIdentity() {
       // Do not hold the Supabase auth callback lock during network I/O.
       void Promise.resolve().then(async () => {
         const {data, error} = await client.auth.getUser(next.access_token);
+        // Someone ended this sign-in on purpose, from another device. The SDK has signed out by now.
+        if (isAuthSessionMissingError(error) && !accepted.current) forgetAccounts();
         if (generation !== current) return;
         if (error || !data.user || data.user.is_anonymous || data.user.id !== next.user?.id) {
           if (error && error.status !== 401 && error.status !== 403 && error.status !== 404) throw error;
           // A fast rejection can batch the pending and resolved renders. Give
           // every denial a fresh form even when the loading view never mounted.
           setRejection(current);
+          // The account is gone, so nobody can come back for its records.
+          if (error?.code === 'user_not_found') forgetAccounts();
           accept(null);
           await client.auth.signOut({scope:'local'});
           return;
@@ -355,8 +360,12 @@ async function completeSignInRedirect(): Promise<SignInReturn> {
 export const signInRedirect: Promise<SignInReturn> =
   typeof window === 'undefined' ? Promise.resolve('none') : completeSignInRedirect().catch(() => 'failed' as const);
 
-export async function signOut(): Promise<boolean> {
+/** Ends the sign-in. What the account keeps on this device stays, locked, for when the same person signs in again. */
+export async function endSignIn(): Promise<boolean> {
   if (!workspace) return false;
   const {error} = await workspace.auth.signOut({scope: 'local'});
   return !error;
 }
+
+/** Logs out, and takes what the account keeps on this device. Every place that offers this says so first. */
+export const signOut = (): Promise<boolean> => leaveForGood(endSignIn);

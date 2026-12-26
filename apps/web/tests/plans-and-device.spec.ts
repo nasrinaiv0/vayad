@@ -234,11 +234,11 @@ test('a denied session locks the current workspace until a verified retry',async
   await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
   await page.route('**/api/v1/capabilities',r=>r.fulfill({status:401,json:{detail:'Verified session required'}}));
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sign in again'})).toBeVisible();
   await expect(page.locator('.app-header')).toHaveCount(0);
   await expect(page.getByText(/Device limit reached/i)).toHaveCount(0);
   await page.unroute('**/api/v1/capabilities');
-  await page.getByRole('button',{name:'Try again'}).click();
+  await page.reload();
   await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
 });
 

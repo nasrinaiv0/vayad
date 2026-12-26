@@ -3,7 +3,7 @@ import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {Fox} from '../../components/ui/Fox';
 import {Boot} from '../intro/Intro';
 import {LogoutDialog} from './LogoutDialog';
-import {signOut} from './privateWorkspace';
+import {endSignIn} from './privateWorkspace';
 import {deviceSlot} from './deviceAccounts';
 import {useSubscription} from '../../lib/entitlement';
 import {fixtureWorkspace} from '../../utils/supabase/client';
@@ -62,7 +62,7 @@ export function DeviceGate({owner,children,hasCurrentSession}:{owner:string;chil
       <><h1>Device limit reached</h1>
         <p role="alert">{paid ? 'Premium allows up to three accounts on this device.' : 'Free allows one account on this device.'}</p>
         <p>Sign in with an existing account. To free a spot, open Profile and choose Remove from this device.</p></>}
-    <button className="button primary" onClick={()=>void signOut()}>Return to sign-in</button>
+    <button className="button primary" onClick={()=>void endSignIn()}>Return to sign-in</button>
     {(state.status==='error' || planFailed || settled==='unavailable') && <button className="button secondary" onClick={retry}>Try again</button>}
   </main>;
 }

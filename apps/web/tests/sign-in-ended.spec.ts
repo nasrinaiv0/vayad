@@ -1,0 +1,92 @@
+import {expect, test, type Page} from '@playwright/test';
+import {setDetails} from './helpers';
+import {identity, prepare} from './sessionFixture';
+
+test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}});
+
+const COOKIE = 'sb-vayad-fixture-auth-token';
+const kept = (page: Page) => page.evaluate(id => Object.keys(localStorage).filter(key => key.endsWith(id)).length, identity(1));
+const form = (page: Page) => page.getByLabel('Email address');
+
+async function write(page: Page) {
+  const session = await prepare(page);
+  await session.login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await setDetails(page, {client: 'Haven Coffee'});
+  await expect.poll(() => page.evaluate(id => localStorage.getItem('vayad.draft.' + id), identity(1))).toContain('Haven Coffee');
+  return session;
+}
+/** The saved sign-in as it is after an hour away, with a service that no longer renews it. */
+async function endIt(page: Page) {
+  await page.context().route('**/auth/v1/token*', route => route.fulfill({status: 400, json: {code: 'refresh_token_not_found', message: 'Invalid Refresh Token'}}));
+  const context = page.context(), parts = (await context.cookies()).filter(({name}) => name === COOKIE || name.startsWith(COOKIE + '.')).sort((a, b) => a.name.localeCompare(b.name));
+  const session = JSON.parse(Buffer.from(decodeURIComponent(parts.map(part => part.value).join('')).replace('base64-', ''), 'base64url').toString());
+  await context.clearCookies({name: new RegExp('^' + COOKIE)});
+  await context.addCookies([{name: COOKIE, url: 'http://127.0.0.1:4174', value: 'base64-' + Buffer.from(JSON.stringify({...session, expires_at: 1, expires_in: 0})).toString('base64url')}]);
+}
+
+test('a sign-in that ends by itself locks the invoice and gives it back to the same person', async ({page}) => {
+  const session = await write(page);
+  await endIt(page);
+  await page.reload();
+  await expect(form(page)).toBeEditable();
+  await expect(page.getByRole('alert')).toHaveText('Your sign-in ended. Sign in again to go on with your invoice.');
+  await expect(page.locator('.bill-to,.app-header')).toHaveCount(0);
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to,.app-header')).toHaveCount(0);
+  await expect(form(page)).toBeEditable();
+  await session.login();
+  await expect(page.locator('.app-header')).toBeVisible();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to')).toContainText('Haven Coffee');
+});
+
+test('it is the same while the page stays open, and someone else finds nothing', async ({page}) => {
+  const session = await write(page);
+  await endIt(page);
+  await page.evaluate(async client => { const {workspace} = await import(client); await workspace.auth.refreshSession(); }, '/apps/web/src/utils/supabase/client.ts');
+  await expect(page.getByRole('alert')).toHaveText('Your sign-in ended. Sign in again to go on with your invoice.');
+  expect(await kept(page)).toBeGreaterThan(0);
+  await session.login(2);
+  await expect.poll(() => kept(page)).toBe(0);
+});
+
+async function deny(page: Page) {
+  await page.route('**/api/v1/draft/invoice-totals', route => route.fulfill({status: 401, json: {detail: 'Sign in again'}}));
+  await page.getByRole('button', {name: 'Add line item'}).click();
+  await expect(page.getByRole('alert')).toContainText('Sign in again to go on.');
+  await expect(page.locator('.bill-to,.app-header,[role=dialog]')).toHaveCount(0);
+  await page.unroute('**/api/v1/draft/invoice-totals');
+}
+
+test('a sign-in the service refuses is renewed without losing the invoice', async ({page}) => {
+  const session = await write(page);
+  await deny(page);
+  await page.getByRole('button', {name: 'Sign in again'}).click();
+  await expect(form(page)).toBeEditable();
+  await session.login();
+  await expect(page.locator('.app-header')).toBeVisible();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to')).toContainText('Haven Coffee');
+});
+
+test('logging out there says what goes, and it goes', async ({page}) => {
+  await write(page);
+  await deny(page);
+  await expect(page.getByText('Logging out clears this account’s invoice, contacts, logo and profile on this device.')).toBeVisible();
+  await page.getByRole('button', {name: 'Log out'}).click();
+  await expect(form(page)).toBeEditable();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await kept(page)).toBe(0);
+});
+
+test('a plan that can’t be checked doesn’t cost the invoice', async ({page}) => {
+  await write(page);
+  await page.context().unroute('**/api/v1/capabilities');
+  await page.context().route('**/api/v1/capabilities', route => route.fulfill({status: 503, json: {detail: 'Unavailable'}}));
+  await page.reload();
+  await page.getByRole('button', {name: 'Return to sign-in'}).click();
+  await expect(form(page)).toBeEditable();
+  await expect(page.getByRole('alert')).toContainText('Sign in again to go on with your invoice.');
+});
