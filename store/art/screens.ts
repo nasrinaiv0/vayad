@@ -40,8 +40,8 @@ function artworks(series: Series): Artwork[] {
 }
 
 const PREMIUM = 'With Vayad Premium';
-/** Vayad doesn't send reminders yet, so the picture says so outside the screen too. */
-const REMINDERS: Panel = {screen: 'automation', caption: ['Plan your', 'reminders.'], note: 'Preview only, with Vayad Premium', look: 'sun'};
+/** Vayad gets each reminder ready and the person sends it, so the caption never says that Vayad does. */
+const REMINDERS: Panel = {screen: 'automation', caption: ['Reminders,', 'ready to send.'], note: PREMIUM, look: 'sun'};
 const APPLE: Panel[] = [
   {screen: 'chat', caption: ['Type one line.', 'Get an invoice.'], note: PREMIUM, look: 'sun', low: true},
   {screen: 'invoice', caption: ['Check the total.', 'Save the PDF.'], look: 'mist'},

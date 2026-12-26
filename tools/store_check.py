@@ -42,11 +42,15 @@ LENGTHS = {
     "app-store/promotional-text": 170,
     "app-store/keywords": 100,
     "app-store/description": 4000,
+    "app-store/whats-new": 4000,
     "google-play/title": 30,
     "google-play/short-description": 80,
     "google-play/full-description": 4000,
+    "google-play/whats-new": 500,
 }
 CLAIMS = re.compile(r"\b(best|top|leading|cheapest|free trial|discounted)\b|#\s?1\b|[₱$€£]\s?\d|\d\s?% off", re.IGNORECASE)
+# Vayad makes invoices: docs/superpowers/specs/2026-12-26-real-invoices-design.md.
+OLD_WORDS = re.compile(r"\b(drafts?|estimates?|quotes?|quotations?)\b", re.IGNORECASE)
 OTHER_STORE = {
     "app-store": re.compile(r"\b(android|google play|play store)\b", re.IGNORECASE),
     "google-play": re.compile(r"\b(iphone|ipad|ios|app store|siri|apple)\b", re.IGNORECASE),
@@ -78,6 +82,8 @@ def word_problems(field: str, text: str) -> list[str]:
         found.append(f"has {length} letters, and the store takes {limit}")
     if claim := CLAIMS.search(text):
         found.append(f"makes a claim or names a price: {claim[0]!r}")
+    if old := OLD_WORDS.search(text):
+        found.append(f"calls an invoice something else: {old[0]!r}")
     if other := OTHER_STORE[field.split("/")[0]].search(text):
         found.append(f"names the other store or its devices: {other[0]!r}")
     if field.endswith("keywords"):

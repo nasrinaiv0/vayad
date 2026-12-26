@@ -1,1 +1,1 @@
-billing,freelance,quote,quotation,client,small business,pdf,contractor,overdue,due,tracker,widget
+billing,maker,freelance,small business,pdf,template,payment,overdue,unpaid,contractor,tracker,qr

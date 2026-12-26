@@ -13,7 +13,7 @@ Everything App Store Connect and Google Play ask for when Vayad is listed: pictu
 | `app-store/ipad/` | Screenshots, iPad 13-inch (2064 × 2752) |
 | `app-store/header.png` | Header and Search Results, header (3840 × 1646) |
 | `app-store/search.png` | Header and Search Results, search picture (3840 × 2560) |
-| `listing/app-store/*.txt` | The field with the same name |
+| `listing/app-store/*.txt` | The field with the same name. `whats-new.txt` is *What's New in This Version*, which Apple asks for from the second version on |
 
 The App Store icon comes from the uploaded build.
 
@@ -25,17 +25,19 @@ The App Store icon comes from the uploaded build.
 | `google-play/feature.png` | Feature graphic (1024 × 500) |
 | `google-play/phone/` | Phone screenshots (1440 × 2560) |
 | `google-play/tablet/` | 7-inch and 10-inch tablet screenshots (2560 × 1440), the same files for both |
-| `listing/google-play/*.txt` | The field with the same name |
+| `listing/google-play/*.txt` | The field with the same name. `whats-new.txt` goes in *Release notes*, on the page of the release |
 
 Upload the numbered pictures in order. One invoice folds itself into Vayad's plane from the first to the last.
 
 ## Before you send the listing for review
 
-- **Picture 4 shows the reminder plan.** It is a preview. Vayad doesn't send reminders yet, and both the caption and the screen say so. Keep that wording until reminders are live.
+- **Make the pictures again first.** The pictures in this folder were made before Vayad called an invoice an invoice. `world.py`, the captions and the capture tools are ready for the new ones, see [Make them again](#make-them-again).
+- **Picture 4 shows real reminders.** The person starts them, Vayad gets each one ready on its day, and the person sends it. The caption is "Reminders, ready to send." Never write that Vayad sends them by itself.
 - **Premium can't be bought in the app yet.** Most pictures show Premium features and say so. Add in-app purchases first, or a reviewer can reject the app for showing something nobody can buy.
 - Give the reviewer a test account with Premium.
 - **Leave *Custom License Agreement* empty in App Store Connect.** Apple's standard agreement then applies to the App Store app, next to our own terms for the service. A custom one has to carry clauses that Apple sets.
-- The texts leave out email sending, payment collection and official receipts because those are off. Change the texts when that changes.
+- **The texts say what is true today.** Vayad makes invoices and doesn't register them with a tax authority. Email from Vayad's own address, automatic follow-ups and payment collection are off, so the texts leave them out. Change the texts when that changes. `store_check.py` refuses "draft", "estimate" and "quote", because Vayad makes neither.
+- `whats-new.txt` describes the update of 26 December 2026. Write a new one for every release, at most 500 letters for Google.
 - Google's own page for the feature graphic and screenshots could not be read from here. Those sizes come from published guides. The Play Console refuses a wrong size when you upload it.
 - From April 2027 Apple also asks for iPhone Duo screenshots from apps built with the iOS 27.1 SDK or later. Vayad is one of them.
 
@@ -45,7 +47,7 @@ Both stores publish these answers next to the listing, so they have to match the
 
 ### Apple: App Privacy
 
-Apple counts data as collected when it leaves the device and we, or a company we use, can read it for longer than it takes to answer the request ([Apple's definitions](https://developer.apple.com/app-store/app-privacy-details/)). These are the answers for the iPhone and iPad app. `apps/apple/Vayad/PrivacyInfo.xcprivacy` carries the same five types.
+Apple counts data as collected when it leaves the device and we, or a company we use, can read it for longer than it takes to answer the request ([Apple's definitions](https://developer.apple.com/app-store/app-privacy-details/)). These are the answers for the iPhone and iPad app that saves invoices, clients and business details in the account. An older build saved less. **`apps/apple/Vayad/PrivacyInfo.xcprivacy` still carries only the five types of the older app.** Add Name, Phone Number, Physical Address, Payment Info, Other Financial Info and Photos or Videos there before a build goes to review.
 
 - **Do you or your partners collect data?** Yes.
 - **Is any of it used for tracking?** No. There is no advertising or analytics code in `apps/apple/project.yml`, and `NSPrivacyTracking` is false.
@@ -53,21 +55,24 @@ Apple counts data as collected when it leaves the device and we, or a company we
 
 | Data type | Linked to the person | What it is | Where it comes from |
 | --- | --- | --- | --- |
-| Email Address | Yes | The address used to sign in. Sign in with Apple asks for the email only | `Features/SignInView.swift`, `Core/AccountService.swift` |
+| Email Address | Yes | The address used to sign in, the business's own and those of clients. Sign in with Apple asks for the email only | `Features/SignInView.swift`, `Core/BusinessProfile.swift`, `Core/Clients.swift` |
 | User ID | Yes | The account number that Supabase gives each account | `Core/AccountService.swift` |
-| Other User Content | Yes | Lines, quantities and prices sent to work out a total, and saved drafts the person archives | `Core/APIClient.swift`, `Core/Stores.swift`, `Core/AccountService.swift` |
-| Customer Support | Yes | Requests for a copy, a correction or deletion, and emails to support | `Features/PrivacyCenter.swift` |
+| Name | Yes | The names of the person, the business and clients | `Core/AccountProfile.swift`, `Core/BusinessProfile.swift`, `Core/Clients.swift` |
+| Phone Number | Yes | The number of the business and of clients | `Core/BusinessProfile.swift`, `Core/Clients.swift` |
+| Physical Address | Yes | The address of the business and of clients, when the person types one | `Core/BusinessProfile.swift`, `Core/DraftForm.swift` |
+| Payment Info | Yes | The bank name, account name and number, and what a payment QR code says | `Core/BusinessProfile.swift`, `Core/PaymentMethods.swift` |
+| Other Financial Info | Yes | Amounts on invoices and the payments the person records | `Core/DraftCloud.swift`, `Core/ClientPages.swift` |
+| Photos or Videos | Yes | The logo and a page background. A picture of a QR code is read on the device and never sent | `Core/BusinessProfile.swift`, `Core/InvoiceLogo.swift` |
+| Other User Content | Yes | Items, notes, terms, reminder wording and messages to Aries AI | `Core/DraftCloud.swift`, `Core/MessagePlans.swift`, `Core/AriesRequest.swift` |
+| Customer Support | Yes | Requests for a copy, a correction or deletion, reports of an AI answer, and emails to support | `Features/PrivacyCenter.swift`, `Features/ReportSheet.swift` |
 | Other Diagnostic Data | Yes, to be careful | Request number, operation, result and time taken. Our own log line holds no account. The host's log can hold an IP address | `services/api/main.py` |
 
-Answer **No** to the rest. The iPhone app asks for no location, contacts, photos library, microphone or advertising identifier. Face ID stays with the system.
+Answer **No** to the rest. The iPhone app asks for no location, contacts, photos library, microphone or advertising identifier. It asks for the camera only to read a payment QR code, and that picture stays on the device. Face ID stays with the system.
 
 Change the answers before you upload a build that does one of these:
 
 | When the iPhone app… | Also declare |
 | --- | --- |
-| saves drafts, clients or a business profile to the account | Name, Phone Number, Physical Address, Payment Info (bank account numbers) and Other Financial Info |
-| saves a logo or a background to the account | Photos or Videos |
-| sends a chat to an AI provider | Nothing new: it is Other User Content. Name the provider and ask first, see 5.1.2 below |
 | sells Premium | Purchase History |
 | connects a mailbox or sends email | Emails or Text Messages |
 
@@ -89,7 +94,7 @@ The Android app is the web app in a shell, so it saves far more than the iPhone 
 | Address, Phone number | Optional | Business and client details | `202612070009_business_profiles.sql`, `202612060002_personal_clients.sql` |
 | Other info (personal) | Optional | Tax identification number | `202612070009_business_profiles.sql` |
 | User payment info | Optional | Bank name, account name and number, and what a payment QR code says | `202612070009_business_profiles.sql` |
-| Other financial info | Optional | Amounts on drafts, payments the person records | `202612060001_personal_drafts.sql`, `20261223230000_client_profiles.sql` |
+| Other financial info | Optional | Amounts on invoices, payments the person records | `202612060001_personal_drafts.sql`, `20261223230000_client_profiles.sql` |
 | Contacts | Optional | Clients the person types in, with their messaging names. The app never reads the phone's contacts | `202612060002_personal_clients.sql`, `20261225120000_message_reminders.sql` |
 | Photos | Optional | A logo and a page background. The picture of a QR code is read on the device and never sent | `202612070009_business_profiles.sql` |
 | Other in-app messages | Optional | Chats with Aries. Our servers pass them on and keep no copy, so mark them as processed ephemerally | `services/api/assistant*.py` |
@@ -107,7 +112,7 @@ What a reviewer is likely to check, and where Vayad stands. **Missing** means do
 
 | Rule | What it asks | Where Vayad stands |
 | --- | --- | --- |
-| 1.2 | AI apps filter bad content, let people report it and show how to reach us | Descriptions are checked before a picture is made, and support is in the app. **Missing** on iPhone if the build shows AI answers or designs from our service: a Report button |
+| 1.2 | AI apps filter bad content, let people report it and show how to reach us | Descriptions are checked before a picture is made. Every AI answer and design has *Report* in its menu, on iPhone too, and support is in the app |
 | 1.5 | An easy way to contact us, in the app and at the support link | `/support` works without an account or a script. *Support & about* in Settings |
 | 2.1(a) | Finished app, working links, demo account | **Missing**: a demo account with Premium. Sign-in uses an email code, so agree with the owner how a reviewer gets one, and write it in *Notes for Review* |
 | 2.3.1, 2.3.2 | Show only what the app offers, and say what needs a purchase | **Missing**: purchases. Until they exist, take Premium out of the texts and pictures, or wait |
@@ -120,7 +125,7 @@ What a reviewer is likely to check, and where Vayad stands. **Missing** means do
 | 5.1.1(v), account | Let people in without a login, unless accounts matter | Templates open without one. Tell the reviewer that totals, PDFs and saved records are worked out and kept by our service |
 | 5.1.1(v), deletion | Delete the whole account from inside the app, say how long it takes and confirm it. No email needed | The request, its status and *Cancel* are in the app. The page promises 30 days. **Missing**: online requests are closed in the database until the owner agrees to open them, and one deletion has to be rehearsed from start to end ([details](https://developer.apple.com/support/offering-account-deletion-in-your-app/)) |
 | 5.1.1(v), Sign in with Apple | Withdraw Apple's permission when the account goes | Built in `services/api/apple_revocation.py`. **Missing**: the key at Apple and a rehearsal |
-| 5.1.2(i) | Name any AI company that gets personal data, and ask first | The policy names OpenRouter. The web and Android ask before the first message. The iPhone app sends no chat to it |
+| 5.1.2(i) | Name any AI company that gets personal data, and ask first | The policy names OpenRouter. Every app asks before the first message goes to it, and *Automation & AI* in Settings turns it off |
 
 ### Google Play
 
@@ -128,7 +133,7 @@ These points come from searches of Google's help pages, which could not be opene
 
 | Policy | What it asks | Where Vayad stands |
 | --- | --- | --- |
-| [AI-generated content](https://support.google.com/googleplay/android-developer/answer/13985936) | A way to report a bad result without leaving the app | **Missing** until the Report button under answers and pictures is in the build |
+| [AI-generated content](https://support.google.com/googleplay/android-developer/answer/13985936) | A way to report a bad result without leaving the app | *Report* is in the menu under every AI answer and design |
 | [Account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) | A way in the app, and a web page that names the app and works after uninstalling it | Both exist. **Missing**: open online requests, as above |
 | [User data](https://support.google.com/googleplay/android-developer/answer/10144311) | Privacy policy, only the data needed, a clear question before anything unexpected. This covers AI companies too | Policy at `/privacy`. AI answers are off until the person says yes. Mailboxes and follow-ups explain themselves before they start |
 | [Payments](https://support.google.com/googleplay/android-developer/answer/9858738) | Digital features are sold through Google Play Billing | **Missing** with purchases. Nothing is sold in the app today |
