@@ -79,7 +79,7 @@ import XCTest
         try await picture("client-settings", work.sheet(ClientEditor(card: card, isNew: false) { _ in }))
         let open = ClientProfile.Estimate(id: UUID(), number: "INV-0104", due_date: WorkWorld.day(0), currency: "PHP", total: "10000.00", balance: "10000.00", state: .due)
         try await picture("payment-dark", dark: true, work.sheet(PaymentSheet(form: PaymentForm(open), client: UUID()) { _, _ in }))
-        try await picture("client-design", work.sheet(ClientDesignSheet(client: card, current: nil) { _ in }))
+        try await picture("client-design", work.sheet(ClientDesignSheet(client: card, current: nil, usual: ClientDesign()) { _ in }))
         let new = try await WorkWorld(new: true)
         defer { new.close() }
         try await picture("clients-new", new.screen(list))

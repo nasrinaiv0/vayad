@@ -3,15 +3,18 @@ import SwiftUI
 /// The design this client's invoices start with. Without one they follow the business design.
 struct ClientDesignRow: View {
     let design: ClientDesign?
+    /// The business design.
+    let usual: ClientDesign
     let choose: () -> Void
 
     var body: some View {
+        let shown = design ?? usual
         Button(action: choose) {
             HStack(spacing: 14) {
-                DesignPaper(design: design?.design, content: .sample(seller: ""), corner: 4).frame(width: 46)
+                DesignPaper(design: shown.design, content: .sample(seller: ""), background: shown.background ?? "", corner: 4).frame(width: 46)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Invoice design").vayadFont(.footnote).foregroundStyle(Look.muted)
-                    if let design { DesignName(design: design).vayadFont(.body, .semibold) } else { Text("Your business design").vayadFont(.body, .semibold) }
+                    DesignName(design: shown).vayadFont(.body, .semibold)
                     Text(design == nil ? "Follows your business design" : "Default for this client").vayadFont(.footnote).foregroundStyle(Look.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -28,6 +31,7 @@ struct ClientDesignRow: View {
 struct ClientDesignSheet: View {
     let client: ClientCard
     let current: ClientDesign?
+    let usual: ClientDesign
     let done: (LocalizedStringResource) -> Void
     @Environment(NativeAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
@@ -51,7 +55,7 @@ struct ClientDesignSheet: View {
         }
         .interactiveDismissDisabled(saving != nil)
         .presentationDragIndicator(.visible)
-        .task { await load() }
+        .task { load() }
     }
 
     private func tile(_ choice: ClientDesign) -> some View {
@@ -72,11 +76,7 @@ struct ClientDesignSheet: View {
     }
 
     /// The current and the business design come first, even when they were made with AI and are in no collection.
-    private func load() async {
-        guard let grant = account.grant else { return }
-        let business = try? await account.service.businessProfile(grant)
-        guard !Task.isCancelled else { return }
-        let usual = ClientDesign(design: business?.design, background: business.flatMap { $0.background.isEmpty ? nil : $0.background })
+    private func load() {
         let collection = ((try? PremiumCollection.bundled()) ?? []).map { ClientDesign(design: $0) }
         var seen = Set<ClientDesign>()
         choices = ([current, usual, ClientDesign()].compactMap { $0 } + collection).filter { seen.insert($0).inserted }

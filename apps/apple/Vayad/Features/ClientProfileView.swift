@@ -79,7 +79,7 @@ struct ClientProfileView: View {
         if page.knowsWays, profile.estimates.contains(where: \.isOpen) {
             ClientReminders(profile: profile, client: page.card, settings: { sheet = .settings }) { notice = $0 }
         }
-        ClientDesignRow(design: profile.design) { sheet = .design }
+        ClientDesignRow(design: profile.design, usual: page.usual) { sheet = .design }
         ClientRecords(profile: profile, busy: removing, pay: { sheet = .pay($0) }, remove: { payment in Task { await remove(payment) } })
     }
 
@@ -112,7 +112,7 @@ struct ClientProfileView: View {
                 }
             }
         case .design:
-            ClientDesignSheet(client: page.card, current: page.profile?.design) { words in
+            ClientDesignSheet(client: page.card, current: page.profile?.design, usual: page.usual) { words in
                 notice = WorkNotice(words)
                 Task { await load() }
             }

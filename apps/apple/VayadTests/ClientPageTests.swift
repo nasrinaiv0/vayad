@@ -100,6 +100,27 @@ import XCTest
         XCTAssertEqual(shown.profile?.money.first?.due, "500.00")
     }
 
+    /// Without a design of their own, their invoices look like the business, so its page shows that look and its name.
+    func testAClientWithoutADesignFollowsTheBusiness() async throws {
+        let row = row, page = page
+        let webp = "data:image/webp;base64," + Data("RIFF0000WEBPVP8 ".utf8).base64EncodedString()
+        let own = ClientDesign(design: try PremiumCollection.bundled()[1], background: webp)
+        let design = String(decoding: try AccountService.json(own.design), as: UTF8.self)
+        func service(_ business: String) -> AccountService {
+            ServiceStub.service { seen in
+                let path = seen.request.url?.path ?? ""
+                return .init(body: path.hasSuffix("business_profiles") ? business : path.hasPrefix("/rest/") ? row : page)
+            }
+        }
+        let shown = ClientPage(id: client, name: "Dirk")
+        await shown.load(service(#"[{"profile":{"use":"business","design":\#(design),"background":"\#(webp)"}}]"#), grant)
+        XCTAssertEqual(shown.usual, own)
+        await shown.load(service("not json"), grant)
+        XCTAssertEqual(shown.usual, own, "A lost answer changes nothing")
+        await shown.load(service("[]"), grant)
+        XCTAssertEqual(shown.usual, ClientDesign(), "Vayad's standard paper")
+    }
+
     func testAPageWithoutWaysIsStillReadableButNotSaved() async throws {
         let page = page
         let shown = ClientPage(id: client, name: "Dirk")
