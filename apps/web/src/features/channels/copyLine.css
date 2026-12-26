@@ -1,0 +1,6 @@
+/* Something to paste elsewhere, on this page and in Settings */
+.copy-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 10px 10px 10px 14px; border-radius: var(--radius-md); background: var(--surface-2); }
+.copy-line > .field-label, .copy-line > [role=status]:not(.visually-hidden) { grid-column: 1 / -1; }
+.copy-line > output { font-size: .9375rem; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-line; user-select: all; }
+.copy-line > .button { min-width: 92px; }
+@media (pointer: coarse) { .copy-line > .button { min-height: 44px; } }

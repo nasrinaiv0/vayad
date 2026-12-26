@@ -104,7 +104,8 @@ def check() -> None:
         return found
 
     def token() -> str:
-        return urlsplit(call(f"message-apps/clients/{CLIENT}")["ways"][0]["link"]).fragment.removeprefix("reminders/")
+        link: str = call(f"message-apps/clients/{CLIENT}")["ways"][0]["link"]
+        return urlsplit(link).fragment.removeprefix("reminders/")
 
     with patch.object(wire, "https", telegram):
         assert call("capabilities")["message_apps"] == [] or main.app.state.jwt_config is not None

@@ -34,6 +34,7 @@ import {captureMailReturn} from './features/mail/mailReturn';
 
 const PublicTemplates = lazy(() => import('./features/templates/DesignGallery').then(m => ({default:m.PublicTemplates})));
 const PreviousLocalData = lazy(() => import('./features/landing/PreviousLocalData'));
+const RemindersPage = lazy(() => import('./features/channels/RemindersPage').then(m => ({default: m.RemindersPage})));
 const ChoosePayDate = lazy(() => import('./features/followUps/ChoosePayDate').then(m => ({default: m.ChoosePayDate})));
 const DeletionPage = lazy(() => import('./features/settings/PrivacyRequests').then(m => ({default: m.DeletionPage})));
 
@@ -163,16 +164,16 @@ function Root() {
 captureMailReturn();
 
 // A client with a reminder has no account. Their page is outside every gate, and its secret never reaches a route or a log.
-const payDate = /^#pay-date\/([A-Za-z0-9_-]{43})$/;
-const link = payDate.exec(window.location.hash)?.[1];
-window.addEventListener('hashchange', () => { if (!!link !== payDate.test(window.location.hash)) window.location.reload(); });
+const clientPage = /^#(pay-date|reminders)\/([A-Za-z0-9_-]{43})$/;
+const [link, page, secret] = clientPage.exec(window.location.hash) ?? [];
+window.addEventListener('hashchange', () => { if (link || clientPage.test(window.location.hash)) window.location.reload(); });
 
 window.vayadBack = phoneBack;
 if (android) followBarColour();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
-createRoot(root).render(<StrictMode>{link ? <Suspense fallback={null}><ChoosePayDate token={link}/></Suspense> : <Root/>}</StrictMode>);
+createRoot(root).render(<StrictMode>{secret ? <Suspense fallback={null}>{page === 'reminders' ? <RemindersPage token={secret}/> : <ChoosePayDate token={secret}/>}</Suspense> : <Root/>}</StrictMode>);
 
 // Safari can apply :focus-visible to the first dialog button after a tap.
 document.addEventListener('pointerdown', () => document.documentElement.setAttribute('data-pointer', ''), true);
