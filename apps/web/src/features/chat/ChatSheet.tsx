@@ -21,8 +21,8 @@ import {chatTitle, type ChatRequest} from './model';
 import {useAries} from './useAries';
 import {useChatScroll} from './useChatScroll';
 import {useChats} from './useChats';
-import {useClientNames} from './useClientNames';
 import {useInvoiceTerms} from './useInvoiceTerms';
+import {clientNamed, useOwnClients} from './useOwnClients';
 import './chat.css';
 
 export interface ChatSheetProps {
@@ -55,10 +55,10 @@ export function ChatSheet({owner, open, request, onClose, currency, knownClients
 
   const {state} = useProfile();
   const {owner: account} = useWorkspaceData();
-  const ownClients = useClientNames(account);
+  const ownClients = useOwnClients(account), sample = knownClients.length > 0;
   const chats = useChats(owner);
   const {chat} = chats;
-  const aries = useAries({chats, currency, knownClients: knownClients.length ? knownClients : ownClients, canDesign, liveOwner, allowHelp, setAllowHelp,
+  const aries = useAries({chats, currency, knownClients: sample ? knownClients : ownClients.map(client => client.name), canDesign, liveOwner, allowHelp, setAllowHelp,
     profile: state.status === 'ready' ? state.profile : null});
   const [terms, setTerms] = useInvoiceTerms();
   const working = aries.working(chat);
@@ -98,7 +98,7 @@ export function ChatSheet({owner, open, request, onClose, currency, knownClients
       {label: 'Delete this chat', icon: Trash2, act: () => setAbout({kind: 'delete', chat}), danger: true}] : []),
   ];
   const cardActions: CardActions = {
-    onDraft: proposal => leave(() => actions.onDraft(proposal))(), onNavigate: target => leave(() => actions.onNavigate(target))(),
+    onDraft: (proposal, currency) => leave(() => actions.onDraft(proposal, currency, sample ? null : clientNamed(ownClients, proposal.client)))(), onNavigate: target => leave(() => actions.onNavigate(target))(),
     onUnlock: leave(actions.onUnlock), onSetup: leave(actions.onSetup),
     onTerms: text => leave(() => setTerms(text))(), onDesign: look => aries.design(chat, look),
   };

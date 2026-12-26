@@ -6,6 +6,8 @@ import {personalRequest} from '../../lib/personalRecords';
 import {parseCard, type AnswerCard} from './cards';
 import type {Message} from './model';
 import {hasPrivateDetails} from './privateDetails';
+import {WHICH_CURRENCY} from './proposal';
+import {readCurrency} from './sentence';
 
 type Question = components['schemas']['ChatQuestion'];
 type Reply = components['schemas']['ChatAnswer'];
@@ -22,11 +24,21 @@ const isReply: Guard<Reply> = (value): value is Reply => isObject(value) && valu
   && typeof value.text === 'string' && value.text.trim().length > 0 && value.text.length <= MAX_TURN
   && typeof value.nothing_done === 'boolean' && (value.card === null || isObject(value.card));
 
+/** The service answers with an amount only. Its currency is the one the person named last, never a silent guess. */
+function namedCurrency(messages: readonly Message[], usual: DraftCurrency): {currency: string | null; unclear: boolean} {
+  for (const message of [...messages].reverse()) {
+    const read = message.kind === 'person' ? readCurrency(message.text, usual) : null;
+    if (read && (read.currency || read.unclear)) return read;
+  }
+  return {currency: null, unclear: false};
+}
+
 /** The server checked the card. It is read again here, in the app's own names, before anything is shown. */
-function cardFrom(card: Reply['card'], currency: DraftCurrency): AnswerCard | null {
+function cardFrom(card: Reply['card'], messages: readonly Message[], usual: DraftCurrency): AnswerCard | null {
   if (card?.kind === 'draft') {
     const {client, description, quantity, unit, unit_price: unitPrice} = card;
-    return parseCard({kind: 'draft', currency, proposal: {client, description, quantity, unit, unitPrice}});
+    const {currency, unclear} = namedCurrency(messages, usual);
+    return parseCard({kind: 'draft', currency: currency ?? usual, proposal: {client, description, quantity, unit, unitPrice, ...(unclear ? {asks: [WHICH_CURRENCY]} : {})}});
   }
   return parseCard(card?.kind === 'design' ? {kind: 'design', look: card.description} : card);
 }
@@ -53,7 +65,7 @@ export function turnsOf(messages: readonly Message[]): Turn[] {
 export async function askAries(owner: string, messages: readonly Message[], {currency, canDesign}: {currency: DraftCurrency; canDesign: boolean}, signal: AbortSignal): Promise<LiveAnswer> {
   const body: Question = {messages: turnsOf(messages), currency, today: localToday(), can: canDesign ? ['design', 'reminders'] : ['reminders']};
   const reply = await personalRequest(owner, '/api/v1/assistant/chat', 'POST', isReply, signal, body);
-  return {text: reply.text, card: cardFrom(reply.card, currency), nothingDone: reply.nothing_done};
+  return {text: reply.text, card: cardFrom(reply.card, messages, currency), nothingDone: reply.nothing_done};
 }
 
 /** Why Aries AI could not answer. What works on this device takes over. */

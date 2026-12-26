@@ -32,6 +32,7 @@ import {fixtureWorkspace} from '../utils/supabase/client';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
 import {clientFields, startingFields} from '../features/invoices/startingFields';
 import {snapshotFields} from '../lib/snapshotFields';
+import type {Contact} from '../features/clients/contacts';
 import type {InvoicedClient} from '../features/clients/profile/ClientPage';
 import type {InvoiceListPosition} from '../features/invoices/InvoiceList';
 import {useAiConsent} from '../features/chat/consent';
@@ -258,17 +259,18 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     setPending(null);
     open({view: 'invoice-editor'});
   }
-  function invoiceClient(client: InvoicedClient) {
-    const base = {...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), clientName: client.name};
+  function invoiceClient(client: InvoicedClient, start: Partial<Draft> = {}) {
+    const base = {...blankDraft(start.currency ?? prefs.homeCurrency, prefs.paymentTermsDays), ...start, clientName: client.name};
     const own = !demoActive && profileState.status === 'ready' && (client.email || client.design);
     if (!own) { startDraft(base); return; }
     const profile = paid ? profileState.profile : null;
     const fields = startingFields({profile, sellerName, premium, title: invoiceTitle, logo: paid ? profile?.logo || draftLogo || null : null});
     startDraft({...base, snapshot: snapshotFields(clientFields(fields, client))});
   }
-  function fromProposal(p: DraftProposal) {
-    const base = blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
-    startDraft({...base, clientName: p.client, lines: [{id: 0, description: p.description, quantity: p.quantity, unit: p.unit, unit_price: p.unitPrice, discount_percent: '0', tax_percent: '0'}]});
+  function fromProposal(p: DraftProposal, currency: string, client: Contact | null) {
+    invoiceClient({name: client?.name ?? p.client, email: client?.email ?? ''}, {currency, ...(p.termsDays === undefined ? {} : {termsDays: p.termsDays}),
+      ...(client && premium && user && !demoActive ? {designOf: client.id} : {}),
+      lines: [{id: 0, description: p.description, quantity: p.quantity, unit: p.unit, unit_price: p.unitPrice, discount_percent: '0', tax_percent: '0'}]});
   }
   function fromOlder(record: SavedDraft) {
     const base = blankDraft(record.currency, prefs.paymentTermsDays);
