@@ -47,14 +47,19 @@ async function open(page: Page, {on = true, accounts = {} as Partial<Record<Way,
   await expect(page.getByRole('heading', {name: 'Message apps'}).first()).toBeVisible();
   return Object.assign(state, {session});
 }
-const clean = async (page: Page) => expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+/** Colours are checked once the page stands still, not while it fades in. */
+const clean = async (page: Page) => {
+  await page.waitForFunction(() => document.getAnimations().every(({playState, timeline, effect}) => playState !== 'running' || timeline !== document.timeline ||
+    effect?.getComputedTiming().iterations === Infinity));
+  expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+};
 
 test('while everything is switched off nothing can be connected, and sending by hand stays', async ({page}) => {
   await open(page, {on: false});
   await expect(page.getByText('Not available yet')).toHaveCount(4);
   await expect(page.getByText('It gets each reminder ready, and you send it.')).toBeVisible();
   await expect(page.getByRole('button', {name: /^(Telegram|WhatsApp|LINE|SMS)/})).toHaveCount(0);
-  await expect(page.getByText('Messenger, Instagram and Viber have no official way')).toBeVisible();
+  await expect(page.getByText('Vayad can’t send by itself in Messenger, Instagram and Viber.')).toBeVisible();
   await clean(page);
 });
 

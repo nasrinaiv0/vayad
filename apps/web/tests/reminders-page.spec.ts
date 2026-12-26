@@ -22,7 +22,12 @@ async function visit(page: Page, first: Partial<Choice> = {}) {
   await page.goto('/#reminders/' + TOKEN);
   return state;
 }
-const clean = async (page: Page) => expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+/** Colours are checked once the page stands still, not while it fades in. */
+const clean = async (page: Page) => {
+  await page.waitForFunction(() => document.getAnimations().every(({playState, timeline, effect}) => playState !== 'running' || timeline !== document.timeline ||
+    effect?.getComputedTiming().iterations === Infinity));
+  expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+};
 
 test('a client says yes, opens the chat and can always stop', async ({page}) => {
   const state = await visit(page);

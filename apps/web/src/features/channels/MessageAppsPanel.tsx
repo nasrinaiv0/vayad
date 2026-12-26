@@ -48,7 +48,7 @@ function Apps({owner}: {owner: string}) {
       onOpen={() => { setSaid(''); setSheet({at: account ? 'manage' : 'connect', way}); }}/>)}</ul>}
     <p role="status" className="field-hint">{said}</p>
     {paid && connected && <Planned owner={owner}/>}
-    <p className="fine-print">{t('Messenger, Instagram and Viber have no official way to send reminders automatically. Vayad gets those messages ready, and you send them.')}</p>
+    <p className="fine-print">{t('Vayad can’t send by itself in Messenger, Instagram and Viber. It gets those messages ready, and you send them.')}</p>
     {sheet?.at === 'connect' && providers && <ConnectApp owner={owner} way={sheet.way} providers={providers} apps={data} onClose={() => setSheet(null)}
       onConnected={apps => {
         const waiting = apps.ways.find(({way}) => way === sheet.way)?.account?.state === 'waiting';
