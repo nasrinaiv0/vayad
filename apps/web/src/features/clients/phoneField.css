@@ -1,0 +1,11 @@
+/* One phone field: the country's code opens the list of countries, the number follows it */
+.phone-field { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; }
+.phone-code { position: relative; display: flex; align-items: center; min-width: 72px; min-height: var(--control); padding-inline: 14px 30px; border-radius: var(--radius-md); background: var(--surface-2); font-variant-numeric: tabular-nums; }
+.field .phone-code select { position: absolute; inset: 0; width: 100%; height: 100%; color: transparent; background-color: transparent; }
+.field .phone-code option { color: var(--text); background: var(--surface); }
+
+/* Everything that only some clients need waits behind one button */
+.more-ways { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); font-size: .9375rem; font-weight: var(--weight-label); text-align: start; }
+.more-ways > svg { color: var(--muted); transition: transform var(--dur) var(--ease-out); }
+.more-ways[aria-expanded=true] > svg { transform: rotate(180deg); }
+.form-stack[hidden] { display: none; }

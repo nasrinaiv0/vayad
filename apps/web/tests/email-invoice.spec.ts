@@ -102,6 +102,7 @@ test('an unknown result can be retried safely, even after the sheet is closed', 
   await send(page).click();
   await expect(sheet.getByRole('alert')).toContainText('won’t be sent twice');
   await sheet.getByRole('button', {name: 'Close'}).click();
+  await page.getByRole('button', {name: 'Send', exact: true}).click();
   await start(page);
   await send(page).click();
   await expect(sheet.getByRole('alert')).toBeVisible();
@@ -154,8 +155,9 @@ test('missing business details are explained before anything can be sent', async
 
 test('without the email service, Email still opens the person’s own mail app', async ({page}) => {
   const {share, sheet} = await open(page, {configured: false});
-  await page.evaluate(() => { window.open = url => { document.body.dataset.opened = String(url); return null; }; });
+  await page.evaluate(() => { HTMLAnchorElement.prototype.click = function () { document.body.dataset.opened = this.href; }; });
   await share.getByRole('button', {name: /^Email/}).click();
+  await page.getByRole('dialog', {name: 'Email', exact: true}).getByRole('button', {name: 'Open your mail app'}).click();
   await expect(page.locator('body')).toHaveAttribute('data-opened', /^mailto:accounts@example\.test/);
   await expect(sheet).toHaveCount(0);
 });

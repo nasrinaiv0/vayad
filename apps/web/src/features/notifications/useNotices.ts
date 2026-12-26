@@ -1,11 +1,14 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useDeviceRecords} from '../../lib/deviceRecords';
 import {useDraft} from '../../lib/draft';
+import {localToday} from '../../lib/format';
 import {usePreferences} from '../../lib/preferences';
 import {readSeen, writeSeen} from '../../lib/seenNotices';
 import type {DemoWorkspace} from '../../lib/workspace';
 import {useFollowUps} from '../followUps/followUps';
-import {fromAlert, fromFollowUps, fromSample, loadAlerts, type Notice, type OwedAlerts} from './notices';
+import {readyMessages, type Ready} from '../send/ready';
+import {usePlans} from '../send/usePlans';
+import {fromAlert, fromFollowUps, fromReady, fromSample, loadAlerts, type Notice, type OwedAlerts} from './notices';
 
 /** Coming back to the page asks again, but not more often than this. */
 const FRESH_MS = 5 * 60_000;
@@ -40,6 +43,10 @@ function useOwed(owner: string | null) {
 export interface Notices {
   status: 'off' | 'loading' | 'error' | 'ready';
   items: readonly Notice[];
+  /** The reminders to send today, and whose they are. Their notices are in `items` as well. */
+  ready: {owner: string; messages: readonly Ready[]} | null;
+  /** The reminders couldn't be checked. */
+  unchecked: boolean;
   /** Alerts beyond the ones the server lists. */
   more: number;
   seen: ReadonlySet<string>;
@@ -65,6 +72,8 @@ export function useNotices({device, owner, followUps, sample}: {
   const {assertCurrent} = useDeviceRecords();
   const {owed, reload: reloadOwed} = useOwed(on ? owner : null);
   const {state: replies, reload: reloadReplies} = useFollowUps(on && followUps ? owner : null);
+  const {plans, reload: reloadPlans} = usePlans(on ? owner : null);
+  const messages = useMemo(() => plans.status === 'ready' ? readyMessages(plans.plans, localToday()) : [], [plans]);
   const [marks, setMarks] = useState(() => ({device, seen: readSeen(device)}));
   // Another account on this device: its own marks, before anything is drawn with the old ones.
   if (marks.device !== device) setMarks({device, seen: readSeen(device)});
@@ -74,11 +83,12 @@ export function useNotices({device, owner, followUps, sample}: {
     if (!on) return [];
     const money = sample ? fromSample(sample) : owed?.status === 'ready' ? owed.data.alerts.map(fromAlert) : [];
     return [
+      ...messages.map(fromReady),
       ...money.filter(notice => notice.group === 'Overdue' ? overdueAlerts : paymentReminders),
       ...(replies.status === 'ready' ? fromFollowUps(replies.data.items) : []),
       ...(dirty ? [{id: 'draft', group: 'On this device', title: 'Continue your draft', detail: draft.clientName || 'No client yet', amount: null, route: {view: 'invoice-editor'}, quiet: true} satisfies Notice] : []),
     ];
-  }, [on, sample, owed, replies, dirty, draft.clientName, overdueAlerts, paymentReminders]);
+  }, [on, sample, owed, messages, replies, dirty, draft.clientName, overdueAlerts, paymentReminders]);
 
   const markSeen = useCallback(() => {
     const added = items.filter(notice => !notice.quiet && !seen.has(notice.id));
@@ -99,8 +109,9 @@ export function useNotices({device, owner, followUps, sample}: {
     today: !looked ? '' : late ? `${late}${beyond} overdue` : soon ? `${soon}${beyond} due soon` : clear,
     status: !on ? 'off' : owed?.status ?? 'ready',
     items, seen, markSeen,
+    ready: owner ? {owner, messages} : null, unchecked: plans.status === 'error',
     more: on && owed?.status === 'ready' ? owed.data.more : 0,
     news: items.filter(notice => !notice.quiet && !seen.has(notice.id)).length,
-    reload: useCallback(() => { reloadOwed(); reloadReplies(); }, [reloadOwed, reloadReplies]),
+    reload: useCallback(() => { reloadOwed(); reloadReplies(); reloadPlans().catch(() => { /* `unchecked` says so */ }); }, [reloadOwed, reloadReplies, reloadPlans]),
   };
 }

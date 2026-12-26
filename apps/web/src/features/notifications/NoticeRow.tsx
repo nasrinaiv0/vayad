@@ -1,10 +1,10 @@
-import {CalendarClock, Clock, FilePen, Reply} from 'lucide-react';
+import {CalendarClock, Clock, FilePen, Reply, Send} from 'lucide-react';
 import {Icon, type IconType} from '../../components/ui/primitives';
 import type {Route} from '../../lib/router';
 import type {Notice} from './notices';
 import './notifications.css';
 
-const ICON: Record<Notice['group'], IconType> = {'Overdue': Clock, 'Due soon': CalendarClock, 'Replies and follow-ups': Reply, 'On this device': FilePen};
+const ICON: Record<Notice['group'], IconType> = {'Ready to send': Send, 'Overdue': Clock, 'Due soon': CalendarClock, 'Replies and follow-ups': Reply, 'On this device': FilePen};
 
 /** One thing to look at. `fresh` marks it as new since the bell was last opened. */
 export function NoticeRow({notice, fresh = false, onOpen}: {notice: Notice; fresh?: boolean; onOpen: (route: Route) => void}) {

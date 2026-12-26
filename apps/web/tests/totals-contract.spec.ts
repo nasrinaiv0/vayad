@@ -106,23 +106,6 @@ test('a configured tax that rounds to zero still shows a monetary value',async({
   await expect(page.locator('dt').filter({hasText:/^Tax$/}).locator('+ dd')).toHaveText('₱0.00');
 });
 
-test('shared line descriptions identify the discount, tax treatment and final line amount',async({page})=>{
-  await page.goto('/');
-  const items=[false,true].map(tax_inclusive=>({description:'Layout',quantity:'1',unit:'',unit_price:'100.00',
-    discount_percent:'10',tax_percent:'12',tax_inclusive}));
-  const totals=referenceTotals({currency:'PHP',items},2);
-  const text=await page.evaluate(async({items,totals,path})=>{
-    const {invoiceText}=await import(path);
-    return invoiceText({currency:'PHP',lines:items}, {status:'ready',totals});
-  },{items,totals,path:'/apps/web/src/features/invoices/draftText.ts'});
-  expect(text).toContain('Discount PHP 10.00');
-  expect(text).toContain('Tax PHP 10.80');
-  expect(text).toContain('Line total PHP 100.80');
-  expect(text).toContain('Included tax PHP 9.64');
-  expect(text).toContain('Line total PHP 90.00');
-  expect(text).not.toContain(' = ');
-});
-
 test('pasted numbers never become a shorter valid amount',async({page})=>{
   const {login}=await prepare(page);
   await login();

@@ -33,9 +33,10 @@ export async function prepare(page:Page, paid=false, name='River Lane') {
       personal_client_count:0,currencies:[]}});
   });
   await page.context().route('**/api/v1/personal/receivables/alerts*',r=>r.fulfill({json:{alerts:[],more:0}}));
+  await page.context().route('**/api/v1/personal/messages?*',r=>r.fulfill({json:[]}));
   page.on('request',r=>{
     const path=new URL(r.url()).pathname;
-    if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path) && !path.endsWith('/receivables/alerts')) requests.push(path);
+    if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path) && !/\/(receivables\/alerts|personal\/messages)$/.test(path)) requests.push(path);
   });
   await page.goto('/#signin');
   return {requests, setPaid:(value:boolean)=>{paid=value;}, login:async (n=1)=>{

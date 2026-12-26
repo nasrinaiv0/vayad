@@ -69,13 +69,20 @@ async function switchOwner(page: Page) {
     value: 'base64-' + Buffer.from(JSON.stringify(session)).toString('base64url')}]);
 }
 
+/** The app is chosen first. Its message can be read before the app opens. */
+async function openWhatsApp(page: Page) {
+  await page.getByRole('dialog', {name: 'Send', exact: true}).getByRole('button', {name: /^WhatsApp/}).click();
+  await page.getByRole('dialog', {name: 'WhatsApp'}).getByRole('button', {name: 'Open WhatsApp'}).click();
+}
+
 test('Send opens after a check, and the client’s address is in the app that opens', async ({page}) => {
   const {go, send} = await openReview(page, 'Send');
   const checked = page.waitForRequest(plan);
   await go();
   await checked;
-  await send.getByRole('button', {name: /^WhatsApp/}).click();
-  expect((await sent(page))[0]).toMatch(/^https:\/\/wa\.me\//);
+  await expect(send).toBeVisible();
+  await openWhatsApp(page);
+  await expect.poll(async () => (await sent(page))[0]).toMatch(/^https:\/\/wa\.me\//);
 });
 
 test('the PDF is shared as one file, named after its client, after a check', async ({page}) => {
@@ -102,7 +109,7 @@ test('the open Send sheet holds no copyable link to the draft, and refuses one t
   await expect(send).toBeVisible();
   await expect(send.locator('a[href]')).toHaveCount(0);
   await page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [draftKey, storedDraft('Newer client')]);
-  await send.getByRole('button', {name: /^WhatsApp/}).click();
+  await openWhatsApp(page);
   await page.waitForTimeout(300);
   expect(await sent(page)).toEqual([]);
 });

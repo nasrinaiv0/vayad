@@ -983,6 +983,12 @@
             ],
             "title": "Number"
           },
+          "root_id": {
+            "description": "The first revision. Payments and reminders belong to it, whatever the latest revision is.",
+            "format": "uuid",
+            "title": "Root Id",
+            "type": "string"
+          },
           "state": {
             "enum": [
               "due",
@@ -1002,6 +1008,7 @@
         },
         "required": [
           "id",
+          "root_id",
           "number",
           "issue_date",
           "due_date",

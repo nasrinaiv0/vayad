@@ -6,6 +6,8 @@ import {useHash} from '../../lib/router';
 import {Copy, Ellipsis, FileText, Mail, MessageCircle, Printer, Send} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Icon, type IconType} from '../../components/ui/primitives';
+import {inApp} from '../invoices/draftPdf';
+import {copyWhenApproved, openExternal} from './handOver';
 import {deliver, useShareAccess} from './shareAccess';
 
 interface ShareDialogProps {
@@ -84,27 +86,6 @@ export function useDocumentPrint(version: unknown) {
   };
 }
 
-function openExternal(href: string) {
-  const link = document.createElement('a');
-  link.href = href;
-  link.rel = 'noopener noreferrer';
-  if (href.startsWith('https:')) link.target = '_blank';
-  link.click();
-}
-
-/**
- * Safari accepts a clipboard write only while the tap is being handled, so hand it the pending
- * check. If the check fails, the browser copies nothing.
- */
-async function copyWhenApproved(text: string, approved: Promise<void>) {
-  if (typeof ClipboardItem === 'function' && typeof navigator.clipboard?.write === 'function') {
-    const content = approved.then(() => new Blob([text], {type: 'text/plain'}));
-    return navigator.clipboard.write([new ClipboardItem({'text/plain': content})]);
-  }
-  await approved;
-  return navigator.clipboard.writeText(text);
-}
-
 /**
  * Browser print and an optional draft download are separate from sharing a plain-text summary.
  * Messaging apps receive only that summary. Opening another app is never
@@ -114,6 +95,8 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
   const printDocument = useDocumentPrint(documentVersion ?? fileName);
   const {share, printWith, checking, message, clearMessage} = useShareAccess({open, version: documentVersion, assertDocument, onStale: onClose});
   const canShare = typeof navigator.share === 'function';
+  // The Android app has no print window.
+  const canPrint = !inApp();
   const encoded = encodeURIComponent(text);
   const file = safeFileName(fileName) + '.pdf';
 
@@ -142,18 +125,16 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
       <span className="row-icon"><Icon as={FileText} size={20}/></span>
       <span className="row-main"><strong>{file}</strong><small>{subtitle}</small></span>
     </div>
-    {onOpenDocument
-      ? <><button type="button" className="button primary block share-pdf" onClick={() => { onClose(); onOpenDocument(); }}>
+    {onEmail && <button type="button" className="button primary block share-pdf" onClick={onEmail}><Icon as={Mail} size={18}/>Email to client</button>}
+    {canPrint && <>{onOpenDocument
+      ? <button type="button" className="button primary block share-pdf" onClick={() => { onClose(); onOpenDocument(); }}>
           <Icon as={Printer} size={18}/>Open to save as PDF</button>
-        <p className="fine-print">Opens this invoice, where “Save as PDF or print” prints exactly this document.</p></>
-      : <>{onEmail && <button type="button" className="button primary block share-pdf" onClick={onEmail}><Icon as={Mail} size={18}/>Email to client</button>}
-        <button type="button" className={'button block share-pdf ' + (onEmail ? 'secondary' : 'primary')} aria-disabled={checking}
+      : <button type="button" className={'button block share-pdf ' + (onEmail ? 'secondary' : 'primary')} aria-disabled={checking}
           onClick={() => void printWith(() => printDocument(fileName, onClose))}>
-          <Icon as={Printer} size={18}/>Save as PDF or print
-        </button>
-        <p className="fine-print">Opens your device’s print dialog for the document on this page. Choose “Save as PDF” to keep or attach the file.</p></>}
+          <Icon as={Printer} size={18}/>Save as PDF or print</button>}
+      <p className="fine-print">{onOpenDocument ? 'The page of this invoice prints it or saves it as a PDF.' : 'Choose “Save as PDF” in the print window to keep the file.'}</p></>}
     {draftDownload}
-    <hr/>
+    {(onEmail || canPrint || draftDownload) && <hr/>}
     <p className="field-label" id="share-using">Send a text summary</p>
     <ul className="share-grid" aria-labelledby="share-using">
       {destinations.map(item => <li key={item.label}>
@@ -163,6 +144,6 @@ export function ShareDialog({open, onClose, fileName, subtitle, subject, text, o
       </li>)}
     </ul>
     <p role="status" className="field-hint">{message}</p>
-    <p className="fine-print">These send the summary text, not the PDF. Opening an app doesn’t mark the invoice as sent. Word, image and spreadsheet exports aren’t available.</p>
+    <p className="fine-print">Sharing doesn’t mark the invoice as sent.</p>
   </Dialog>;
 }

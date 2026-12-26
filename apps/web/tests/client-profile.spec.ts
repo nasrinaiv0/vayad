@@ -14,8 +14,8 @@ function profile(): Profile {
   return {id: ID, name: 'Amihan Studio', email: 'hello@amihan.example', design: null, estimate_count: 2,
     money: [{currency: 'PHP', collected: '12500.00', due: '4000.00', overdue: '8250.50'}],
     estimates: [
-      {id: OPEN, number: 'EST-7', issue_date: '2026-11-01', due_date: '2026-12-01', currency: 'PHP', total: '10000.00', balance: '8250.50', state: 'overdue'},
-      {id: DONE, number: null, issue_date: '2026-10-01', due_date: '2026-10-31', currency: 'PHP', total: '10750.50', balance: '0.00', state: 'paid'}],
+      {id: OPEN, root_id: OPEN, number: 'EST-7', issue_date: '2026-11-01', due_date: '2026-12-01', currency: 'PHP', total: '10000.00', balance: '8250.50', state: 'overdue'},
+      {id: DONE, root_id: DONE, number: null, issue_date: '2026-10-01', due_date: '2026-10-31', currency: 'PHP', total: '10750.50', balance: '0.00', state: 'paid'}],
     activity: [{kind: 'saved', at: '2026-11-01T02:00:00Z', label: 'EST-7', currency: 'PHP', amount: '10000.00', paid_on: null, payment_id: null}]};
 }
 
@@ -60,7 +60,8 @@ test('a client opens to their details, money and history, with settings inside',
   await row.getByRole('button').click();
   await expect(page).toHaveURL(new RegExp('#clients/' + ID));
   await expect(page.getByRole('heading', {level: 1, name: 'Amihan Studio'})).toBeVisible();
-  await expect(page.getByRole('link', {name: 'hello@amihan.example'})).toBeVisible();
+  await expect(page.getByText('hello@amihan.example')).toBeVisible();
+  await expect(page.getByRole('list', {name: 'Ways to reach Amihan Studio'}).getByRole('link', {name: 'Email'})).toHaveAttribute('href', 'mailto:hello@amihan.example');
   const money = page.getByRole('region', {name: 'Money summary'});
   await expect(money.getByRole('term')).toHaveText(['Collected', 'Due', 'Overdue']);
   await expect(money.getByRole('definition')).toHaveText(['₱12,500.00', '₱4,000.00', '₱8,250.50']);
@@ -119,7 +120,6 @@ test('a Free account sees the details and settings it keeps on this device', asy
   await page.getByRole('button', {name: 'Add client'}).click();
   await page.getByLabel('Client name').fill('Local Baker');
   await page.getByRole('button', {name: 'Save client'}).click();
-  await page.getByRole('button', {name: /Local Baker/}).click();
   await expect(page.getByRole('heading', {level: 1, name: 'Local Baker'})).toBeVisible();
   await expect(page.getByRole('heading', {name: 'See what they paid and owe'})).toBeVisible();
   await expect(page.getByRole('region', {name: 'Money summary'})).toHaveCount(0);

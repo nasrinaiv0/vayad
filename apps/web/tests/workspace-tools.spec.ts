@@ -18,6 +18,9 @@ test('search opens the editor, and the estimate can be reviewed and shared', asy
   const send = page.getByRole('dialog', {name: 'Send', exact: true});
   await expect(page.locator('body')).not.toHaveAttribute('data-opened');
   await send.getByRole('button', {name: /^WhatsApp/}).click();
+  // The message can be read before the app opens.
+  await expect(page.locator('body')).not.toHaveAttribute('data-opened');
+  await page.getByRole('dialog', {name: 'WhatsApp'}).getByRole('button', {name: 'Open WhatsApp'}).click();
   await expect(page.locator('body')).toHaveAttribute('data-opened', /^https:\/\/wa\.me\//);
   await page.getByRole('dialog', {name: 'Did you send it?'}).getByRole('button', {name: 'Not yet'}).click();
   // Printing names the file after the document, then restores the page title.

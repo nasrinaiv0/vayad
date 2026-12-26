@@ -16,7 +16,7 @@ const isDesign = (value: unknown): value is ClientDesign => isObject(value) &&
 const STATES: ReadonlySet<unknown> = new Set<ClientEstimate['state']>(['due', 'partly_paid', 'overdue', 'paid', 'archived', 'nothing_to_pay']);
 const KINDS: ReadonlySet<unknown> = new Set<ClientEvent['kind']>(['saved', 'updated', 'payment', 'reminder']);
 const isMoney = (value: unknown) => hasFields(value, {currency: isString, collected: isString, due: isString, overdue: isString});
-const isEstimate = (value: unknown) => hasFields(value, {id: isUuid, number: nullable(isString), issue_date: isString, due_date: isString,
+const isEstimate = (value: unknown) => hasFields(value, {id: isUuid, root_id: isUuid, number: nullable(isString), issue_date: isString, due_date: isString,
   currency: isString, total: isString, balance: isString, state: state => STATES.has(state)});
 const optional = (check: (value: unknown) => boolean) => (value: unknown) => value == null || check(value);
 const isEvent = (value: unknown) => isObject(value) && KINDS.has(value.kind) && isString(value.at) && isString(value.label) &&
