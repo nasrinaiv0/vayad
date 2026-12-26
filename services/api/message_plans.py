@@ -5,7 +5,7 @@ there, so nothing here is ever reported as sent unless the person says so.
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -17,7 +17,9 @@ from psycopg.types.json import Jsonb
 from pydantic import AfterValidator, AwareDatetime, Field, TypeAdapter
 
 from .auth import VerifiedPrincipal, require_subscription
-from .channels import Channel
+from .channels import Channel, Provider
+from .channels.accounts import message_setup
+from .channels.words import WORDING
 from .client_profiles import Database, Today, _one
 from .domain import ApiErrorDetail, IsoDate, StrictModel
 from .draft_persistence import _actor
@@ -72,6 +74,9 @@ class PlannedMessage(StrictModel):
     words: str
     status: Literal["planned", "sent", "skipped"]
     settled_at: AwareDatetime | None
+    automatic: bool | None = Field(default=None, description="Vayad sends this one by itself, so the person has nothing to do.")
+    result: Literal["claimed", "accepted", "unknown", "refused"] | None = Field(
+        default=None, description="What the service said when Vayad sent it. Accepted is not the same as delivered.")
 
 
 class Reach(StrictModel):
@@ -131,10 +136,22 @@ class _Row(StrictModel):
         """Only the newest message whose day has come, so a client never gets two reminders at once."""
         if self.state() != "running":
             return None
-        return max((step.position for step in self.steps if step.status == "planned" and step.send_on <= today), default=None)
+        newest = max((step for step in self.steps if step.status == "planned" and step.send_on <= today), key=lambda step: step.position, default=None)
+        return None if newest is None or newest.automatic or newest.result == "claimed" else newest.position
+
+
+class _Sending(StrictModel):
+    """What Vayad did or will do with one message, from list_message_sending."""
+
+    plan_id: UUID
+    position: int
+    wording: str | None
+    result: Literal["claimed", "accepted", "unknown", "refused"] | None
+    provider: str | None
 
 
 _ROWS = TypeAdapter(list[_Row])
+_SENDING = TypeAdapter(list[_Sending])
 REFUSED = {
     "missing": (404, "This invoice is no longer available"),
     "running": (409, "This invoice already has reminders"),
@@ -143,8 +160,22 @@ REFUSED = {
 }
 
 
+def _with_sending(db: Database, actor: VerifiedPrincipal, rows: list[_Row], on: Collection[Provider]) -> list[_Row]:
+    """Adds what Vayad sent by itself and what it still will, so nobody sends the same reminder twice."""
+    sending = _SENDING.validate_python(_one(db, "select vayad_private.list_message_sending(%s, %s, %s)", _actor(actor)), strict=False)
+    found = {(one.plan_id, one.position): one for one in sending}
+
+    def told(plan: UUID, step: PlannedMessage) -> PlannedMessage:
+        one = found.get((plan, step.position))
+        return step if one is None else step.model_copy(update={"result": one.result, "automatic": one.provider in on and one.wording == WORDING})
+
+    return [row.model_copy(update={"steps": [told(row.id, step) for step in row.steps]}) for row in rows]
+
+
 def _rows(db: Database, actor: VerifiedPrincipal) -> list[_Row]:
-    return _ROWS.validate_python(_one(db, "select vayad_private.list_message_plans(%s, %s, %s)", _actor(actor)), strict=False)
+    rows = _ROWS.validate_python(_one(db, "select vayad_private.list_message_plans(%s, %s, %s)", _actor(actor)), strict=False)
+    setup = message_setup()
+    return rows if setup is None else _with_sending(db, actor, rows, setup.on)
 
 
 def _plans(db: Database, actor: VerifiedPrincipal, today: date) -> list[MessagePlan]:

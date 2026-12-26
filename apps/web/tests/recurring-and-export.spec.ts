@@ -132,7 +132,8 @@ test('private schedules can be created, paused and cancelled, and personal recor
   expect(result.drafts).toEqual([{...legacy, section: 'drafts', snapshot: null}]);
   expect(result.business_profile).toEqual([{...profile, section: 'business_profile'}]);
   expect(sections).toEqual(['drafts', 'drafts', 'clients', 'recurring_drafts', 'recurring_runs', 'privacy_requests', 'business_profile',
-    'recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups', 'message_plans', 'ai_reports', 'terms_accepted', 'account']);
+    'recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups', 'message_plans',
+    'message_accounts', 'message_agreements', 'message_sends', 'ai_reports', 'terms_accepted', 'account']);
   // The same names and shapes as the direct download.
   expect(result.recorded_payments).toEqual([{id: 'fictional-payment', amount: '40.00', currency: 'PHP'}]);
   expect(result.mailboxes).toEqual([]);

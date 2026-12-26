@@ -44,7 +44,8 @@ export function DeviceExport({owner}: {owner: string}) {
 }
 
 /** Sections a newer database adds. An older one doesn't list them, and nothing is invented for it. */
-const LATER_LISTS = ['recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups', 'message_plans', 'ai_reports', 'terms_accepted'] as const;
+const LATER_LISTS = ['recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups', 'message_plans',
+  'message_accounts', 'message_agreements', 'message_sends', 'ai_reports', 'terms_accepted'] as const;
 
 /** The reply as a file, or null when it isn't a complete export. */
 function exportFile(data: unknown): Record<string, unknown> | null {

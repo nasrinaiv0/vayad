@@ -217,6 +217,8 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/ai-reports.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/message-reminders.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/real-invoices.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/message-channels.sql
+          sudo -u postgres bash supabase/tests/message-channels-race.sh -d vayad_snapshot_rehearsal
           uv run --locked python -m tools.verify_draft_storage --numbers
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/extended-collection-plans.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/privacy-cases.sql
@@ -232,6 +234,13 @@ jobs:
             -c "create role follow_up_clock login superuser password '$password'"
           uv run --locked python -m tools.verify_personal_mailboxes "dbname=vayad_snapshot_rehearsal" \
             "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_job password=$password" \
+            "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_clock password=$password"
+          # Reminders in apps, from connecting a bot to the client's STOP. Telegram is a stand-in.
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal \
+            -c "create role message_job login noinherit password '$password'" \
+            -c "grant vayad_message_runner to message_job with inherit false, set true"
+          uv run --locked python -m tools.verify_message_channels "dbname=vayad_snapshot_rehearsal" \
+            "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=message_job password=$password" \
             "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_clock password=$password"
           # One account deletion with the operator's own command. Apple and Google are stand-ins.
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal \

@@ -16,10 +16,13 @@ OPEN = {
     "/api/v1/settings/markets", "/api/v1/settings/policies/{document}", "/api/v1/designs/collection",
     # The secret in a client's link is the key.
     "/api/v1/pay-date/lookup", "/api/v1/pay-date/choose", "/api/v1/payment-portal/lookup",
+    "/api/v1/reminders/lookup", "/api/v1/reminders/agree", "/api/v1/reminders/stop",
+    # The signature of the service is the key.
+    "/api/v1/message-apps/in/{account_id}",
     # A sign-in page sends the browser back here. The answer goes on to the app, which has the session.
     "/api/v1/mail/oauth/{provider}/callback", "/api/v1/account/deletion/apple/callback",
     # The scheduler's own secret is the key.
-    "/api/v1/automation/internal/follow-ups", "/api/v1/automation/internal/recurring-drafts",
+    "/api/v1/automation/internal/follow-ups", "/api/v1/automation/internal/messages", "/api/v1/automation/internal/recurring-drafts",
     # They ask for the session themselves.
     "/api/v1/assistant/propose", "/api/v1/assistant/chat", "/api/v1/assistant/terms", "/api/v1/assistant/report",
     # Invented records, and only on a developer's own computer.
