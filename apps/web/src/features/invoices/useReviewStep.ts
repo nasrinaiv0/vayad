@@ -24,7 +24,10 @@ export function useReviewStep() {
     const places = left.current;
     if (reviewing) scrollers().forEach(item => item.scrollTo({top: 0, behavior: 'instant'}));
     else if (places) scrollers().forEach((item, i) => item.scrollTo({top: places[i] ?? 0, behavior: 'instant'}));
-    document.querySelector<HTMLElement>(reviewing ? '.review-page' : '[data-review]')?.focus({preventScroll: true});
+    // Right after a reload the total isn't there yet, and Review waits for it. Then the focus goes to the invoice itself.
+    const target = reviewing ? document.querySelector<HTMLElement>('.review-page')
+      : document.querySelector<HTMLElement>('[data-review]:enabled') ?? document.querySelector<HTMLElement>('.editor');
+    target?.focus({preventScroll: true});
   }, [reviewing]);
 
   return {

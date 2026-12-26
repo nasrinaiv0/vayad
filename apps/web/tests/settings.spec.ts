@@ -1,4 +1,4 @@
-import {completeEmailSignIn} from './helpers';
+import {completeEmailSignIn, reviewPage} from './helpers';
 import {test, expect} from '@playwright/test';
 import documents from '../../../contracts/policies/documents.json' with {type: 'json'};
 import {updatedOn} from '../src/components/ui/readingText';
@@ -45,11 +45,12 @@ test('personal draft branding validates, prints and clears the browser-local log
   await expect(page.getByRole('img', {name: 'Draft logo preview'})).toBeVisible();
   await page.goto('/#invoices/new');
   await page.getByRole('button', {name: 'Review', exact: true}).click();
-  const logo = page.getByRole('dialog').locator('.paper .draft-brand-logo');
+  const logo = reviewPage(page).locator('.paper .draft-brand-logo');
   await expect(logo).toBeVisible();
   await expect.poll(() => logo.evaluate(image => image instanceof HTMLImageElement && image.naturalWidth)).toBe(32);
-  await page.keyboard.press('Escape');
   await page.emulateMedia({media: 'print'});
+  await expect(page.locator('.review-page .draft-brand-logo')).toBeVisible();
+  await page.goBack();
   await expect(page.locator('.editor-preview .draft-brand-logo')).toBeVisible();
   await page.emulateMedia({media: 'screen'});
   await page.goto('/#settings/clear');

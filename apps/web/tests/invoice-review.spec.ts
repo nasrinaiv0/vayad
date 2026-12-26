@@ -41,12 +41,22 @@ test('the review is a page of its own: a reload stays on it, and every way back 
   await open(page);
   await expect(reviewPage(page)).toBeFocused();
   await expect(reviewPage(page).getByRole('article')).toContainText('₱100.00');
-  await page.reload();
-  await expect(reviewPage(page).getByRole('article')).toContainText('Website');
   await backToEditor(page);
   await expect(page.getByRole('button', {name: 'Review', exact: true})).toBeFocused();
   await page.goForward();
-  await expect(reviewPage(page)).toBeVisible();
+  await expect(reviewPage(page)).toBeFocused();
+  await page.reload();
+  await expect(reviewPage(page).getByRole('article')).toContainText('Website');
+  // The total is not back yet, so Review can't take the focus. The invoice does.
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/v1/draft/invoice-totals', async route => { await held; await route.continue(); });
+  await page.reload();
+  await expect(reviewPage(page).getByRole('article')).toContainText('Website');
+  await backToEditor(page);
+  await expect(page.locator('.editor')).toBeFocused();
+  release();
+  await page.goForward();
   await fromReviewMenu(page, 'Edit');
   await expect(page.locator('.bill-to')).toContainText('Haven Coffee');
   await expect(page).toHaveURL(/#invoices\/new$/);

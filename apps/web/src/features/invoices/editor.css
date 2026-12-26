@@ -18,6 +18,8 @@
 .editor-total { display: grid; min-width: 0; }
 .editor-total span { color: var(--muted); font-size: .75rem; }
 .editor-total strong { font-size: 1.25rem; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+/* Takes the focus when a page closes over it, not from the keyboard. */
+.editor { outline: none; }
 /* The last removal, with a way back. It stands on the bar, so nothing moves when it comes and goes. */
 .editor-bar > .undo-note { position: absolute; inset-inline: 0; bottom: 100%; display: flex; justify-content: center; padding-block-end: 8px; pointer-events: none; }
 /* On a low screen the bar would cover the page it belongs to. */

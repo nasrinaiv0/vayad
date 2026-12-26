@@ -118,7 +118,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     {review && <ReviewPage {...page} user={user} number={sendNumber} named={named} onName={() => setNaming(true)} onEdit={closeReview} onDesign={() => setSheet('design')}/>}
     {/* The editor stays behind the review, so nothing chosen or typed in it is lost on the way there and back. */}
     <Activity mode={review ? 'hidden' : 'visible'}>
-    <section className="editor" aria-labelledby="editor-title">
+    <section className="editor" aria-labelledby="editor-title" tabIndex={-1}>
     <PageHeader title={draft.cloud ? 'Saved draft' : 'New invoice'} subtitle={<SaveState state={saveState}/>}/>
     <h2 id="editor-title" className="visually-hidden">Invoice draft</h2>
     {saveState === 'unavailable' && <p role="alert" className="card panel-card">This device can’t save your changes. Keep this page open until your invoice is sent or saved.</p>}
