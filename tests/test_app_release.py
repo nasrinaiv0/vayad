@@ -123,6 +123,7 @@ class ReadyTests(unittest.TestCase):
                 app_release.ask("apps", "TOKEN-VALUE")
             self.assertIn(words, str(stop.exception))
             self.assertNotIn("TOKEN-VALUE", str(stop.exception))
+            self.assertEqual(stop.exception.status, code)
 
     @unittest.skipUnless(shutil.which("keytool") and shutil.which("jarsigner"), "Needs Java")
     def test_the_upload_key_is_made_checked_and_signs_the_bundle(self):

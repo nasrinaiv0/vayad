@@ -35,10 +35,11 @@ class Apple:
     def __init__(self, folder):
         self.folder, self.certificates, self.profiles, self.changes = Path(folder), [], [], []
         self.ids, self.rights = [APP, WIDGETS], {"com.apple.developer.applesignin": ["Default"]}
+        self.full, self.admin = set(), True
         self.authority = self.folder / "authority.pem"
         self.authority.write_text(new_key())
 
-    def issue(self, request, expires="2099-01-01T00:00:00.000+00:00"):
+    def issue(self, request, expires="2099-01-01T00:00:00.000+00:00", kind="DISTRIBUTION"):
         file = self.folder / "request.pem"
         file.write_text(request)
         public = self.folder / "public.pem"
@@ -46,7 +47,7 @@ class Apple:
         made = run("openssl", "x509", "-new", "-subj", "/CN=Apple Distribution: Practice", "-force_pubkey", str(public),
                    "-signkey", str(self.authority), "-days", "365", "-outform", "DER")
         self.certificates.append({"id": f"CERT{len(self.certificates)}", "attributes": {
-            "certificateContent": base64.b64encode(made).decode(), "expirationDate": expires}})
+            "certificateContent": base64.b64encode(made).decode(), "expirationDate": expires, "certificateType": kind}})
         return self.certificates[-1]
 
     def ask(self, path, bearer, body=None, method="GET"):
@@ -60,8 +61,10 @@ class Apple:
         if method == "POST":
             data = body["data"]
             if path == "certificates":
-                assert data["attributes"]["certificateType"] == "DISTRIBUTION"
-                return {"data": self.issue(data["attributes"]["csrContent"])}
+                kind = data["attributes"]["certificateType"]
+                if kind in self.full:
+                    raise app_release.Refused("Apple refused to make certificates: You already have a current Distribution certificate.", 409)
+                return {"data": self.issue(data["attributes"]["csrContent"], kind=kind)}
             name = data["attributes"]["name"]
             assert name not in [item["attributes"]["name"] for item in self.profiles], "Apple refuses a second one with this name"
             links = data["relationships"]
@@ -70,8 +73,13 @@ class Apple:
                 "name": name, "uuid": f"UUID-{links['bundleId']['data']['id']}", "profileType": data["attributes"]["profileType"],
                 "profileContent": base64.b64encode(b"\x30\x82signed" + plist + b"end").decode()}, "links": links})
             return {"data": self.profiles[-1]}
+        if path.startswith("users?"):
+            if not self.admin:
+                raise app_release.Refused("Apple refused the key.", 403)
+            return {"data": [{"id": "someone", "attributes": {"username": "person@example.com"}}]}
         if path.startswith("certificates?"):
-            return {"data": self.certificates}
+            kinds = path.split("filter[certificateType]=")[1].split("&")[0].split(",")
+            return {"data": [item for item in self.certificates if item["attributes"]["certificateType"] in kinds]}
         if path.startswith("profiles?"):
             return {"data": self.profiles}
         assert path.startswith("bundleIds?"), path
@@ -123,6 +131,49 @@ class SigningTests(unittest.TestCase):
         self.assertEqual(self.apple.changes, [("POST", "certificates")])
         self.assertEqual(len(self.apple.certificates), 3)
 
+    def others(self, *kinds):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder, "key.pem")
+            file.write_text(OTHER)
+            for kind in kinds:
+                self.apple.issue(run("openssl", "req", "-new", "-key", str(file), "-subj", "/CN=x").decode(), "2027-03-01T00:00:00.000+00:00", kind)
+                self.apple.full.add(kind)
+
+    def test_when_the_first_kind_is_full_the_second_is_made_once_and_reused(self):
+        self.others("DISTRIBUTION")
+        self.assertIn("iOS Distribution", self.run_tool("certificate"))
+        self.assertEqual(self.apple.certificates[-1]["attributes"]["certificateType"], "IOS_DISTRIBUTION")
+        self.apple.changes.clear()
+        self.prepare()
+        self.assertNotIn(("POST", "certificates"), self.apple.changes)
+        self.assertEqual(self.apple.profiles[0]["links"]["certificates"]["data"][0]["id"], "CERT1")
+
+    def test_a_full_account_is_explained_with_what_it_holds(self):
+        self.others("DISTRIBUTION", "IOS_DISTRIBUTION")
+        with self.assertRaises(SystemExit) as stop:
+            self.run_tool("certificate")
+        self.assertIn("Apple Distribution: 1, until 2027-03-01", str(stop.exception))
+        self.assertIn("iOS Distribution: 1, until 2027-03-01", str(stop.exception))
+        self.assertEqual(len(self.apple.certificates), 2)
+
+    def test_another_refusal_is_not_hidden_by_a_second_try(self):
+        with mock.patch.object(self.apple, "ask", side_effect=app_release.Refused("Apple refused the key.", 403)), \
+                self.assertRaises(SystemExit) as stop:
+            self.run_tool("certificate")
+        self.assertIn("refused the key", str(stop.exception))
+
+    def test_without_its_own_key_the_job_says_what_apple_allows(self):
+        self.others("DISTRIBUTION")
+        said = self.run_tool("certificate", key="")
+        self.assertIn("Admin access: yes", said)
+        self.assertIn("Apple Distribution: 1, until 2027-03-01", said)
+        self.assertIn("iOS Distribution: none", said)
+        self.assertNotIn("person@example.com", said)
+        self.apple.admin = False
+        said = self.run_tool("certificate", key="")
+        self.assertIn("::warning", said)
+        self.assertIn("Admin", said)
+
     def test_the_app_and_its_widgets_get_store_profiles_for_this_certificate(self):
         self.prepare()
         signing = self.prepare()  # The next build replaces its own profiles.
@@ -132,7 +183,9 @@ class SigningTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"APPLE_TEAM_ID": "TEAM123456"}):
             options = plistlib.loads(app_release.export_options("upload", "TEAM123456", signing))
         self.assertEqual(options["signingStyle"], "manual")
-        self.assertEqual(options["signingCertificate"], "Apple Distribution")
+        made = run("openssl", "x509", "-inform", "DER", "-noout", "-fingerprint", "-sha1",
+                   input=base64.b64decode(self.apple.certificates[0]["attributes"]["certificateContent"])).decode()
+        self.assertEqual(options["signingCertificate"], made.split("=")[1].strip().replace(":", ""), "Xcode uses exactly this one")
         self.assertEqual(options["provisioningProfiles"], {APP: f"Vayad GitHub {APP}", WIDGETS: f"Vayad GitHub {WIDGETS}"})
         self.assertEqual({file.name for file in signing.glob("*.mobileprovision")}, {f"{APP}.mobileprovision", f"{WIDGETS}.mobileprovision"})
 

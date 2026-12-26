@@ -51,13 +51,11 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out ~/vayad-apple.
 Add the whole file to the `app-stores` environment as `APPLE_CERTIFICATE_KEY`, and keep a private copy. The next build does the rest:
 
 - It asks Apple for one **Apple Distribution** certificate and reuses it for every later build. It makes a new one only after the old one expires.
+- If the team has no place left for that kind, it asks for an **iOS Distribution** certificate instead. Apple lists the two as separate kinds, and both can sign an iPhone app for the store.
 - It makes a fresh store profile for each part of the app, named `Vayad GitHub com.nasrinai.vayad…`, and replaces only those.
 - It never revokes a certificate. Apple can reject builds that wait for review once theirs is revoked.
 
-Apple allows a team only a few of these certificates. If the team has reached that number, the build stops with `You already have a current Distribution certificate`. Then choose one:
-
-- **Let Apple sign.** Delete `APPLE_CERTIFICATE_KEY` from the `app-stores` environment and run the build again. The certificate Apple keeps is a separate kind.
-- **Free a place.** At developer.apple.com, open **Certificates** and look at the **Distribution** rows. Revoke one only when no app or build service still signs with it. Apps already on the App Store aren't affected, but Apple can reject builds that wait for review.
+Apple allows a team only a few certificates of each kind. If both are full, the first job stops with `The Apple team has no place for Vayad's certificate` and says how many there are and when they end. It costs no Mac. Then free a place. At developer.apple.com, open **Certificates** and look at the **Distribution** rows. Revoke one only when no app or build service still signs with it. Apps already on the App Store aren't affected, but Apple can reject builds that wait for review.
 
 ### 3. Android
 
@@ -88,8 +86,10 @@ Build numbers are 100 plus the number of the run, so each one is higher than the
 - GitHub is short of Macs. If it has none, **Mac retry** asks again for the newest TestFlight build. It never repeats a build that reached a Mac.
 - Pull requests that change the Apple app build the same release archive without a key, so a mistake shows before the merge.
 
-## State on 25 December 2026
+Without `APPLE_CERTIFICATE_KEY`, the same first job says whether the saved App Store Connect key has Admin access and how many certificates the team has. Apple can refuse an Admin key too. Some developers report that only Apple could change that.
 
-- **Android.** The first signed bundle, `Vayad-android-103.aab`, was built with the owner's key. It hasn't been uploaded to Google Play or installed yet.
-- **iPhone.** App Store Connect accepts the owner's key and the app builds, but no build has been signed for the store or uploaded yet. Apple first refused to share its certificate, then refused to make a new one because the team already has one.
+## State on 26 December 2026
+
+- **Android.** `Vayad-android-106.aab` is the signed bundle of the release of 26 December. No bundle has been uploaded to Google Play or installed yet.
+- **iPhone.** App Store Connect accepts the owner's key and the app builds, but no build has been signed for the store or uploaded yet. Apple refused to share its certificate twice, the second time after `APPLE_CERTIFICATE_KEY` was removed. In between it refused to make a new **Apple Distribution** certificate because the team already has one. The next build with `APPLE_CERTIFICATE_KEY` also tries the other kind. That has not been tried with Apple.
 - Signing with Vayad's own certificate was only practised on a Mac with a made-up one.
