@@ -68,6 +68,11 @@ struct HomeView: View {
     /// The same reminders, payments and switches as in the bell.
     @ViewBuilder private var attention: some View {
         let messages = account.notices.messages
+        if case .failed = messages.shape {
+            NoticeGroup(title: "Ready to send") {
+                ErrorState(message: String(localized: "Your reminders couldn’t be loaded.")) { await account.refreshMessages(draft.capabilities) }
+            }
+        }
         if !messages.ready.isEmpty { ReadyNotices(plans: messages.ready, desk: messages) { told = $0 } }
         let payments = account.notices.late + account.notices.soon
         if !payments.isEmpty {
@@ -112,8 +117,9 @@ struct HomeView: View {
     private func refresh() async {
         async let owed: Void = account.refreshOwed()
         async let notices: Void = account.refreshNotices()
+        async let messages: Void = account.refreshMessages(draft.capabilities)
         await retry { await figures.load($0, $1) }
-        _ = await (owed, notices)
+        _ = await (owed, notices, messages)
     }
 
     private func retry(_ work: (AccountService, AccountService.Grant) async -> Void) async {

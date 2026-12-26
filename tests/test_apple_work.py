@@ -75,6 +75,14 @@ class AppleWorkTests(unittest.TestCase):
         self.assertIn('tell(WorkNotice("Client deleted"))', page)
         self.assertIn("show(Contact(card), isNew: true)", (FEATURES / "ClientsView.swift").read_text())
 
+    def test_home_says_when_the_reminders_could_not_be_checked(self):
+        words = "Your reminders couldn’t be loaded."
+        self.assertIn(words, (ROOT / "apps/web/src/features/home/ReadyToSend.tsx").read_text())
+        home = (FEATURES / "HomeView.swift").read_text()
+        self.assertRegex(home, r'if case \.failed = messages\.shape \{\s+NoticeGroup\(title: "Ready to send"\) \{\s+ErrorState\(message: String\(localized: "' + words)
+        # Pulling down asks for the reminders too.
+        self.assertIn("async let messages: Void = account.refreshMessages(draft.capabilities)", home[home.index("func refresh()"):])
+
     def test_there_is_one_question_before_reminders_go(self):
         web = (ROOT / "apps/web/src/features/automation/own/RunningCard.tsx").read_text()
         question, words = re.search(r'title="(Remove[^"]+)".*?description="([^"]+)"', web, re.S).groups()
