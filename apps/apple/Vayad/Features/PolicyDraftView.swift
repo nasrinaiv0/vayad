@@ -58,9 +58,10 @@ private struct PolicyPage: View {
     @Environment(\.dynamicTypeSize) private var size
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsContents = false
-    @AccessibilityFocusState private var focused: Int?
-    /// The contents, among the numbers of the sections.
-    private static let contents = -1
+    @AccessibilityFocusState private var focused: Place?
+
+    /// Where a jump goes. The rows of the contents have plain numbers, so a jump can't stop at one of them.
+    private enum Place: Hashable { case contents, section(Int) }
 
     private var page: ReaderPage? { ReaderPage.bundled?[selection.rawValue] }
 
@@ -71,8 +72,8 @@ private struct PolicyPage: View {
                     if let page, !page.sections.isEmpty {
                         ReadingTitle(title: page.title, version: page.version)
                         if selection.isPolicy { documents }
-                        index(page, reader).id(Self.contents)
-                        ForEach(Array(page.sections.enumerated()), id: \.offset) { number, section in card(number, section).id(number) }
+                        index(page, reader).id(Place.contents)
+                        ForEach(Array(page.sections.enumerated()), id: \.offset) { number, section in card(number, section).id(Place.section(number)) }
                         end(page, reader)
                     } else {
                         ErrorState(message: String(localized: "This copy can’t be opened. Write to support@nasrinai.com and we will send you one."))
@@ -97,7 +98,7 @@ private struct PolicyPage: View {
         DisclosureGroup(isExpanded: $showsContents) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(page.sections.enumerated()), id: \.offset) { number, section in
-                    Button { go(to: number, reader) } label: {
+                    Button { go(to: .section(number), reader) } label: {
                         Text(verbatim: section.heading).multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, minHeight: Look.control, alignment: .leading).contentShape(Rectangle())
                     }
@@ -109,14 +110,14 @@ private struct PolicyPage: View {
             Text("On this page").vayadFont(.body, .semibold).foregroundStyle(Look.ink).frame(minHeight: 28)
         }
         .tint(Look.muted)
-        .accessibilityFocused($focused, equals: Self.contents)
+        .accessibilityFocused($focused, equals: .contents)
         .card()
     }
 
     private func card(_ number: Int, _ section: ReaderPage.Section) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(verbatim: "\(number + 1). \(section.heading)").vayadFont(.headline, .semibold).foregroundStyle(Look.ink)
-                .accessibilityAddTraits(.isHeader).accessibilityFocused($focused, equals: number)
+                .accessibilityAddTraits(.isHeader).accessibilityFocused($focused, equals: .section(number))
             ReadingBody(text: section.body)
         }
         .card()
@@ -128,13 +129,13 @@ private struct PolicyPage: View {
             NavigationLink { PolicyDraftView(document: selection.isPolicy ? .deletion : .privacy) } label: {
                 Text(selection.isPolicy ? "Account deletion" : "Privacy Policy").frame(minHeight: Look.control)
             }
-            Button { go(to: Self.contents, reader) } label: { Text("Back to contents").frame(minHeight: Look.control) }
+            Button { go(to: .contents, reader) } label: { Text("Back to contents").frame(minHeight: Look.control) }
         }
         .buttonStyle(.plain).vayadFont(.callout, .semibold).foregroundStyle(Look.link)
         .frame(maxWidth: .infinity)
     }
 
-    private func go(to place: Int, _ reader: ScrollViewProxy) {
+    private func go(to place: Place, _ reader: ScrollViewProxy) {
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { reader.scrollTo(place, anchor: .top) }
         focused = place
     }
