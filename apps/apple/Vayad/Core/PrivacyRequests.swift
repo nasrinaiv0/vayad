@@ -80,10 +80,15 @@ extension AccountService {
 
     /// Everything saved to the account, as the service wrote it.
     func personalRecords(_ grant: Grant) async throws -> Data {
-        let reply = try await send(grant) {
-            try databaseRequest(.post, "/rest/v1/rpc/export_personal_records", token: $0.access_token, body: Self.json([String: String]()))
+        do {
+            let reply = try await send(grant) {
+                try databaseRequest(.post, "/rest/v1/rpc/export_personal_records", token: $0.access_token, body: Self.json([String: String]()))
+            }
+            return try PersonalRecords.file(reply.data)
+        } catch let error as APIError where error.status == 413 {
+            guard try await capabilities(grant).draftPrivacy else { throw error }
+            return try await recordsInParts(grant)
         }
-        return try PersonalRecords.file(reply.data)
     }
 }
 

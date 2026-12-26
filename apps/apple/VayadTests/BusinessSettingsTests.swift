@@ -113,6 +113,13 @@ import XCTest
         XCTAssertEqual(LocalCountry.matching("zz", in: all), [])
     }
 
+    func testACountryBringsItsMoney() {
+        XCTAssertEqual(LocalCurrency.used(in: "DE")?.code, "EUR")
+        XCTAssertEqual(LocalCurrency.used(in: "PH")?.code, "PHP")
+        XCTAssertNil(LocalCurrency.used(in: "AQ"), "Antarctica has none")
+        XCTAssertNil(LocalCurrency.used(in: ""))
+    }
+
     func testTheChoiceForAiBelongsToOneAccount() throws {
         let suite = "vayad-tests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

@@ -259,6 +259,9 @@ struct RootView: View {
         case .notices:
             sheet = nil
             pages[tab] = .notices
+        case .templates:
+            sheet = nil
+            show(.templates)
         case .client(let name):
             sheet = nil
             show(.clients)

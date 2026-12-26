@@ -8,6 +8,7 @@ struct InvoiceDefaultsSettings: View {
 
     var body: some View {
         SettingsForm {
+            SettingsGroup("Template") { UsualTemplate(look: account.premium ? account.draft?.profile.profile?.look : nil) }
             if let draft = account.draft { UsualTitle(draft: draft) }
             SettingsGroup("Payment terms", note: "Sets the due date of new invoices.") {
                 VStack(alignment: .leading, spacing: 10) {
@@ -34,6 +35,24 @@ struct InvoiceDefaultsSettings: View {
             }
         }
         .innerPage("Invoice defaults", backTo: String(localized: "Settings"))
+    }
+}
+
+/// The design that new invoices start with, and the way to the others.
+private struct UsualTemplate: View {
+    let look: ClientDesign?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            DesignPaper(design: look?.design, content: .sample(seller: ""), background: look?.background ?? "", corner: 4)
+                .frame(width: 46).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                if let name = look?.design?.name { Text(verbatim: name).vayadFont(.body, .semibold) } else { Text("Standard").vayadFont(.body, .semibold) }
+                Button("Browse templates") { AppRouter.shared.open(.templates) }.buttonStyle(.vayadQuiet)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 4)
     }
 }
 

@@ -12,11 +12,11 @@ struct AutomationSettings: View {
     var body: some View {
         SettingsForm {
             SettingsGroup("Schedules and reminders", note: "Vayad never sends anything from a preview.") {
-                NavigationLink { ReminderPreviewView() } label: {
-                    VayadRow("Automated reminders", detail: "Plan a follow-up and see it first", icon: .calendar)
-                }
                 NavigationLink { RecurringView() } label: {
                     VayadRow("Recurring invoices", detail: "Invoices that repeat on a schedule", icon: .repeating)
+                }
+                NavigationLink { ReminderPreviewView() } label: {
+                    VayadRow("Automated reminders", detail: "Plan a follow-up and see it first", icon: .calendar)
                 }
                 NavigationLink { AutomationHistoryView() } label: {
                     VayadRow("Automation history", detail: "What your schedules made", icon: .history)

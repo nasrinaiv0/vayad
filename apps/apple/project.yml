@@ -32,6 +32,8 @@ targets:
         buildPhase: resources
       - path: ../../contracts/markets/catalog.json
         buildPhase: resources
+      - path: ../../contracts/markets/regions.json
+        buildPhase: resources
       - path: ../../contracts/markets/LICENSE-UNICODE.txt
         buildPhase: resources
       - path: ../../contracts/templates/premium-collection.json

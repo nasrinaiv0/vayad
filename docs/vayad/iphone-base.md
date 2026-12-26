@@ -80,7 +80,7 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 | Shell | `RootView`, `VayadApp`, `AppRouter`, `ChatStore`, `Notices`, `AssistantComposer`, `ChatSheet`, `ChatDesigns`, `DesignPictures`, `NoticesView`, search |
 | Invoices | `InvoiceBook` (the list and its states), `InvoiceNumber`, `InvoiceWords`, `InvoiceSection`, `InvoiceActions`, `NumberAndTitle`, `Stores`, `DraftDisk`, `DraftSaving`, `DraftCloud`, `Models`, `Money`, `InvoiceLogo`, `InvoicesView`, `EditorView`, `InvoiceSchedule`, `DraftStart`, `EstimateShare`, `InvoicePDF`, `TemplatesView`, `DecimalField`, `DraftCurrencyPicker`, `LogoPicker` |
 | Work | `Receivables`, `HomeFigures`, the `Plan…` files with `OwnPlan` (the person's own reminders as a map or a list), `ReminderOffer`, `ReminderStart`, `StartReminders`, `RunningReminders`, `RemoveReminders`, `MessagePlans`, `MessageDesk`, `SendDesk`, `SendSheet`, `SendPages`, `MessageLetter`, `RecurringDesk`, `HomeView`, `OwedSection`, `ClientsView`, `ClientProfileView`, `ReminderPreviewView` |
-| Settings | `SettingsView`, `SettingsCatalog` and the pages it lists, `BusinessSettings`, `BusinessSetup`, `SetupFlow`, `TermsSheet`, `AiConsent`, `ReportSheet`, `HelpCenter`, `PrivacyDesk`, `LockPage`, `LockWindow`, `WidgetSettingsView`, `PlanView`, `SetupView`, `SignInView`, `WelcomeView`, `UnlockView`, `PolicyDraftView`, `PrivacyCenter`, `AppleDisconnectRow`, the `Intro…` files, `AccountSlots`, `DeviceAppLock`, `SessionVault`, `PrivacyRecord` |
+| Settings | `SettingsView`, `SettingsCatalog` and the pages it lists, `BusinessSettings`, `BusinessSetup`, `SetupFlow`, `TermsSheet`, `AiConsent`, `ReportSheet`, `HelpCenter`, `PrivacyDesk`, `RecordParts`, `LockPage`, `LockWindow`, `WidgetSettingsView`, `PlanView`, `SetupView`, `SignInView`, `WelcomeView`, `UnlockView`, `PolicyDraftView`, `PrivacyCenter`, `AppleDisconnectRow`, the `Intro…` files, `AccountSlots`, `DeviceAppLock`, `SessionVault`, `PrivacyRecord` |
 | Base | Both `Shared` folders and every other file in `Core`. Ask for a change here instead of making a second version. |
 
 ## Where the parts meet
@@ -103,6 +103,14 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 | Signing out (settings) | Everything | `NativeAccount` drops the invoice being made, chats, notices, the reminder map and widget figures. A new store that holds someone's data has to be dropped there too. |
 
 `AutomationRule` with `AutomationForecast` reads the plan of a business workspace, and `PlanDraft` changes one. No screen shows them now. `tools/verify_apple_reminders.py` compares them with the service.
+
+## What the web has and this app doesn't
+
+Say these are missing when someone asks, and never promise them in a store text.
+
+- A theme that follows the local weather. Here the theme follows the device, or is light or dark.
+- A choice for how dates look. Here dates follow the device's region.
+- A switch for the startup animation. This app has none, only the introduction film.
 
 ## Checks
 
