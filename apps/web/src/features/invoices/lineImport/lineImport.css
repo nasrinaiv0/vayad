@@ -3,7 +3,7 @@
 .import-choose { display:grid; gap:10px; min-width:0; grid-template-columns:minmax(0,1fr); }
 .import-intro {
   display:grid; grid-template-columns:minmax(0,1fr) 45%; align-items:center;
-  background:radial-gradient(ellipse at 88% 100%,#f39d3130,transparent 68%),var(--surface-2);
+  background:var(--surface-2);
   border-radius:var(--radius-lg); padding:10px 0 10px 15px;
 }
 .import-intro strong { font-weight:740; font-size:1.02rem; }

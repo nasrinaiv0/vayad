@@ -116,6 +116,7 @@
 @keyframes logo-pop { from { transform: scale(.5); opacity: 0; } }
 .logo-empty { display: grid; place-items: center; color: var(--muted); }
 .logo-field label { cursor: pointer; }
+.logo-field .button[aria-pressed=true] { background: var(--selected-surface); }
 .field-label small { color: var(--muted); font-weight: 400; margin-inline-start: 4px; }
 .field-error { color: var(--danger); font-size: var(--label-size); }
 
@@ -205,7 +206,13 @@
   .ob-footer { padding-top: var(--space-3); padding-bottom: max(var(--space-3), env(safe-area-inset-bottom)); }
 }
 :root[data-keyboard='open'] .ob-hero { display: none; }
-@media (max-height: 440px) { .ob-hero:not(.celebrating) { display: none; } .ob-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ob-form > .logo-field { grid-column: 1 / -1; } }
+@media (max-height: 440px) { .ob-hero:not(.celebrating) { display: none; } }
+/* A phone held sideways: every field has a whole column. */
+@media (max-height: 440px) and (min-width: 480px) {
+  .ob-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ob-form > .logo-field { grid-column: 1 / -1; }
+  .ob-form > .ob-pair { display: contents; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .onboarding *, .onboarding *::before, .onboarding *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
@@ -247,6 +254,11 @@
 }
 
 .ob-footer { flex-direction: column; align-items: center; padding-top: 2px; gap: 4px; }
+/* Sideways the guide stands beside the button, under the two columns of the form, and leaves its line to the fields. */
+@media (max-height: 440px) and (min-width: 480px) {
+  .ob-footer { flex-direction: row; gap: var(--space-2); width: min(100%, calc(var(--measure) + 2 * var(--gutter))); margin-inline: auto; }
+  .ob-footer > * { flex: 1 1 0; }
+}
 .step-guide {
   display: flex; align-items: center; gap: 8px; width: min(100%,440px);
   color: var(--text-2); font-size: var(--label-size); line-height: 1.35; min-height: 44px;
@@ -255,6 +267,10 @@
 .step-guide .icon-button { flex: none; background: var(--surface-2); }
 .step-guide .icon-button[aria-pressed=true] { background: var(--accent); color: #19170c; }
 .step-guide > svg { margin-inline-end: 12px; flex: none; }
+/* With room to spare the guide and the button are as wide as the fields above them. The button keeps its place from step to step. */
+@media (min-width: 600px) and (min-height: 641px) {
+  .onboarding:is([data-step=identity], [data-step=contact], [data-step=payment]) :is(.step-guide, .ob-continue) { width: min(100%, var(--measure)); }
+}
 @media (prefers-reduced-motion: no-preference) {
   .step-guide > svg { animation: guide-point 1.6s ease-in-out 3; }
 }

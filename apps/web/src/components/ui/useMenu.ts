@@ -15,6 +15,8 @@ export function useMenu(close: (refocus: boolean) => void): RefObject<HTMLDivEle
   useEffect(() => {
     const items = () => [...menu.current?.querySelectorAll<HTMLElement>('[role^=menuitem]:not(:disabled)') ?? []];
     items()[0]?.focus();
+    // The focus shows only the first choice. A menu low on the screen has to come up as a whole.
+    menu.current?.scrollIntoView({block: 'nearest'});
     const onKey = (event: KeyboardEvent) => {
       const all = items();
       const at = all.findIndex(item => item === document.activeElement);

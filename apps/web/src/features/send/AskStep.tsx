@@ -31,7 +31,7 @@ export function AskStep({form, missing, client, onDone}: {form: string; missing:
     {missing === 'phone' ? <PhoneField id={field} label={LABEL.phone} value={phone} onChange={next => { setPhone(next); setWrong(false); }} problem={problem} autoFocus/>
       : <div className="field"><label className="field-label" htmlFor={field}>{LABEL[missing]}</label>
         <input id={field} data-autofocus type={missing === 'email' ? 'email' : 'text'} inputMode={missing === 'email' ? 'email' : 'url'} autoCapitalize="none" autoCorrect="off"
-          spellCheck={false} autoComplete="off" maxLength={254} placeholder={missing === 'email' ? 'client@example.com' : 'Username or profile link'} value={text}
+          spellCheck={false} autoComplete="off" maxLength={254} placeholder={missing === 'email' ? 'client@example.com' : '@dirk'} value={text}
           aria-invalid={wrong} aria-describedby={problem ? field + '-note' : undefined} onChange={event => { setText(event.target.value); setWrong(false); }}/>
         {problem && <p id={field + '-note'} role="alert" className="field-error">{problem}</p>}</div>}
     {client && <p className="field-hint">{`Vayad keeps it for ${client}, so you’re asked only once.`}</p>}

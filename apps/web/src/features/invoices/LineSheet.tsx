@@ -23,7 +23,7 @@ export function LineSheet({index, totals, canAdd, onAdd, onRemove, onClose}: {
     <button type="button" className="button primary" onClick={onClose}>Done</button></div>}>
     <div className="form-stack">
       <label className="field"><span className="field-label">Description</span>
-        <input key={line.id} aria-label={'Description ' + n} data-autofocus={!line.description || undefined} value={line.description} maxLength={200} placeholder="What did you provide?" onChange={event => change({description: event.target.value})}/></label>
+        <input key={line.id} aria-label={'Description ' + n} data-autofocus={!line.description || undefined} value={line.description} maxLength={200} placeholder="Web design" onChange={event => change({description: event.target.value})}/></label>
       <div className="field-row two">
         <Amount label="Quantity" n={n} value={line.quantity} onChange={quantity => change({quantity})}/>
         <label className="field"><span className="field-label">Unit</span>
@@ -38,7 +38,7 @@ export function LineSheet({index, totals, canAdd, onAdd, onRemove, onClose}: {
         <summary>Fixed discount and inclusive tax<Icon as={ChevronDown} size={18}/></summary>
         <div className="form-stack">
           <label className="field"><span className="field-label">Fixed discount ({draft.currency})</span>
-            <input inputMode="decimal" value={line.discount_amount ?? ''} onChange={event => change({discount_amount: draftNumber(event.target.value)})}/></label>
+            <input inputMode="decimal" placeholder="0.00" value={line.discount_amount ?? ''} onChange={event => change({discount_amount: draftNumber(event.target.value)})}/></label>
           <SwitchRow label="Price includes tax" checked={line.tax_inclusive === true} onChange={tax_inclusive => change({tax_inclusive})}/>
         </div>
       </details>

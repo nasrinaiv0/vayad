@@ -15,7 +15,7 @@ export function NotesSheet({notes, policies, onNotes, onPolicies, onPlans, onClo
   return <Dialog open onClose={onClose} title="Notes and terms" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
     <div className="form-stack">
       <label className="field"><span className="field-label">Notes</span>
-        <textarea rows={3} value={notes} maxLength={LIMIT} placeholder="A thank-you or anything your client should know" onChange={event => onNotes(event.target.value)}/></label>
+        <textarea rows={3} value={notes} maxLength={LIMIT} placeholder="Thank you for your business" onChange={event => onNotes(event.target.value)}/></label>
       <label className="field"><span className="field-label">Terms and policies</span>
         <textarea rows={5} value={policies} maxLength={LIMIT} onChange={event => { setEarlier(''); onPolicies(event.target.value); }}/></label>
       <button type="button" className="button secondary block" onClick={() => setPicking(true)}><Icon as={FileText} size={18}/>Choose ready-made terms</button>

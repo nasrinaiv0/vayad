@@ -94,6 +94,6 @@ export function WeatherSetting() {
     </li></ul>
     <p className="fine-print" id="weather-info">For hourly backgrounds your browser shares your IP and location rounded to 0.1° with <a href="https://www.met.no/en" target="_blank" rel="noopener noreferrer">MET Norway</a>. Vayad keeps no location history. Reloading or signing out turns weather off.</p>
     <p className="fine-print">Based on data from <a href="https://api.met.no/" target="_blank" rel="noopener noreferrer">MET Norway</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Vayad turns the forecast into a simplified background.</p>
-    <p className="fine-print" role="status">{labels[status]}</p>
+    <p className="fine-print" role="status">{status === 'off' ? '' : labels[status]}</p>
   </div>;
 }

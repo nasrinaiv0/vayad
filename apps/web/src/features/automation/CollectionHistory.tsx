@@ -102,7 +102,7 @@ function ManagedCollections({owner}:{owner:string}) {
   if(busy || !choices)return <p role="status">Checking workspace access…</p>;
   if(!choices.length)return <p>Collection history is available to business owners and admins.</p>;
   return <>
-    <label className="field">History workspace<select value={member?.id??''} onChange={e=>setChoice(e.target.value)}>
+    <label className="field"><span className="field-label">History workspace</span><select value={member?.id??''} onChange={e=>setChoice(e.target.value)}>
       {choices.length>1 && <option value="">Choose a business</option>}
       {choices.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
     </select></label>

@@ -4,7 +4,7 @@ import {Dialog} from '../../components/ui/Dialog';
 import {Icon, Segmented} from '../../components/ui/primitives';
 import {useToast} from '../../components/ui/Toast';
 import {ApiError} from '../../lib/api';
-import {formatDate, formatDecimal, localToday} from '../../lib/format';
+import {dotted, formatDate, formatDecimal, localToday} from '../../lib/format';
 import {channelLabel} from '../automation/channels';
 import type {Channel, Reach} from './links';
 import {choicesFor, thisDevice} from './apps';
@@ -85,7 +85,7 @@ export function PlanSheet({owner, estimates, client, to, preferred, onClose}: {
       <Segmented label="Ready-made plans" value={kind} options={READY_MADE} onChange={next => show(next, estimate)}/>
       <p className="field-hint plan-hint">{READY_MADE.find(({value}) => value === kind)?.hint}</p>
       <PlanTimeline label="Reminders in order" items={days.map((day, index) => ({key: day.send_on + index, dot: index + 1, title: formatDate(day.send_on),
-        detail: `${day.send_on === today ? 'Today' : fromDue(day.send_on, estimate.due_date)} · ${channelLabel(day.channel)}`,
+        detail: dotted(day.send_on === today ? 'Today' : fromDue(day.send_on, estimate.due_date), channelLabel(day.channel)),
         onOpen: () => { setEditing({index, day}); setError(''); }}))}/>
       {days.length < MOST_DAYS && <button type="button" className="button secondary small plan-more" onClick={() => setEditing({index: days.length, day: oneMore(days, start)})}><Icon as={Plus} size={17}/>Add a reminder</button>}
       {/* "Send for me" belongs here, above this note, once the service reports which apps it can send through by itself. */}

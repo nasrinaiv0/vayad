@@ -24,7 +24,7 @@ export function Choice<T extends string>({label, value, onChange, options, note}
   const titleId = useId();
   return <section className="card panel-card choice-card" aria-labelledby={titleId}>
     <h3 className="choice-title" id={titleId}>{label}</h3>
-    <Segmented label={label} value={value} onChange={onChange} options={options}/><p className="fine-print">{note}</p></section>;
+    <Segmented label={label} value={value} onChange={onChange} options={options}/><p className="field-hint">{note}</p></section>;
 }
 
 export function Info({rows, note}: {rows: ReadonlyArray<readonly [string, string]>; note?: string}) {

@@ -31,8 +31,9 @@ export function TermsPicker({open, onClose, value, onUse, onUnlock = () => navig
   const close = () => { leave(); onClose(); };
   const use = (text: string) => { onUse(text); close(); };
   const mayWrite = owner !== null && capabilities?.ai_assistant === true;
+  const start = writing && writer.step.name === 'choose' && <button type="button" className="button primary block" disabled={writer.nothing} onClick={writer.start}>Write my terms</button>;
 
-  return <Dialog open={open} onClose={close} title={writing ? 'Write mine with Aries' : 'Terms & policies'}
+  return <Dialog open={open} onClose={close} title={writing ? 'Write mine with Aries' : 'Terms & policies'} footer={start}
     {...(writing ? {onBack: writer.step.name === 'choose' ? leave : writer.toChoices} : {description: 'General wording, not legal advice. You can edit it after you add it.'})}>
     {writing && owner ? <WriteTerms owner={owner} writer={writer} value={value} onUse={use}/> : <>
       {mayWrite && <button type="button" className="terms-write" onClick={() => { if (premium) setWriting(true); else { close(); onUnlock(); } }}>

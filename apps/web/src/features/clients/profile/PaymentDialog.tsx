@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {useEffect, useId, useRef, useState, type FormEvent} from 'react';
 import {Dialog} from '../../../components/ui/Dialog';
 import {ApiError} from '../../../lib/api';
 import {formatDecimal, localToday} from '../../../lib/format';
@@ -16,6 +16,7 @@ export function PaymentDialog({owner, clientId, estimate, onClose, onSaved}: {
 }) {
   // One number for every try, so a repeated request cannot record the payment twice.
   const [payment] = useState(() => crypto.randomUUID());
+  const form = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const operation = useRef<AbortController | null>(null);
@@ -40,13 +41,13 @@ export function PaymentDialog({owner, clientId, estimate, onClose, onSaved}: {
     }
   }
   return <Dialog open onClose={onClose} busy={busy} size="sm" title="Record a payment"
-    description={`${estimate.number || 'Invoice'} · ${formatDecimal(estimate.currency, estimate.balance)} left to pay`}>
-    <form className="form-stack" onSubmit={event => void save(event)}>
+    description={`${estimate.number || 'Invoice'} · ${formatDecimal(estimate.currency, estimate.balance)} left to pay`}
+    footer={<button type="submit" form={form} className="button primary block" disabled={busy}>{busy ? 'Saving…' : 'Record payment'}</button>}>
+    <form id={form} className="form-stack" onSubmit={event => void save(event)}>
       <label className="field"><span className="field-label">Amount received ({estimate.currency})</span>
         <input name="amount" inputMode="decimal" autoComplete="off" required defaultValue={estimate.balance} data-autofocus/></label>
       <label className="field"><span className="field-label">Date received</span><input name="paid_on" type="date" required max={localToday()} defaultValue={localToday()}/></label>
       {error && <p role="alert" className="inline-error">{error}</p>}
-      <button className="button primary block" disabled={busy}>{busy ? 'Saving…' : 'Record payment'}</button>
       <p className="fine-print">For your own records. Vayad doesn’t collect or verify payments.</p>
     </form>
   </Dialog>;

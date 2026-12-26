@@ -93,7 +93,7 @@ export function PersonalInvoices({user, view, onView, position, canDelete, onOpe
         Try another client or number.</EmptyState> : <NoInvoices view={view} onNewInvoice={onNewInvoice}/>)}
       {rows && rows.length > 0 && <ul className="rows">{rows.map(invoice => <li key={invoice.root_id} className="row-item" data-invoice={invoice.root_id} data-opening={opening === invoice.id || undefined}>
         <InvoiceListRow invoice={invoice} today={today} disabled={busy} onOpen={() => openRow(invoice)}/>
-        <MenuButton label={invoice.number ? `More for invoice ${invoice.number}` : `More for the invoice of ${invoice.client_name || 'no client'}`} icon={EllipsisVertical} className="row-actions" items={actions.items(invoice)}/>
+        <MenuButton label={invoice.number ? `More for invoice ${invoice.number}` : `More for the invoice of ${invoice.client_name || 'no client'}`} icon={EllipsisVertical} className="in-row" items={actions.items(invoice)}/>
       </li>)}</ul>}
     </div>
     {list.exact && list.read?.next && <div className="button-row show-more"><button type="button" className="button secondary" disabled={busy || list.busy || list.adding === 'reading'} onClick={() => void list.more()}>

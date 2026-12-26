@@ -2,7 +2,7 @@
 .button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control);
   padding: 8px 18px; border-radius: var(--radius-pill); border: 0;
-  font-size: var(--action-size); font-weight: var(--weight-action); letter-spacing: 0; text-align: center; white-space: normal; overflow-wrap: anywhere; text-decoration: none;
+  font-size: var(--action-size); font-weight: var(--weight-action); letter-spacing: 0; text-align: center; white-space: normal; max-width: 100%; overflow-wrap: break-word; text-decoration: none;
   transition: background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring), opacity var(--dur) var(--ease-out);
 }
 .button:active:not(:disabled) { transform: scale(.98); }
@@ -22,11 +22,12 @@
 .button.small { min-height: var(--control); padding: 6px 14px; font-size: var(--action-size); }
 @media (pointer: coarse) { .button.small { min-height: 44px; } }
 .button-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.button-row.stretch > * { flex: 1 1 140px; }
+/* Equal shares of one row. A longer name takes the room it needs, and only a row that is too narrow for all of them breaks. */
+.button-row.stretch > * { flex: 1 1 0; min-width: fit-content; }
 .button-stack { display: grid; gap: 8px; margin-top: 12px; }
 .link-button {
   display: inline-flex; align-items: center; gap: 6px; min-height: var(--control); padding: 0 2px; border: 0; background: none;
-  color: var(--accent-text); font-size: var(--label-size); font-weight: 600;
+  color: var(--accent-text); font-size: var(--label-size); font-weight: 600; max-width: 100%; overflow-wrap: break-word;
 }
 .link-button:hover { text-decoration: underline; text-underline-offset: 4px; }
 .link-button:active:not(:disabled) { color: var(--text); }
@@ -44,6 +45,7 @@
 }
 /* As tall as a page's one action, so the title sits at the same height with and without it. */
 .page-title { min-width: 0; min-height: 44px; align-content: center; display: grid; gap: 4px; }
+.page-title h1 { overflow-wrap: break-word; }
 .page-title p { line-height: 1.48; color: var(--muted); font-size: var(--label-size); }
 .page-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .page-sub .fictional { margin-top: 0; }
@@ -86,7 +88,7 @@
 /* ---- Fields ---------------------------------------------------------------------------------- */
 .field { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; min-width: 0; }
 .field.grow { flex: 1; }
-.field-label { color: var(--muted); font-size: var(--caption-size); font-weight: 500; }
+.field-label { color: var(--muted); font-size: var(--label-size); font-weight: 500; }
 .field-hint { color: var(--muted); font-size: var(--label-size); min-height: 0; }
 .field input, .field select, .field textarea {
   width: 100%; min-height: var(--control); padding: 0 14px; border-radius: var(--radius-md);
@@ -106,6 +108,8 @@
 .field input::-webkit-date-and-time-value { min-width: 0; margin: 0; text-align: inherit; }
 .field textarea { padding: 12px 14px; resize: vertical; line-height: 1.45; }
 :where(.card, .sheet) .field :is(input,select,textarea) { background-color:var(--surface-2); }
+/* What needs another look turns red, with the line below it. The box of sign-in does this around its icon too. */
+.field :is(input, select, textarea)[aria-invalid=true] { background-color: color-mix(in srgb, var(--danger) 9%, var(--surface-2)); }
 .field :is(input,select,textarea):focus-visible { outline:none; }
 :root:not([data-pointer]) .field :is(input,select,textarea):focus-visible {
   box-shadow:inset 0 -2px var(--focus-ring);
@@ -152,11 +156,12 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .chip-count { font-size: var(--caption-size); font-weight: 500; }
 @media (pointer: coarse) { .chip { min-height: 44px; } }
 
+/* Equal shares of one row. A share is never narrower than its longest word, so much larger text gets a second row. */
 .segmented {
-  --glide: var(--accent); display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); padding: 4px;
+  --glide: var(--accent); display: flex; flex-wrap: wrap; padding: 4px;
   border-radius: var(--radius-md); background: var(--surface-2);
 }
-.segmented button { min-height: 38px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-size: var(--label-size); font-weight: 500; white-space: normal; overflow-wrap: anywhere; }
+.segmented button { flex: 1 1 0; min-width: min-content; min-height: 38px; padding: 0 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font-size: var(--label-size); font-weight: 500; white-space: normal; overflow-wrap: break-word; }
 .segmented button[aria-checked='true'] { background: var(--glide); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); color: var(--on-accent); font-weight: 600; }
 @media (pointer: coarse) { .segmented button { min-height: 44px; } }
 
@@ -236,6 +241,8 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .row-icon.accent { background: var(--accent); color: var(--on-accent); }
 .row-main { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 1px; }
 .row-main strong { font-weight: var(--weight-action); font-size: 0.9375rem; overflow-wrap: anywhere; white-space: normal; }
+/* A list shows three lines of a very long name. The page it opens has the whole name. */
+.row-main strong:not(:has(> *)) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .row-main small { color: var(--muted); overflow-wrap: anywhere; white-space: normal; }
 .row-end { display: grid; justify-items: end; gap: 3px; }
 .row-end strong { font-weight: 600; font-size: 0.9375rem; }
@@ -339,11 +346,13 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .sheet-head, .sheet-foot { position: sticky; z-index: 2; margin-inline: calc(-1 * var(--pad)); background: inherit; }
 .sheet > .sheet-body { background: inherit; }
 .sheet-head { top: 0; display: flex; align-items: center; gap: 4px; min-height: var(--bar); margin-block-end: -10px; padding: 6px 8px 6px var(--pad); }
-.sheet-head h2 { flex: 1; min-width: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
-.sheet-head > .back-button { margin-inline-start: -10px; }
+.sheet-head h2 { flex: 1; min-width: 0; padding-block: 8px; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+/* Back is wider than Close. Equal sides keep the title in the middle of the sheet. */
+.sheet-head:has(> .back-button) { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); padding-inline-start: calc(var(--pad) - 10px); }
+.sheet-head > .back-button { justify-self: start; }
 .sheet-head > .back-button + h2 { font-size: 1.0625rem; text-align: center; }
 /* A soft disc inside the full target, so Close is easy to see and to hit. */
-.sheet-close { position: relative; isolation: isolate; margin-inline-start: auto; }
+.sheet-close { position: relative; isolation: isolate; grid-column: 3; margin-inline-start: auto; }
 .sheet-close::before { content: ''; position: absolute; z-index: -1; inset: 5px; border-radius: 50%; background: var(--surface-2); }
 .sheet-close:hover:not(:disabled) { background: transparent; }
 .sheet-close:hover:not(:disabled)::before { background: var(--surface-3); }
@@ -371,7 +380,7 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .facts { display: grid; }
 .facts div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: var(--line) solid var(--hairline); font-size: var(--label-size); }
 .facts div:last-child { border-bottom: 0; }
-.facts dt { color: var(--muted); }
+.facts dt { flex: none; max-width: 50%; color: var(--muted); }
 .facts dd { text-align: end; font-weight: 500; overflow-wrap: anywhere; }
 
 /* ---- Trend and month bars ------------------------------------------------------------------------ */
@@ -388,12 +397,16 @@ input:placeholder-shown { text-overflow: ellipsis; }
   color-scheme: light; background: #fff; color: var(--paper-ink); border-radius: var(--radius-lg); border: var(--line) solid #e3e7ee;
   padding: clamp(18px, 4vw, 32px); font-size: 0.78rem; display: grid; gap: 14px; min-width: 0; box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
 }
+/* In a small picture the paper's thin line is scaled away and the page may be shorter than the frame, so the frame draws the edge. */
+:is(.carousel-frame, .design-frame).is-standard { position: relative; }
+:is(.carousel-frame, .design-frame).is-standard > .paper { border: 0; }
+:is(.carousel-frame, .design-frame).is-standard::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px #d5dae3; pointer-events: none; }
 .paper .paper-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .paper .paper-rule { display: block; width: 32px; height: 3px; border-radius: var(--radius-pill); background: var(--paper-accent); margin-bottom: 8px; }
 .paper h3 { max-width: 100%; overflow-wrap: break-word; font-size: 1.15rem; font-weight: 600; letter-spacing: .02em; color: #111827; }
 .paper .paper-number { overflow-wrap: anywhere; color: #5b6473; font-family: var(--font-mono); font-size: 0.72rem; }
 .paper .paper-parties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.paper .paper-parties div { display: grid; gap: 2px; min-width: 0; }
+.paper .paper-parties div { display: grid; align-content: start; gap: 2px; min-width: 0; }
 .paper .paper-parties small { color: #5b6473; font-size: 0.62rem; letter-spacing: .06em; }
 .paper .paper-parties :is(strong, .paper-contact) { overflow-wrap: anywhere; }
 .paper .paper-parties strong { font-weight: 600; }
@@ -514,16 +527,16 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .signin-fine { text-align: center; text-wrap: balance; }
 .signin-email {
   display: flex; align-items: center; color: var(--muted); border-radius: var(--radius-md);
-  background: var(--canvas); gap: 10px; padding-inline: 16px; min-height: 48px;
+  background: var(--surface-2); gap: 10px; padding-inline: 14px; min-height: var(--control);
 }
 :root:not([data-pointer]) .signin-email:focus-within { box-shadow: inset 0 -2px var(--focus-ring); }
 .signin-email:has([aria-invalid=true]) {
-  background:color-mix(in srgb,var(--danger) 9%,var(--canvas)); color:var(--danger);
+  background:color-mix(in srgb,var(--danger) 9%,var(--surface-2)); color:var(--danger);
 }
 .signin .signin-email input, .signin .signin-email input:focus-visible {
   padding-inline: 0; background: none; color: var(--text); box-shadow: none; border: none; flex: 1;
 }
-.signin .field-label, .otp-field .field-label { color: var(--text-2); font-size: var(--label-size); font-weight: var(--weight-label); }
+.signin .field-label, .otp-field .field-label { color: var(--text-2); font-weight: var(--weight-label); }
 .signin .policy-links button { font-size: var(--label-size); font-weight: var(--weight-label); }
 .signin-sent strong { overflow-wrap: anywhere; }
 .otp-message:empty { display: none; }
@@ -628,9 +641,9 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .field select {
   appearance: none; -webkit-appearance: none;
   padding-inline-end: 38px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
-  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position: calc(100% - 20px) 52%, calc(100% - 15px) 52%;
-  background-size: 5px 5px, 5px 5px;
+  background-image: linear-gradient(45deg, transparent 40%, var(--text) 40% 62%, transparent 62%), linear-gradient(-45deg, transparent 40%, var(--text) 40% 62%, transparent 62%);
+  background-position: calc(100% - 19px) 52%, calc(100% - 14px) 52%;
+  background-size: 6px 6px, 6px 6px;
   background-repeat: no-repeat;
 }
 .field select:disabled { opacity: .6; }
@@ -690,4 +703,16 @@ dialog.sheet { margin-block: auto; bottom: var(--keyboard-inset, 0px); max-heigh
   color: var(--text); font-size: .9375rem; font-weight: 550; text-align: start;
 }
 .small-menu .danger { color: var(--danger); }
+/* In a list the choices open under their row and push the next rows down, so they never lie behind the bottom bar. */
+.small-menu.in-row {
+  --round: var(--radius-md); --glide: var(--surface); position: relative; z-index: auto; inset: auto; flex: 1 0 100%; grid-column: 1 / -1; min-width: 0; margin: 4px 0 10px; padding: 4px;
+  display: flex; flex-wrap: wrap; background: var(--surface-2); box-shadow: none;
+}
+.small-menu.in-row button { flex: 1 0 auto; justify-content: center; min-height: 44px; border-radius: var(--radius-sm); font-size: var(--label-size); }
+/* Two in a row on a phone, so each choice keeps its whole name and the menu stays short. */
+@media (max-width: 699px) {
+  .small-menu.in-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); }
+  .small-menu.in-row button { justify-content: flex-start; }
+}
+@media (max-width: 479px) { .small-menu.in-row button { padding-inline: 8px; gap: 6px; } }
 @media (forced-colors: active) { .small-menu { border: 1px solid ButtonText; } }

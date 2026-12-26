@@ -11,7 +11,7 @@
   padding-inline: max(var(--side), env(safe-area-inset-left)) max(var(--side), env(safe-area-inset-right));
 }
 /* The arrow of Back stands on the page's edge, not its hit area. */
-.app-header.inner > .back-button { margin-inline-start: -8px; }
+:is(.app-header.inner, .full-screen .back-header) > .back-button { margin-inline-start: -8px; }
 .back-button {
   display: inline-flex; align-items: center; gap: 1px; justify-self: start; min-height: 44px; padding: 0 12px 0 4px; white-space: nowrap;
   border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text);
@@ -171,15 +171,15 @@
 @keyframes composer-settle { from { transform: scale(1.01, 1.04); opacity: .9; } }
 
 .quick-menu {
-  position: relative; margin: 0 0 8px; padding: 4px; display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr)); gap: 4px;
+  position: relative; margin: 0 0 8px; padding: 4px; display: flex; flex-wrap: wrap; gap: 4px;
   background: var(--surface); --glide: var(--surface-2); --round: var(--radius-lg); border-radius: var(--round); box-shadow: var(--shadow-sheet);
   transform-origin: bottom left; animation: menu-rise var(--dur-slow) var(--ease-spring) both;
 }
 @keyframes menu-rise { from { opacity: 0; transform: translateY(8px) scale(.94); } }
+/* Each choice is as wide as its words, so none of them breaks. */
 .quick-menu button {
-  display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 4px 6px; border: 0; border-radius: var(--radius-md);
-  background: transparent; text-align: start; font-size: var(--label-size); font-weight: 600; overflow-wrap: anywhere;
+  display: flex; flex: 1 1 auto; align-items: center; gap: 6px; min-height: 46px; padding: 4px 6px; border: 0; border-radius: var(--radius-md);
+  background: transparent; text-align: start; font-size: var(--label-size); font-weight: 600; white-space: nowrap;
 }
 .quick-icon { flex: none; width: 32px; height: 32px; border-radius: var(--radius-sm); display: grid; place-items: center; background: var(--surface-2); }
 
@@ -348,7 +348,8 @@
   #root > .bottom:not([hidden]) { display: contents; }
   .bottom > :is(.composer-wrap, .dock, .edge-blur) { grid-column: 1; }
   :root[data-glass='off'] #root > .bottom::before { content: none; }
-  .bottom > .composer-wrap { grid-row: 6; justify-self: center; z-index: 2; margin-block: 4px 10px; max-width: calc(100% - 24px); }
+  /* Below the soft edge, like the rest of the page: on a short page the bar starts under the tabs. */
+  .bottom > .composer-wrap { grid-row: 6; justify-self: center; z-index: 1; margin-block: 4px 10px; max-width: calc(100% - 24px); }
   .bottom > .dock { grid-row: 7; position: sticky; bottom: env(safe-area-inset-bottom); z-index: 3; justify-self: center; margin-bottom: env(safe-area-inset-bottom); max-width: calc(100% - 24px); }
   /* The tabs alone have no message bar above them to hold the page back, so their edge is as strong as the top one. */
   #root > .bottom > .edge-blur { --veil-at: 34px; --glass-veil: color-mix(in srgb, var(--canvas) 92%, transparent);
@@ -361,8 +362,9 @@
 .dialog-wait { position: fixed; z-index: 40; inset: 0; margin: auto; width: max-content; height: max-content; padding: 8px 14px;
   border-radius: var(--radius-pill); background: var(--surface); color: var(--text-2); pointer-events: none; }
 @media (max-width: 439px) {
-  .quick-menu { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .quick-menu .quick-icon { display: none; }
+  /* Four choices stand two by two. */
+  .quick-menu:has(> button:nth-of-type(4)) button { flex-basis: 40%; }
   .quick-menu button { justify-content: center; text-align: center; }
 }
 @media (max-height: 540px), (max-width: 359px) {

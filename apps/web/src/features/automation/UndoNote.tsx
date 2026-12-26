@@ -1,6 +1,7 @@
 import {useEffect} from 'react';
 import {Undo2} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
+import './undoNote.css';
 
 export interface Note { id: number; text: string; undo: boolean }
 const LIFETIME = 9000;

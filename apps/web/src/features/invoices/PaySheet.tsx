@@ -38,7 +38,7 @@ export function PaySheet({kept, profile, premium, offersPlans, onEdit, onPlans, 
 
   return <Dialog open onClose={onClose} title="How to pay" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
     {!premium ? <>
-      <Words label="Payment instructions" limit={1000} value={kept.payment_instructions ?? ''} onChange={text => onEdit(now => ({...now, payment_instructions: text || null}))}/>
+      <Words label="Payment instructions" example="Sample Bank, account 0000 0000 00" limit={1000} value={kept.payment_instructions ?? ''} onChange={text => onEdit(now => ({...now, payment_instructions: text || null}))}/>
       {offersPlans && <div className="pay-locked"><p><Icon as={LockKeyhole} size={16}/>{on.length
         ? 'Your saved payment methods stay with this invoice. They print again with Premium.' : 'QR codes and saved payment methods are part of Premium.'}</p>
         <button type="button" className="button secondary block" onClick={onPlans}>Compare plans</button></div>}
@@ -53,12 +53,12 @@ export function PaySheet({kept, profile, premium, offersPlans, onEdit, onPlans, 
         {profile && <LinkRow icon={Pencil} title="Edit payment methods" onClick={() => setManaging(true)}/>}
       </ul>}
       {!listed.length && (profile ? <PaymentMethods profile={profile} onChange={saveMethods}/> : <PaymentMethodsEditor value={on} onChange={use}/>)}
-      <Words label="Anything else about paying" limit={extraLimit(on)} value={extraWords(kept)} onChange={text => onEdit(now => withPayment(now, now.payment_methods ?? [], text))}/>
+      <Words label="Anything else about paying" example="Reference: INV-0110" limit={extraLimit(on)} value={extraWords(kept)} onChange={text => onEdit(now => withPayment(now, now.payment_methods ?? [], text))}/>
     </>}
   </Dialog>;
 }
 
-function Words({label, limit, value, onChange}: {label: string; limit: number; value: string; onChange: (text: string) => void}) {
+function Words({label, example, limit, value, onChange}: {label: string; example: string; limit: number; value: string; onChange: (text: string) => void}) {
   return <label className="field"><span className="field-label">{label}</span>
-    <textarea rows={3} value={value} maxLength={limit} placeholder="Bank details or a reference to use" onChange={event => onChange(event.target.value)}/></label>;
+    <textarea rows={3} value={value} maxLength={limit} placeholder={example} onChange={event => onChange(event.target.value)}/></label>;
 }

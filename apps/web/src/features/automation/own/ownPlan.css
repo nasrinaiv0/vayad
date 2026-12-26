@@ -1,5 +1,7 @@
 /* What runs, and the one main button of the map. On a phone the badge goes under the name to make room. */
-.own-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.own-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+/* Room for the longest word of the name. With much larger text the button goes under it. */
+.own-head > :first-child { flex: 1 1 8.5rem; min-width: 0; }
 .own-head .flow-title { justify-content: start; gap: 8px 14px; }
 /* The canvas has the colour of a quiet badge. */
 .own-head .badge-neutral { background: var(--surface); }
@@ -13,6 +15,8 @@
 .own-when { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
 .own-when .step-timing { grid-template-columns: minmax(72px, .7fr) minmax(0, 1fr); }
 .own-when .step-menu { grid-column: 1 / -1; }
+/* "On the day" has to fit beside a number of three digits. */
+@media (max-width: 359px) { .own-when .step-timing { grid-template-columns: 64px minmax(0, 1fr); } }
 
 /* The invoices a plan can start for, and the ones it can't. */
 .start-sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -49,12 +53,10 @@
 /* The reminders that are on. One row opens the invoice, and its menu pauses or removes them. */
 .running-card { gap: 4px; }
 .running-list { display: grid; margin: 0; padding: 0; list-style: none; }
-.running-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; border-top: var(--line) solid var(--hairline-strong); }
+.running-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; border-top: var(--line) solid var(--hairline-strong); }
 .running-row:first-child { border-top: 0; }
 .running-row[aria-busy=true] { opacity: .6; }
-.running-row:has(.small-menu) { z-index: 6; }
 .running-row > .icon-button { background: transparent; color: var(--text-2); }
-.running-row .ready-menu { inset-inline: auto 0; top: 50px; transform-origin: top right; }
 .running-open { min-height: 56px; padding: 10px 0; border: 0; background: transparent; color: var(--text); text-align: start; }
 .running-state { margin-top: 2px; font-weight: var(--weight-label); }
 .row-main .running-state[data-state=ready] { color: var(--positive); }

@@ -16,11 +16,12 @@
 .picker-field > svg { flex: none; }
 .picker-field b { font-family: var(--font-mono); font-size: var(--label-size); font-weight: 600; letter-spacing: 0.02em; }
 .picker-field span span { overflow-wrap: anywhere; white-space: normal; }
-.picker-field b + span { color: var(--text-2); }
 
 .picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 /* One height from the first letter to the last, so the window doesn't jump while someone types. */
-.picker-long { grid-template-rows: auto minmax(0, 1fr); block-size: min(58dvh, 480px); }
+.picker-long { grid-template-rows: auto minmax(0, 1fr); block-size: min(58dvh, 480px); margin-block-end: -20px; }
+/* It scrolls right to the edge of the sheet, and its last row ends above that edge. */
+.picker-long .picker-list { padding-block-end: 20px; }
 .picker-long > .visually-hidden { grid-row: 1; }
 .picker-list { align-content: start; overflow-y: auto; overscroll-behavior: contain; margin-inline: -6px; padding: 0 6px var(--space-2); }
 .picker-group { content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--rows) * 44px + 32px); }

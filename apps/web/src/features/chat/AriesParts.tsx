@@ -17,7 +17,7 @@ export function Consent({onAllow, onLater}: {onAllow: () => void; onLater: () =>
       <div><dt>Who gets it</dt><dd>OpenRouter, which passes it to an AI provider. We ask for routing that keeps no copy.</dd></div>
       <div><dt>What is never added</dt><dd>Your clients, saved invoices, bank details, logo and account. Leave passwords and card or bank numbers out of a chat.</dd></div>
     </dl>
-    <div className="button-row">
+    <div className="button-row stretch">
       <button type="button" className="button primary" onClick={onAllow}>Allow</button>
       <button type="button" className="button secondary" onClick={onLater}>Not now</button>
     </div>
