@@ -16,6 +16,7 @@ async function personalWorkspace(page: Page) {
     const response = await route.fetch();
     await route.fulfill({response, json: {...await response.json(), complete_drafts_configured: true}});
   });
+  await page.route('**/api/v1/personal/invoices/next-number', route => route.fulfill({json: {number: 'INV-0001'}}));
   await page.route('**/api/v1/personal/drafts/*', async route => {
     const request = route.request();
     expect(request.method()).toBe('POST');
@@ -80,8 +81,8 @@ test('a saved invoice offers reminders and becomes the exact recurring source', 
   await page.getByRole('button', {name: 'Review', exact: true}).click();
   await answerSender(page);
   const review = reviewPage(page);
-  await review.getByRole('button', {name: 'Save draft'}).click();
-  await expect(page.getByRole('status').filter({hasText: 'Draft saved to your workspace'})).toBeVisible();
+  await review.getByRole('button', {name: 'Save', exact: true}).click();
+  await expect(page.getByRole('status').filter({hasText: 'Invoice saved'})).toBeVisible();
   expect(saves).toHaveLength(1);
   const saved = saves[0]!;
   expect(saved.content.presentation).toMatchObject({design: null});
@@ -90,10 +91,10 @@ test('a saved invoice offers reminders and becomes the exact recurring source', 
   await expect(after.getByRole('button', {name: /^Reminders/})).toContainText('Plan messages until it’s paid');
   await after.getByRole('button', {name: /^Recurring invoices/}).click();
   await expect(page).toHaveURL(/#settings\/recurring$/);
-  const source = page.getByLabel('Source draft');
+  const source = page.getByLabel('Invoice to repeat');
   await expect(source).toHaveValue(saved.id);
-  await expect(source.locator('option:checked')).toHaveText('From invoice editor');
-  await expect(page.getByText('Only drafts recur. Automatic email is not enabled.')).toBeVisible();
+  await expect(source.locator('option:checked')).toHaveText('The invoice you came from');
+  await expect(page.getByText('You check it and send it yourself.', {exact: false})).toBeVisible();
   await source.selectOption('');
   await expect(page.getByRole('button', {name: 'Save schedule'})).toBeDisabled();
   expect(writes).toEqual([]);

@@ -1,3 +1,4 @@
+import {invoices, keepBook} from './invoiceBook';
 import {prepare,identity} from './sessionFixture';
 import {expect, test} from '@playwright/test';
 import {answerSender, reviewPage} from './helpers';
@@ -87,66 +88,57 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await answerSender(page);
   const review=reviewPage(page);
   await expect(review.getByRole('button',{name:'Download PDF'})).toBeVisible();
-  await expect(review.getByRole('button',{name:/Send|Save draft/})).toHaveCount(0);
+  await expect(review.getByRole('button',{name:/Send|^Save$/})).toHaveCount(0);
   expect(requests).toEqual([]);
 });
 
-test('a paid archive moves a saved draft without changing or deleting the invoice', async ({page})=>{
+test('a paid archive moves an invoice without changing or deleting it', async ({page})=>{
   const {login}=await prepare(page,true);
-  const id='aa000000-0000-4000-8000-000000000001';
-  let archived=false;
-  let rejectOnce=true;
+  const {book,refuse}=await keepBook(page,invoices(1));
+  const [kept]=book;
   let finish!: () => void;
   const pending = new Promise<void>(done=>{finish=done;});
   const writes:string[]=[];
-  await page.route('**/rest/v1/invoice_drafts*',async r=>{
-    const params=new URL(r.request().url()).searchParams;
-    expect(r.request().method()).toBe('GET');
-    expect(params.get('owner_id')).toBe('eq.'+identity(1));
-    if (!params.has('archive')) return r.fulfill({json:[]});
-    expect(params.get('select')).toContain('archive:invoice_draft_archive(');
-    const listed=params.get('archive')===(archived?'not.is.null':'is.null');
-    return r.fulfill({json:listed?[{id,currency:'USD',created_at:'2026-12-14T01:00:00Z',items:[{quantity:'2',unit_price:'12.50'}]}]:[]});
-  });
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices');
+  const more=page.getByRole('button',{name:'More for invoice INV-0101'});
+  const archive=async()=>{await more.click();await page.getByRole('menuitem',{name:'Archive'}).click();};
+  await expect(more).toBeVisible();
+  refuse(true);
+  await archive();
+  await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
+  // The next move happens, but its answer is lost.
   await page.route('**/rest/v1/invoice_draft_archive*',async r=>{
     const req=r.request();
     expect(req.headers().authorization).toMatch(/^Bearer /);
     writes.push(req.method());
-    if (rejectOnce) {rejectOnce=false;return r.fulfill({status:403,json:{message:'Unavailable'}});}
     if (req.method()==='POST') {
-      expect(req.postDataJSON()).toEqual({draft_id:id});
-      archived=true;
+      expect(req.postDataJSON()).toEqual({draft_id:kept!.id});
+      kept!.archived=true;
       await pending;
       return r.abort();
-    } else {
-      const params=new URL(req.url()).searchParams;
-      expect(params.get('draft_id')).toBe('eq.'+id);
-      expect(params.get('owner_id')).toBe('eq.'+identity(1));
-      archived=false;
     }
-    return r.fulfill({json:[{draft_id:id}]});
+    const params=new URL(req.url()).searchParams;
+    expect(params.get('draft_id')).toBe('eq.'+kept!.id);
+    expect(params.get('owner_id')).toBe('eq.'+identity(1));
+    kept!.archived=false;
+    return r.fulfill({json:[{draft_id:kept!.id}]});
   });
-  await login();
-  await page.getByText('Skip for now').click();
-  await page.goto('/#invoices');
-  const more=page.getByRole('button',{name:/^More for USD draft · 1 item/});
-  const archive=async()=>{await more.click();await page.getByRole('menuitem',{name:'Archive'}).click();};
   await archive();
-  await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
-  await archive();
-  await expect(page.getByRole('radio',{name:'Archived'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:/^Haven Coffee/})).toBeDisabled();
   finish();
-  await expect(page.getByText('No drafts yet')).toBeVisible();
+  await expect(page.getByText('No invoices yet')).toBeVisible();
   await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
-  await page.getByRole('radio',{name:'Archived'}).click();
-  await expect(page.getByText('USD draft · 1 item')).toBeVisible();
+  await page.getByRole('radio',{name:'Archive'}).click();
+  await expect(page.getByRole('button',{name:/^Haven Coffee/})).toBeVisible();
   await more.click();
   await page.getByRole('menuitem',{name:'Restore'}).click();
-  await expect(page.getByText('No archived drafts')).toBeVisible();
-  await page.getByRole('radio',{name:'Active',exact:true}).click();
+  await expect(page.getByText('Nothing in the archive')).toBeVisible();
+  await page.getByRole('radio',{name:'All',exact:true}).click();
   await expect(more).toBeVisible();
-  expect(writes).toEqual(['POST','POST','DELETE']);
-  expect(archived).toBe(false);
+  expect(writes).toEqual(['POST','DELETE']);
+  expect(kept!.archived).toBe(false);
 });
 
 test('Free can import spreadsheet rows without an AI analysis action', async ({page})=>{
@@ -285,7 +277,7 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await page.getByRole('combobox',{name:'Currency',exact:true}).selectOption('JPY');
   await page.getByRole('button',{name:'14 days'}).click();
   await page.getByRole('button',{name:'Finish setup'}).click();
-  await expect(page.getByText(/current draft stays unchanged/)).toHaveCount(0);
+  await expect(page.getByText(/invoice you started stays as it is/)).toHaveCount(0);
   await page.getByRole('button',{name:'Start invoicing'}).click();
   await expect(page.getByText(/Net 14 days · JPY/)).toBeVisible();
   const headers=(await totals).headers();
@@ -298,7 +290,7 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await page.getByRole('button',{name:'Continue'}).click();
   await page.getByRole('combobox',{name:'Currency',exact:true}).selectOption('EUR');
   await page.getByRole('button',{name:'Finish setup'}).click();
-  await expect(page.getByText(/current draft stays unchanged/)).toBeVisible();
+  await expect(page.getByText(/invoice you started stays as it is/)).toBeVisible();
   await page.getByRole('button',{name:'Start invoicing'}).click();
   await expect(page.getByText(/Net 14 days · JPY/)).toBeVisible();
   await expect(page.getByRole('button',{name:/Edit line 1: Design services/})).toBeVisible();
@@ -352,7 +344,7 @@ test('a Free web download celebrates the handoff without claiming that the file 
   const review=reviewPage(page);
   const download=page.waitForEvent('download');
   await review.getByRole('button',{name:'Download PDF'}).click();
-  expect((await download).suggestedFilename()).toBe('draft-estimate.pdf');
+  expect((await download).suggestedFilename()).toBe('invoice-INV-0001.pdf');
   const sheet=page.getByRole('dialog',{name:'Your PDF'});
   await expect(sheet.getByRole('status').filter({hasText:'Download started.'})).toBeVisible();
   await expect(sheet.locator('.fox-chase[data-moment=success]')).toHaveCount(1);
@@ -506,7 +498,7 @@ test('a signed-in local clearing link cannot erase account records or expose loc
   });
   await page.goto('/#local/settings/data');
   await expect(page.getByRole('heading',{name:'Local data is separate'})).toBeVisible();
-  await expect(page.getByText(/Save your account draft/)).toBeVisible();
+  await expect(page.getByText(/Save your invoice and contacts/)).toBeVisible();
   await expect(page.getByRole('button',{name:'Clear data on this device'})).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('private guest text');
   expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBe('private guest text');
@@ -571,13 +563,13 @@ test('a cleared account session cannot download a stale draft backup',async({pag
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#settings/backup');
-  const backup=page.getByRole('button',{name:'Download draft backup',exact:true});
+  const backup=page.getByRole('button',{name:'Download backup',exact:true});
   await expect(backup).toBeVisible();
   const downloaded:string[]=[];
   page.on('download',d=>downloaded.push(d.suggestedFilename()));
   await page.context().clearCookies();
   await backup.click();
-  await expect(page.getByText('The draft wasn’t saved. Check that you are signed in, then try again.')).toBeVisible({timeout:3500});
+  await expect(page.getByText('The backup wasn’t saved. Check that you are signed in, then try again.')).toBeVisible({timeout:3500});
   expect(downloaded).toHaveLength(0);
 });
 
@@ -594,7 +586,7 @@ test('Free opens an older draft with Standard and keeps its original content for
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toContainText('Previous client');
-  await expect(page.getByText(/Standard replaces the previous design/)).toBeVisible();
+  await expect(page.getByText(/Your download uses the Standard design/)).toBeVisible();
   await page.getByRole('button',{name:'Review',exact:true}).click();
   const review=reviewPage(page);
   await expect(review.locator('.catalog-paper')).toHaveCount(0);

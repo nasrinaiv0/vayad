@@ -14,7 +14,7 @@ export type Step = keyof typeof instructions;
 const deviceInstructions = {
   sender:'Enter your name for the invoice, then tap Continue.',
   invoice:'Choose your currency and when payment is due, then tap Finish setup.',
-  ready:'Setup complete. Tap Start invoicing. Add a client and items to review your draft.',
+  ready:'Setup complete. Tap Start invoicing. Add a client and items, then check your invoice.',
 };
 
 /** Read only fixed instructions. Names, addresses and payment fields never enter speech synthesis. */

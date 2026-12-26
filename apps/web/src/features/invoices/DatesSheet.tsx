@@ -14,7 +14,7 @@ export function DatesSheet({onCurrency, onClose}: {onCurrency: (code: string) =>
   const terms = TERMS.includes(draft.termsDays) ? TERMS : [...TERMS, draft.termsDays];
   return <Dialog open onClose={onClose} title="Dates and currency" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
     <div className="form-stack">
-      <label className="field"><span className="field-label">Issue date</span>
+      <label className="field"><span className="field-label">Invoice date</span>
         <input type="date" value={draft.issueDate} required onChange={event => event.target.value && update({issueDate: event.target.value})}/></label>
       <div className="field"><span className="field-label" aria-hidden="true">Payment terms</span>
         <div className="terms-choices"><Chips label="Payment terms" value={String(draft.termsDays)} options={terms.map(days => ({value: String(days), label: termsLabel(days)}))}

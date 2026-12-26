@@ -22,7 +22,6 @@ export function HelpAbout({onOpen}: {onOpen: (route: Route) => void}) {
           <div><dt>Made by</dt><dd>NasrinAI</dd></div>
           <div><dt>Version</dt><dd>{REVISION}</dd></div>
         </dl>
-        <p className="fine-print">Vayad prepares drafts and estimates. It doesn’t issue tax invoices or collect payments.</p>
       </div>
     </Block>
     <Block anchor="licenses" title="Licenses & acknowledgments"><Licenses/></Block>

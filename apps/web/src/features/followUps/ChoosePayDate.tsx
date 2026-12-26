@@ -5,6 +5,7 @@ import {Glide} from '../../components/ui/Glide';
 import {EmptyState, moveRadio} from '../../components/ui/primitives';
 import {ApiError, hasFields, isAbort, isInt, isString, nullable, postJson, type Guard} from '../../lib/api';
 import {formatDate} from '../../lib/format';
+import {invoiceName} from '../../lib/invoiceName';
 import {useApplyPreferences} from '../../lib/preferences';
 import './payDate.css';
 
@@ -72,7 +73,7 @@ function Choice({token, data, onSaved}: {token: string; data: PayDate; onSaved: 
   const head = <header className="pay-date-head">
     <p dir="auto">{data.business}</p>
     <strong className="pay-date-amount">{data.amount}</strong>
-    <p>{/^estimate/i.test(data.label) ? data.label : 'Estimate ' + data.label}, due {formatDate(data.due_date)}</p>
+    <p>{`${invoiceName(data.label)}, due ${formatDate(data.due_date)}`}</p>
   </header>;
 
   if (!changing && data.pay_on) return <>{head}
@@ -102,6 +103,6 @@ function Choice({token, data, onSaved}: {token: string; data: PayDate; onSaved: 
 }
 
 function Notes({data}: {data: PayDate}) {
-  return <p className="fine-print">This page takes no payment, and the due date stays {formatDate(data.due_date)}. This is an estimate, not a tax invoice.
-    {data.choices_left < 3 && data.choices_left > 0 ? ` You can change the date ${data.choices_left === 1 ? 'once' : 'twice'} more.` : ''}</p>;
+  return <p className="fine-print">This page takes no payment, and the due date stays {formatDate(data.due_date)}.
+    {data.choices_left === 2 && ' You can change the date twice more.'}{data.choices_left === 1 && ' You can change the date once more.'}</p>;
 }

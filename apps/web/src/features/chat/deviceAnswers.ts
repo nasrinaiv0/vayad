@@ -14,9 +14,9 @@ const ANSWERS: ReadonlyArray<readonly [question: string, answer: Omit<DeviceAnsw
   [START.invoice, {text: 'Tell me who it’s for, what you did and the price. For example: Invoice for Horizon Studio, 3 hours x 1500.'}],
   [START.reminders, {text: 'Most clients pay after a friendly nudge. This plan is a good start, and you can change every step.', card: USUAL_REMINDERS}],
   [START.brainstorm, {text: 'What do you want to think through? It could be a price, a difficult client, a new service or your next step.'}],
-  ['How do I make a draft?', {text: 'Choose New invoice, add your client and line items, then review the totals.'}],
+  ['How do I make an invoice?', {text: 'Choose New invoice, add your client and your items, then choose Review.'}],
   ['How do I preview a template?', {text: 'Open Templates and select a design to preview it.', card: {kind: 'page', page: 'templates'}}],
-  ['How do I print a draft?', {text: 'In the invoice preview, choose Save as PDF or print.'}],
+  ['How do I print an invoice?', {text: 'Open the invoice and choose Review. Print is in the menu at the top.'}],
 ];
 const KNOWN = new Map(ANSWERS.map(([question, answer]) => [question.toLowerCase(), answer]));
 
@@ -32,9 +32,9 @@ export function answerHere(text: string, {currency, knownClients}: {currency: Dr
   const known = KNOWN.get(text.trim().toLowerCase());
   if (known) return {...known, clear: true};
   const parsed = parseRequest(text, knownClients);
-  if (parsed.kind === 'draft') return {text: 'Here is a draft for you to check.', card: {kind: 'draft', proposal: parsed, currency}, clear: isPlainDraft(text, parsed)};
+  if (parsed.kind === 'draft') return {text: 'Here is your invoice. Check it before you use it.', card: {kind: 'draft', proposal: parsed, currency}, clear: isPlainDraft(text, parsed)};
   if (WANTS_TERMS.test(text)) return {text: 'Here is some ready-made wording. You can edit it after you add it.', card: {kind: 'terms', options: readyTerms(text)}, clear: false};
   if (WANTS_REMINDERS.test(text) && !WANTS_PAGE.test(text)) return {text: 'These are common times to remind a client.', card: USUAL_REMINDERS, clear: false};
   if (parsed.kind === 'navigate') return {text: 'I can take you there.', card: {kind: 'page', page: parsed.target}, clear: WANTS_PAGE.test(text)};
-  return {text: 'On this device I can draft an invoice from one sentence, offer ready-made terms and open pages.', clear: false};
+  return {text: 'On this device I can write an invoice from one sentence, offer ready-made terms and open pages.', clear: false};
 }

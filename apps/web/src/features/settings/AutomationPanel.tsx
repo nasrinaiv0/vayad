@@ -18,7 +18,7 @@ export function AutomationPanel({account, allowHelp, setAllowHelp, onOpen}: {
   return <div className="panel-stack">
     <Block anchor="schedules" title="Schedules and reminders">
       <ul className="card grouped">
-        <LinkRow icon={Repeat} title="Recurring invoices" sub="Drafts that repeat on a schedule" onClick={() => onOpen({view: 'settings', section: 'recurring'})}/>
+        <LinkRow icon={Repeat} title="Recurring invoices" sub="Invoices that repeat on a schedule" onClick={() => onOpen({view: 'settings', section: 'recurring'})}/>
         <LinkRow icon={CalendarClock} title="Automated reminders" sub="Plan a follow-up and see it first" onClick={() => onOpen({view: 'automation'})}/>
         <LinkRow icon={History} title="Automation history" sub="What your schedules made" onClick={() => onOpen({view: 'settings', section: 'automation-history'})}/>
       </ul>
@@ -33,7 +33,7 @@ function AriesChoice({account, allowHelp, setAllowHelp}: {account: User | null; 
   const {capabilities} = useWorkspaceData();
   const ready = capabilities?.ai_assistant === true;
   return <section className="card panel-card" aria-label="What Aries may send">
-    <p>Aries is an AI assistant. It drafts, suggests and explains. It never sends, issues, pays or deletes anything for you.</p>
+    <p>Aries is an AI assistant. It writes, suggests and explains. It never sends, issues, pays or deletes anything for you.</p>
     <ul className="toggle-list"><li><span>AI answers</span><Toggle label="AI answers" checked={allowHelp}
       disabled={!account || !ready} onChange={setAllowHelp}/></li></ul>
     <p className="fine-print">{!account ? 'Sign in to your own workspace to use this.' : ready

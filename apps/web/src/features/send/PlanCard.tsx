@@ -16,7 +16,7 @@ const BADGE: Record<MessagePlan['state'], {label: string; tone: 'positive' | 'wa
 /** Why nothing more becomes ready, or when it will stop. */
 const NOTE: Record<MessagePlan['state'], string> = {
   running: 'Reminders stop when nothing is left to pay.', paused: 'Nothing gets ready until you continue.', finished: 'Every message was sent or skipped.',
-  paid: 'Nothing is left to pay, so the reminders stopped.', archived: 'This estimate is in your archive, so the reminders stopped.', opted_out: 'This client doesn’t want reminders.',
+  paid: 'Nothing is left to pay, so the reminders stopped.', archived: 'This invoice is in your archive, so the reminders stopped.', opted_out: 'This client doesn’t want reminders.',
 };
 
 function itemOf(step: PlannedMessage, plan: MessagePlan): TimelineItem {

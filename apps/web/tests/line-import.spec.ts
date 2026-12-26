@@ -237,7 +237,7 @@ test('NasrinAI drafts the whole invoice from a quote sheet after review', async 
   await expect(analysis.getByLabel('Payment terms')).toHaveValue('30');
   await analysis.getByLabel('Bill to').fill('Haven Coffee Co.');
   await analysis.getByRole('button', {name: 'Create invoice'}).click();
-  await expect(page.getByText('Invoice drafted with 2 items')).toBeVisible();
+  await expect(page.getByText('Your invoice has 2 items')).toBeVisible();
   await expect(page.locator('.bill-to')).toContainText('Haven Coffee Co.');
   await expect(page.locator('.lines .row-item')).toHaveCount(2);
   await expect(page.getByTestId('quote-total')).toHaveText('₱17,360.00');

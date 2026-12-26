@@ -166,5 +166,5 @@ export function primaryTotals(data: DemoWorkspace) {
 }
 
 export const STATUS_LABEL: Readonly<Record<InvoiceStatus, string>> = {
-  draft: 'Draft', ready: 'Ready', sent: 'Sent', partially_paid: 'Partly paid', paid: 'Paid', overdue: 'Overdue', void: 'Void',
+  draft: 'Not sent', ready: 'Ready', sent: 'Sent', partially_paid: 'Partly paid', paid: 'Paid', overdue: 'Overdue', void: 'Void',
 };

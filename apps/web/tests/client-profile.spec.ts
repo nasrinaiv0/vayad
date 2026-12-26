@@ -154,15 +154,15 @@ test('the whole estimate and its buttons fit one phone screen, and saving sets t
     }
     const review = reviewPage(page);
     await expect(review.locator('.pi')).toBeVisible();
-        const paper = (await review.locator('.pi').boundingBox())!, save = (await review.getByRole('button', {name: 'Save draft'}).boundingBox())!;
+        const paper = (await review.locator('.pi').boundingBox())!, save = (await review.getByRole('button', {name: 'Save', exact: true}).boundingBox())!;
     expect(paper.y + paper.height).toBeLessThanOrEqual(save.y);
     expect(save.y + save.height).toBeLessThan(height);
-    const tops = await Promise.all(['Save draft', 'Send'].map(async name => Math.round((await review.getByRole('button', {name, exact: true}).boundingBox())!.y)));
+    const tops = await Promise.all(['Save', 'Send'].map(async name => Math.round((await review.getByRole('button', {name, exact: true}).boundingBox())!.y)));
     expect(new Set(tops).size).toBe(1);
   }
   const review = reviewPage(page);
   await expect(review).toContainText('Saving also makes this design the default for Amihan Studio.');
-  await review.getByRole('button', {name: 'Save draft'}).click();
+  await review.getByRole('button', {name: 'Save', exact: true}).click();
   await expect(review.getByRole('status')).toContainText('New invoices for Amihan Studio start with this design.');
   expect(sent.at(-1)!.body).toMatchObject({client_name: 'Amihan Studio', client_email: 'hello@amihan.example', design: {design: {name: 'Imperial Navy'}}});
 });

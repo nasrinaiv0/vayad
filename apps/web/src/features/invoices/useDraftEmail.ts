@@ -24,7 +24,7 @@ const UNCONFIRMED = 'We couldn’t confirm that the email was sent. Try again: t
 const CHECK_FIRST = 'We couldn’t confirm that the email was sent. Check your Sent folder, or ask your client, before you send it again.';
 
 function failure(error: unknown): string {
-  if (error instanceof DraftReplacedError) return 'This draft changed in another tab. Nothing was sent. Reload to use the latest version.';
+  if (error instanceof DraftReplacedError) return 'This invoice changed in another tab. Nothing was sent. Reload to use the latest version.';
   if (!(error instanceof ApiError)) return UNCONFIRMED;
   if (error.status === 401) return 'Sign in again to email this invoice. Nothing was sent.';
   if (error.status === 403) return 'Emailing invoices is part of Premium. Nothing was sent.';

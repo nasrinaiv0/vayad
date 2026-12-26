@@ -69,6 +69,7 @@ test('a reviewed draft is emailed once, after the person confirms it', async ({p
 
   // Done starts a new message; it is a separate, deliberate send.
   await done.getByRole('button', {name: 'Done'}).click();
+  await page.getByRole('dialog', {name: 'Plan reminders?'}).getByRole('button', {name: 'Not now'}).click();
   await page.getByRole('button', {name: 'Send', exact: true}).click();
   await start(page);
   await send(page).click();

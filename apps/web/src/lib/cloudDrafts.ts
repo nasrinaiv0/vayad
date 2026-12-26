@@ -78,7 +78,7 @@ async function restoreComplete(id: string, complete: Complete): Promise<Draft> {
 }
 
 function draftPath(id: string): string {
-  if (!isUuid(id)) throw new ApiError('Draft unavailable.', 404);
+  if (!isUuid(id)) throw new ApiError('This invoice isn’t available.', 404);
   return '/api/v1/personal/drafts/' + id;
 }
 
@@ -112,7 +112,7 @@ export async function loadLatestDraft(owner: string, id: string, signal: AbortSi
     if (!result.next_draft_id) return restoreComplete(current, result);
     current = result.next_draft_id;
   }
-  throw new ApiError('Open a recent revision from Invoices.', 409);
+  throw new ApiError('Open a newer version from Invoices.', 409);
 }
 
 export async function planCompleteDraft(owner: string, draft: Draft, fields: SnapshotFields): Promise<PendingDraftSave | null> {
@@ -127,7 +127,7 @@ export async function planCompleteDraft(owner: string, draft: Draft, fields: Sna
 export async function commitCompleteDraft(owner: string, draft: Draft, pending: PendingDraftSave, signal: AbortSignal): Promise<Draft> {
   const {request} = pending;
   if (!isContent(request) || (request.previous_draft_id ?? undefined) !== draft.cloud?.id) {
-    throw new ApiError('Invalid saved draft request.', 422);
+    throw new ApiError('This invoice can’t be saved as it is.', 422);
   }
   const {previous_draft_id: _previous, ...content} = request;
   const savedContent = await contentKey(content);
@@ -142,12 +142,12 @@ export async function deleteCompleteDraft(owner: string, id: string, signal: Abo
 
 export function draftFailure(error: unknown): string {
   switch (error instanceof ApiError ? error.status : 0) {
-    case 401: return 'Sign in again to access saved drafts.';
-    case 403: return 'Verify your sign-in in Account security to access saved drafts.';
-    case 404: return 'This saved draft is no longer available.';
-    case 409: return 'Another revision is available. Your current edits are still on this device.';
-    case 413: return 'This draft is too large to save. Reduce the logo or text and try again.';
-    case 422: return 'Check the draft details, currency precision and line items before saving.';
-    default: return 'Cloud drafts are unavailable right now. Try again when connected.';
+    case 401: return 'Sign in again to open your invoices.';
+    case 403: return 'Verify your sign-in in Account security to open your invoices.';
+    case 404: return 'This invoice is no longer available.';
+    case 409: return 'There is a newer version of this invoice. Your changes are still on this device.';
+    case 413: return 'This invoice is too large to save. Use a smaller logo or less text, then try again.';
+    case 422: return 'Check the details, the prices and the items, then save again.';
+    default: return 'Your invoices can’t be reached right now. Try again when you’re connected.';
   }
 }

@@ -89,7 +89,7 @@ test('nothing is copied when the original could not be saved', async ({page}) =>
   await open(page);
   await page.route('**/api/v1/personal/drafts/*', route => route.fulfill({status: 422, json: {detail: 'No'}}));
   await fromReviewMenu(page, 'Duplicate');
-  await expect(reviewPage(page).getByRole('status').filter({hasText: 'Check the draft details'})).toBeVisible();
+  await expect(reviewPage(page).getByRole('status').filter({hasText: 'Check the details, the prices'})).toBeVisible();
   expect(await stored(page)).toMatchObject({issueDate: '2026-12-20', snapshot: {draft_number: 'EST-7'}});
 });
 
@@ -110,7 +110,7 @@ test('the Android app offers the PDF under the invoice’s own name, and no prin
   await expect(page.getByRole('menuitem', {name: 'Print'})).toHaveCount(0);
   await page.getByRole('menuitem', {name: 'Save or share the PDF'}).click();
   await expect(page.getByRole('dialog', {name: 'Your PDF'})).toContainText('PDF saved.');
-  expect(await page.evaluate(() => Reflect.get(window, 'titles'))).toEqual(['EST-7-Haven-Coffee.pdf']);
+  expect(await page.evaluate(() => Reflect.get(window, 'titles'))).toEqual(['invoice-EST-7.pdf']);
 });
 
 for (const [width, height] of [[320, 640], [390, 844], [1440, 900]] as const) {
@@ -119,14 +119,14 @@ for (const [width, height] of [[320, 640], [390, 844], [1440, 900]] as const) {
     await page.emulateMedia({reducedMotion: 'reduce'});
     await open(page);
     await expect(reviewPage(page).getByRole('button', {name: 'Send'})).toBeInViewport({ratio: 1});
-    await expect(reviewPage(page).getByRole('button', {name: 'Save draft'})).toBeInViewport({ratio: 1});
+    await expect(reviewPage(page).getByRole('button', {name: 'Save', exact: true})).toBeInViewport({ratio: 1});
     expect(await noHorizontalOverflow(page)).toBe(true);
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
     await page.getByRole('button', {name: 'More for this invoice'}).click();
     for (const item of await page.getByRole('menuitem').all()) await expect(item).toBeInViewport({ratio: 1});
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
     await page.getByRole('menuitem', {name: 'Save or share the PDF'}).click();
-    await expect(page.getByRole('dialog', {name: 'Your PDF'})).toContainText('EST-7-Haven-Coffee.pdf');
+    await expect(page.getByRole('dialog', {name: 'Your PDF'})).toContainText('invoice-EST-7.pdf');
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   });
 }

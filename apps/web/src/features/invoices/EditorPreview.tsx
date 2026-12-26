@@ -11,7 +11,7 @@ export interface DraftPageProps {
 export function DraftPage({draft, fields, totals, due, branded, seller, logo}: DraftPageProps) {
   const ready = totals.status === 'ready' ? totals.totals : null;
   const inclusive = draft.lines.some(line => line.tax_inclusive);
-  return <DesignedPaper source={draft} fields={fields} branded={branded} number="" status="" seller={seller} logo={logo} client={draft.clientName} currency={draft.currency}
+  return <DesignedPaper source={draft} fields={fields} branded={branded} number={fields.draft_number ?? ''} status="" seller={seller} logo={logo} client={draft.clientName} currency={draft.currency}
     issueDate={draft.issueDate} dueDate={due} lines={draftPaperLines(draft, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
     beforeTax={inclusive ? ready?.taxable_total ?? null : null} tax={ready?.tax_total ?? null} total={ready?.total ?? null}/>;
 }

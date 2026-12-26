@@ -6,7 +6,7 @@ import type {Route} from '../../lib/router';
 export interface Shortcut {icon: IconType; title: string; detail: string; route: Route}
 
 export const SET_UP: Shortcut = {icon: Palette, title: 'Set up your business', detail: 'Add your business details and choose a design', route: {view: 'welcome'}};
-export const FROM_CLIENT: Shortcut = {icon: Users, title: 'Invoice a client', detail: 'Start a draft from a saved contact', route: {view: 'clients'}};
+export const FROM_CLIENT: Shortcut = {icon: Users, title: 'Invoice a client', detail: 'Choose who it is for and start writing', route: {view: 'clients'}};
 export const FROM_DESIGN: Shortcut = {icon: LayoutGrid, title: 'Explore templates', detail: 'Start an invoice with a saved design', route: {view: 'templates'}};
 
 /** The next steps that the cards above don't offer. Compare plans has no arrow (owner direction). */

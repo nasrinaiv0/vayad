@@ -5,7 +5,7 @@ test('search opens the editor, and the estimate can be reviewed and shared', asy
   await page.goto('/');
   await page.getByRole('banner').getByRole('button', {name: 'Search'}).click();
   await page.getByRole('searchbox', {name: 'Search Vayad'}).fill('editor');
-  await page.getByRole('button', {name: /Open invoice editor/}).click();
+  await page.getByRole('button', {name: /^New invoice Start writing/}).click();
   await editLine(page, 1, {description: 'Design review', quantity: '3', unit_price: '9.25'});
   await expect(page.getByRole('button', {name: /^Edit line 1: Design review/})).toContainText('₱27.75');
   await page.getByRole('button', {name: 'Review', exact: true}).click();
@@ -27,7 +27,7 @@ test('search opens the editor, and the estimate can be reviewed and shared', asy
   await page.evaluate(() => { (window as unknown as {printed: string[]}).printed = []; window.print = () => { (window as unknown as {printed: string[]}).printed.push(document.title); window.dispatchEvent(new Event('afterprint')); }; });
   const title = await page.title();
   await fromReviewMenu(page, 'Print');
-  await expect.poll(() => page.evaluate(() => (window as unknown as {printed: string[]}).printed)).toEqual(['draft-estimate']);
+  await expect.poll(() => page.evaluate(() => (window as unknown as {printed: string[]}).printed)).toEqual(['invoice-INV-0001']);
   expect(await page.title()).toBe(title);
   await backToEditor(page);
   await expect(page.getByRole('button', {name: 'Review', exact: true})).toBeFocused();
@@ -95,4 +95,22 @@ test('the share menu offers More only when the browser can share', async ({page}
   await more.click();
   await expect(page.locator('body')).toHaveAttribute('data-shared', /INV-0044/);
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test('the old words still find the invoices', async ({page}) => {
+  await page.goto('/');
+  await page.getByRole('banner').getByRole('button', {name: 'Search'}).click();
+  const field = page.getByRole('searchbox', {name: 'Search Vayad'});
+  for (const word of ['draft', 'Estimate']) {
+    await field.fill(word);
+    await expect(page.getByRole('button', {name: /^New invoice Start writing/})).toBeVisible();
+    await expect(page.getByRole('button', {name: /^View invoices All your invoices/})).toBeVisible();
+    await expect(page.getByRole('dialog', {name: 'Search'})).not.toContainText(/draft|estimate/i);
+  }
+});
+
+test('Invoice defaults says once what Vayad does not do for taxes', async ({page}) => {
+  await page.goto('/#settings/invoice-defaults');
+  await expect(page.getByText('Vayad doesn’t register invoices with a tax authority. Check what your country asks an invoice to show.')).toHaveCount(1);
+  await expect(page.locator('main')).not.toContainText(/draft|estimate|tax invoices/i);
 });

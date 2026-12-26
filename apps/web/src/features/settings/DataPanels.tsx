@@ -23,10 +23,10 @@ export function DataStorage({user, owner, onSignIn, onOpen, onClear}: {
     <Block anchor="sync" title="Cloud sync">
       {user ? <Info rows={[
         ['Clients', 'Saved in your private workspace'],
-        ['Drafts', capabilities?.complete_drafts_configured === true
+        ['Invoices', capabilities?.complete_drafts_configured === true
           ? 'Saved when you choose Save, and open on your other devices'
           : 'Currency, quantities and prices only'],
-      ]}/> : <p className="card panel-card">Sign in to keep drafts and clients in your account.</p>}
+      ]}/> : <p className="card panel-card">Sign in to keep invoices and clients in your account.</p>}
     </Block>
     <Block anchor="storage" title="Storage on this device"><Storage owner={owner} paid={paid}/></Block>
     <Block anchor="reset" title="Reset preferences"><ResetPreferences/></Block>
@@ -45,7 +45,7 @@ function Storage({owner, paid}: {owner: string; paid: boolean}) {
   return <Info rows={[
     ['Items stored', String(records.length)],
     ['Approximate size', bytes < 1024 ? 'Less than 1 KB' : Math.round(bytes / 1024).toLocaleString() + ' KB'],
-    ['Contents', 'Open draft, contacts, chats, business and payment details, and preferences'],
-    ['Without a connection', paid ? 'You can write in the open draft. Totals, saved drafts and clients need a connection.' : 'You can write in your draft. Totals and PDFs need a connection.'],
+    ['Contents', 'Open invoice, contacts, chats, business and payment details, and preferences'],
+    ['Without a connection', paid ? 'You can write in the open invoice. Totals, saved invoices and clients need a connection.' : 'You can write in your invoice. Totals and PDFs need a connection.'],
   ]} note="Logging out removes everything here except your preferences."/>;
 }

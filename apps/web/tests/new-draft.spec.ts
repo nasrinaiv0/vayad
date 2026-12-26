@@ -14,11 +14,11 @@ test('new invoice confirms replacement while the editor resumes existing work', 
   await newInvoice.click();
   const dialog = page.getByRole('dialog', {name: 'Start a new invoice?'});
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('button', {name: 'Keep current draft'})).toBeFocused();
+  await expect(dialog.getByRole('button', {name: 'Keep editing'})).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(newInvoice).toBeFocused();
-  await page.getByRole('button', {name: /Continue your draft/}).click();
+  await page.getByRole('button', {name: /Continue your invoice/}).click();
   await expect(page.getByRole('button', {name: /^Edit line 1: Item 1\W+1 × €12\.50/})).toBeVisible();
   await expect(page.getByRole('button', {name: /^Edit line 2:/})).toBeVisible();
   await expect(page.getByRole('button', {name: /^Bill to Atlas Hotel/})).toBeVisible();
@@ -33,7 +33,7 @@ test('new invoice confirms replacement while the editor resumes existing work', 
   await expect(dates).toContainText('PHP');
   await dates.click();
   const fields = page.getByRole('dialog', {name: 'Dates and currency'});
-  await fields.getByLabel('Issue date').fill('2026-12-01');
+  await fields.getByLabel('Invoice date').fill('2026-12-01');
   await fields.getByRole('button', {name: 'Done'}).click();
   await page.getByRole('button', {name: 'Invoices', exact: true}).click();
   await newInvoice.click();

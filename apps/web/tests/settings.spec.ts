@@ -7,7 +7,7 @@ test('Philippines and policy panels distinguish review from approved availabilit
   await page.goto('/#settings/region');
   await expect(page.getByRole('heading', {name: 'Philippines'})).toBeVisible();
   await expect(page.getByText('Under review', {exact: true})).toBeVisible();
-  await expect(page.getByText('Unavailable', {exact: true})).toHaveCount(2);
+  await expect(page.getByText('Not offered', {exact: true})).toHaveCount(2);
   for (const {id, heading} of [
     {id: 'terms-of-service', heading: 'Governing law and limits'},
     {id: 'privacy-policy', heading: 'Download and privacy requests'},
@@ -40,9 +40,9 @@ test('personal draft branding validates, prints and clears the browser-local log
     return canvas.toDataURL().split(',')[1]!;
   });
   await input.setInputFiles({name: 'example.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64')});
-  await expect(page.getByText('Draft logo saved.', {exact: true})).toBeVisible();
+  await expect(page.getByText('Logo saved.', {exact: true})).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('img', {name: 'Draft logo preview'})).toBeVisible();
+  await expect(page.getByRole('img', {name: 'Your logo'})).toBeVisible();
   await page.goto('/#invoices/new');
   await page.getByRole('button', {name: 'Review', exact: true}).click();
   const logo = reviewPage(page).locator('.paper .draft-brand-logo');
@@ -57,7 +57,7 @@ test('personal draft branding validates, prints and clears the browser-local log
   await page.getByRole('button', {name: 'Clear data on this device'}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Clear', exact: true}).click();
   await page.goto('/#settings/branding');
-  await expect(page.getByRole('img', {name: 'Draft logo preview'})).toHaveCount(0);
+  await expect(page.getByRole('img', {name: 'Your logo'})).toHaveCount(0);
 });
 
 test('account deletion queues a review, with cancellation and no automatic deletion', async ({page}) => {
@@ -148,18 +148,18 @@ test('draft backup restore is confirmed and clearing leaves other accounts alone
   await page.goto('/#settings/backup');
   const input = page.getByLabel('Choose a backup to restore');
   await input.setInputFiles({name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"format":"another-format"}')});
-  await expect(page.getByText('Choose a valid Vayad draft backup under 512 KB.')).toBeVisible();
+  await expect(page.getByText('Choose a Vayad backup under 512 KB.')).toBeVisible();
   const draft = {currency: 'USD', clientName: 'Backup client', issueDate: '2026-12-03', termsDays: 14, notes: '',
     lines: [{description: 'Backup line', quantity: '1', unit: '', unit_price: '20.00', discount_percent: '0', tax_percent: '0'}]};
-  await input.setInputFiles({name: 'vayad-draft-backup.json', mimeType: 'application/json',
+  await input.setInputFiles({name: 'vayad-invoice-backup.json', mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({format: 'vayad-draft', version: 1, draft}))});
-  await page.getByRole('dialog').getByRole('button', {name: 'Restore draft', exact: true}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Restore invoice', exact: true}).click();
   await expect(page.getByRole('button', {name: /Backup line/})).toBeVisible();
   await expect.poll(() => page.evaluate(() => localStorage.getItem('vayad.draft.guest'))).toContain('Backup client');
   await page.goto('/#settings/clear');
   await page.getByRole('button', {name: 'Clear data on this device'}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Clear', exact: true}).click();
-  await expect(page.getByText('Device draft cleared and preferences reset.')).toBeVisible();
+  await expect(page.getByText('This device is cleared and your preferences are reset.')).toBeVisible();
   await page.goto('/#invoices/new');
   await expect(page.getByRole('button', {name: /Backup line/})).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('vayad.draft.other'))).toBe('keep-this-other-draft');

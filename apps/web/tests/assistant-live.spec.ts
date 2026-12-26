@@ -79,7 +79,7 @@ test('nothing is sent before a clear yes, and then only the words of the chat', 
 
   // A plain invoice stays on this device, and a bank number stops before it is sent.
   await say(dialog, 'Create a consulting invoice for Horizon Studio, 3 hours x 1500');
-  await expect(dialog.getByRole('region', {name: 'Invoice draft'})).toContainText('₱4,500.00');
+  await expect(dialog.getByRole('region', {name: 'Invoice', exact: true})).toContainText('₱4,500.00');
   await say(dialog, 'Put account number 0012 3456 789 in my terms');
   await expect(dialog.getByRole('alert')).toContainText('Nothing was sent.');
   await say(dialog, 'Thanks, what is next?');
@@ -192,7 +192,7 @@ test('every kind of suggestion has one button, and a claim that something was do
   await chatting(page, () => ({...answer('Here is an idea.', cards[at]), nothing_done: at++ === 4}));
   const dialog = await ask(page, 'Help me with the first thing');
   await dialog.getByRole('button', {name: 'Allow', exact: true}).click();
-  await expect(dialog.getByRole('button', {name: 'Use this draft'})).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Use this'})).toBeVisible();
   await say(dialog, 'Help me with the next thing');
   await expect(dialog.getByRole('button', {name: /^Use this: /})).toHaveCount(2);
   await say(dialog, 'Help me with the third thing');
@@ -242,7 +242,7 @@ test('an answer written by AI can be reported, with the answer itself', async ({
 
   // What this device wrote is no AI answer.
   await say(dialog, 'Create a consulting invoice for Horizon Studio, 3 hours x 1500');
-  await expect(dialog.getByRole('region', {name: 'Invoice draft'})).toBeVisible();
+  await expect(dialog.getByRole('region', {name: 'Invoice', exact: true})).toBeVisible();
   await expect(more).toHaveCount(1);
 });
 
@@ -252,7 +252,7 @@ test('signed out, nothing is sent to the AI service', async ({page}) => {
   await page.route('**/api/v1/assistant/**', route => { called = true; return route.abort(); });
   await page.goto('/');
   const dialog = await ask(page, 'Create a consulting invoice for Horizon Studio, 3 hours x 1500');
-  await expect(dialog.getByRole('region', {name: 'Invoice draft'})).toContainText('Horizon Studio');
+  await expect(dialog.getByRole('region', {name: 'Invoice', exact: true})).toContainText('Horizon Studio');
   await say(dialog, 'What should I charge for a logo?');
   await expect(dialog.getByText(/^On this device I can/)).toBeVisible();
   expect(called).toBe(false);

@@ -14,7 +14,7 @@ test('on a phone, a client opens a prefilled draft without losing existing work'
   await expect(invoice).toBeVisible();
   expect(await noHorizontalOverflow(page)).toBeTruthy();
   await invoice.click();
-  await page.getByRole('button', {name: 'Keep current draft'}).click();
+  await page.getByRole('button', {name: 'Keep editing'}).click();
   await expect(page).toHaveURL(/#clients\/atlas$/);
   await invoice.click();
   await page.getByRole('button', {name: 'Start new invoice'}).click();

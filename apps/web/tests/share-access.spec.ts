@@ -85,12 +85,12 @@ test('Send opens after a check, and the client’s address is in the app that op
   await expect.poll(async () => (await sent(page))[0]).toMatch(/^https:\/\/wa\.me\//);
 });
 
-test('the PDF is shared as one file, named after its client, after a check', async ({page}) => {
+test('the PDF is shared as one file, named after its number, after a check', async ({page}) => {
   const {go, pdf} = await openReview(page, 'Share the PDF');
   const checked = page.waitForRequest(plan);
   await go();
   await checked;
-  await expect.poll(() => sent(page)).toEqual(['Fictional-Studio.pdf']);
+  await expect.poll(() => sent(page)).toEqual(['invoice-INV-0001.pdf']);
   // Vayad can't see what happened in the other app, so it doesn't say that anything was sent.
   await expect(pdf).not.toContainText(/sent|shared/i);
 });
@@ -100,7 +100,7 @@ test('printing checks access, then prints once', async ({page}) => {
   const checked = page.waitForRequest(plan);
   await go();
   await checked;
-  await expect.poll(() => sent(page)).toEqual(['printed draft-estimate']);
+  await expect.poll(() => sent(page)).toEqual(['printed invoice-INV-0001']);
 });
 
 test('the open Send sheet holds no copyable link to the draft, and refuses one that another tab replaced', async ({page}) => {

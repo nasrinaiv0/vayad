@@ -86,7 +86,7 @@ export function useNotices({device, owner, followUps, sample}: {
       ...messages.map(fromReady),
       ...money.filter(notice => notice.group === 'Overdue' ? overdueAlerts : paymentReminders),
       ...(replies.status === 'ready' ? fromFollowUps(replies.data.items) : []),
-      ...(dirty ? [{id: 'draft', group: 'On this device', title: 'Continue your draft', detail: draft.clientName || 'No client yet', amount: null, route: {view: 'invoice-editor'}, quiet: true} satisfies Notice] : []),
+      ...(dirty ? [{id: 'draft', group: 'On this device', title: 'Continue your invoice', detail: draft.clientName || 'No client yet', amount: null, route: {view: 'invoice-editor'}, quiet: true} satisfies Notice] : []),
     ];
   }, [on, sample, owed, messages, replies, dirty, draft.clientName, overdueAlerts, paymentReminders]);
 

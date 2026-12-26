@@ -46,6 +46,7 @@ const Home = lazy(loadHome);
 const ClientDetail = lazy(() => import('../features/clients/ClientDetail').then(m => ({default: m.ClientDetail})));
 const ClientPage = lazy(() => import('../features/clients/profile/ClientPage').then(m => ({default: m.ClientPage})));
 const Clients = lazy(() => import('../features/clients/Clients').then(m => ({default: m.Clients})));
+const DeviceInvoices = lazy(() => import('../features/invoices/DeviceInvoices').then(m => ({default: m.DeviceInvoices})));
 const InvoiceDetail = lazy(() => import('../features/invoices/InvoiceDetail').then(m => ({default: m.InvoiceDetail})));
 const InvoiceEditor = lazy(() => import('../features/invoices/InvoiceEditor').then(m => ({default: m.InvoiceEditor})));
 const InvoiceList = lazy(() => import('../features/invoices/InvoiceList').then(m => ({default: m.InvoiceList})));
@@ -168,7 +169,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   const data = demoActive && state.status === 'ready' ? state.data : null;
 
-  const {draft, dirty, replace, remember, reset, draftSender, draftLogo} = useDraft();
+  const {draft, dirty, replace, remember, reset, draftSender, draftLogo, invoiceTitle} = useDraft();
   const {state: profileState} = useProfile();
   const premium = usePremiumDesigns();
   const toast = useToast();
@@ -240,7 +241,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   function switchWorkspace(next: WorkspaceChoice) {
     if (user && dirty && (next === 'demo') !== demoActive && !remember(draft)) {
-      toast('Could not save your draft on this device. Your workspace is still open.', 'error');
+      toast('Your invoice couldn’t be saved on this device, so nothing was switched.', 'error');
       return;
     }
     onSwitch(next);
@@ -260,24 +261,23 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     const own = !demoActive && profileState.status === 'ready' && (client.email || client.design);
     if (!own) { startDraft(base); return; }
     const profile = paid ? profileState.profile : null;
-    const fields = startingFields({profile, sellerName, premium, logo: paid ? profile?.logo || draftLogo || null : null});
+    const fields = startingFields({profile, sellerName, premium, title: invoiceTitle, logo: paid ? profile?.logo || draftLogo || null : null});
     startDraft({...base, snapshot: snapshotFields(clientFields(fields, client))});
   }
   function fromProposal(p: DraftProposal) {
     const base = blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
     startDraft({...base, clientName: p.client, lines: [{id: 0, description: p.description, quantity: p.quantity, unit: p.unit, unit_price: p.unitPrice, discount_percent: '0', tax_percent: '0'}]});
   }
-  function fromSaved(saved: SavedDraft, complete: Draft | null) {
-    if (complete) { startDraft(complete); return; }
-    const base = blankDraft(saved.currency, prefs.paymentTermsDays);
-    startDraft({...base, legacy: true, lines: saved.items.map((item, id) => ({id, description: '', quantity: item.quantity, unit: '', unit_price: item.unit_price, discount_percent: '0', tax_percent: '0'}))});
+  function fromOlder(record: SavedDraft) {
+    const base = blankDraft(record.currency, prefs.paymentTermsDays);
+    startDraft({...base, legacy: true, lines: record.items.map((item, id) => ({id, description: '', quantity: item.quantity, unit: '', unit_price: item.unit_price, discount_percent: '0', tax_percent: '0'}))});
   }
 
   const profileName = typeof user?.user_metadata.display_name === 'string' ? user.user_metadata.display_name.trim() : '';
   const identity: Identity = demoActive
     ? {title: data?.workspace_name ?? 'Horizon', name: data?.workspace_name ?? 'Horizon', subtitle: 'Business workspace', brand: false, synced: false}
     : user ? {title: profileName || user.email || 'Personal', name: firstName(profileName, user.user_metadata.full_name, user.user_metadata.name), subtitle: paid ? 'Personal workspace' : 'Free · This device', brand: false, synced: paid}
-    : {title: 'Vayad', name: '', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
+    : {title: 'Vayad', name: '', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'On this device', brand: true, synced: false};
 
   const canDesign = capabilities?.ai_designs_configured === true;
   function openChat(request: ChatRequest) {
@@ -323,8 +323,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       break;
     case 'automation': if(!paid) view=locked('Automation'); break; // Retained below during a trip to history or recurring drafts.
     case 'home': view = !paid ? <DeviceWorkspace onNew={()=>startDraft('blank')} onOpen={open}/> : <Home user={demoActive ? null : user} notices={notices} demoActive={demoActive} onSignIn={() => setAccount('signin')} onNewInvoice={() => startDraft('blank')}
-      onOpen={open} onOpenSaved={fromSaved} onNotices={showNotices}/>; break;
-    case 'invoices': view = !paid ? <DeviceWorkspace invoices onNew={()=>startDraft('blank')} onOpen={open}/> : <InvoiceList key={listVisit} filter={route.filter} position={invoiceList} demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
+      onOpen={open} onOpenSaved={startDraft} onNotices={showNotices}/>; break;
+    case 'invoices': view = !paid ? <DeviceInvoices onNew={() => startDraft('blank')} onOpen={open}/> : <InvoiceList key={listVisit} filter={route.filter} position={invoiceList} demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={startDraft} onOpenOlder={fromOlder} onChanged={notices.reload}/>; break;
     case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={paid && !demoActive}
       onRecurring={id => { setRecurringSourceId(id); open({view:'settings', section:'recurring'}); }}/>; break;
     case 'invoice': view = !paid ? locked('Invoice archive') : <InvoiceDetail demoActive={demoActive} id={route.id} onOpen={open}/>; break;
@@ -350,7 +350,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     {!fullScreen && (parent
       ? <InnerHeader label={backLabel(parent)} onBack={leavePage} slot={setActionSlot} measure={setTopBar}/>
       : <Header {...identity} news={notices.news} today={notices.today} measure={setTopBar} onAccount={showAccount} onSearch={showSearch} onNotifications={showNotices} onSettings={showSettings}/>)}
-    {!online && <div className="offline" role="status" ref={setOfflineBar}><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
+    {!online && <div className="offline" role="status" ref={setOfflineBar}><Icon as={WifiOff} size={16}/>You’re offline. Your invoice stays on this device.</div>}
     <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&
         <Activity mode={route.view === 'automation' ? 'visible' : 'hidden'}>
@@ -382,11 +382,11 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
         onNavigate: target => open(target === 'automation' ? {view: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates'])}}/>}
     </Suspense>
     </LoadBoundary>
-    <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"
-      description={paid ? 'This replaces the current editor contents. Your saved workspace drafts stay available.' : 'This replaces the current draft on this device. Download a PDF first to keep a copy.'}>
+    <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open another invoice?' : 'Start a new invoice?'} size="sm"
+      description={paid ? 'This replaces the invoice you have open. Save it first to keep your changes.' : 'This replaces the invoice you have open. Download its PDF first to keep a copy.'}>
       <div className="button-row stretch">
-        <button type="button" className="button secondary" data-autofocus onClick={() => setPending(null)}>Keep current draft</button>
-        <button type="button" className="button primary" onClick={() => pending && applyDraft(pending)}>{pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open saved draft' : 'Start new invoice'}</button>
+        <button type="button" className="button secondary" data-autofocus onClick={() => setPending(null)}>Keep editing</button>
+        <button type="button" className="button primary" onClick={() => pending && applyDraft(pending)}>{pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open invoice' : 'Start new invoice'}</button>
       </div>
     </Dialog>
   </>;

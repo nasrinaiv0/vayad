@@ -15,7 +15,7 @@ import {PlanTimeline} from './PlanTimeline';
 import {usePlans} from './usePlans';
 
 export interface PlannedEstimate {id: string; number: string | null; due_date: string; currency: string; balance: string}
-const nameOf = ({number}: PlannedEstimate) => number || 'Estimate';
+const nameOf = ({number}: PlannedEstimate) => number || 'Invoice';
 
 function failure(error: unknown): string {
   if (error instanceof ApiError && (error.status === 409 || error.status === 422)) return error.message + '.';
@@ -25,7 +25,7 @@ function failure(error: unknown): string {
 /** Chooses the days, the apps and the words. Vayad gets each message ready on its day, and the person sends it. */
 export function PlanSheet({owner, estimates, client, to, preferred, onClose}: {
   owner: string;
-  /** The open estimates without a plan. With more than one, the person chooses. */
+  /** The open invoices without a plan. With more than one, the person chooses. */
   estimates: readonly [PlannedEstimate, ...PlannedEstimate[]];
   client: string; to: Reach; preferred: Channel | ''; onClose: () => void;
 }) {
@@ -79,7 +79,7 @@ export function PlanSheet({owner, estimates, client, to, preferred, onClose}: {
     footer={<><p role="alert" className="inline-error">{error}</p>
       <button type="button" className="button primary block" disabled={busy} onClick={() => void begin()}>{busy ? 'Starting…' : 'Start reminders'}</button></>}>
     <div className="sheet-content plan-sheet">
-      {estimates.length > 1 && <label className="field"><span className="field-label">Estimate</span>
+      {estimates.length > 1 && <label className="field"><span className="field-label">Invoice</span>
         <select value={estimate.id} onChange={event => show(kind, estimates.find(({id}) => id === event.target.value) ?? estimate)}>
           {estimates.map(one => <option key={one.id} value={one.id}>{`${nameOf(one)}, ${formatDecimal(one.currency, one.balance)}`}</option>)}</select></label>}
       <Segmented label="Ready-made plans" value={kind} options={READY_MADE} onChange={next => show(next, estimate)}/>

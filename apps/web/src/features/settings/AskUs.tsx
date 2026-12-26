@@ -10,7 +10,7 @@ const ASK: Record<Exclude<RequestKind, 'account_deletion'>, {sub: string; text: 
   access: {sub: 'Ask what we hold about you',
     text: 'You can download your own records in Data & storage at any time. Send this for anything else we hold about you, or to ask how we use it.'},
   rectification: {sub: 'Ask us to change something that is wrong',
-    text: 'You can change your drafts, clients and business details yourself. For anything else, send this and we will email you to ask what is wrong.'},
+    text: 'You can change your invoices, clients and business details yourself. For anything else, send this and we will email you to ask what is wrong.'},
   erasure: {sub: 'Remove a part and keep your account',
     text: 'Send this to have a part of your data removed, or to stop us using it. We will email you to ask which part. Some records must stay, such as issued invoices.'},
 };

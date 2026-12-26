@@ -43,7 +43,7 @@ test('clearing cookies blocks navigation and pending device writes without waiti
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#settings/invoice-defaults');
-  await page.getByLabel('Draft sender name').fill('Pending sender');
+  await page.getByLabel('Sender name').fill('Pending sender');
   await page.context().clearCookies();
   await page.getByRole('button',{name:'Save sender name'}).click();
   expect(await page.evaluate(id=>localStorage.getItem('vayad.draft-sender.'+id),identity(1))).toBeNull();
@@ -229,7 +229,7 @@ test('a rejected profile read locks the account and explains what signing out cl
   await page.route('**/rest/v1/business_profiles*',r=>r.fulfill({status:401,json:{message:'Sign in again'}}));
   await login();
   await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();
-  await expect(page.getByText(/clears.*drafts.*contacts/i)).toBeVisible();
+  await expect(page.getByText(/clears.*invoice.*contacts/i)).toBeVisible();
   await expect(page.locator('.app-header,.step-guide,.bill-to')).toHaveCount(0);
   await page.unroute('**/rest/v1/business_profiles*');
   await page.getByRole('button',{name:'Try again'}).click();

@@ -28,7 +28,7 @@ function matches(invoice: DemoInvoice, filter: Filter) {
 
 const FILTERS: ReadonlyArray<{value: Filter; label: string}> = [
   {value: 'all', label: 'All statuses'}, {value: 'overdue', label: 'Overdue'}, {value: 'outstanding', label: 'Outstanding'},
-  {value: 'draft', label: 'Drafts'}, {value: 'paid', label: 'Paid'}, {value: 'sent', label: 'Sent'},
+  {value: 'draft', label: 'Not sent'}, {value: 'paid', label: 'Paid'}, {value: 'sent', label: 'Sent'},
   {value: 'partially_paid', label: 'Partly paid'}, {value: 'ready', label: 'Ready'}, {value: 'issued', label: 'Issued'}, {value: 'void', label: 'Void'},
 ];
 const RANGES = [{value: 'all', label: 'All time'}, {value: '30', label: 'Last 30 days'}, {value: '90', label: 'Last 90 days'}] as const;
@@ -57,7 +57,9 @@ export function SampleInvoices({invoices, asOf, seller, onOpen, address, show, p
   const [sharing, setSharing] = useState<DemoInvoice | null>(null);
   const wide = useMediaQuery(WIDE);
   const toast = useToast();
-  const {status = 'all', range, sort} = address;
+  const {range, sort} = address;
+  // An address may name a choice that only a person's own list has.
+  const status = FILTERS.find(({value}) => value === address.status)?.value ?? 'all';
 
   const asOfDate = asOf.slice(0, 10);
   const visible = useMemo(() => {

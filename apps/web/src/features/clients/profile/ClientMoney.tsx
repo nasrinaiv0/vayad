@@ -16,6 +16,6 @@ export function ClientMoney({money}: {money: ClientProfile['money']}) {
           <dd className={Number(value) > 0 ? 'tone-' + tone : undefined} style={{'--chars': shown.length} as CSSProperties}>{shown}</dd></div>;
       })}</dl>;
     })}
-    <p className="fine-print">From your saved estimates and the payments you record here.</p>
+    <p className="fine-print">From your saved invoices and the payments you record here.</p>
   </section>;
 }

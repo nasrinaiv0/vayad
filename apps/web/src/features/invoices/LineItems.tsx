@@ -27,7 +27,7 @@ export function LineItems({totals, onOpen, onAdd}: {totals: TotalsState; onOpen:
       clientName: invoice.clientName, currency: invoice.currency, issueDate: invoice.issueDate,
       termsDays: invoice.termsDays, printedTerms: termsLabel(invoice.termsDays), notes: invoice.notes,
       lines: invoice.lines.map((line, id) => ({...line, id, unit_price: priceAtCurrencyPrecision(line.unit_price, invoice.currency)}))});
-    toast(invoice.lines.length === 1 ? 'Invoice drafted with 1 item' : `Invoice drafted with ${invoice.lines.length} items`, 'success');
+    toast(invoice.lines.length === 1 ? 'Your invoice has 1 item' : `Your invoice has ${invoice.lines.length} items`, 'success');
   }
 
   return <section aria-labelledby="lines-title" className="lines-block">

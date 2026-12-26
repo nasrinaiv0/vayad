@@ -2,6 +2,7 @@ import {lazy, Suspense, useState} from 'react';
 import {planCompleteDraft} from '../../lib/cloudDrafts';
 import {useDeviceRecords} from '../../lib/deviceRecords';
 import {addDays, useDraftTotals, type Draft} from '../../lib/draft';
+import {invoiceName} from '../../lib/invoiceName';
 import {assertPersonalSession} from '../../lib/personalRecords';
 import {usePreferences} from '../../lib/preferences';
 import {navigate} from '../../lib/router';
@@ -44,12 +45,12 @@ export function SendSheet({draft, fields, number, assertDocument, onClose, onSen
   const to: Reach = {email: fields.customer?.email || card?.email || '', phone: card?.phone || readPhone(fields.customer?.phone ?? '', homeCountry(country)) || '',
     messenger: card?.messenger ?? '', instagram: card?.instagram ?? '', telegram: card?.telegram ?? ''};
   const business = fields.sender?.name ?? '';
-  const label = fields.draft_number?.trim() || 'Estimate';
+  const label = fields.draft_number?.trim() || 'Invoice';
   const payments = fields.payment_methods?.length ? fields.payment_methods
     : fields.payment_instructions?.trim() ? [{name: '', details: fields.payment_instructions, code: null}] : [];
   const facts = totals.status === 'ready' ? {business, label, currency: draft.currency, balance: totals.totals.total, dueDate: addDays(draft.issueDate, draft.termsDays), payments} : null;
 
-  const pdf: PdfSource | undefined = owner && canMakePdf(draft, fields) && canSharePdf() ? {name: pdfName(draft, fields), failure: pdfFailure,
+  const pdf: PdfSource | undefined = owner && canMakePdf(draft, fields) && canSharePdf() ? {name: pdfName(fields), failure: pdfFailure,
     make: signal => makePdf(draft, fields, signal, async () => { const token = await assertPersonalSession(owner, signal); assertCurrent(); return token; })} : undefined;
   const byEmail = capabilities?.invoice_email_configured === true || capabilities?.mailboxes_configured === true;
 
@@ -66,8 +67,8 @@ export function SendSheet({draft, fields, number, assertDocument, onClose, onSen
   if (offering && owner) return <PlanOffer owner={owner} estimate={offering} client={name} to={to} preferred={card?.channel ?? ''} onClose={onSent}/>;
   if (emailing) return <Suspense fallback={null}><EmailDialog draft={draft} fields={fields} number={number} assertDocument={assertDocument}
     onBack={() => setEmailing(false)} onClose={onClose} onSent={() => void sent()} onConnect={() => { onClose(); navigate({view: 'settings', section: 'connected'}); }}/></Suspense>;
-  return <SendFlow client={name} to={to} preferred={card?.channel ?? ''} known={known} facts={facts} subject={business ? `${label} from ${business}` : label}
-    words={name ? `Hi ${name},\n\nHere is your estimate. Let me know if you have any questions.` : 'Hello,\n\nHere is your estimate. Let me know if you have any questions.'}
+  return <SendFlow client={name} to={to} preferred={card?.channel ?? ''} known={known} facts={facts} subject={business ? `${invoiceName(label)} from ${business}` : invoiceName(label)}
+    words={name ? `Hi ${name},\n\nHere is your invoice. Let me know if you have any questions.` : 'Hello,\n\nHere is your invoice. Let me know if you have any questions.'}
     onEmail={byEmail ? () => setEmailing(true) : undefined} pdf={pdf} version={draft} assertDocument={assertDocument}
     note={byEmail && pdf ? 'This sends the text. Email and Another app take the PDF.' : byEmail ? 'This sends the text. Email takes the PDF.' : pdf ? 'This sends the text. Another app takes the PDF.' : ''}
     problem={totals.status === 'error' || totals.status === 'invalid' ? <><p role="alert" className="inline-error">{totals.message}</p>

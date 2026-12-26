@@ -6,7 +6,7 @@ const ROWS: readonly (readonly [string, string, string])[] = [
   ['Customise your template', '—', 'Included'],
   ['Payment methods and QR codes', '—', 'Up to 3'],
   ['Storage', 'Device only', 'Device & cloud'],
-  ['Automation', '—', 'Drafts & previews'],
+  ['Automation', '—', 'Reminders & repeats'],
   ['Aries AI', '—', 'Included'],
   ['Business profile', '—', 'Included'],
   ['Invoice archive', '—', 'Included'],

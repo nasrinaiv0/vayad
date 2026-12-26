@@ -47,12 +47,12 @@ test.describe('signed in', () => {
     await page.goto('/#clients');
     await hasMascot(page, 'No clients yet');
     await page.goto('/#invoices');
-    await hasMascot(page, 'No drafts yet');
+    await hasMascot(page, 'No invoices yet');
   });
 });
 
 test('notices and disclaimers sit on the centre line of their card', async ({page}) => {
-  for (const route of ['settings/appearance', 'settings/notifications', 'invoices/new']) {
+  for (const route of ['settings/appearance', 'settings/notifications', 'settings/invoice-defaults']) {
     await page.goto('/#' + route);
     const notes = page.locator('.fine-print:visible');
     await expect(notes.first()).toBeVisible();

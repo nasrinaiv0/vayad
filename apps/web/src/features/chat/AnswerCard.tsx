@@ -25,7 +25,7 @@ export function AnswerCard({card, latest, busy, actions}: {
   </section>;
 
   switch (card.kind) {
-    case 'draft': return frame('Invoice draft', <DraftSummary proposal={card.proposal} currency={card.currency}/>, 'Use this draft', () => actions.onDraft(card.proposal));
+    case 'draft': return frame('Invoice', <DraftSummary proposal={card.proposal} currency={card.currency}/>, 'Use this', () => actions.onDraft(card.proposal));
     case 'terms': return <>
       <TermsOptions options={card.options} onUse={actions.onTerms}/>
       <p className="fine-print">General wording, not legal advice. It goes on your open invoice, where you can edit it.</p>

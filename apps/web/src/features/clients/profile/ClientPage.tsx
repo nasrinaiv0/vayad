@@ -59,7 +59,7 @@ export function ClientPage({owner, id, onOpen, onInvoiceClient}: {
       <ClientRecords owner={owner} profile={profile} onChange={next => { show(next); refreshPlans(); }}/>
     </> : <div className="card"><EmptyState level={2} small title={paid ? 'History isn’t available yet' : 'See what they paid and owe'}
         action={paid ? undefined : <button type="button" className="button secondary" onClick={() => onOpen({view: 'premium'})}>Compare plans</button>}>
-        {paid ? 'Payments and activity appear here once complete draft storage is on.' : 'Premium keeps each client’s estimates, payments and own invoice design.'}</EmptyState></div>}
+        {paid ? 'Payments and activity appear here once your account can save whole invoices.' : 'Premium keeps each client’s invoices, payments and own invoice design.'}</EmptyState></div>}
     {settings && <ContactDialog owner={owner} paid={paid} contact={contact} waysKnown={waysKnown} onClose={() => setSettings(false)}
       onSaved={() => { setSettings(false); reload(); refreshPlans(); toast('Client saved', 'success'); }}
       onDeleted={() => { setSettings(false); back(); toast('Client deleted', 'success'); }}/>}

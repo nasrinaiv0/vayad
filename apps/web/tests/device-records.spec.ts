@@ -23,7 +23,7 @@ test('clearing a device also clears the same signed-in draft in another tab',asy
   await other.goto('/#settings/data');
   await action(other,'Clear data on this device').click();
   await other.getByRole('dialog').getByRole('button',{name:'Clear',exact:true}).click();
-  await expect(other.getByRole('status').filter({hasText:/Device draft cleared/})).toBeVisible();
+  await expect(other.getByRole('status').filter({hasText:/This device is cleared/})).toBeVisible();
   await expect(page.locator('.bill-to')).not.toContainText('Private content');
   await expect(page.locator('.bill-to')).toBeVisible();
   await expect(page.locator('.bill-to')).not.toContainText('Private content');
@@ -49,7 +49,7 @@ for (const kind of ['draft','draft-sender','contacts'] as const) {
       await action(page,'Add client').first().click();
       await page.getByLabel('Client name').fill('Old client');
     } else {
-      await page.getByLabel('Draft sender name').fill('Old studio');
+      await page.getByLabel('Sender name').fill('Old studio');
     }
     const key='vayad.'+kind+'.'+identity(1);
     await page.evaluate(key=>{
@@ -82,7 +82,7 @@ for(const blocked of [false,true]) {
     },blocked);
     await action(page,'Clear data on this device').click();
     await page.getByRole('dialog').getByRole('button',{name:'Clear',exact:true}).click();
-    const message=page.getByRole('status').filter({hasText:blocked?/couldn’t clear/:/Device draft cleared/});
+    const message=page.getByRole('status').filter({hasText:blocked?/couldn’t clear/:/This device is cleared/});
     await expect(message).toBeVisible();
     await page.evaluate(()=>{location.hash='#invoices/new';});
     if(blocked)await expect(page.locator('.bill-to')).toContainText('Independent studio');
@@ -135,7 +135,7 @@ test('export includes unsaved edits when quota is exhausted and rejects copies a
   await page.evaluate(()=>localStorage.clear());
   await action(page,'Export device data').click();
   await expect(page.getByRole('alert')).toContainText('Device data could not be read');
-  await expect(action(page,'Download draft backup')).toHaveCount(0);
+  await expect(action(page,'Download backup')).toHaveCount(0);
 });
 
 test('Android device export uses the file picker and rechecks account ownership before writing',async({page})=>{
@@ -286,7 +286,7 @@ for (const change of ['reset','logout','navigate','current'] as const) {
     if (change==='logout') await page.context().clearCookies();
     if (change==='navigate') await page.evaluate(()=>{location.hash='#clients';});
     await page.clock.runFor(150);
-    expect(await page.evaluate(()=>Reflect.get(window,'printed'))).toEqual(change==='current'?['draft-estimate']:[]);
+    expect(await page.evaluate(()=>Reflect.get(window,'printed'))).toEqual(change==='current'?['invoice-INV-0001']:[]);
     expect(await page.title()).toBe(change==='navigate'?'Clients · Vayad':title);
   });
 }
