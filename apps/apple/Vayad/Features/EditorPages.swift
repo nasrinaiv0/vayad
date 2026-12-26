@@ -62,6 +62,12 @@ struct PayPage: View {
                     Section { ForEach(listed, id: \.self) { method in row(method) } }.listRowBackground(Look.surface)
                 }
                 Section {
+                    NavigationLink { PaymentMethodsScreen(changesInvoice: true) } label: {
+                        Label(saved.isEmpty ? "Add a payment method" : "Edit payment methods", icon: saved.isEmpty ? .plus : .pencil).frame(minHeight: Look.control)
+                    }
+                } footer: { Text("Saved to your business for every new invoice.") }
+                .listRowBackground(Look.surface)
+                Section {
                     FieldRow("Anything else about paying", text: extra, prompt: "Bank details or a reference to use", lines: 3...8)
                 }
                 .listRowBackground(Look.surface)

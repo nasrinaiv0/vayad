@@ -35,6 +35,23 @@ extension DraftStore {
         }
     }
 
+    /// There is a name or a logo for the invoices, on this device or in the account.
+    var hasBusinessName: Bool {
+        !senderName.trimmed.isEmpty || logo != nil || profile.profile.map { !$0.name.trimmed.isEmpty || !$0.logo.isEmpty } == true
+    }
+
+    /// Changes the business in the account. A first change brings the name and logo along that this device already has,
+    /// so the web app never finds a business without a name.
+    func changeBusiness(_ change: (inout BusinessProfile) -> Void) async throws {
+        profile = try await .ready(service.changeProfile(grant) {
+            if $0.name.trimmed.isEmpty, $0.logo.isEmpty {
+                $0.name = senderName
+                $0.logo = logo?.dataURL ?? ""
+            }
+            change(&$0)
+        })
+    }
+
     /// The draft shows the business as it is now. Without that, a page would leave out the person's own details.
     var knowsBusiness: Bool {
         guard premium, form.fields == nil else { return true }

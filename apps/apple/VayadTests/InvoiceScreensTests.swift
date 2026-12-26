@@ -26,6 +26,8 @@ import XCTest
             return .init(body: #"""
                 [{"profile":{"use":"business","name":"NasrinAI Software Development","tagline":"Software for small teams","category":"technology",
                  "email":"hello@nasrinai.example","bankName":"Harbor Bank","accountName":"NasrinAI Software Development","accountNumber":"0012 3456",
+                 "paymentMethods":[{"name":"GCash","details":"NasrinAI Software Development\n0900 000 0000","code":"https://pay.nasrinai.example/gcash"},
+                                   {"name":"Card","details":"Visa and Mastercard","code":"https://pay.nasrinai.example/card"}],
                  "policies":"Payment is due within 30 days."}}]
                 """#)
         case "/api/v1/draft/invoice-totals":
@@ -147,6 +149,20 @@ import XCTest
         fill(own)
         own.nameSender("Dirk")
         try await picture("review-free", review(free, own))
+    }
+
+    func testThePaymentMethods() async throws {
+        let paid = try await account(paid: true)
+        defer { paid.logout() }
+        func screen(_ account: NativeAccount) -> some View { NavigationStack { PaymentMethodsScreen() }.environment(account) }
+        try await picture("payments", screen(paid))
+        try await picture("payments-dark", dark: true, screen(paid))
+        try await picture("payment-new", PaymentMethodForm(method: nil) { _ in nil })
+        let method = PaymentMethod(name: "GCash", details: "Dirk\n0900 000 0000", code: "https://pay.nasrinai.example/gcash")
+        try await picture("payment-edit", PaymentMethodForm(method: method) { _ in nil })
+        let free = try await account(paid: false)
+        defer { free.logout() }
+        try await picture("payments-free", screen(free))
     }
 
     func testTheTemplates() async throws {

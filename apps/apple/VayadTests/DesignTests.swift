@@ -131,6 +131,19 @@ final class DesignTests: XCTestCase {
         XCTAssertEqual(draft.paper.seller, "NasrinAI Software Development")
     }
 
+    func testAFirstChangeNamesTheBusinessAsTheDeviceDoes() async throws {
+        let draft = store(#"{"use":"personal","name":"","logo":""}"#)
+        XCTAssertFalse(draft.hasBusinessName)
+        draft.senderName = "Dirk"
+        XCTAssertTrue(draft.hasBusinessName)
+        let wallet = PaymentMethod(name: "GCash", details: "Dirk")
+        try await draft.changeBusiness { $0.paymentMethods = [wallet] }
+        let sent = try XCTUnwrap(ServiceStub.requests.last?.json?["profile"] as? [String: Any])
+        XCTAssertEqual(sent["name"] as? String, "Dirk")
+        XCTAssertEqual(sent["use"] as? String, "personal")
+        XCTAssertEqual(draft.profile.profile?.paymentMethods, [wallet])
+    }
+
     func testAPageForChoosingShowsTheInvoiceBeingWritten() {
         let draft = store("{}")
         draft.currency = "PHP"

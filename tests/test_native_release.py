@@ -303,6 +303,7 @@ class NativeReleaseTests(unittest.TestCase):
                 "testTheListOfDrafts": ("list", "list-dark", "list-free"),
                 "testTheEditorAndItsPages": ("editor-new", "editor", "editor-dark", "line", "client", "sender", "large-text"),
                 "testTheReview": ("review", "review-dark", "review-free"),
+                "testThePaymentMethods": ("payments", "payments-dark", "payments-free", "payment-new", "payment-edit"),
                 "testTheTemplates": ("templates", "templates-dark", "templates-locked", "templates-all", "design", "customise", "customise-text"),
             }.items():
                 shown = []

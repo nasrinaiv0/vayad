@@ -6,27 +6,37 @@ struct FieldRow: View {
 
     private let title: Text
     @Binding private var text: String
-    private let prompt: LocalizedStringKey
+    private let prompt: Text
     private let lines: ClosedRange<Int>?
     private let kind: Kind
+    private let focus: FocusState<Bool>.Binding?
 
     /// `lines` lets a long text grow inside the field.
-    init(_ title: LocalizedStringKey, text: Binding<String>, prompt: LocalizedStringKey = "", lines: ClosedRange<Int>? = nil, kind: Kind = .words) {
-        self.init(Text(title), text: text, prompt: prompt, lines: lines, kind: kind)
+    init(_ title: LocalizedStringKey, text: Binding<String>, prompt: LocalizedStringKey = "", lines: ClosedRange<Int>? = nil, kind: Kind = .words,
+         focus: FocusState<Bool>.Binding? = nil) {
+        self.init(Text(title), text: text, prompt: Text(prompt), lines: lines, kind: kind, focus: focus)
     }
 
-    init(_ title: Text, text: Binding<String>, prompt: LocalizedStringKey = "", lines: ClosedRange<Int>? = nil, kind: Kind = .words) {
+    /// For a hint that depends on what is chosen.
+    init(_ title: LocalizedStringKey, text: Binding<String>, hint: String, lines: ClosedRange<Int>? = nil) {
+        self.init(Text(title), text: text, prompt: Text(verbatim: hint), lines: lines)
+    }
+
+    init(_ title: Text, text: Binding<String>, prompt: Text = Text(verbatim: ""), lines: ClosedRange<Int>? = nil, kind: Kind = .words,
+         focus: FocusState<Bool>.Binding? = nil) {
         self.title = title
         _text = text
         self.prompt = prompt
         self.lines = lines
         self.kind = kind
+        self.focus = focus
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             title.vayadFont(.footnote).foregroundStyle(Look.muted).accessibilityHidden(true)
-            field.textFieldStyle(.plain).vayadFont(.body).typing(kind).accessibilityLabel(title)
+            Group { if let focus { field.focused(focus) } else { field } }
+                .textFieldStyle(.plain).vayadFont(.body).typing(kind).accessibilityLabel(title)
         }
         .frame(minHeight: Look.control)
         .padding(.vertical, 3)
@@ -34,9 +44,9 @@ struct FieldRow: View {
 
     @ViewBuilder private var field: some View {
         if let lines {
-            TextField(text: $text, prompt: Text(prompt), axis: .vertical) { title }.lineLimit(lines)
+            TextField(text: $text, prompt: prompt, axis: .vertical) { title }.lineLimit(lines)
         } else {
-            TextField(text: $text, prompt: Text(prompt)) { title }
+            TextField(text: $text, prompt: prompt) { title }
         }
     }
 }
@@ -58,6 +68,23 @@ struct NumberRow: View {
         }
         .frame(minHeight: Look.control)
         .padding(.vertical, 3)
+    }
+}
+
+/// One of a few choices side by side. The chosen one is filled.
+struct ChipStyle: ButtonStyle {
+    let isChosen: Bool
+    var font = Font.vayad(.callout, .medium)
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(font).multilineTextAlignment(.center)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: Look.control)
+            .foregroundStyle(isChosen ? Look.onAccent : Look.ink)
+            .background(isChosen ? Look.accent : Look.raised, in: RoundedRectangle(cornerRadius: Look.control / 2, style: .continuous))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(Rectangle())
+            .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }
 

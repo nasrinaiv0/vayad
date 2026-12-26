@@ -199,17 +199,8 @@ private struct ChipGroup<Option: Hashable>: View {
             PartHeading(title)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: min(narrowest, 280)), spacing: 8)], spacing: 8) {
                 ForEach(options, id: \.self) { option in
-                    let isChosen = option == choice
-                    Button { choice = option } label: {
-                        Text(verbatim: option[keyPath: label]).font(font(option)).multilineTextAlignment(.center)
-                            .padding(.horizontal, 12).padding(.vertical, 8)
-                            .frame(maxWidth: .infinity, minHeight: Look.control)
-                            .foregroundStyle(isChosen ? Look.onAccent : Look.ink)
-                            .background(isChosen ? Look.accent : Look.raised, in: RoundedRectangle(cornerRadius: Look.control / 2, style: .continuous))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+                    Button { choice = option } label: { Text(verbatim: option[keyPath: label]) }
+                        .buttonStyle(ChipStyle(isChosen: option == choice, font: font(option)))
                 }
             }
         }

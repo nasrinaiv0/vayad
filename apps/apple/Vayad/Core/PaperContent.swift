@@ -112,10 +112,9 @@ enum Printed {
         guard background.utf8.count + (own?.logo.utf8.count ?? 0) <= DraftImage.most else {
             throw APIError.validation(String(localized: "Your logo is too detailed to use with a background. Remove the background or choose a simpler logo."))
         }
-        let saved = try await service.changeProfile(grant) {
+        try await changeBusiness {
             $0.design = design
             if design != nil { $0.background = background }
         }
-        profile = .ready(saved)
     }
 }
