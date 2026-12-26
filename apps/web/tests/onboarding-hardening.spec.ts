@@ -166,6 +166,7 @@ test('signing out removes the account’s business profile from this device', as
   await page.getByRole('button', {name: 'Use this design'}).click();
   await page.getByRole('button', {name: 'Start invoicing'}).click();
   await expect(page.getByRole('navigation', {name: 'Primary'})).toBeVisible();
+  await page.getByRole('banner').getByRole('button', {name: /^Back to/}).click();
   await expect.poll(() => page.evaluate(key => localStorage.getItem(key), 'vayad.profile.' + uid)).toContain('Mara Santos');
   await page.getByRole('banner').getByRole('button', {name: /Switch account/}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Log out'}).click();

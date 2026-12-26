@@ -2,7 +2,7 @@ import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useS
 import type {components} from '../schema';
 import {ApiError, isAbort, isObject} from './api';
 import {localToday} from './format';
-import {useDeviceRecords, versionKey} from './deviceRecords';
+import {unsavedKey, useDeviceRecords, versionKey} from './deviceRecords';
 import {usePlanRequest} from './planRequest';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
 import {isDraftLogo} from './draftLogo';
@@ -100,7 +100,7 @@ const logoKey = (owner: string) => 'vayad.draft-logo.' + owner;
 const lastNumberKey = (owner: string) => 'vayad.last-number.' + owner;
 const titleKey = (owner: string) => 'vayad.invoice-title.' + owner;
 /** What writing invoices leaves on this device for one account. Its business details have their own key. */
-const ownKeys = (owner: string) => [storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), lastNumberKey(owner), titleKey(owner), chatsKey(owner), seenKey(owner), mapKey(owner)];
+const ownKeys = (owner: string) => [storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), lastNumberKey(owner), titleKey(owner), chatsKey(owner), seenKey(owner), mapKey(owner), unsavedKey(owner)];
 const limitCharacters = (text: string, maximum: number) => [...text].slice(0, maximum).join('');
 const cleanLine = (value: string) => value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80);
 
@@ -194,6 +194,8 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'unavailable';
 type DraftDefaults = Pick<Preferences, 'homeCurrency' | 'paymentTermsDays'>;
 
 interface DraftContextValue {
+  /** Whose working records these are on this device. */
+  owner: string;
   draft: Draft;
   /** Something would be lost with this invoice. False for a blank one, and for a saved one that wasn't changed. */
   dirty: boolean;
@@ -479,9 +481,9 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [assertDeviceSession, owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    draft, dirty: draft !== settled && isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset,
+    owner, draft, dirty: draft !== settled && isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset,
     assertDeviceSession, assertDraftCurrent, clearDeviceDraft, changedElsewhere, pickCopy, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle,
-  }), [draft, settled, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, changedElsewhere, pickCopy, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle]);
+  }), [owner, draft, settled, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, changedElsewhere, pickCopy, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 

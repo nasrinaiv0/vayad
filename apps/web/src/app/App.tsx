@@ -316,6 +316,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   const parent = innerParent(route);
 
+  /** Takes the place of the setup, so Back returns to the page the setup was opened from. */
+  const startInvoicing = () => navigate({view: 'invoice-editor'}, {replace: true, retainOrigin: true});
   const locked = (title:string) => <PlanRequired title={title} onCompare={()=>open({view:'premium'})}/>;
   let view;
   switch (route.view) {
@@ -342,7 +344,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     case 'notifications': view = <NotificationsPage key={draftOwner} notices={notices} paid={paid} onOpen={open}/>; break;
     case 'help': view = <Help onOpen={open}/>; break;
     case 'welcome': view = <FilmGate active={newcomer}>{!paid ? <DeviceSetup onClose={()=>goBack(beforeWelcome.current)}
-      onStart={()=>navigate({view:'invoice-editor'},{replace:true})}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)}/>}</FilmGate>; break;
+      onStart={startInvoicing}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)} onStart={startInvoicing}/>}</FilmGate>; break;
     case 'premium': view = <Premium onClose={() => goBack(beforePremium.current)} onOpen={open}/>; break;
   }
 

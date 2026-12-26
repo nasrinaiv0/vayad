@@ -100,7 +100,7 @@ function readLocal(owner: string): BusinessProfile | null {
 }
 
 /** What a save changes. A background belongs to its design, so the two always go together. */
-function changedFields(from: BusinessProfile, to: BusinessProfile): Partial<BusinessProfile> {
+export function changedFields(from: BusinessProfile, to: BusinessProfile): Partial<BusinessProfile> {
   const before = new Map<string, unknown>(Object.entries(from));
   const changed: Partial<BusinessProfile> = Object.fromEntries(Object.entries(to).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before.get(key))));
   return changed.design === undefined ? changed : {...changed, background: to.background};

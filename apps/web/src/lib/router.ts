@@ -21,7 +21,7 @@ export type Route =
   | {view: 'settings'; section: string | null}
   | {view: 'notifications'}
   | {view: 'help'}
-  | {view: 'welcome'}
+  | {view: 'welcome'; step?: string}
   | {view: 'premium'};
 
 const SEGMENT = /^[A-Za-z0-9_-]{1,64}$/;
@@ -49,7 +49,10 @@ export function parseRoute(hash: string): Route {
     case 'settings': return {view: 'settings', section: safe || null};
     case 'notifications': return {view: 'notifications'};
     case 'help': return {view: 'help'};
-    case 'welcome': return {view: 'welcome'};
+    case 'welcome': {
+      const step = new URLSearchParams(query).get('step') ?? '';
+      return SEGMENT.test(step) ? {view: 'welcome', step} : {view: 'welcome'};
+    }
     case 'premium': return {view: 'premium'};
     default: return {view: 'home'};
   }
@@ -70,7 +73,7 @@ export function routeHash(route: Route): string {
     case 'settings': return route.section ? '#settings/' + route.section : '#settings';
     case 'notifications': return '#notifications';
     case 'help': return '#help';
-    case 'welcome': return '#welcome';
+    case 'welcome': return route.step ? '#welcome?step=' + route.step : '#welcome';
     case 'premium': return '#premium';
   }
 }
@@ -116,7 +119,8 @@ export function navigate(route: Route, options: {replace?: boolean; retainOrigin
   } else {
     // Only record a route kind, never identifiers, query text or invoice contents.
     const source = parseRoute(window.location.hash);
-    window.history.pushState(INNER.has(route.view) ? {vayadFrom: source.view, destination: hash} : null, '', hash);
+    const steps = source.view === route.view ? stepsBefore() + 1 : 0;
+    window.history.pushState(INNER.has(route.view) ? {vayadFrom: source.view, destination: hash, ...(steps ? {steps} : {})} : null, '', hash);
   }
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
@@ -137,6 +141,17 @@ export function backLabel(fallback: Route): `Back to ${string}` {
 export function previousView(): Route['view'] | undefined {
   const state = window.history.state;
   return state?.destination === window.location.hash ? state.vayadFrom : undefined;
+}
+
+/** How many steps of the same page lie before this one. */
+const stepsBefore = (): number => window.history.state?.destination === window.location.hash ? window.history.state.steps ?? 0 : 0;
+
+/** Leaves a page that was walked through in steps: back to its first step, then on. Back doesn't return to a finished step. */
+export function leaveSteps(then: () => void): void {
+  const steps = stepsBefore();
+  if (!steps) { then(); return; }
+  window.addEventListener('popstate', then, {once: true});
+  window.history.go(-steps);
 }
 
 export function goBack(fallback:Route) {
