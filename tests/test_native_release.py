@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
+from itertools import chain
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -293,39 +294,30 @@ class NativeReleaseTests(unittest.TestCase):
             phone = ["phone-" + n for n in ("owed", "client", "settings", "widgets", "widgets-dark", "unlock", "review", "filled",
                                              "bell", "notices", "bell-seen-dark", "notices-clear")]
             intro = ["intro-" + n for n in ("open", "write", "style", "plan", "share")]
-            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, "debug"):
+            listed = ("ReaderTests/", "ChatScreensTests/", "PhoneScreensTests/", "IntroScreensTests/")
+            work = {test: list(names) for test, names in reader.SCREENS.items() if not test.startswith(listed)}
+            self.assertIn("work-home", work["WorkScreensTests/testHomeScreens"])
+            self.assertIn("invoice-review", work["InvoiceScreensTests/testTheReview"])
+            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, *chain(*work.values()), "debug"):
                 source = folder / (name + ".png")
                 source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
                 captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
                                  "exportedFileName": source.name})
-            invoices = []
-            for test, names in {
-                "testTheListOfDrafts": ("list", "list-dark", "list-free"),
-                "testTheEditorAndItsPages": ("editor-new", "editor", "editor-dark", "line", "client", "sender", "large-text"),
-                "testTheReview": ("review", "review-dark", "review-free"),
-                "testThePaymentMethods": ("payments", "payments-dark", "payments-free", "payment-new", "payment-edit"),
-                "testTheTemplates": ("templates", "templates-dark", "templates-locked", "templates-all", "design", "customise", "customise-text"),
-            }.items():
-                shown = []
-                for name in names:
-                    source = folder / f"invoice-{name}.png"
-                    source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
-                    shown.append({"suggestedHumanReadableName": f"vayad-invoice-{name}_test.png", "exportedFileName": source.name})
-                invoices.append({"testIdentifier": f"InvoiceScreensTests/{test}()", "attachments": shown})
             manifest = [{"testIdentifier": "ReaderTests/testPublicDocumentsAndReturnToApp()",
                          "attachments": captures[:2] + captures[-1:]},
                         {"testIdentifier": "ChatScreensTests/testChatSheetScreens()", "attachments": captures[2:7] + captures[-1:]},
                         {"testIdentifier": "PhoneScreensTests/testPhoneScreens()", "attachments": captures[7:13]},
                         {"testIdentifier": "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview()", "attachments": captures[13:15]},
                         {"testIdentifier": "PhoneScreensTests/testNotificationScreens()", "attachments": captures[15:19]},
-                        {"testIdentifier": "IntroScreensTests/testEverySceneHasItsPictureAndWords()", "attachments": captures[19:]},
-                        *invoices, {"testIdentifier": "AnotherTest", "attachments": captures}]
+                        {"testIdentifier": "IntroScreensTests/testEverySceneHasItsPictureAndWords()", "attachments": captures[19:24] + captures[-1:]},
+                        *({"testIdentifier": f"{test}()", "attachments": [c for c in captures if c["exportedFileName"][:-4] in names] + captures[-1:]}
+                          for test, names in work.items()),
+                        {"testIdentifier": "AnotherTest", "attachments": captures}]
             (folder / "manifest.json").write_text(json.dumps(manifest))
             reader.collect(folder, "iphone")
             self.assertEqual({f.name for f in root.glob("*.png")}, {
                 "iphone-privacy.png", "iphone-help.png", "iphone-chat-bar.png", "iphone-chat-empty.png", "iphone-chat-typing.png",
-                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in phone + intro),
-                *("iphone-" + shown["exportedFileName"] for test in invoices for shown in test["attachments"])})
+                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in chain(phone, intro, *work.values()))})
             (folder / "manifest.json").write_text(json.dumps(manifest[:1]))
             with self.assertRaises(ValueError):
                 reader.collect(folder, "ipad")

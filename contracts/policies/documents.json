@@ -109,7 +109,7 @@
             },
             {
                 "heading": "Before and after you sign in",
-                "body": "You can browse public templates and documents without an account. Loading them can reveal your IP address to the host. To work on drafts or contacts, sign in.\n\nOn the web and Android, your working records can be saved on this device until you sign out. The Apple app keeps the open draft and local contacts in memory only, so they are lost when you sign out or the app closes. Save a copy first.\n\nOlder versions on the web and Android could store records without sign-in. We keep those records separate from accounts. Signing in will not import them. Use Clear local data on the account deletion page in the same browser or app to remove them."
+                "body": "You can browse public templates and documents without an account. Loading them can reveal your IP address to the host. To work on drafts or contacts, sign in.\n\nOn the web and Android, your working records can be saved on this device until you sign out. The Apple app also keeps your open draft on this device until you sign out. It keeps local contacts in memory only, so they are lost when you sign out or the app closes. Save a copy first.\n\nOlder versions on the web and Android could store records without sign-in. We keep those records separate from accounts. Signing in will not import them. Use Clear local data on the account deletion page in the same browser or app to remove them."
             },
             {
                 "heading": "Account and workspace information",
@@ -228,7 +228,7 @@
             },
             {
                 "heading": "Drafts on this device",
-                "body": "Save what you need before signing out. Web and Android versions remove the current account’s working draft, contacts, business details and chats from this device on sign-out. A cloud copy, if you saved one, has its own retention period.\n\nOlder drafts and contacts created without an account can remain in that browser or Android app until storage is cleared. The account deletion page offers a separate option to clear those records. The Apple app keeps an open draft in memory only and discards it when you sign out or close the app. On iPhone and iPad, your saved sign-in, the figures for widgets and the list of notifications you have seen are removed when you sign out."
+                "body": "Save what you need before signing out. Web and Android versions remove the current account’s working draft, contacts, business details and chats from this device on sign-out. A cloud copy, if you saved one, has its own retention period.\n\nOlder drafts and contacts created without an account can remain in that browser or Android app until storage is cleared. The account deletion page offers a separate option to clear those records. The Apple app keeps an open draft on your device and removes it when you sign out. On iPhone and iPad, your saved sign-in, the figures for widgets and the list of notifications you have seen are removed when you sign out."
             },
             {
                 "heading": "Browser and downloaded records",

@@ -1,119 +1,204 @@
 import SwiftUI
 
-/// One client, read only. Recording a payment and choosing a design happen on the web.
+/// One client: who they are, what they paid and owe, their history, and the design their invoices start with.
 struct ClientProfileView: View {
-    let id: UUID
-    let name: String
+    private enum Sheet: Identifiable {
+        case settings, design, invoice, pay(ClientProfile.Estimate)
+        var id: String {
+            switch self {
+            case .settings: "settings"
+            case .design: "design"
+            case .invoice: "invoice"
+            case .pay(let estimate): estimate.id.uuidString
+            }
+        }
+    }
+
     @Environment(NativeAccount.self) private var account
-    @State private var state: LoadState<ClientProfile> = .loading
+    @Environment(DraftStore.self) private var draft
+    @Environment(\.dismiss) private var dismiss
+    @State private var page: ClientPage
+    @State private var sheet: Sheet?
+    @State private var notice: WorkNotice?
+    @State private var replacing = false
+    @State private var removing = false
+    @State private var scrolled = false
+
+    init(id: UUID, name: String) { _page = State(initialValue: ClientPage(id: id, name: name)) }
 
     var body: some View {
-        List {
-            StateView(state: state, loadingLabel: "Loading client…", retry: load) { ClientRecords(profile: $0) }
+        ScrollView {
+            VStack(spacing: Look.gap) { content }
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
+                .frame(maxWidth: 640).frame(maxWidth: .infinity)
         }
-        .navigationTitle(name)
-        .task { await load() }
+        .background(Look.canvas)
+        .innerPage(verbatim: page.card.name, backTo: "Clients")
+        .titleInBar(Text(verbatim: page.card.name), shown: scrolled)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                if page.shape == .ready, page.knowsWays {
+                    Button { sheet = .settings } label: { VayadIcon(.sliders, size: 22) }
+                        .accessibilityLabel("Client settings").help("Client settings")
+                }
+            }
+        }
+        .workNotice($notice)
+        .task(id: account.premium) { await load() }
         .refreshable { await load() }
+        .sheet(item: $sheet) { shown($0).modifier(AppLockPrivacyCover()) }
+        .alert("Replace the current draft?", isPresented: $replacing) {
+            Button("Keep my draft", role: .cancel) {}
+            Button("Replace", role: .destructive, action: startInvoice)
+        } message: { Text("You have an open draft. Replacing it can't be undone.") }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch page.shape {
+        case .loading: LoadingRows(label: "Loading client…")
+        case .failed: ErrorState(message: String(localized: "This client could not be loaded."), retry: load)
+        case .missing:
+            EmptyState("Client not found", text: "They may have been deleted, or belong to another account.", button: "See all clients") { dismiss() }
+        case .ready:
+            ClientHeader(card: page.card, canEdit: page.knowsWays, edit: { sheet = .settings }) {
+                if draft.isBlank { startInvoice() } else { replacing = true }
+            }
+            .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -90 } action: { scrolled = $0 }
+            if let profile = page.profile { records(profile) } else { noHistory }
+        }
+    }
+
+    @ViewBuilder private func records(_ profile: ClientProfile) -> some View {
+        ClientMoney(profile: profile)
+        if page.knowsWays, profile.estimates.contains(where: \.isOpen) { ClientReminders(profile: profile, client: page.card) { notice = $0 } }
+        ClientDesignRow(design: profile.design) { sheet = .design }
+        ClientRecords(profile: profile, busy: removing, pay: { sheet = .pay($0) }, remove: { payment in Task { await remove(payment) } })
+    }
+
+    @ViewBuilder private var noHistory: some View {
+        VStack(spacing: 8) {
+            if account.premium {
+                Text("History isn’t available yet").vayadFont(.title3).accessibilityAddTraits(.isHeader)
+                Text("Payments and activity appear here once complete draft storage is on.").vayadFont(.subheadline).foregroundStyle(Look.muted)
+            } else {
+                Text("See what they paid and owe").vayadFont(.title3).accessibilityAddTraits(.isHeader)
+                Text("Premium keeps each client’s estimates, payments and own invoice design.").vayadFont(.subheadline).foregroundStyle(Look.muted)
+                NavigationLink("Compare plans") { PlanView() }.buttonStyle(.vayadQuiet).padding(.top, 6)
+            }
+        }
+        .multilineTextAlignment(.center).padding(.vertical, 12).card()
+    }
+
+    @ViewBuilder private func shown(_ sheet: Sheet) -> some View {
+        switch sheet {
+        case .settings:
+            ClientEditor(card: page.card, isNew: false) { change in
+                switch change {
+                case .saved(let card):
+                    page.show(saved: card)
+                    notice = WorkNotice("Client saved")
+                    Task { await load() }
+                case .deleted: dismiss()
+                }
+            }
+        case .design:
+            ClientDesignSheet(client: page.card, current: page.profile?.design) { words in
+                notice = WorkNotice(words)
+                Task { await load() }
+            }
+        case .invoice: NavigationStack { EditorView() }
+        case .pay(let estimate):
+            PaymentSheet(form: PaymentForm(estimate), client: page.card.id) { profile, payment in
+                page.show(profile)
+                notice = WorkNotice("Payment recorded") { Task { await remove(payment) } }
+                Task { await account.refreshOwed() }
+            }
+        }
+    }
+
+    private func startInvoice() {
+        draft.reset()
+        draft.clientName = page.card.name
+        sheet = .invoice
     }
 
     private func load() async {
+        guard account.premium else { return page.show(device: DeviceClients.shared.all(account).first { $0.id == page.card.id }) }
         guard let grant = account.grant else { return }
+        await page.load(account.service, grant)
+    }
+
+    private func remove(_ payment: UUID) async {
+        guard !removing, let grant = account.grant else { return }
+        removing = true
+        defer { removing = false }
         do {
-            let profile = try await ClientProfile.load(id, grant: grant)
-            if !Task.isCancelled { state = .ready(profile) }
-        } catch {
-            guard !Task.isCancelled else { return }
-            state = .failed(error as? APIError == .server(404) ? "This client is no longer in your directory." : "This client isn't available right now.")
-        }
+            page.show(try await account.service.removePayment(payment, of: page.card.id, grant: grant))
+            notice = WorkNotice("Payment removed")
+            await account.refreshOwed()
+        } catch { notice = WorkNotice("Could not remove this payment. Try again.", isProblem: true) }
     }
 }
 
-struct ClientRecords: View {
-    let profile: ClientProfile
+/// The name, the ways to reach them, and the one thing to do next.
+private struct ClientHeader: View {
+    let card: ClientCard
+    let canEdit: Bool
+    let edit: () -> Void
+    let invoice: () -> Void
 
     var body: some View {
-        if !profile.email.isEmpty { Section("Email") { Text(profile.email).textSelection(.enabled) } }
-        Section {
-            if profile.money.isEmpty { Text("Nothing billed yet.").foregroundStyle(.secondary) }
-            ForEach(profile.money, id: \.currency) { amount in
-                LabeledContent("Overdue", value: Money.format(string: amount.overdue, currency: amount.currency))
-                    .foregroundStyle(amount.overdue == Money.zero(currency: amount.currency) ? Color.primary : .red)
-                LabeledContent("Due", value: Money.format(string: amount.due, currency: amount.currency))
-                LabeledContent("Collected", value: Money.format(string: amount.collected, currency: amount.currency))
-            }
-        } header: { Text("Money") } footer: { Text("Collected is what you recorded. Vayad doesn't confirm payments.") }
-        .monospacedDigit()
-        if !profile.estimates.isEmpty {
-            Section {
-                ForEach(profile.estimates) { estimate in
-                    BalanceRow {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(estimate.number ?? "Estimate")
-                            Text("Due \(Dates.long(estimate.due_date))").font(.caption).foregroundStyle(.secondary)
-                        }
-                    } balance: {
-                        Text(Money.format(string: estimate.shown, currency: estimate.currency)).monospacedDigit()
-                        Text(estimate.state.label).font(.caption).foregroundStyle(estimate.state == .overdue ? Color.red : .secondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            } header: { Text("Estimates") } footer: {
-                if profile.estimate_count > profile.estimates.count {
-                    Text("Showing the newest \(profile.estimates.count) of \(profile.estimate_count). The amounts above cover all of them.")
-                }
-            }
+        VStack(spacing: 6) {
+            ClientAvatar(name: card.name, side: 64)
+            Text(verbatim: card.name).vayadFont(.title).accessibilityAddTraits(.isHeader).padding(.top, 4)
+            if !card.email.isEmpty { Text(verbatim: card.email).vayadFont(.subheadline).foregroundStyle(Look.muted).textSelection(.enabled) }
+            if card.opted_out { StatusChip("Wants no reminders") }
+            if card.ways.isEmpty {
+                if canEdit { Button("Add a way to reach them", action: edit).buttonStyle(CardLink()) }
+            } else { ClientWays(card: card).padding(.vertical, 6) }
+            Button(action: invoice) { Label("New invoice", icon: .plus, size: 18).frame(minWidth: 180) }.buttonStyle(.vayadPrimary)
         }
-        if !profile.activity.isEmpty {
-            Section("Activity") {
-                ForEach(Array(profile.activity.enumerated()), id: \.offset) { _, event in
-                    BalanceRow {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(event.label) \(event.kind.label)")
-                                Text(Dates.long(event.at)).font(.caption).foregroundStyle(.secondary)
-                            }
-                        } icon: { Image(systemName: event.kind.symbol).foregroundStyle(.secondary) }
-                    } balance: {
-                        if let amount = event.amount, let currency = event.currency {
-                            Text(Money.format(string: amount, currency: currency)).font(.callout.monospacedDigit())
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-        }
-        Section {} footer: { Text("To record a payment or change this client's design, open Vayad on the web.") }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 12).padding(.bottom, 8).frame(maxWidth: .infinity)
     }
 }
 
-private extension ClientProfile.Estimate.State {
-    var label: String {
-        switch self {
-        case .due: "Due"
-        case .partly_paid: "Partly paid"
-        case .overdue: "Overdue"
-        case .paid: "Paid"
-        case .archived: "Archived"
-        case .nothing_to_pay: "No amount"
+/// One button for each app that opens a chat with this client. Nothing is written there.
+private struct ClientWays: View {
+    let card: ClientCard
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let columns = [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 150 : 76, maximum: 170), spacing: 8)]
+        LazyVGrid(columns: columns, spacing: 8) {
+            ForEach(card.ways, id: \.self) { app in
+                if let chat = card.chat(app) {
+                    Link(destination: chat) {
+                        VStack(spacing: 4) {
+                            VayadIcon(app.icon, size: 22)
+                            Text(verbatim: app.label).vayadFont(.caption, .medium).lineLimit(2)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 60).padding(.horizontal, 4)
+                        .background(Look.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    }
+                    .foregroundStyle(Look.ink)
+                    .accessibilityHint("Opens the app. Nothing is sent.")
+                }
+            }
         }
+        .frame(maxWidth: CGFloat(max(card.ways.count, 1)) * (typeSize.isAccessibilitySize ? 170 : 100))
     }
 }
 
-private extension ClientProfile.Event.Kind {
-    var label: String {
+extension AutomationRule.Channel {
+    /// Neutral icons with the app's name beside them. The marks of other companies have rules of their own.
+    var icon: VayadIcon.Name {
         switch self {
-        case .saved: "saved"
-        case .updated: "updated"
-        case .payment: "payment recorded"
-        case .reminder: "reminder sent"
-        }
-    }
-    var symbol: String {
-        switch self {
-        case .saved: "doc.badge.plus"
-        case .updated: "pencil"
-        case .payment: "banknote"
-        case .reminder: "envelope"
+        case .email: .mail
+        case .sms: .phone
+        case .instagram: .camera
+        case .telegram: .paperPlane
+        case .whatsapp, .messenger, .viber, .line: .message
         }
     }
 }

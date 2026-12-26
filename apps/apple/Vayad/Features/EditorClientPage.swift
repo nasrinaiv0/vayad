@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Who the invoice is for: a client from the list or a new one, and the contact details printed under their name.
-struct ClientPage: View {
+struct EditorClientPage: View {
     let choose: (Contact) -> Void
     @Environment(DraftStore.self) private var draft
     @Environment(\.dismiss) private var dismiss

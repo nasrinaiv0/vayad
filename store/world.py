@@ -104,6 +104,14 @@ def replies(today: date) -> dict[str, object]:
             {"id": KAPE, "name": "Kape Norte", "email": "orders@kapenorte.example"},
             {"id": DIRK, "name": "Dirk", "email": "dirk@example.com"},
             {"id": RIVER, "name": "River Lane Studio", "email": "accounts@riverlane.example"}],
+        # The one client whose page is pictured, with every way to reach them.
+        "/rest/v1/workspace_clients?select=id,name,email,phone,messenger,instagram,telegram,channel,opted_out": [
+            {"id": RIVER, "name": "River Lane Studio", "email": "accounts@riverlane.example", "phone": "", "messenger": "",
+             "instagram": "", "telegram": "", "channel": "email", "opted_out": False}],
+        "/api/v1/personal/messages": [],
+        "/rest/v1/recurring_draft_rules": [],
+        "/rest/v1/recurring_draft_runs": [],
+        "/rest/v1/rpc/recurring_drafts_worker_available": False,
         "/rest/v1/business_profiles": [{"profile": {"use": "business", "name": "NasrinAI Software Development", "category": "technology"}}],
         "/rest/v1/invoice_drafts": saved,
         # One table answers three questions: the words of each draft, which are complete, and which have a newer version.

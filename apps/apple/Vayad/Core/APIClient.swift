@@ -113,16 +113,3 @@ struct APIClient: Sendable {
     }
 }
 
-struct DraftLineInput: Encodable, Sendable {
-    let description: String
-    let quantity: String
-    let unit: String
-    let unit_price: String
-    let discount_percent: String
-    let tax_percent: String
-}
-
-struct DraftInput: Encodable, Sendable {
-    let currency: String
-    let items: [DraftLineInput]
-}

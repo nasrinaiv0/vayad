@@ -53,7 +53,7 @@ struct EditorView: View {
 
     @ViewBuilder private func destination(_ page: Page) -> some View {
         switch page {
-        case .client: ClientPage(choose: choose)
+        case .client: EditorClientPage(choose: choose)
         case .line(let id, let fresh): LineEditor(id, fresh: fresh, remove: remove)
         case .dates: DatesPage()
         case .design: DesignPicker()

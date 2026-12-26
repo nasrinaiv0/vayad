@@ -4,7 +4,14 @@ import Foundation
 /// checks, and the limits around them. The service checks every plan again and has the last word. What a newer
 /// version added stays in `other` and goes back as it came, so a change made here can't quietly drop it.
 struct AutomationRule: Hashable, Sendable {
-    typealias Action = ReminderPlan.Action
+    enum Action: String, Codable, CaseIterable, Sendable {
+        case invoice = "send_invoice", reminder = "send_reminder", due = "send_due_notice", finalNotice = "send_final_notice"
+        case notify = "notify_owner", review = "request_review", note = "record_activity", stop
+        /// A message to the client. Every other action stays with the owner.
+        var sendsEmail: Bool { rawValue.hasPrefix("send_") }
+    }
+    /// Where an invoice ends up when a plan looks at it.
+    enum Route: String, Codable, Sendable { case paid, review, outstanding }
     /// The most the service accepts in one plan.
     static let stepLimit = 12, clauseLimit = 6, checkLimit = 96
 
@@ -26,7 +33,7 @@ struct AutomationRule: Hashable, Sendable {
     }
 
     struct Schedule: Codable, Hashable, Sendable {
-        enum Anchor: String, Codable, Sendable { case due_date, issue_date, approval }
+        enum Anchor: String, Codable, CaseIterable, Sendable { case due_date, issue_date, approval }
         var anchor = Anchor.due_date
         /// Days before (negative) or after the anchor.
         var offset_days: Int
@@ -72,6 +79,13 @@ struct AutomationRule: Hashable, Sendable {
         var min_spacing_hours = 20
         var quiet_hours: QuietHours?
         var business_days_only = false
+        /// How late a step may still run when the service was away.
+        var missed_run_grace_hours = 6
+        /// One short thank-you when the payment is confirmed.
+        var acknowledge_payment = false
+        var include_owner_email = true
+        var include_owner_phone = false
+        var include_payment_link = true
         fileprivate var other: [String: JSONValue] = [:]
     }
 
@@ -144,14 +158,22 @@ extension AutomationRule.Step: Codable {
 }
 
 extension AutomationRule.Policy: Codable {
-    private enum CodingKeys: String, CodingKey, CaseIterable { case max_sends, min_spacing_hours, quiet_hours, business_days_only }
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case max_sends, min_spacing_hours, quiet_hours, business_days_only, missed_run_grace_hours, acknowledge_payment
+        case include_owner_email, include_owner_phone, include_payment_link
+    }
 
     init(from decoder: any Decoder) throws {
         let policy = try decoder.container(keyedBy: CodingKeys.self)
         max_sends = try policy.decodeIfPresent(Int.self, forKey: .max_sends) ?? max_sends
         min_spacing_hours = try policy.decodeIfPresent(Int.self, forKey: .min_spacing_hours) ?? min_spacing_hours
         quiet_hours = try policy.decodeIfPresent(AutomationRule.QuietHours.self, forKey: .quiet_hours)
-        business_days_only = try policy.decodeIfPresent(Bool.self, forKey: .business_days_only) ?? false
+        business_days_only = try policy.decodeIfPresent(Bool.self, forKey: .business_days_only) ?? business_days_only
+        missed_run_grace_hours = try policy.decodeIfPresent(Int.self, forKey: .missed_run_grace_hours) ?? missed_run_grace_hours
+        acknowledge_payment = try policy.decodeIfPresent(Bool.self, forKey: .acknowledge_payment) ?? acknowledge_payment
+        include_owner_email = try policy.decodeIfPresent(Bool.self, forKey: .include_owner_email) ?? include_owner_email
+        include_owner_phone = try policy.decodeIfPresent(Bool.self, forKey: .include_owner_phone) ?? include_owner_phone
+        include_payment_link = try policy.decodeIfPresent(Bool.self, forKey: .include_payment_link) ?? include_payment_link
         other = try JSONValue.fields(of: decoder, except: CodingKeys.allCases)
     }
 
@@ -162,5 +184,10 @@ extension AutomationRule.Policy: Codable {
         try policy.encode(min_spacing_hours, forKey: .min_spacing_hours)
         try policy.encode(quiet_hours, forKey: .quiet_hours)
         try policy.encode(business_days_only, forKey: .business_days_only)
+        try policy.encode(missed_run_grace_hours, forKey: .missed_run_grace_hours)
+        try policy.encode(acknowledge_payment, forKey: .acknowledge_payment)
+        try policy.encode(include_owner_email, forKey: .include_owner_email)
+        try policy.encode(include_owner_phone, forKey: .include_owner_phone)
+        try policy.encode(include_payment_link, forKey: .include_payment_link)
     }
 }

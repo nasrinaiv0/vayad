@@ -28,6 +28,7 @@ struct RootView: View {
         var id: Self { self }
     }
     @State private var sheet: Sheet?
+    @State private var start: DraftStart?
     @State private var clientSearch = ""
     @State private var opensClient = false
     /// Waits for the chat to close, because a question can't appear while a sheet is leaving.
@@ -62,6 +63,7 @@ struct RootView: View {
             }
         }
         .onChange(of: router.pending) { go() }
+        .startsDraft($start) { sheet = .editor }
         .sheet(item: $sheet, onDismiss: { replacement = waiting; waiting = nil }) { sheet in
             screen(for: sheet).modifier(AppLockPrivacyCover())
         }
@@ -142,20 +144,12 @@ struct RootView: View {
 
     @ViewBuilder private func screen(for item: AppTab) -> some View {
         switch item {
-        case .home: HomeView(onNewInvoice: { sheet = .editor }, onSetup:{ sheet = .setup })
+        case .home:
+            HomeView(onNewInvoice: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { tab = $0 },
+                     onOpenDraft: { start = .saved($0) }, onNotices: { sheet = .notices })
         case .invoices: InvoicesView(onNewInvoice: { sheet = .editor })
         case .templates: TemplatesView(onOpenDraft: { sheet = .editor })
-        case .automation:
-            if account.premium { ReminderPreviewView() }
-            else {
-                ContentUnavailableView {
-                    Label("Automation", systemImage:"calendar.badge.clock")
-                } description: {
-                    Text("Premium includes recurring invoices and reminders.")
-                } actions: {
-                    NavigationLink("Compare plans") { PlanView() }.tint(Color.primary)
-                }
-            }
+        case .automation: ReminderPreviewView()
         case .clients: ClientsView(query: $clientSearch, opensMatch: $opensClient)
         }
     }

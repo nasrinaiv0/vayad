@@ -152,12 +152,11 @@ class Art:
     def path(self, d: str, place: Place, *, fill: str = "none", stroke: str = "none", width: float = 0, opacity: float = 1) -> None:
         canvas, path = self.canvas, self.trace(d, place)
         canvas.saveState()
-        canvas.setFillAlpha(opacity)
-        canvas.setStrokeAlpha(opacity)
+        # The colour carries the opacity: setting a colour puts an earlier alpha back to 1.
         if fill != "none":
-            canvas.setFillColor(HexColor(getattr(self.palette, fill)))
+            canvas.setFillColor(tint(getattr(self.palette, fill), opacity))
         if stroke != "none":
-            canvas.setStrokeColor(HexColor(getattr(self.palette, stroke)))
+            canvas.setStrokeColor(tint(getattr(self.palette, stroke), opacity))
             canvas.setLineWidth(width)
         canvas.drawPath(path, stroke=int(stroke != "none" and width > 0), fill=int(fill != "none"))
         canvas.restoreState()

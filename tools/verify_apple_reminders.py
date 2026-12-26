@@ -15,6 +15,11 @@ from services.api.main import SchedulePreviewRequest, preview_schedule
 
 APPLE = Path(__file__).resolve().parents[1] / "apps" / "apple"
 CORE = APPLE / "Vayad" / "Core"
+# Everything a plan needs, and nothing that knows an account.
+PLAN = (
+    "Models", "Money", "JSONValue", "AutomationCondition", "AutomationRule", "AutomationForecast",
+    "PlanDraft", "PlanChoices",
+)
 
 
 def verify(directory: Path) -> None:
@@ -35,7 +40,7 @@ def verify(directory: Path) -> None:
     subprocess.run(
         [
             "swiftc", "-swift-version", "5", "-j", "2", "-o", probe, client, *resources,
-            CORE / "Models.swift", CORE / "Money.swift", CORE / "ReminderPlan.swift",
+            *(CORE / f"{name}.swift" for name in PLAN),
             APPLE / "scripts" / "ReminderCheck.swift",
         ],
         check=True,
@@ -45,8 +50,11 @@ def verify(directory: Path) -> None:
         [probe, "encode"], input=template, stdout=subprocess.PIPE, text=True, check=True
     ).stdout.splitlines()
     responses = [template]
-    for line in requests:
-        body = SchedulePreviewRequest.model_validate_json(line)
+    bodies = [SchedulePreviewRequest.model_validate_json(line) for line in requests]
+    # The app may not lose or change any part of a plan it only read.
+    if bodies[0].rule != group_collection_rule():
+        raise SystemExit("The app changed the plan by reading and writing it.")
+    for body in bodies:
         responses.append(preview_schedule(body).model_dump_json(by_alias=True) + "\n")
     subprocess.run([probe, "check"], input="".join(responses), text=True, check=True)
 

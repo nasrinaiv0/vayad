@@ -126,7 +126,7 @@ import XCTest
         try await picture("editor", shown(EditorView()))
         try await picture("editor-dark", dark: true, shown(EditorView()))
         try await picture("line", shown(LineEditor(draft.lines[0].id, fresh: false) { _ in }))
-        try await picture("client", shown(ClientPage { _ in }))
+        try await picture("client", shown(EditorClientPage { _ in }))
         try await picture("sender", shown(SenderPage()))
         try await picture("large-text", shown(EditorView()).dynamicTypeSize(.accessibility3))
     }

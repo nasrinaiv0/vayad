@@ -6,14 +6,15 @@ struct DesignPaper: View {
     let content: PaperContent
     var background = ""
     var isLocked = false
+    var corner: CGFloat = 8
 
     var body: some View {
         Group {
             if let design { DesignPage(design: design, content: content, background: background) } else { StandardPage(content: content) }
         }
         .grayscale(isLocked ? 1 : 0)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Look.hairline, lineWidth: 0.5) }
+        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(Look.hairline, lineWidth: 0.5) }
     }
 }
 

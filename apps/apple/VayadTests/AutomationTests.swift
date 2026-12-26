@@ -57,7 +57,7 @@ final class AutomationTests: XCTestCase {
 
     private func tryOut(_ body: String) async throws -> AutomationForecast {
         let trial = AutomationTrial(try rule(), issued: "2026-12-25", due: "2027-01-10",
-                                    facts: .init(try XCTUnwrap(ReminderTrial(.unpaid, amount: "12000", currency: "PHP"))))
+                                    facts: .init(outstanding_minor: 1_200_000))
         return try await ServiceStub.service { _ in .init(body: body) }.tryOut(trial, grant: grant)
     }
 

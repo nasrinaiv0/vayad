@@ -36,6 +36,15 @@ targets:
         buildPhase: resources
       - path: ../../contracts/templates/premium-collection.json
         buildPhase: resources
+      - path: ../../contracts/templates/premium-art.json
+        buildPhase: resources
+      # The headings of the invoice designs, the same files as in the PDF.
+      - path: ../../contracts/templates/fonts/VayadCapitals-SemiBold.ttf
+        buildPhase: resources
+      - path: ../../contracts/templates/fonts/VayadDisplay-Bold.ttf
+        buildPhase: resources
+      - path: ../../contracts/templates/fonts/OFL-VayadPdf.txt
+        buildPhase: resources
       - path: Licences
         buildPhase: resources
     info:
@@ -57,6 +66,7 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true   # loopback API during development only
         NSFaceIDUsageDescription: Use Face ID to open your saved sign-in and to unlock Vayad when App Lock is on.
+        NSCameraUsageDescription: Use the camera to read the QR code you show your clients. The photo stays on this device.
         ITSAppUsesNonExemptEncryption: false
         # Keep Apple's system glass (Liquid Glass, iOS 26 and later): the native TabView tab bar and its
         # selected-tab refraction come from iOS itself, never a custom imitation. YES would opt out.

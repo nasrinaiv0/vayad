@@ -1,0 +1,519 @@
+{
+  "about": "The cases of contracts/messages/cases.json for an iPhone and a computer. tests/test_apple_work.py compares the two files.",
+  "reminders": [
+    {
+      "why": "words, facts, payment details, business",
+      "reminder": {
+        "words": "Hi North Studio, a friendly reminder.",
+        "business": "Luna Studio",
+        "label": "EST-7",
+        "currency": "PHP",
+        "balance": "1200.00",
+        "dueDate": "2026-12-31",
+        "payments": [
+          {
+            "name": "Wallet",
+            "details": "0900 000 0001",
+            "code": null
+          },
+          {
+            "name": "Card",
+            "details": "",
+            "code": "https://pay.example.com/luna"
+          }
+        ]
+      },
+      "text": "Hi North Studio, a friendly reminder.\n\nEST-7: PHP 1,200.00, due Dec 31, 2026\n\nWallet\n0900 000 0001\n\nCard\nhttps://pay.example.com/luna\n\nLuna Studio",
+      "short": "Hi North Studio, a friendly reminder.\n\nEST-7: PHP 1,200.00, due Dec 31, 2026\n\nLuna Studio"
+    },
+    {
+      "why": "no words, no payment details, no cents in this currency",
+      "reminder": {
+        "words": " ",
+        "business": "Luna Studio",
+        "label": "Estimate",
+        "currency": "JPY",
+        "balance": "90000",
+        "dueDate": "2027-01-05",
+        "payments": []
+      },
+      "text": "Estimate: JPY 90,000, due Jan 5, 2027\n\nLuna Studio",
+      "short": "Estimate: JPY 90,000, due Jan 5, 2027\n\nLuna Studio"
+    },
+    {
+      "why": "long words are cut where only a few fit, never through a letter",
+      "reminder": {
+        "words": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+        "business": "Luna Studio",
+        "label": "EST-7",
+        "currency": "PHP",
+        "balance": "1200.00",
+        "dueDate": "2026-12-31",
+        "payments": []
+      },
+      "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\n\nEST-7: PHP 1,200.00, due Dec 31, 2026\n\nLuna Studio",
+      "short": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…\n\nEST-7: PHP 1,200.00, due Dec 31, 2026\n\nLuna Studio"
+    },
+    {
+      "why": "a long number and a long business name are cut too",
+      "reminder": {
+        "words": "Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. ",
+        "business": "The Extremely Long Business Name of Luna and Partners Incorporated",
+        "label": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN",
+        "currency": "PHP",
+        "balance": "123456789012.00",
+        "dueDate": "2026-12-31",
+        "payments": []
+      },
+      "text": "Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. Please pay.\n\nNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN: PHP 123,456,789,012.00, due Dec 31, 2026\n\nThe Extremely Long Business Name of Luna and Partners Incorporated",
+      "short": "Please pay. Please pay. Please pay. Please pay. Please pay. Please pay. P…\n\nNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN…: PHP 123,456,789,012.00, due Dec 31, 2026\n\nThe Extremely Long Business Name of Lun…"
+    }
+  ],
+  "message": {
+    "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+    "short": "Short & sweet",
+    "subject": "Reminder: EST-7"
+  },
+  "ways": [
+    {
+      "channel": "email",
+      "device": "iphone",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "mailto:pay%2Bme@north.test?subject=Reminder%3A%20EST-7&body=Hi%20%26%20hello%20%2B%2012%25%20off%0D%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0D%0A%0D%0AThanks",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": false,
+          "pick": false
+        }
+      }
+    },
+    {
+      "channel": "email",
+      "device": "computer",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "mailto:pay%2Bme@north.test?subject=Reminder%3A%20EST-7&body=Hi%20%26%20hello%20%2B%2012%25%20off%0D%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0D%0A%0D%0AThanks",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": false,
+          "pick": false
+        }
+      }
+    },
+    {
+      "channel": "email",
+      "device": "iphone",
+      "reach": {
+        "email": "",
+        "phone": "",
+        "messenger": "",
+        "instagram": "",
+        "telegram": ""
+      },
+      "way": {
+        "missing": "email"
+      }
+    },
+    {
+      "channel": "whatsapp",
+      "device": "iphone",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "https://wa.me/639000000001?text=Hi%20%26%20hello%20%2B%2012%25%20off%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0A%0AThanks",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": false,
+          "pick": false
+        }
+      }
+    },
+    {
+      "channel": "whatsapp",
+      "device": "computer",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "https://wa.me/639000000001?text=Hi%20%26%20hello%20%2B%2012%25%20off%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0A%0AThanks",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": false,
+          "pick": false
+        }
+      }
+    },
+    {
+      "channel": "whatsapp",
+      "device": "iphone",
+      "reach": {
+        "email": "",
+        "phone": "",
+        "messenger": "",
+        "instagram": "",
+        "telegram": ""
+      },
+      "way": {
+        "opening": {
+          "href": "https://wa.me/?text=Hi%20%26%20hello%20%2B%2012%25%20off%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0A%0AThanks",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": false,
+          "pick": true
+        }
+      }
+    },
+    {
+      "channel": "messenger",
+      "device": "iphone",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "https://m.me/north.studio",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": true,
+          "pick": false
+        }
+      }
+    },
+    {
+      "channel": "messenger",
+      "device": "computer",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "https://m.me/north.studio",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": true,
+          "pick": false
+        }
+      }
+    },
+    {
+      "channel": "messenger",
+      "device": "iphone",
+      "reach": {
+        "email": "",
+        "phone": "",
+        "messenger": "",
+        "instagram": "",
+        "telegram": ""
+      },
+      "way": {
+        "missing": "messenger"
+      }
+    },
+    {
+      "channel": "instagram",
+      "device": "iphone",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "https://ig.me/m/north_studio",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": true,
+          "pick": false
+        }
+      }
+    },
+    {
+      "channel": "instagram",
+      "device": "computer",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "https://www.instagram.com/north_studio/",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": true,
+          "pick": false
+        }
+      }
+    },
+    {
+      "channel": "instagram",
+      "device": "iphone",
+      "reach": {
+        "email": "",
+        "phone": "",
+        "messenger": "",
+        "instagram": "",
+        "telegram": ""
+      },
+      "way": {
+        "missing": "instagram"
+      }
+    },
+    {
+      "channel": "viber",
+      "device": "iphone",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "viber://forward?text=Short%20%26%20sweet",
+          "text": "Short & sweet",
+          "paste": false,
+          "pick": true
+        }
+      }
+    },
+    {
+      "channel": "viber",
+      "device": "computer",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "viber://forward?text=Short%20%26%20sweet",
+          "text": "Short & sweet",
+          "paste": false,
+          "pick": true
+        }
+      }
+    },
+    {
+      "channel": "viber",
+      "device": "iphone",
+      "reach": {
+        "email": "",
+        "phone": "",
+        "messenger": "",
+        "instagram": "",
+        "telegram": ""
+      },
+      "way": {
+        "opening": {
+          "href": "viber://forward?text=Short%20%26%20sweet",
+          "text": "Short & sweet",
+          "paste": false,
+          "pick": true
+        }
+      }
+    },
+    {
+      "channel": "telegram",
+      "device": "iphone",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "https://t.me/north_studio?text=Hi%20%26%20hello%20%2B%2012%25%20off%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0A%0AThanks",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": false,
+          "pick": false
+        }
+      }
+    },
+    {
+      "channel": "telegram",
+      "device": "computer",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "https://t.me/north_studio?text=Hi%20%26%20hello%20%2B%2012%25%20off%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0A%0AThanks",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": false,
+          "pick": false
+        }
+      }
+    },
+    {
+      "channel": "telegram",
+      "device": "iphone",
+      "reach": {
+        "email": "",
+        "phone": "",
+        "messenger": "",
+        "instagram": "",
+        "telegram": ""
+      },
+      "way": {
+        "missing": "telegram"
+      }
+    },
+    {
+      "channel": "line",
+      "device": "iphone",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "https://line.me/R/share?text=Hi%20%26%20hello%20%2B%2012%25%20off%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0A%0AThanks",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": false,
+          "pick": true
+        }
+      }
+    },
+    {
+      "channel": "line",
+      "device": "computer",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "unavailable": "phone-only"
+      }
+    },
+    {
+      "channel": "line",
+      "device": "iphone",
+      "reach": {
+        "email": "",
+        "phone": "",
+        "messenger": "",
+        "instagram": "",
+        "telegram": ""
+      },
+      "way": {
+        "opening": {
+          "href": "https://line.me/R/share?text=Hi%20%26%20hello%20%2B%2012%25%20off%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0A%0AThanks",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": false,
+          "pick": true
+        }
+      }
+    },
+    {
+      "channel": "sms",
+      "device": "iphone",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "opening": {
+          "href": "sms:+639000000001&body=Hi%20%26%20hello%20%2B%2012%25%20off%0A%0AThanks",
+          "text": "Hi & hello + 12% off\n\nThanks",
+          "paste": true,
+          "pick": false
+        }
+      }
+    },
+    {
+      "channel": "sms",
+      "device": "computer",
+      "reach": {
+        "email": "pay+me@north.test",
+        "phone": "+639000000001",
+        "messenger": "north.studio",
+        "instagram": "north_studio",
+        "telegram": "north_studio"
+      },
+      "way": {
+        "unavailable": "phone-only"
+      }
+    },
+    {
+      "channel": "sms",
+      "device": "iphone",
+      "reach": {
+        "email": "",
+        "phone": "",
+        "messenger": "",
+        "instagram": "",
+        "telegram": ""
+      },
+      "way": {
+        "missing": "phone"
+      }
+    },
+    {
+      "channel": "telegram",
+      "device": "iphone",
+      "reach": {
+        "email": "",
+        "phone": "+639000000001",
+        "messenger": "",
+        "instagram": "",
+        "telegram": ""
+      },
+      "way": {
+        "opening": {
+          "href": "https://t.me/+639000000001?text=Hi%20%26%20hello%20%2B%2012%25%20off%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0A%0AThanks",
+          "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
+          "paste": false,
+          "pick": false
+        }
+      }
+    }
+  ]
+}

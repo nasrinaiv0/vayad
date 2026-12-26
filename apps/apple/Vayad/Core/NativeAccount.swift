@@ -302,6 +302,8 @@ final class NativeAccount {
         contacts.removeAll()
         draft?.cancel()
         draft = nil
+        // Also while the app is still locked, when no draft is open yet.
+        DraftDisk.standard.eraseAll()
         activeGrant = nil
         pending = nil
         awaitingPlan = nil

@@ -209,7 +209,7 @@ private final class Replies: URLProtocol, @unchecked Sendable {
 
     static func answerEverything(from file: URL) throws {
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
-        world = try object.mapValues { try JSONSerialization.data(withJSONObject: $0) }
+        world = try object.mapValues { try JSONSerialization.data(withJSONObject: $0, options: .fragmentsAllowed) }
         _ = swapped
     }
 

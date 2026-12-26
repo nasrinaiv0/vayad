@@ -103,12 +103,8 @@ jobs:
           path: |
             apps/apple/build/toolchain.txt
             apps/apple/build/artifact-sha256.txt
-            apps/apple/build/*-welcome.png
-            apps/apple/build/*-privacy.png
-            apps/apple/build/*-help.png
-            apps/apple/build/*-chat-*.png
-            apps/apple/build/*-phone-*.png
-            apps/apple/build/*-intro-*.png
+            apps/apple/build/iphone-*.png
+            apps/apple/build/ipad-*.png
           if-no-files-found: error
           retention-days: 7
   android:

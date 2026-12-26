@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from services.api import design_pdf
+from services.api import design_art, design_pdf
 from services.api.auth import VerifiedPrincipal, principal
 from services.api.design_art import Header, Ornament, U
 from services.api.design_backgrounds import WEBP_PREFIX, prepare
@@ -137,6 +137,27 @@ def test_background_and_generated_shapes_are_drawn() -> None:
     broken = TemplateSpec.model_validate({**base.model_dump(mode="json"), "shapes": [{"zone": "footer", "d": "M0 0L5", "fill": "ink"}]})
     with pytest.raises(UnsupportedPdf):
         design_pdf.render_design(content(broken), broken)
+
+
+def test_artwork_behind_the_text_is_as_faint_as_on_the_screen() -> None:
+    base = BUILT_IN["emerald"]
+    square = {"d": "M0 0L100 0L100 100L0 100Z", "fill": "primary"}
+
+    def middle(**shape: object) -> tuple[int, ...]:
+        """Below the last line, inside the watermark's box and clear of all words."""
+        spec = TemplateSpec.model_validate({**base.model_dump(mode="json"), "shapes": [{**square, **shape, "zone": "watermark"}]})
+        page = pdfium.PdfDocument(design_pdf.render_design(content(spec), spec))[0]
+        image = page.render(scale=1).to_pil().convert("RGB")
+        colour = image.getpixel((round(52 * design_art.MM), round(170 * design_art.MM)))
+        assert isinstance(colour, tuple)
+        return colour
+
+    def blend(share: float) -> list[int]:
+        paper, ink = ([int(c[i:i + 2], 16) for i in (1, 3, 5)] for c in (base.palette.paper, base.palette.primary))
+        return [round(a + (b - a) * share) for a, b in zip(paper, ink, strict=True)]
+
+    assert middle() == pytest.approx(blend(design_art.WATERMARK), abs=2)
+    assert middle(opacity=.5) == pytest.approx(blend(design_art.WATERMARK / 2), abs=2)
 
 
 def test_the_picture_behind_the_text_can_be_softer_or_off() -> None:
