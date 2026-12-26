@@ -9,6 +9,7 @@
 .reminders-facts { margin: 0; padding: 4px 14px; border-radius: var(--radius-lg); background: var(--surface-2); }
 .reminders-facts dt { flex: none; }
 .reminders-answers { display: grid; gap: 8px; }
+.reminders-step > .empty { padding-block: 4px 0; }
 .reminders-check { display: grid; justify-items: center; }
 .reminders-check .link-button { min-height: 44px; }
 .reminders-loading { display: grid; gap: 14px; min-height: 300px; align-content: start; }
