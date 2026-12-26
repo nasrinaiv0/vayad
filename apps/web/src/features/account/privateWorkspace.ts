@@ -296,7 +296,7 @@ export async function signInWithProvider(provider: OAuthProvider): Promise<boole
 }
 
 /** Why an email sign-in step failed, from Supabase Auth's error code (never its raw message). */
-export type EmailAuthFailure = 'rate-limited' | 'invalid-address' | 'email-unavailable' | 'disabled' | 'code-expired' | 'code-wrong' | 'unknown';
+export type EmailAuthFailure = 'rate-limited' | 'invalid-address' | 'email-unavailable' | 'disabled' | 'code-wrong' | 'unknown';
 export type EmailAuthResult = {ok: true} | {ok: false; reason: EmailAuthFailure};
 
 function failureFrom(error: AuthError): EmailAuthFailure {
@@ -306,7 +306,8 @@ function failureFrom(error: AuthError): EmailAuthFailure {
     // Supabase's built-in sender only mails project members; a failing custom SMTP reports unexpected_failure.
     case 'email_address_not_authorized': case 'unexpected_failure': case 'hook_timeout': case 'hook_timeout_after_retry': return 'email-unavailable';
     case 'email_provider_disabled': case 'otp_disabled': case 'signup_disabled': return 'disabled';
-    case 'otp_expired': return 'code-expired';
+    // The service answers a mistyped code, a used one and an expired one the same way.
+    case 'otp_expired': return 'code-wrong';
     default:
       if (error.status === 429) return 'rate-limited';
       if (error.status !== undefined && error.status >= 500) return 'email-unavailable';
@@ -332,7 +333,7 @@ export async function sendEmailCode(email: string, existingOnly = false): Promis
 export async function verifyEmailCode(email: string, token: string): Promise<EmailAuthResult> {
   if (!workspace) return {ok: false, reason: 'disabled'};
   const {error} = await workspace.auth.verifyOtp({email, token, type: 'email'});
-  if (error && error.code !== 'otp_expired' && error.status === 403) return {ok: false, reason: 'code-wrong'};
+  if (error?.status === 403) return {ok: false, reason: 'code-wrong'};
   return result(error);
 }
 

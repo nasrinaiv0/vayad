@@ -241,7 +241,8 @@ for (const [status, code, expected] of [
   });
 }
 
-test('an expired code says so and offers a new one', async ({page}) => {
+// The service gives a wrong code and an expired one the same answer, so the words have to fit both.
+test('a code that doesn’t work asks to check the digits or to send a new one', async ({page}) => {
   await page.route(`${SUPABASE}/auth/v1/otp**`, route => route.fulfill({json: {}}));
   await page.route(`${SUPABASE}/auth/v1/verify**`, route => route.fulfill({status: 403, json: {code: 403, error_code: 'otp_expired', msg: 'fixture'}}));
   await page.goto('/#home');
@@ -250,7 +251,7 @@ test('an expired code says so and offers a new one', async ({page}) => {
   await page.getByLabel('Email address').fill('owner@example.test');
   await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
   await page.getByLabel('Sign-in code').fill('123456');
-  await expect(page.getByText('That code has expired or was already used. Send a new one.')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('That code didn’t work. Check the digits, or send a new one.');
   // The wrong code shakes, then clears for another try.
   await expect(page.getByLabel('Sign-in code')).toHaveValue('');
 });

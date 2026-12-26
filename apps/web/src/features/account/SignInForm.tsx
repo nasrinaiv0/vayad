@@ -15,8 +15,7 @@ const EMAIL_FAILURE: Record<EmailAuthFailure, string> = {
   'invalid-address': "That email address isn't valid. Check it and try again.",
   'email-unavailable': "We can't send sign-in emails right now. Use Apple or Google, or try again later.",
   disabled: 'Email sign-in is turned off right now. Use Apple or Google.',
-  'code-expired': 'That code has expired or was already used. Send a new one.',
-  'code-wrong': 'That code did not work. Check it or send a new one.',
+  'code-wrong': 'That code didn’t work. Check the digits, or send a new one.',
   unknown: 'We could not send a code right now. Try again.',
 };
 
