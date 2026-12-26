@@ -60,7 +60,8 @@ test('a client opens to their details, money and history, with settings inside',
   await row.getByRole('button').click();
   await expect(page).toHaveURL(new RegExp('#clients/' + ID));
   await expect(page.getByRole('heading', {level: 1, name: 'Amihan Studio'})).toBeVisible();
-  await expect(page.getByRole('link', {name: 'hello@amihan.example'})).toBeVisible();
+  await expect(page.getByText('hello@amihan.example')).toBeVisible();
+  await expect(page.getByRole('list', {name: 'Ways to reach Amihan Studio'}).getByRole('link', {name: 'Email'})).toHaveAttribute('href', 'mailto:hello@amihan.example');
   const money = page.getByRole('region', {name: 'Money summary'});
   await expect(money.getByRole('term')).toHaveText(['Collected', 'Due', 'Overdue']);
   await expect(money.getByRole('definition')).toHaveText(['₱12,500.00', '₱4,000.00', '₱8,250.50']);
@@ -119,7 +120,6 @@ test('a Free account sees the details and settings it keeps on this device', asy
   await page.getByRole('button', {name: 'Add client'}).click();
   await page.getByLabel('Client name').fill('Local Baker');
   await page.getByRole('button', {name: 'Save client'}).click();
-  await page.getByRole('button', {name: /Local Baker/}).click();
   await expect(page.getByRole('heading', {level: 1, name: 'Local Baker'})).toBeVisible();
   await expect(page.getByRole('heading', {name: 'See what they paid and owe'})).toBeVisible();
   await expect(page.getByRole('region', {name: 'Money summary'})).toHaveCount(0);

@@ -79,7 +79,7 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await page.getByRole('button',{name:'Add client'}).first().click();
   await page.getByLabel('Client name').fill('Local contact');
   await page.getByRole('button',{name:'Save client'}).click();
-  await page.getByRole('button',{name:/Local contact/}).click();
+  await expect(page.getByRole('heading',{level:1,name:'Local contact'})).toBeVisible();
   await page.getByRole('button',{name:'New invoice'}).click();
   await expect(page.getByText('Local contact').first()).toBeVisible();
   await expect(page.getByText(/Schedule an email|Schedule a follow-up/)).toHaveCount(0);
@@ -698,7 +698,8 @@ test('a Free account can delete a client saved on this device',async({page})=>{
     await expect(page.getByRole('dialog').getByRole('button',{name:'Delete client'})).toHaveCount(0);
     await page.getByLabel('Client name').fill(name);
     await page.getByRole('button',{name:'Save client'}).click();
-    await expect(page.getByRole('button',{name})).toBeVisible();
+    await expect(page.getByRole('heading',{level:1,name})).toBeVisible();
+    await page.goBack();
   }
   await page.getByRole('button',{name:'Client to delete'}).click();
   await expect(page.getByRole('heading',{level:1,name:'Client to delete'})).toBeVisible();

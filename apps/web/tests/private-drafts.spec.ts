@@ -75,7 +75,7 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   await dialog.getByLabel('Client name').fill('Studio North');
   await dialog.getByLabel('Email address (optional)').fill('studio@example.test');
   await dialog.getByRole('button',{name:'Save client'}).click();
-  await page.getByRole('button',{name:/Studio North/}).click();
+  await expect(page.getByRole('heading',{level:1,name:'Studio North'})).toBeVisible();
   await page.getByRole('button',{name:'Client settings'}).click();
   dialog=page.getByRole('dialog');
   await dialog.getByLabel('Client name').fill('North Design');

@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Mail, Plus, Settings2} from 'lucide-react';
+import {Plus, Settings2} from 'lucide-react';
 import {Avatar, EmptyState, ErrorState, Icon} from '../../../components/ui/primitives';
 import {DetailSkeleton} from '../../../components/ui/Skeletons';
 import {useToast} from '../../../components/ui/Toast';
@@ -9,9 +9,11 @@ import type {Route} from '../../../lib/router';
 import {BarAction} from '../../../components/ui/PageBar';
 import {useWorkspaceData} from '../../../lib/workspace';
 import {ContactDialog} from '../ContactDialog';
+import {shownPhone} from '../reach';
 import {ClientDesignRow} from './ClientDesignRow';
 import {ClientMoney} from './ClientMoney';
 import {ClientRecords} from './ClientRecords';
+import {ClientWays} from './ClientWays';
 import type {ClientDesign} from './clientProfile';
 import {useClient} from './useClient';
 import './clientPage.css';
@@ -33,14 +35,16 @@ export function ClientPage({owner, id, onOpen, onInvoiceClient}: {
   if (state.status === 'error') return <ErrorState message="This client could not be loaded." onRetry={reload}/>;
   if (state.status === 'missing') return <EmptyState level={1} title="Client not found" action={<button type="button" className="button secondary" onClick={back}>See all clients</button>}>
     They may have been deleted, or belong to another account.</EmptyState>;
-  const {contact, profile} = state;
+  const {contact, profile, waysKnown} = state;
   return <section className="client-page" aria-labelledby="client-name">
     <BarAction><button type="button" className="icon-button" aria-label="Client settings" title="Client settings" aria-haspopup="dialog" onClick={() => setSettings(true)}><Icon as={Settings2} size={20}/></button></BarAction>
     <header className="client-card">
       <Avatar name={contact.name} size="lg"/>
       <h1 id="client-name" dir="auto" ref={heading}>{contact.name}</h1>
-      {contact.email ? <a href={'mailto:' + contact.email}><Icon as={Mail} size={15}/><span>{contact.email}</span></a>
-        : <button type="button" className="link-button" onClick={() => setSettings(true)}>Add an email address</button>}
+      {contact.email && <p dir="auto">{contact.email}</p>}
+      {contact.phone && <p dir="ltr">{shownPhone(contact.phone)}</p>}
+      {!contact.email && !contact.phone && <button type="button" className="link-button" onClick={() => setSettings(true)}>Add a phone number or email</button>}
+      <ClientWays client={contact}/>
       <button type="button" className="button primary" onClick={() => onInvoiceClient({...contact, design: profile?.design ?? null})}><Icon as={Plus} size={18}/>New invoice</button>
     </header>
     {profile ? <>
@@ -50,7 +54,7 @@ export function ClientPage({owner, id, onOpen, onInvoiceClient}: {
     </> : <div className="card"><EmptyState level={2} small title={paid ? 'History isn’t available yet' : 'See what they paid and owe'}
         action={paid ? undefined : <button type="button" className="button secondary" onClick={() => onOpen({view: 'premium'})}>Compare plans</button>}>
         {paid ? 'Payments and activity appear here once complete draft storage is on.' : 'Premium keeps each client’s estimates, payments and own invoice design.'}</EmptyState></div>}
-    {settings && <ContactDialog owner={owner} paid={paid} contact={contact} onClose={() => setSettings(false)}
+    {settings && <ContactDialog owner={owner} paid={paid} contact={contact} waysKnown={waysKnown} onClose={() => setSettings(false)}
       onSaved={() => { setSettings(false); reload(); toast('Client saved', 'success'); }}
       onDeleted={() => { setSettings(false); back(); toast('Client deleted', 'success'); }}/>}
   </section>;
