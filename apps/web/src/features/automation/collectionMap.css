@@ -10,8 +10,9 @@
 .map-space { margin-inline: auto; }
 .map-space[style] { overflow: hidden; }
 .collection-map {
-  --col: 4.1rem; position: relative; isolation: isolate; transform-origin: 0 0;
-  width: max(calc(var(--columns) * var(--col) + 2 * var(--plus-room)), min(var(--view, 100%), calc(var(--columns) * 158px)));
+  /* The least room for a step with its channel. A client is only a name, so four of them fit on a phone of 320 px. */
+  --least: max(var(--steps) * 4.1rem, var(--columns) * 3.65rem); position: relative; isolation: isolate; transform-origin: 0 0;
+  width: max(calc(var(--least) + 2 * var(--plus-room)), min(var(--view, 100%), calc(var(--columns) * 158px)));
   margin-inline: auto; padding-inline: var(--plus-room);
   display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: stretch;
 }
@@ -60,6 +61,7 @@
 .collection-map button[data-problem] { box-shadow: inset 0 0 0 1.5px var(--danger); }
 .collection-map button[data-problem] svg { color: var(--danger); }
 .map-clients button { min-height: 65px; }
+@media (max-width: 359px) { .collection-map .map-clients button:not(.map-plus) { margin-inline: 2px; padding-inline: 2px; } }
 .map-avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--accent-text);
   background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 730; }
 .map-client-name { max-width: 100%; overflow-wrap: anywhere; text-wrap: pretty; }
@@ -137,7 +139,8 @@
 
 /* ---- Tools under the map ---- */
 .map-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
-.map-tools, .map-zoom { display: flex; border-radius: var(--radius-pill); background: var(--surface); }
+/* With much larger text the tools go under the name of the flow. */
+.map-tools, .map-zoom { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; border-radius: 24px; background: var(--surface); }
 .map-tool, .map-flow { min-height: 44px; border: 0; white-space: nowrap; border-radius: var(--radius-pill); background: transparent; color: var(--text); }
 .map-tool { display: grid; place-items: center; width: 44px; }
 .map-tool:disabled { color: var(--muted); opacity: .45; }

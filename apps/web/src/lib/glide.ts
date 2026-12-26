@@ -7,15 +7,23 @@ type Attach = (layer: HTMLElement | null) => (() => void) | undefined;
 
 const CHOSEN = '[aria-checked=true], [aria-pressed=true], [aria-current]';
 
+/** The size before any transform, with its part of a pixel. offsetWidth is rounded, and three roundings add up to a pill beside its button. */
+function sizeOf(element: Element) {
+  const {width, height} = getComputedStyle(element);
+  return {width: parseFloat(width), height: parseFloat(height)};
+}
+
 function place(layer: HTMLElement, group: HTMLElement, button: HTMLElement) {
   // A menu that scrolls is taller than its box, and the layer has to reach its last row.
   if (group.scrollHeight > group.clientHeight) layer.style.height = `${group.scrollHeight}px`;
   const gap = parseFloat(getComputedStyle(layer).getPropertyValue('--glide-gap')) || 0;
-  const top = button.offsetTop + gap, left = button.offsetLeft + gap;
-  const right = layer.offsetWidth - button.offsetLeft - button.offsetWidth + gap;
-  const bottom = layer.offsetHeight - button.offsetTop - button.offsetHeight + gap;
+  const whole = sizeOf(layer), size = sizeOf(button), box = layer.getBoundingClientRect(), at = button.getBoundingClientRect();
+  // From middle to middle: a pressed button shrinks around it, and a sheet that is opening scales everything alike.
+  const scale = box.width / whole.width;
+  const left = (at.left + at.width / 2 - box.left) / scale - size.width / 2, top = (at.top + at.height / 2 - box.top) / scale - size.height / 2;
+  const sides = [top, whole.width - left - size.width, whole.height - top - size.height, left];
   const round = Math.max(0, parseFloat(getComputedStyle(button).borderTopLeftRadius) - gap);
-  layer.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px round ${round}px)`;
+  layer.style.clipPath = `inset(${sides.map(side => `${side + gap}px`).join(' ')} round ${round}px)`;
 }
 
 /** Puts the pill somewhere without a slide. */
