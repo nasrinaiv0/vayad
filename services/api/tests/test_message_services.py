@@ -179,7 +179,7 @@ def test_a_telegram_notice() -> None:
     def said(text: str, **chat_of: object) -> list[Notice]:
         return telegram.notices({"update_id": 5, "message": {**(chat_of or chat), "text": text}})
     assert said("/start " + "x" * 32) == [Notice("5", "start", "777", "x" * 32)]
-    assert said("/start") == [Notice("5", "other", "777")]
+    assert said("/start") == said("start") == [Notice("5", "again", "777")]
     assert said("STOP") == said("/stop") == [Notice("5", "stop", "777")]
     assert said("STOP", chat={"id": -9, "type": "group"}) == [Notice("5", "other")]
     assert telegram.notices({"update_id": 6, "my_chat_member": {**chat, "new_chat_member": {"status": "kicked"}}}) == [Notice("6", "blocked", "777")]
@@ -190,9 +190,10 @@ def test_a_telegram_notice() -> None:
 
 def test_a_whatsapp_notice() -> None:
     value = {"metadata": {"phone_number_id": WA.phone_id}, "messages": [{"id": "m1", "from": "639000000001", "type": "text", "text": {"body": "Stop"}},
-        {"id": "m2", "from": "639000000001", "type": "text", "text": {"body": "Thank you"}}, {"id": 3}], "statuses": [{"id": "m0", "status": "delivered"}, {"id": "m0", "status": "failed"}]}
+        {"id": "m2", "from": "639000000001", "type": "text", "text": {"body": "Thank you"}}, {"id": "m4", "from": "639000000001", "button": {"text": "START"}}, {"id": 3}], "statuses": [{"id": "m0", "status": "delivered"}, {"id": "m0", "status": "failed"}]}
     body = {"entry": [{"changes": [{"value": value}, {"value": {**value, "metadata": {"phone_number_id": "1"}}}]}]}
-    assert whatsapp.notices(body, WA.phone_id) == [Notice("m1", "stop", "+639000000001"), Notice("m2", "other", "+639000000001"), Notice("m0:failed", "failed", reference="m0")]
+    assert whatsapp.notices(body, WA.phone_id) == [Notice("m1", "stop", "+639000000001"), Notice("m2", "other", "+639000000001"), Notice("m4", "again", "+639000000001"),
+        Notice("m0:failed", "failed", reference="m0")]
     assert whatsapp.notices({"entry": {}}, WA.phone_id) == whatsapp.notices("x", WA.phone_id) == []
     raw = json.dumps(body).encode()
     good = "sha256=" + hmac.new(b"c" * 32, raw, sha256).hexdigest()
@@ -203,8 +204,8 @@ def test_a_whatsapp_notice() -> None:
 def test_a_line_notice() -> None:
     def event(kind: str, text: str = "", number: str = "e1", source: str = "user") -> dict[str, object]:
         return {"type": kind, "webhookEventId": number, "source": {"type": source, "userId": "U1"}, "message": {"type": "text", "text": text}}
-    assert line.notices({"events": [event("message", " k7p2qx9m "), event("message", "หยุด"), event("unfollow"), event("follow"), event("message", "stop", source="group")]}) == [
-        Notice("e1", "start", "U1", "K7P2QX9M"), Notice("e1", "stop", "U1"), Notice("e1", "blocked", "U1"), Notice("e1", "other", "U1")]
+    assert line.notices({"events": [event("message", " k7p2qx9m "), event("message", "หยุด"), event("unfollow"), event("follow"), event("message", "Start"), event("message", "stop", source="group")]}) == [
+        Notice("e1", "start", "U1", "K7P2QX9M"), Notice("e1", "stop", "U1"), Notice("e1", "blocked", "U1"), Notice("e1", "other", "U1"), Notice("e1", "again", "U1")]
     assert line.notices({"events": []}) == line.notices({}) == []
     good = base64.b64encode(hmac.new(b"e" * 32, b"{}", sha256).digest()).decode()
     assert line.signed({line.SIGNATURE_HEADER: good}, LINE, b"{}") and not line.signed({line.SIGNATURE_HEADER: good}, LINE, b"{ }")
@@ -214,6 +215,8 @@ def test_a_twilio_notice() -> None:
     form = parse_qsl("From=%2B15005550001&Body=stop&MessageSid=SM9&OptOutType=STOP")
     assert twilio.notices(form) == [Notice("SM9", "stop", "+15005550001")]
     assert twilio.notices([("From", "+1"), ("MessageSid", "SM9"), ("Body", "Thanks")]) == [Notice("SM9", "other", "+1")] and twilio.notices([]) == []
+    for more in ({"Body": "START"}, {"Body": "Yes", "OptOutType": "START"}):
+        assert twilio.notices([("From", "+1"), ("MessageSid", "SM9"), *more.items()]) == [Notice("SM9", "again", "+1")]
     told = REPLIES + "".join(name + value for name, value in sorted(form))
     good = base64.b64encode(hmac.new(b"1" * 32, told.encode(), sha1).digest()).decode()
     assert twilio.signed({twilio.SIGNATURE_HEADER: good}, TW, REPLIES, form)

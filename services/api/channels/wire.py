@@ -100,7 +100,7 @@ class Notice(NamedTuple):
     """One thing a service told Vayad, after its signature was checked."""
 
     event: str  # the service's own number for it, so a repeat does nothing
-    kind: Literal["other", "start", "stop", "blocked", "failed"]
+    kind: Literal["other", "start", "again", "stop", "blocked", "failed"]
     sender: str = ""
     code: str = ""
     reference: str = ""

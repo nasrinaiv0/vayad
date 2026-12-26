@@ -1,8 +1,9 @@
-"""How a client says stop, in the languages people write to a business in.
+"""How a client says stop, in the languages people write to a business in, and how they start again.
 
 A service that already ended a chat tells Vayad itself. These words are for everyone who simply writes them.
 """
 import unicodedata
+from typing import Literal
 
 from ..client_reply import STOP
 
@@ -20,6 +21,8 @@ dur durdur iptal zatrzymaj wypisz sluta avsluta стоп стій отписат
 ALONE = STRONG + "end cancel quit fin ende alto pare basta cancelar cancela annuler abbrechen annulla ayoko huwag wag kanselahin"
 """Clear only when nothing else is written. "Cancel the order" is about something else."""
 SHORT = 4
+START = frozenset({"start", "unstop"})
+"""Only on its own. Vayad names this one word to a client who stopped."""
 
 
 def _words(text: str) -> list[str]:
@@ -40,3 +43,10 @@ def says_stop(text: str) -> bool:
     if len(words) <= SHORT and (words[0] in STRONG_WORDS or words[-1] in STRONG_WORDS):
         return True
     return STOP.search(text[:500].replace("’", "'")) is not None
+
+
+def meaning(text: object) -> Literal["stop", "again", "other"]:
+    """What a client's message means for their reminders."""
+    if not isinstance(text, str):
+        return "other"
+    return "stop" if says_stop(text) else "again" if "".join(_words(text[:500])) in START else "other"

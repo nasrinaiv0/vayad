@@ -31,6 +31,9 @@ REASONS = {
     "closed": (409, "This isn’t possible right now. Nothing is sent to you."),
     "zone": (422, "Your device didn’t tell us its time zone. Check its clock settings and try again."),
     "country": (409, "Automatic reminders aren’t possible in your country. Nothing is sent to you."),
+    # The business has this link too, so a client who stopped starts again from their own number or chat.
+    "reply": (409, "Send START to {number} from your own phone to get these reminders again."),
+    "elsewhere": (409, "You stopped these reminders with a message. Send START in the same chat first, then come back to this page."),
 }
 ERRORS: dict[int | str, dict[str, Any]] = {
     404: {"description": "The link is not open"}, 409: {"description": "Reminders can't be switched on here"},
@@ -102,11 +105,13 @@ def read_choice(request: ReminderLink) -> ReminderChoice:
 def agree(request: ReminderYes) -> ReminderChoice:
     key = fingerprint(request.token)
     with _database() as (db, setup):
-        code = _code(_view(db, setup, key).way)
+        page = _view(db, setup, key)
+        code = _code(page.way)
         row = db.execute("select vayad_private.agree_messages(%s, %s, %s, %s, %s)", (key, request.time_zone, WORDING, fingerprint(code), list(setup.on))).fetchone()
         answer = row[0] if row else "missing"
         if answer not in ("agreed", "waiting"):
-            raise HTTPException(*REASONS[answer])
+            status, why = REASONS[answer]
+            raise HTTPException(status, why.format(number=page.address))
         return _view(db, setup, key, code)
 
 

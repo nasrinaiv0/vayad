@@ -1283,7 +1283,7 @@
                 "type": "null"
               }
             ],
-            "description": "The client's own page. The same one for saying yes and for stopping.",
+            "description": "The client's own page. The same one for saying yes and for stopping. None once they stopped.",
             "title": "Link"
           },
           "since": {

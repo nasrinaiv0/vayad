@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 from pydantic import Field
 
 from ..domain import StrictModel
-from .stop_words import says_stop
+from .stop_words import meaning
 from .wire import Account, Call, Notice, Refused, Sent, Wire, ask, deliver, field_of, text_of
 
 BASE = "https://graph.facebook.com/v27.0/"
@@ -87,7 +87,7 @@ def notices(body: object, phone_id: str) -> list[Notice]:
                 number, sender = field_of(message, "id"), field_of(message, "from")
                 if isinstance(number, str) and isinstance(sender, str):
                     said = field_of(message, "text", "body") or field_of(message, "button", "text") or field_of(message, "interactive", "button_reply", "title")
-                    found.append(Notice(number, "stop" if isinstance(said, str) and says_stop(said) else "other", "+" + sender.removeprefix("+")))
+                    found.append(Notice(number, meaning(said), "+" + sender.removeprefix("+")))
             for status in _list(field_of(value, "statuses")):
                 number, state = field_of(status, "id"), field_of(status, "status")
                 if isinstance(number, str) and state == "failed":

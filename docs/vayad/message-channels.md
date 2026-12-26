@@ -52,7 +52,7 @@ service's own price page before you decide. Vayad pays nothing for the messages:
    `VAYAD_MAIL_STATE_KEY`, `VAYAD_PUBLIC_ORIGIN` and `CRON_SECRET`.
 5. Set `VAYAD_MESSAGES_ENABLED=1` together with the switch of the first way. Only the value `1` counts.
 6. Connect an account of your own, ask a client record that is really you, and let one reminder arrive. Then reply STOP and check that the page
-   says the reminders are off.
+   says the reminders are off. Send START and check that "Send for me" asks for your approval again.
 
 ### 1. Telegram, `VAYAD_TELEGRAM_ENABLED=1`
 
@@ -107,8 +107,17 @@ still disconnect their account.
 A reminder is sent at most once. When the answer of a service is lost, the result is "unclear", nothing is sent again, and the person is asked to
 check. "Accepted" means that the service took the message. Nobody promises delivery.
 
-A link proves that someone who has the link said yes. For Telegram and LINE the chat itself proves who it is. For WhatsApp and SMS it doesn't, so
-the page asks the client to say yes only if the number is theirs.
+A link proves that someone who has the link said yes, and the business has it too. For Telegram and LINE the chat itself proves who it is. For
+WhatsApp and SMS it doesn't, so the page asks the client to say yes only if the number is theirs.
+
+After a stop the link isn't enough any more:
+
+- The business no longer gets the link of a client who stopped.
+- On WhatsApp, and for SMS from a Twilio number, a client starts again by sending START from the same number. In Telegram and LINE it has to be the
+  same chat.
+- A client who wrote STOP in one app can't be started again in another one, also not under another number, until they write START where they stopped.
+- Semaphore can't hear replies. There a client who stopped on the page can start again on the page. This is the one place where the link is enough.
+- The person approves the texts again after every new yes. An approval from before the stop doesn't count.
 
 ## Rehearse it
 

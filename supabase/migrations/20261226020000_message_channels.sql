@@ -51,10 +51,13 @@ create table vayad_private.message_agreements (
   asked_at timestamptz not null default clock_timestamp(),
   agreed_at timestamptz,
   stopped_at timestamptz,
+  no_at timestamptz,                        -- the client's own no, to every way. Only their own yes takes it back
+  by_reply boolean not null default false,  -- the no came from their own number or chat, so a link is not enough to take it back
   history jsonb not null default '[]' check (jsonb_typeof(history) = 'array' and jsonb_array_length(history) <= 20),
   constraint message_agreement_once unique (owner_id, client_id, channel),
   constraint message_agreement_code check ((start_digest is null) = (start_until is null)),
-  constraint message_agreement_yes check (state <> 'agreed' or (agreed_at is not null and time_zone is not null and wording is not null and reaches <> ''))
+  constraint message_agreement_yes check (state <> 'agreed' or (agreed_at is not null and time_zone is not null and wording is not null and reaches <> ''
+    and no_at is null and not by_reply))
 );
 create index message_agreements_client on vayad_private.message_agreements (client_id);
 create index message_agreements_reaches on vayad_private.message_agreements (owner_id, channel, reaches);
@@ -186,10 +189,12 @@ language sql stable set search_path = '' as $$
         where c.id = p_client)
 $$;
 
--- Whether the person's yes still fits what would be sent.
+-- Whether the person's yes still fits what would be sent. A client who stopped and started again is a reason to look again.
 create function vayad_private.message_approved(a vayad_private.message_approvals) returns boolean
 language sql stable set search_path = '' as $$
   select a.digest = vayad_private.message_fingerprint(a.plan_id, a.wording) and a.client_id = vayad_private.message_plan_client(a.plan_id)
+    and not exists (select from vayad_private.message_steps s join vayad_private.message_agreements g on g.client_id = a.client_id and g.channel = s.channel
+      where s.plan_id = a.plan_id and s.status = 'planned' and s.position = any(a.positions) and g.agreed_at > a.approved_at)
 $$;
 
 -- The one message of this plan that may go out right now, or null. Only the newest that is due, on its day or the day after.
@@ -233,15 +238,20 @@ begin
   return step.position;
 end $$;
 
--- Whether the client with this email address wants no reminders: the switch on their card, or their own stop. Only their
--- own yes takes back their own stop.
+-- Whether a client themself said no. A new yes to one way ends that, and the other ways each need their own.
+create function vayad_private.message_client_said_no(p_client uuid) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select from vayad_private.message_agreements g where g.client_id = p_client and g.no_at is not null)
+    and not exists (select from vayad_private.message_agreements g where g.client_id = p_client and g.state = 'agreed')
+$$;
+
+-- Whether the client with this email address wants no reminders: the switch on their card, or their own stop.
 create function vayad_private.client_said_no(p_owner uuid, p_address text) returns boolean
 language sql stable set search_path = '' as $$
   select exists (select from public.workspace_clients c where c.owner_id = p_owner and c.workspace_id is null
     and (lower(btrim(c.email)) = lower(p_address) or exists (select from vayad_private.client_estimates e
       where e.owner_id = c.owner_id and e.client_key = vayad_private.client_key(c.name) and e.client_email = lower(p_address)))
-    and (c.opted_out or (exists (select from vayad_private.message_agreements g where g.client_id = c.id and g.state = 'stopped' and g.history #>> '{-1,what}' = 'stopped')
-      and not exists (select from vayad_private.message_agreements g where g.client_id = c.id and g.state = 'agreed'))))
+    and (c.opted_out or vayad_private.message_client_said_no(c.id)))
 $$;
 
 -- The client's page says that a stop covers email too. The rules for email stay as they are, and this comes on top.
@@ -261,17 +271,36 @@ returns jsonb language sql stable set search_path = '' as $$
   from (select f.status = 'active' and vayad_private.client_said_no(f.owner_id, f.client_address) as no) s
 $$;
 
+create function vayad_private.message_history(p_history jsonb, p_entry jsonb) returns jsonb
+language sql immutable set search_path = '' as $$
+  select case when jsonb_array_length(p_history) >= 20 then p_history - 0 else p_history end || jsonb_build_array(p_entry)
+$$;
+
 -- A client's no. It stops every way at once, also email, and the person sees that this client doesn't want reminders.
-create function vayad_private.stop_message_client(p_client uuid) returns void
+-- "p_reply" says that it came from the client's own number or chat, and not from the page, which whoever has the link can use.
+create function vayad_private.stop_message_client(p_client uuid, p_reply boolean) returns void
 language plpgsql set search_path = '' as $$
 begin
-  update vayad_private.message_agreements g set state = 'stopped', stopped_at = clock_timestamp(), start_digest = null, start_until = null,
-      history = case when jsonb_array_length(g.history) >= 20 then g.history - 0 else g.history end
-        || jsonb_build_array(jsonb_build_object('what', 'stopped', 'by', 'client', 'at', clock_timestamp()))
-    where g.client_id = p_client and g.state <> 'stopped';
+  update vayad_private.message_agreements g set state = 'stopped', stopped_at = clock_timestamp(), no_at = clock_timestamp(), by_reply = g.by_reply or p_reply,
+      start_digest = null, start_until = null, history = vayad_private.message_history(g.history, jsonb_build_object('what', 'stopped', 'by', 'client',
+        'how', case when p_reply then 'reply' else 'page' end, 'at', clock_timestamp()))
+    where g.client_id = p_client and (g.state <> 'stopped' or g.no_at is null or (p_reply and not g.by_reply));
   update public.workspace_clients set opted_out = true where id = p_client and not opted_out;
   update vayad_private.follow_ups f set status = 'paused', reason = 'stop' from public.workspace_clients c
     where c.id = p_client and f.owner_id = c.owner_id and f.status = 'active' and vayad_private.client_said_no(f.owner_id, f.client_address);
+end $$;
+
+-- A client's yes that takes back their own no, for this way only.
+create function vayad_private.start_message_agreement(p_id uuid, p_reaches text) returns void
+language plpgsql set search_path = '' as $$
+declare
+  client uuid;
+begin
+  update vayad_private.message_agreements set state = 'agreed', reaches = p_reaches, stopped_at = null, no_at = null, by_reply = false, start_digest = null, start_until = null
+    where id = p_id returning client_id into client;
+  -- They answered from the same place, so their page counts again for the other ways.
+  update vayad_private.message_agreements set by_reply = false where client_id = client and by_reply;
+  update public.workspace_clients set opted_out = false where id = client and opted_out;
 end $$;
 
 -- ---- The person's own actions. Each checks the live session first. ----
@@ -334,7 +363,8 @@ end $$;
 
 create function vayad_private.message_client_ways(p_client uuid) returns jsonb
 language sql stable set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'channel', g.channel, 'state', g.state, 'asked_at', g.asked_at, 'agreed_at', g.agreed_at,
+  select coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'channel', g.channel,
+      'state', case when g.no_at is null then g.state else 'stopped' end, 'asked_at', g.asked_at, 'agreed_at', g.agreed_at,
       'stopped_at', g.stopped_at,
       -- Another account, or another number, needs a new yes.
       'current', exists (select from vayad_private.message_accounts a where a.owner_id = g.owner_id and a.channel = g.channel and a.address = g.sender)
@@ -374,10 +404,11 @@ begin
   number := case when p_channel in ('sms', 'whatsapp') then c.phone else '' end;
   if number = '' and p_channel in ('sms', 'whatsapp') then return query select 'phone', null::uuid; return; end if;
   select g.* into known from vayad_private.message_agreements g where g.client_id = c.id and g.channel = p_channel for update;
-  if found and known.sender = account.address and (number = '' or known.reaches = number) then
-    return query select case when known.state = 'stopped' then 'stopped' else 'saved' end, known.id; return;
+  -- Neither another number nor another app is a way around the client's own no.
+  if vayad_private.message_client_said_no(c.id) or known.no_at is not null or (known.state = 'stopped' and (number = '' or known.reaches = number)) then
+    return query select 'stopped', known.id; return;
   end if;
-  if found and known.state = 'stopped' and (number = '' or known.reaches = number) then return query select 'stopped', known.id; return; end if;
+  if known.sender = account.address and (number = '' or known.reaches = number) then return query select 'saved', known.id; return; end if;
   delete from vayad_private.message_agreements g where g.id = known.id;
   insert into vayad_private.message_agreements(id, owner_id, client_id, channel, sender, reaches, token_digest, history)
     values (p_id, p_actor, c.id, p_channel, account.address, number, p_token, coalesce(known.history, '[]'));
@@ -570,7 +601,7 @@ begin
   perform vayad_private.settle_message_send(p_send, case when p_result in ('blocked', 'stopped') then 'refused' else p_result end,
     case when p_result = 'refused' then coalesce(p_reason, 'other') when p_result in ('blocked', 'stopped') then 'blocked' end, p_reference);
   if p_result = 'stopped' then
-    perform vayad_private.stop_message_client(s.client_id);
+    perform vayad_private.stop_message_client(s.client_id, true);
   elsif p_result = 'blocked' then
     update vayad_private.message_agreements set state = 'stopped', stopped_at = clock_timestamp()
       where client_id = s.client_id and channel = s.channel and state <> 'stopped';
@@ -592,11 +623,19 @@ language sql stable security definer set search_path = '' as $$
     where g.token_digest = p_token
 $$;
 
+-- What is kept of a yes.
+create function vayad_private.message_yes(g vayad_private.message_agreements, p_wording text) returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('what', 'agreed', 'by', 'client', 'at', clock_timestamp(), 'wording', p_wording, 'channel', g.channel, 'sender', g.sender,
+    'business', (select btrim(b.profile->>'name') from public.business_profiles b where b.owner_id = g.owner_id))
+$$;
+
 create function vayad_private.agree_messages(p_token bytea, p_zone text, p_wording text, p_code bytea, p_providers text[]) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   g vayad_private.message_agreements;
   direct boolean;
+  hears boolean;
 begin
   select x.* into g from vayad_private.message_agreements x where x.token_digest = p_token for update;
   if not found then return 'missing'; end if;
@@ -605,16 +644,22 @@ begin
   if p_zone in ('Asia/Kolkata', 'Asia/Calcutta') then return 'country'; end if;
   if g.state = 'agreed' then return 'agreed'; end if;
   direct := g.channel in ('sms', 'whatsapp');  -- a chat is only known once the client opened it
-  update vayad_private.message_agreements x set time_zone = p_zone, wording = p_wording, agreed_at = clock_timestamp(), stopped_at = null,
-      state = case when direct then 'agreed' else 'waiting' end,
-      start_digest = case when direct then null else p_code end,
-      start_until = case when direct then null else clock_timestamp() + interval '1 day' end,
-      history = case when jsonb_array_length(x.history) >= 20 then x.history - 0 else x.history end
-        || jsonb_build_array(jsonb_build_object('what', 'agreed', 'by', 'client', 'at', clock_timestamp(), 'wording', p_wording, 'channel', x.channel, 'sender', x.sender,
-          'business', (select btrim(b.profile->>'name') from public.business_profiles b where b.owner_id = x.owner_id)))
+  if g.state = 'stopped' and direct then
+    -- The business has this link too. A number that can answer proves who starts it again, so the page only keeps the time zone.
+    select a.provider = 'whatsapp' or (a.provider = 'twilio' and a.address like '+%') into hears
+      from vayad_private.message_accounts a where a.owner_id = g.owner_id and a.channel = g.channel;
+    if hears then
+      update vayad_private.message_agreements set time_zone = p_zone, wording = p_wording where id = g.id;
+      return 'reply';
+    end if;
+  end if;
+  -- They stopped in another app and never used this one, or can't answer here.
+  if g.by_reply and (direct or g.reaches = '') then return 'elsewhere'; end if;
+  update vayad_private.message_agreements x set time_zone = p_zone, wording = p_wording, agreed_at = clock_timestamp(), state = 'waiting',
+      start_digest = case when direct then null else p_code end, start_until = case when direct then null else clock_timestamp() + interval '1 day' end,
+      history = vayad_private.message_history(x.history, vayad_private.message_yes(x, p_wording))
     where x.id = g.id;
-  -- The client's own yes takes back their own no, for this way only.
-  if direct then update public.workspace_clients set opted_out = false where id = g.client_id and opted_out; end if;
+  if direct then perform vayad_private.start_message_agreement(g.id, g.reaches); end if;
   return case when direct then 'agreed' else 'waiting' end;
 end $$;
 
@@ -625,7 +670,7 @@ declare
 begin
   select g.client_id into client from vayad_private.message_agreements g where g.token_digest = p_token;
   if not found then return false; end if;
-  perform vayad_private.stop_message_client(client);
+  perform vayad_private.stop_message_client(client, false);
   return true;
 end $$;
 
@@ -643,7 +688,7 @@ declare
   g vayad_private.message_agreements;
   s vayad_private.message_sends;
 begin
-  if p_kind not in ('other', 'start', 'stop', 'blocked', 'failed') then raise exception 'Unknown notice' using errcode = '22023'; end if;
+  if p_kind not in ('other', 'start', 'again', 'stop', 'blocked', 'failed') then raise exception 'Unknown notice' using errcode = '22023'; end if;
   select a.* into k from vayad_private.message_accounts a where a.id = p_account;
   if not found then return jsonb_build_object('answer', 'missing'); end if;
   insert into vayad_private.message_events(account_id, digest) values (p_account, p_event) on conflict do nothing;
@@ -653,12 +698,24 @@ begin
     select x.* into g from vayad_private.message_agreements x where x.start_digest = p_code and x.owner_id = k.owner_id and x.channel = k.channel
       and x.sender = k.address and x.state = 'waiting' and x.start_until > clock_timestamp() for update;
     if not found then return jsonb_build_object('answer', 'unknown'); end if;
-    update vayad_private.message_agreements set state = 'agreed', reaches = p_from, start_digest = null, start_until = null where id = g.id;
-    update public.workspace_clients set opted_out = false where id = g.client_id and opted_out;
+    -- Whoever has the link can open it in a chat of their own. After a no it has to be the chat that said no.
+    if g.no_at is not null and (g.by_reply or g.reaches <> '') and g.reaches <> p_from then return jsonb_build_object('answer', 'elsewhere'); end if;
+    perform vayad_private.start_message_agreement(g.id, p_from);
     return jsonb_build_object('answer', 'agreed', 'business', (select btrim(b.profile->>'name') from public.business_profiles b where b.owner_id = k.owner_id));
+  elsif p_kind = 'again' then
+    -- START, from someone who stopped and whose own time zone is known. They wrote it to this account, so it counts for this one.
+    for g in select x.* from vayad_private.message_agreements x where x.owner_id = k.owner_id and x.channel = k.channel
+        and x.reaches = p_from and x.reaches <> '' and (x.state = 'stopped' or x.no_at is not null) and x.time_zone is not null and x.wording is not null loop
+      g.sender := k.address;
+      update vayad_private.message_agreements x set sender = g.sender, agreed_at = clock_timestamp(),
+        history = vayad_private.message_history(x.history, vayad_private.message_yes(g, g.wording) || '{"how": "reply"}') where x.id = g.id;
+      perform vayad_private.start_message_agreement(g.id, p_from);
+    end loop;
+    return jsonb_build_object('answer', case when g.id is null then 'unknown' else 'agreed' end,
+      'business', (select btrim(b.profile->>'name') from public.business_profiles b where b.owner_id = k.owner_id));
   elsif p_kind = 'stop' then
     for g in select x.* from vayad_private.message_agreements x where x.owner_id = k.owner_id and x.channel = k.channel and x.reaches = p_from and x.reaches <> '' loop
-      perform vayad_private.stop_message_client(g.client_id);
+      perform vayad_private.stop_message_client(g.client_id, true);
     end loop;
     return jsonb_build_object('answer', case when g.id is null then 'unknown' else 'stopped' end);
   elsif p_kind = 'blocked' then
@@ -756,7 +813,8 @@ language sql volatile security definer set search_path = '' as $$
   delete from vayad_private.message_events where seen_at < clock_timestamp() - interval '30 days';
   delete from vayad_private.message_sends where status <> 'claimed' and claimed_at < clock_timestamp() - interval '180 days';
   delete from vayad_private.message_agreements where state = 'asked' and history = '[]'::jsonb and asked_at < clock_timestamp() - interval '90 days';
-  update vayad_private.message_agreements set state = 'asked', start_digest = null, start_until = null where state = 'waiting' and start_until <= clock_timestamp();
+  update vayad_private.message_agreements set state = case when no_at is null then 'asked' else 'stopped' end, start_digest = null, start_until = null
+    where state = 'waiting' and start_until <= clock_timestamp();
 $$;
 
 do $$
@@ -766,7 +824,7 @@ declare
 begin
   for fn, name in select p.oid::regprocedure, p.proname::text from pg_catalog.pg_proc p
     where p.pronamespace = 'vayad_private'::regnamespace and p.proname in ('message_plan_client', 'message_facts', 'message_fingerprint', 'message_balance',
-      'message_way', 'messages_since', 'message_approved', 'message_next', 'client_said_no', 'stop_message_client', 'message_account_view', 'list_message_accounts',
+      'message_way', 'messages_since', 'message_approved', 'message_next', 'message_client_said_no', 'client_said_no', 'message_history', 'stop_message_client', 'start_message_agreement', 'message_yes', 'message_account_view', 'list_message_accounts',
       'begin_message_check', 'save_message_account', 'forget_message_account', 'message_client_ways', 'read_message_client', 'ask_message_client',
       'read_message_sending', 'approve_message_sending', 'stop_message_sending', 'list_message_sending', 'close_message_plan', 'settle_message_send', 'take_message',
       'decide_message', 'release_message', 'finish_message', 'read_message_agreement', 'agree_messages', 'stop_messages', 'read_message_account',

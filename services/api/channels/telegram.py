@@ -10,7 +10,7 @@ from urllib.parse import quote
 from pydantic import Field
 
 from ..domain import StrictModel
-from .stop_words import says_stop
+from .stop_words import meaning
 from .wire import Account, Call, Notice, Refused, Sent, Wire, ask, deliver, field_of, text_of
 
 BASE = "https://api.telegram.org/bot"
@@ -90,7 +90,7 @@ def notices(body: object) -> list[Notice]:
         return [Notice(event, "other")]
     if start := START.fullmatch(text.strip()):
         return [Notice(event, "start", chat, start[1])]
-    return [Notice(event, "stop" if says_stop(text) else "other", chat)]
+    return [Notice(event, meaning(text), chat)]
 
 
 def _chat(message: object) -> str:

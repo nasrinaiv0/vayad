@@ -86,11 +86,19 @@ def test_a_yes_on_a_phone_number_is_complete(job: Job) -> None:
     assert (page["state"], page["link"], page["code"]) == ("agreed", None, None)
 
 
-@pytest.mark.parametrize("answer", ["missing", "closed", "zone", "country"])
+@pytest.mark.parametrize("answer", ["missing", "closed", "zone", "country", "elsewhere"])
 def test_why_a_yes_is_not_possible(job: Job, answer: str) -> None:
     job.answers |= {"read_message_agreement": shown(), "agree_messages": (answer,)}
     reply = post("agree", time_zone="Asia/Manila")
     assert (reply.status_code, reply.json()["detail"]) == REASONS[answer]
+
+
+@pytest.mark.parametrize(("way", "found", "number"), [
+    ("sms", {"address": "+15005550006"}, "+15005550006"), ("whatsapp", {"address": "100200300400", "details": {"number": "+63 900 000 0009"}}, "+63 900 000 0009")])
+def test_a_stop_from_a_phone_number_is_taken_back_from_that_number(job: Job, way: str, found: dict[str, Any], number: str) -> None:
+    job.answers |= {"read_message_agreement": shown(channel=way, state="stopped", **found), "agree_messages": ("reply",)}
+    reply = post("agree", time_zone="Asia/Manila")
+    assert (reply.status_code, reply.json()["detail"]) == (409, f"Send START to {number} from your own phone to get these reminders again.")
 
 
 def test_stopping_works_without_any_switch(job: Job, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -153,10 +161,16 @@ def test_stop_ends_it_and_a_repeat_says_nothing(job: Job, caplog: pytest.LogCapt
     caplog.set_level(logging.DEBUG)
     connected(job, BOT)
     job.answers["hear_message"] = ({"answer": "stopped"},)
-    assert send(telegram_says("Stop!"), by_telegram()).json()["text"] == "Done. You won’t get reminders here any more."
+    assert send(telegram_says("Stop!"), by_telegram()).json()["text"] == "Done. You won’t get reminders here any more. Send START to get them again."
     assert job.called("hear_message")[0][2:4] == ("stop", "42")
     job.answers["hear_message"] = ({"answer": "repeated"},)
     assert send(telegram_says("Stop!"), by_telegram()).json() == {}
+    job.answers["hear_message"] = ({"answer": "agreed", "business": "NasrinAI Software Development"},)
+    assert send(telegram_says("Start"), by_telegram()).json()["text"].startswith("You’ll get your reminders from NasrinAI")
+    job.answers["hear_message"] = ({"answer": "elsewhere"},)
+    assert send(telegram_says("/start " + "c" * 32), by_telegram()).json()["text"] == "You stopped these reminders from another chat. Send START there to get them again."
+    job.answers["hear_message"] = ({"answer": "unknown"},)
+    assert send(telegram_says("/start"), by_telegram()).json() == {}  # someone who found the bot by themselves
     job.answers["hear_message"] = ({"answer": "heard"},)
     assert send(telegram_says("My secret is banana"), by_telegram()).json() == {} and "banana" not in caplog.text + repr(job.calls)
 

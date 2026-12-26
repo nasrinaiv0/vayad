@@ -1962,7 +1962,7 @@ export interface components {
         ClientWay: {
             /**
              * Link
-             * @description The client's own page. The same one for saying yes and for stopping.
+             * @description The client's own page. The same one for saying yes and for stopping. None once they stopped.
              */
             link: string | null;
             /**

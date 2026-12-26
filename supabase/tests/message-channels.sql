@@ -74,7 +74,8 @@ declare
   job constant text[] := array['take_message', 'decide_message', 'release_message', 'finish_message', 'read_message_agreement', 'agree_messages', 'stop_messages',
     'read_message_account', 'hear_message'];
   inner_ones constant text[] := array['message_facts', 'message_fingerprint', 'message_way', 'message_next', 'stop_message_client', 'settle_message_send', 'messages_since',
-    'message_client_ways', 'clean_expired_records', 'clean_older_records', 'message_balance', 'message_plan_client', 'message_approved', 'close_message_plan', 'client_said_no'];
+    'message_client_ways', 'clean_expired_records', 'clean_older_records', 'message_balance', 'message_plan_client', 'message_approved', 'close_message_plan', 'client_said_no',
+    'message_client_said_no', 'message_history', 'start_message_agreement', 'message_yes'];
   one regprocedure;
   item text;
   who text;
@@ -340,7 +341,12 @@ begin
   perform pg_temp.must(pg_temp.approve(1, 56, 1) = 'agreement', 'The person took back the client''s stop');
   perform pg_temp.must(pg_temp.ask(1, 1, 'telegram', 43) = 'stopped 40', 'A client who stopped was asked again');
   perform pg_temp.connect(1, 15, 'telegram', 'telegram', '@luna_third_bot');
-  perform pg_temp.must(vayad_private.agree_messages(pg_temp.code('page 42'), pg_temp.zone(12), 'v2', null, '{semaphore}') = 'agreed', 'The client could not start again');
+  -- They wrote STOP, so the page isn't enough. START counts in the new bot too, and a stop on the page can be taken back there.
+  perform pg_temp.must(vayad_private.agree_messages(pg_temp.code('page 42'), pg_temp.zone(12), 'v2', null, '{semaphore}') = 'elsewhere', 'The link took back a STOP');
+  perform pg_temp.must(vayad_private.hear_message(pg_temp.thing(15), pg_temp.code('s4'), 'again', '777', null, null)->>'answer' = 'agreed', 'START was not understood');
+  perform pg_temp.must((select state = 'agreed' and sender = '@luna_third_bot' from vayad_private.message_agreements where id = pg_temp.thing(40)), 'START in the new bot did not count');
+  perform pg_temp.must(vayad_private.stop_messages(pg_temp.code('page 40'))
+    and vayad_private.agree_messages(pg_temp.code('page 42'), pg_temp.zone(12), 'v2', null, '{semaphore}') = 'agreed', 'The client could not start again');
   perform pg_temp.must((select jsonb_array_length(history) = 3 from vayad_private.message_agreements where id = pg_temp.thing(42))
     and (select state = 'stopped' from vayad_private.message_agreements where id = pg_temp.thing(40)), 'The client''s new yes is wrong');
   -- Another number is another person until they say yes.
@@ -348,6 +354,73 @@ begin
   perform pg_temp.must(pg_temp.ask(1, 1, 'sms', 44) = 'saved 44', 'A new number was not asked');
   perform pg_temp.must(vayad_private.read_message_agreement(pg_temp.code('page 42'), '{semaphore}') is null
     and (select state = 'asked' and jsonb_array_length(history) = 3 from vayad_private.message_agreements where id = pg_temp.thing(44)), 'A new number kept the old yes');
+end $$;
+
+-- The business has its client's link, so after a stop from the client's own number or chat only that can start again.
+do $$
+declare
+  one constant uuid := pg_temp.person(1);
+  noon constant text := pg_temp.zone(12);
+  services constant text[] := '{telegram,semaphore,twilio,whatsapp}';
+  provider text;
+  sms uuid;
+begin
+  foreach provider in array array['twilio', 'whatsapp', 'semaphore'] loop
+    begin
+      perform pg_temp.quiet();
+      delete from vayad_private.message_agreements;
+      update public.workspace_clients set phone = '+15005550001', email = 'pay@north.example.test', opted_out = false where id = pg_temp.thing(1);
+      sms := pg_temp.thing(case provider when 'twilio' then 16 when 'whatsapp' then 17 else 13 end);
+      perform pg_temp.connect(1, 16, 'sms', 'twilio', '+15005550006') where provider = 'twilio';
+      perform pg_temp.connect(1, 17, 'whatsapp', 'whatsapp', '100200300400') where provider = 'whatsapp';
+      perform pg_temp.connect(1, 15, 'telegram', 'telegram', '@luna_third_bot');
+      perform pg_temp.ask(1, 1, case provider when 'whatsapp' then 'whatsapp' else 'sms' end, 45);
+      perform pg_temp.ask(1, 1, 'telegram', 46);
+      perform pg_temp.must(vayad_private.agree_messages(pg_temp.code('page 45'), noon, 'v1', null, services) = 'agreed', 'No first yes for ' || provider);
+      perform vayad_private.agree_messages(pg_temp.code('page 46'), noon, 'v1', pg_temp.code('start 46'), services);
+      perform vayad_private.hear_message(pg_temp.thing(15), pg_temp.code('g1'), 'start', '777', pg_temp.code('start 46'), null);
+      perform pg_temp.save(1, 29, '80.00');
+      perform pg_temp.plan(1, 57, 29, case provider when 'whatsapp' then 'whatsapp' else 'sms' end, 0);
+      perform pg_temp.must(pg_temp.approve(1, 57, 1) = 'on', 'Not approved for ' || provider);
+
+      if provider = 'semaphore' then
+        perform vayad_private.hear_message(pg_temp.thing(15), pg_temp.code('g2'), 'stop', '777', null, null);
+      else
+        perform vayad_private.hear_message(sms, pg_temp.code('g2'), 'stop', '+15005550001', null, null);
+      end if;
+      perform pg_temp.must(vayad_private.agree_messages(pg_temp.code('page 45'), noon, 'v1', null, services) = case provider when 'semaphore' then 'elsewhere' else 'reply' end,
+        'The link took back a stop from the client''s own number at ' || provider);
+      -- The other way isn't a way around it: neither the old link in another chat, nor a new page.
+      perform vayad_private.agree_messages(pg_temp.code('page 46'), noon, 'v1', pg_temp.code('start 47'), services);
+      perform pg_temp.must(vayad_private.hear_message(pg_temp.thing(15), pg_temp.code('g3'), 'start', '999', pg_temp.code('start 47'), null)->>'answer' = 'elsewhere', 'Another chat took back a stop');
+      update public.workspace_clients set opted_out = false where id = pg_temp.thing(1);
+      update public.workspace_clients set phone = '+15005550002' where id = pg_temp.thing(1);
+      perform pg_temp.must(pg_temp.ask(1, 1, case provider when 'whatsapp' then 'whatsapp' else 'sms' end, 48) like 'stopped%', 'Another number took back a stop');
+      update public.workspace_clients set phone = '+15005550001' where id = pg_temp.thing(1);
+      perform pg_temp.must(vayad_private.client_said_no(one, 'pay@north.example.test') and pg_temp.turn(services) is null
+        and vayad_private.read_message_client(one, one, 'aal1', pg_temp.thing(1)) #>> '{ways,0,state}' = 'stopped'
+        and vayad_private.read_message_client(one, one, 'aal1', pg_temp.thing(1)) #>> '{ways,1,state}' = 'stopped', 'The stop was undone at ' || provider);
+      update vayad_private.message_agreements set start_until = now() - interval '1 minute' where start_until is not null;
+      perform vayad_private.clean_expired_records();
+      perform pg_temp.must((select bool_and(state = 'stopped') from vayad_private.message_agreements), 'A stop became an open question at ' || provider);
+
+      -- START from the same number or chat is the client's own yes. The person approves the texts again after it.
+      if provider = 'semaphore' then
+        perform pg_temp.must(vayad_private.hear_message(pg_temp.thing(15), pg_temp.code('g4'), 'again', '999', null, null)->>'answer' = 'unknown', 'A stranger started reminders');
+        perform pg_temp.must(vayad_private.hear_message(pg_temp.thing(15), pg_temp.code('g5'), 'again', '777', null, null)->>'answer' = 'agreed', 'START was not understood');
+        perform pg_temp.must((select state from vayad_private.message_agreements where id = pg_temp.thing(45)) = 'stopped', 'START in one app started another');
+        perform pg_temp.must(vayad_private.agree_messages(pg_temp.code('page 45'), noon, 'v1', null, services) = 'agreed', 'SMS could not start again');
+      else
+        perform pg_temp.must(vayad_private.hear_message(sms, pg_temp.code('g4'), 'again', '+15005550009', null, null)->>'answer' = 'unknown', 'A stranger started reminders');
+        perform pg_temp.must(vayad_private.hear_message(sms, pg_temp.code('g5'), 'again', '+15005550001', null, null)->>'answer' = 'agreed', 'START was not understood');
+      end if;
+      perform pg_temp.must((select state = 'agreed' and no_at is null and history #>> '{-1,what}' = 'agreed' from vayad_private.message_agreements where id = pg_temp.thing(45))
+        and not (select opted_out from public.workspace_clients where id = pg_temp.thing(1)), 'The new yes was not recorded at ' || provider);
+      perform pg_temp.must(pg_temp.turn(services) is null, 'An approval from before the stop still counted at ' || provider);
+      perform pg_temp.must(pg_temp.approve(1, 57, 1) = 'on' and pg_temp.turn(services) is not null, 'Nothing goes out after a new yes and a new approval at ' || provider);
+      raise exception using errcode = 'P0999';
+    exception when sqlstate 'P0999' then null; end;
+  end loop;
 end $$;
 
 -- "You won't get automatic reminders, in any app or by email" is what the client's page says after a stop.
@@ -361,7 +434,7 @@ begin
     begin
       perform pg_temp.quiet();
       update public.workspace_clients set email = case what when 'an address only on the invoice' then '' else 'Pay@North.example.test' end, opted_out = false where id = pg_temp.thing(1);
-      update vayad_private.message_agreements set state = 'agreed', reaches = '777', agreed_at = now(), time_zone = 'UTC', wording = 'v1' where id = pg_temp.thing(40);
+      update vayad_private.message_agreements set state = 'agreed', reaches = '777', agreed_at = now(), no_at = null, by_reply = false, time_zone = 'UTC', wording = 'v1' where id = pg_temp.thing(40);
       perform pg_temp.save(1, 28, '80.00');
       update vayad_private.client_estimates set client_email = 'pay@north.example.test' where draft_id = pg_temp.thing(28) and what = 'an address only on the invoice';
       insert into vayad_private.personal_mailboxes(id, owner_id, provider, address, credential, reads_version, reads_accepted_at)

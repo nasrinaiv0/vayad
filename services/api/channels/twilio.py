@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 from pydantic import Field
 
 from ..domain import StrictModel
-from .stop_words import says_stop
+from .stop_words import meaning
 from .wire import Account, Call, Notice, Refused, Sent, Wire, ask, deliver, field_of, text_of
 
 BASE = "https://api.twilio.com/2010-04-01/Accounts/"
@@ -77,4 +77,5 @@ def notices(form: Sequence[tuple[str, str]]) -> list[Notice]:
     number, sender = said.get("MessageSid", ""), said.get("From", "")
     if not number or not sender:
         return []
-    return [Notice(number, "stop" if said.get("OptOutType") == "STOP" or says_stop(said.get("Body", "")) else "other", sender)]
+    known: dict[str, Literal["stop", "again"]] = {"STOP": "stop", "START": "again"}  # Twilio's own list, also in other languages
+    return [Notice(number, known.get(said.get("OptOutType", "")) or meaning(said.get("Body")), sender)]
