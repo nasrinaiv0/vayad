@@ -30,10 +30,10 @@ struct ClientEditor: View {
         NavigationStack {
             SheetForm {
                 NamedField(name: "Client name", problem: words(.name)) {
-                    TextField("Client name", text: $form.name).textContentType(.organizationName)
+                    TextField("Client name", text: $form.name, prompt: Text(verbatim: "")).textContentType(.organizationName)
                 }
                 NamedField(name: "Email address (optional)", problem: words(.email)) {
-                    TextField("Email address (optional)", text: $form.email).textContentType(.emailAddress).typesAddress(.email)
+                    TextField("Email address (optional)", text: $form.email, prompt: Text(verbatim: "")).textContentType(.emailAddress).typesAddress(.email)
                 }
                 phone
                 more
@@ -70,11 +70,8 @@ struct ClientEditor: View {
                 NamedField(name: "Messenger username", problem: words(.messenger)) { handle("Messenger username", $form.messenger) }
                 NamedField(name: "Instagram username", problem: words(.instagram)) { handle("Instagram username", $form.instagram) }
                 NamedField(name: "Telegram username", problem: words(.telegram)) { handle("Telegram username", $form.telegram) }
-                Picker(selection: $form.preferred) {
-                    Text("No preference").tag(ClientCard.App?.none)
-                    ForEach(ClientCard.App.allCases, id: \.self) { Text(verbatim: $0.label).tag(ClientCard.App?.some($0)) }
-                } label: { Text("They like best").vayadFont(.body) }
-                .frame(minHeight: Look.control)
+                ChoiceField(name: "They like best", choices: [ClientCard.App?.none] + ClientCard.App.allCases.map(Optional.some), current: form.preferred,
+                            label: { $0?.label ?? String(localized: "No preference") }) { form.preferred = $0 }
                 Toggle(isOn: $form.noReminders) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Don’t send reminders").vayadFont(.body)
@@ -159,7 +156,7 @@ struct PhoneEntry: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Country code \(PhoneNumber.code(of: region))")
-            TextField(name, text: $number).textContentType(.telephoneNumber).typesAddress(.phone)
+            TextField(name, text: $number, prompt: Text(verbatim: "")).textContentType(.telephoneNumber).typesAddress(.phone)
         }
     }
 }

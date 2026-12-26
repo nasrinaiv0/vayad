@@ -14,12 +14,11 @@ struct PaymentSheet: View {
             SheetForm {
                 Text("\(name) · \(Money.format(string: form.estimate.balance, currency: form.estimate.currency)) left to pay")
                     .vayadFont(.subheadline).foregroundStyle(Look.muted)
-                NamedField(name: "Amount received (\(form.estimate.currency))") {
+                NamedField(name: "Amount received (\(form.estimate.currency))", problem: form.problem == .invalid ? Text("Check the amount and the date.") : nil) {
                     DecimalField("Amount received (\(form.estimate.currency))", value: $form.amount)
                 }
                 .disabled(form.unsettled != nil)
-                DatePicker("Date received", selection: $form.day, in: ...Date(), displayedComponents: .date)
-                    .vayadFont(.body).frame(minHeight: Look.control).disabled(form.unsettled != nil)
+                DateField(name: "Date received", day: $form.day, days: Date.distantPast...Date()).disabled(form.unsettled != nil)
                 if let problem { Text(problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
                 Button { Task { await send() } } label: { Text(form.busy ? "Saving…" : "Record payment").frame(maxWidth: .infinity) }
                     .buttonStyle(.vayadPrimary).disabled(form.busy)
@@ -39,9 +38,9 @@ struct PaymentSheet: View {
 
     private var problem: LocalizedStringKey? {
         switch form.problem {
-        case nil: nil
+        // The amount says this one itself.
+        case nil, .invalid: nil
         case .changed: "The balance changed. Close this, check the invoice and try again."
-        case .invalid: "Check the amount and the date."
         case .unknown: "Could not record this payment. Your entries are still here."
         }
     }

@@ -93,7 +93,12 @@ struct PaymentMethodForm: View {
     private func keep() async {
         let next = PaymentMethod(name: draft.name.trimmed, details: draft.details.trimmed, code: draft.code)
         let isUnfinished = link?.trimmed.isEmpty == false && next.code == nil
-        problem = isUnfinished ? String(localized: "This link can't be used. It has to start with https://") : next.missing ?? ""
+        // The box of the link says it itself.
+        if isUnfinished {
+            codeProblem = String(localized: "This link can't be used. It has to start with https://")
+            return say(codeProblem)
+        }
+        problem = next.missing ?? ""
         guard problem.isEmpty else { return say(problem) }
         isSaving = true
         if let words = await save(next) {
@@ -132,7 +137,8 @@ private struct PayCodeSection: View {
     var body: some View {
         Section {
             if link != nil {
-                FieldRow("Payment link", text: Binding { link ?? "" } set: { type($0) }, prompt: "https://", kind: .web)
+                FieldRow("Payment link", text: Binding { link ?? "" } set: { type($0) }, prompt: "https://example.com", kind: .web,
+                         problem: problem.isEmpty ? nil : Text(verbatim: problem))
             }
             if let code {
                 HStack(alignment: .top, spacing: 14) {
@@ -144,7 +150,7 @@ private struct PayCodeSection: View {
                     }
                 }
             } else { ways }
-            if !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
+            if link == nil, !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
         } header: { Text("QR code (optional)") } footer: {
             if code == nil, link == nil { Text("A photo or screenshot of your code works. It's read on this device and never uploaded.") }
         }
@@ -209,6 +215,8 @@ private struct PayCodeSection: View {
     private func use(_ picture: () async throws -> Data?) async {
         isReading = true
         problem = ""
+        // An empty link box would show what is wrong with the picture as if it were its own.
+        if link?.trimmed.isEmpty == true { link = nil }
         defer { isReading = false }
         do {
             guard let data = try? await picture() else {

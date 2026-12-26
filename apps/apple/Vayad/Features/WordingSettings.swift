@@ -44,7 +44,7 @@ struct WordingSettings: View {
         SettingsGroup(note: "Ready-made wording is general, not legal advice.") {
             VStack(alignment: .leading, spacing: 6) {
                 SettingsField("Terms and policies on your invoices", text: $form.profile.policies,
-                              prompt: "For example, when payment is due and how changes are agreed.", lines: 6...14)
+                              prompt: "When payment is due and how changes are agreed", lines: 6...14)
                 Text("\(form.profile.policies.utf16.count) of \(TermsWording.longest) characters. Printed on every new invoice, and you can change them there.")
                     .vayadFont(.footnote).foregroundStyle(Look.muted)
             }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A text field with its name above it, so the name stays while someone types.
+/// A text field of the invoice editor: its name, its box and the keyboard that fits.
 struct FieldRow: View {
     enum Kind { case words, name, email, phone, web, code }
 
@@ -9,12 +9,13 @@ struct FieldRow: View {
     private let prompt: Text
     private let lines: ClosedRange<Int>?
     private let kind: Kind
+    private let problem: Text?
     private let focus: FocusState<Bool>.Binding?
 
     /// `lines` lets a long text grow inside the field.
     init(_ title: LocalizedStringKey, text: Binding<String>, prompt: LocalizedStringKey = "", lines: ClosedRange<Int>? = nil, kind: Kind = .words,
-         focus: FocusState<Bool>.Binding? = nil) {
-        self.init(Text(title), text: text, prompt: Text(prompt), lines: lines, kind: kind, focus: focus)
+         problem: Text? = nil, focus: FocusState<Bool>.Binding? = nil) {
+        self.init(Text(title), text: text, prompt: Text(prompt), lines: lines, kind: kind, problem: problem, focus: focus)
     }
 
     /// For a hint that depends on what is chosen.
@@ -23,35 +24,33 @@ struct FieldRow: View {
     }
 
     init(_ title: Text, text: Binding<String>, prompt: Text = Text(verbatim: ""), lines: ClosedRange<Int>? = nil, kind: Kind = .words,
-         focus: FocusState<Bool>.Binding? = nil) {
+         problem: Text? = nil, focus: FocusState<Bool>.Binding? = nil) {
         self.title = title
         _text = text
-        self.prompt = prompt
+        self.prompt = prompt.foregroundStyle(Look.muted)
         self.lines = lines
         self.kind = kind
+        self.problem = problem
         self.focus = focus
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            title.vayadFont(.footnote).foregroundStyle(Look.muted).accessibilityHidden(true)
-            Group { if let focus { field.focused(focus) } else { field } }
-                .textFieldStyle(.plain).vayadFont(.body).typing(kind).accessibilityLabel(title)
+        NamedField(title, problem: problem) {
+            Group { if let focus { field.focused(focus) } else { field } }.typing(kind).accessibilityLabel(title)
         }
-        .frame(minHeight: Look.control)
-        .padding(.vertical, 3)
+        .padding(.vertical, 3).listRowSeparator(.hidden)
     }
 
     @ViewBuilder private var field: some View {
         if let lines {
-            TextField(text: $text, prompt: prompt, axis: .vertical) { title }.lineLimit(lines)
+            TextField(text: $text, prompt: prompt, axis: .vertical) { title }.lineLimit(lines).padding(.vertical, 12)
         } else {
             TextField(text: $text, prompt: prompt) { title }
         }
     }
 }
 
-/// A number with its name above it.
+/// A number with its name above it. One that is far too long says so in its own box.
 struct NumberRow: View {
     let title: LocalizedStringKey
     @Binding var value: String
@@ -62,12 +61,10 @@ struct NumberRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title).vayadFont(.footnote).foregroundStyle(Look.muted).accessibilityHidden(true)
-            DecimalField(title, value: $value).textFieldStyle(.plain).vayadFont(.body).monospacedDigit().accessibilityLabel(title)
+        NamedField(name: title, problem: value == DraftLine.tooLong ? Text("Number too long. Replace the … with a shorter number.") : nil) {
+            DecimalField(title, value: $value).monospacedDigit().accessibilityLabel(title)
         }
-        .frame(minHeight: Look.control)
-        .padding(.vertical, 3)
+        .padding(.vertical, 3).listRowSeparator(.hidden)
     }
 }
 
@@ -145,30 +142,6 @@ struct PartyFields: View {
         FieldRow("Phone", text: $party.phone, kind: .phone)
         FieldRow("Tax ID", text: $party.tax_id, kind: .code)
         FieldRow("Website", text: $party.website, kind: .web)
-    }
-}
-
-/// A search field for the top of a list.
-struct SearchBox: View {
-    let prompt: LocalizedStringKey
-    @Binding var words: String
-
-    init(_ prompt: LocalizedStringKey, words: Binding<String>) {
-        self.prompt = prompt
-        _words = words
-    }
-
-    var body: some View {
-        HStack(spacing: 8) {
-            VayadIcon(.search, size: 19).foregroundStyle(Look.muted)
-            TextField(prompt, text: $words).textFieldStyle(.plain).autocorrectionDisabled().submitLabel(.search)
-            if !words.isEmpty {
-                Button { words = "" } label: { VayadIcon(.close, size: 16).foregroundStyle(Look.muted).frame(width: 32, height: Look.control) }
-                    .buttonStyle(.plain).accessibilityLabel("Clear search")
-            }
-        }
-        .padding(.leading, 12).frame(minHeight: Look.control)
-        .background(Look.raised, in: RoundedRectangle(cornerRadius: Look.innerRadius, style: .continuous))
     }
 }
 

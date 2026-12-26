@@ -27,48 +27,6 @@ struct ClientAvatar: View {
     }
 }
 
-/// A search field that belongs to the list under it.
-struct ListSearch: View {
-    let label: LocalizedStringKey
-    let prompt: LocalizedStringKey
-    @Binding var text: String
-
-    var body: some View {
-        HStack(spacing: 8) {
-            VayadIcon(.find, size: 18).foregroundStyle(Look.muted)
-            TextField(label, text: $text, prompt: Text(prompt).foregroundStyle(Look.muted))
-                .textFieldStyle(.plain).vayadFont(.body).autocorrectionDisabled().submitLabel(.search)
-            if !text.isEmpty { IconButton("Clear search", icon: .close) { text = "" } }
-        }
-        .padding(.leading, 14).padding(.trailing, text.isEmpty ? 14 : 2)
-        .frame(minHeight: Look.control)
-        .background(Look.raised, in: Capsule())
-    }
-}
-
-/// A name above its field, like the forms of the web app. The field keeps the name for VoiceOver.
-struct NamedField<Field: View>: View {
-    let name: LocalizedStringKey
-    var note: Text?
-    var problem: Text?
-    @ViewBuilder let field: () -> Field
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(name).vayadFont(.subheadline, .medium).foregroundStyle(Look.inkSoft).accessibilityHidden(true)
-            field()
-                .textFieldStyle(.plain).vayadFont(.body)
-                .padding(.horizontal, 14).frame(minHeight: 48)
-                .background(Look.raised, in: RoundedRectangle(cornerRadius: Look.innerRadius, style: .continuous))
-                .overlay {
-                    if problem != nil { RoundedRectangle(cornerRadius: Look.innerRadius, style: .continuous).strokeBorder(Look.late, lineWidth: 1.5) }
-                }
-            if let problem { problem.vayadFont(.footnote).foregroundStyle(Look.late) }
-            else if let note { note.vayadFont(.footnote).foregroundStyle(Look.muted) }
-        }
-    }
-}
-
 /// The inside of a sheet with a form: it scrolls when the keyboard or large text needs the room.
 struct SheetForm<Content: View>: View {
     @ViewBuilder let content: () -> Content

@@ -11,7 +11,7 @@ struct PlanTestCard: View {
             } trailing: { StatusChip("Sends nothing") }
             ChoiceField(name: "What the invoice looks like", choices: PlanTest.allCases, current: studio.test, label: \.label) { studio.test = $0 }
             Text(verbatim: studio.test.words).vayadFont(.footnote).foregroundStyle(Look.muted)
-            DatePicker("Due date", selection: $studio.testDue, displayedComponents: .date).vayadFont(.body).frame(minHeight: Look.control)
+            DateField(name: "Due date", day: $studio.testDue)
             CardRows(rows: studio.plan.reminders) { row($0) }
         }
         .card()

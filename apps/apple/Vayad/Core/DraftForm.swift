@@ -36,7 +36,6 @@ struct DraftLine: Identifiable, Codable, Hashable, Sendable {
 
     /// What stands in for a number that is far too long. The service refuses it, and the form says what to do.
     static let tooLong = "…"
-    var hasLongNumber: Bool { [quantity, unitPrice, discountPercent, taxPercent, discountAmount].contains(Self.tooLong) }
     private static func number(_ text: String) -> String {
         guard text.unicodeScalars.count > 200 else { return text }
         let trimmed = text.trimmed

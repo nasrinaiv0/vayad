@@ -14,11 +14,10 @@ struct SignInCode: View {
     var body: some View {
         VStack(spacing: 14) {
             Text(words).vayadFont(.callout).foregroundStyle(Look.inkSoft).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: 4) {
-                Text(email == nil ? "Authenticator code" : "Sign-in code").vayadFont(.footnote).foregroundStyle(Look.muted).accessibilityHidden(true)
-                field
+            VStack(spacing: 6) {
+                Text(email == nil ? "Authenticator code" : "Sign-in code").fieldName()
+                field.fieldBox()
             }
-            .frame(maxWidth: .infinity).card()
             Text(account.busy ? "Signing you in…" : "Enter or paste all six digits to sign in automatically.").vayadFont(.footnote).foregroundStyle(Look.muted)
             if email != nil {
                 Button(wait > 0 ? "Resend code in \(wait) s" : "Resend code", action: resend).buttonStyle(.vayadQuiet).disabled(wait > 0)
@@ -47,7 +46,7 @@ struct SignInCode: View {
     private var field: some View {
         TextField(email == nil ? "Authenticator code" : "Sign-in code", text: $code, prompt: Text(verbatim: "000000"))
             .focused($isTyping).textFieldStyle(.plain).multilineTextAlignment(.center)
-            .vayadFont(.title, .bold).monospacedDigit().foregroundStyle(Look.ink).frame(minHeight: Look.control)
+            .vayadFont(.title, .bold).monospacedDigit().foregroundStyle(Look.ink)
             #if os(iOS)
             .keyboardType(.numberPad)
             #endif

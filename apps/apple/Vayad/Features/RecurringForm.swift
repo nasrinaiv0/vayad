@@ -72,8 +72,7 @@ struct RecurringForm: View {
             }
             .buttonStyle(.plain)
             ChoiceField(name: "Repeats", choices: RecurringRule.Cadence.allCases, current: cadence, label: \.label) { cadence = $0 }
-            DatePicker("First run date", selection: $day, in: NewRecurringRule.days(in: place), displayedComponents: .date)
-                .vayadFont(.body).environment(\.timeZone, place).frame(minHeight: Look.control)
+            DateField(name: "First run date", day: $day, days: NewRecurringRule.days(in: place)).environment(\.timeZone, place)
             NavigationLink { ZoneChooser(zone: $zone) } label: {
                 VayadRow(verbatim: String(localized: "Time zone"), detail: zone, icon: .globe, opens: true)
             }

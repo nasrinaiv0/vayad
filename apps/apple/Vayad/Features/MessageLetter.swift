@@ -13,10 +13,13 @@ struct MessageLetter: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            letter
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Your message").fieldName()
+                letter
+            }
             if case .open(let opening) = way, message.changes(words, in: app, to: client) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Your client reads").vayadFont(.subheadline, .medium).foregroundStyle(Look.inkSoft)
+                    Text("Your client reads").vayadFont(.footnote, .medium).foregroundStyle(Look.inkSoft)
                     Text(verbatim: opening.text).vayadFont(.body).textSelection(.enabled)
                 }
                 .accessibilityElement(children: .combine)
@@ -28,7 +31,7 @@ struct MessageLetter: View {
 
     private var letter: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField("Your message", text: $words, axis: .vertical).textFieldStyle(.plain).lineLimit(3...12).focused($isTyping)
+            TextField("Your message", text: $words, prompt: Text(verbatim: ""), axis: .vertical).textFieldStyle(.plain).lineLimit(3...12).focused($isTyping)
                 .onChange(of: words) { words = words.fitted(to: ReminderDraft.longest) }
             Divider().overlay(Look.hairline)
             VStack(alignment: .leading, spacing: 8) {

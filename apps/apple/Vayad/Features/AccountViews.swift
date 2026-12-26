@@ -106,17 +106,16 @@ private struct ProfileNameGroup: View {
 
     var body: some View {
         SettingsGroup {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Display name").vayadFont(.footnote).foregroundStyle(Look.muted).accessibilityHidden(true)
-                TextField("Display name", text: $name, prompt: Text("Your name"))
-                    .textContentType(.name).textFieldStyle(.plain).vayadFont(.body).frame(minHeight: Look.control)
+            NamedField(name: "Display name") {
+                TextField("Display name", text: $name, prompt: Text(verbatim: ""))
+                    .textContentType(.name)
                     .submitLabel(.done).onSubmit { save() }
                     .onChange(of: name) {
                         name = String(name.prefix(AccountService.longestName))
                         if name != saved { answer = nil }
                     }
             }
-            .disabled(saved == nil || isSaving)
+            .listRowSeparator(.hidden).disabled(saved == nil || isSaving)
             FactRow("Email", verbatim: grant.user.email ?? String(localized: "Not shared"))
             if saved == nil, answer != nil {
                 Button("Try again") { Task { await load() } }.buttonStyle(.vayadQuiet)

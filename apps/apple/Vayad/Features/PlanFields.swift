@@ -15,7 +15,7 @@ struct ChoiceField<Value: Hashable>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if showsName { Text(name).vayadFont(.subheadline, .medium).foregroundStyle(Look.inkSoft).accessibilityHidden(true) }
+            if showsName { Text(name).fieldName() }
             Menu {
                 ForEach(choices, id: \.self) { choice in
                     Toggle(isOn: Binding(get: { choice == current }, set: { _ in choose(choice) })) { Text(verbatim: label(choice)) }
@@ -28,9 +28,7 @@ struct ChoiceField<Value: Hashable>: View {
                     VayadIcon(.chevronDown, size: 18).foregroundStyle(Look.muted)
                 }
                 .foregroundStyle(Look.ink)
-                .padding(.horizontal, 14).padding(.vertical, 8).frame(minHeight: 48)
-                .background(Look.raised, in: RoundedRectangle(cornerRadius: Look.innerRadius, style: .continuous))
-                .contentShape(Rectangle())
+                .padding(.vertical, 8).fieldBox().contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(name).accessibilityValue(Text(verbatim: current.map(label) ?? words ?? ""))
@@ -54,7 +52,7 @@ struct CountField: View {
 
     var body: some View {
         NamedField(name: name, problem: value == nil ? Text("Use a number from \(range.lowerBound) to \(range.upperBound).") : nil) {
-            TextField(name, text: $typed).wholeNumbers()
+            TextField(name, text: $typed, prompt: Text(verbatim: "")).wholeNumbers()
                 .onChange(of: typed) { value = Int(typed.trimmingCharacters(in: .whitespaces)).flatMap { range.contains($0) ? $0 : nil } }
                 // A value that changed from outside replaces what was typed.
                 .onChange(of: value) { if let value, Int(typed) != value { typed = String(value) } }

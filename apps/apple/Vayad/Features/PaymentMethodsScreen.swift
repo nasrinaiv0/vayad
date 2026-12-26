@@ -137,7 +137,7 @@ private struct OwnMethods: View {
     private var nameFirst: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add your name or logo first. Then your payment methods print on every new invoice.").vayadFont(.callout)
-            FieldRow("Your name or your business", text: $name, prompt: "As it stands on your invoices", kind: .name)
+            FieldRow("Your name or your business", text: $name, prompt: "NasrinAI Software Development", kind: .name)
             Button("Save") { Task { await keepName() } }.buttonStyle(.vayadPrimary).disabled(isSaving || name.trimmed.isEmpty)
         }
         .card()

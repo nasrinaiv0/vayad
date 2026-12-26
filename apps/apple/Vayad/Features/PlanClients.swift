@@ -65,7 +65,7 @@ struct PlanClients: View {
         }
     }
 
-    private var search: some View { ListSearch(label: "Find a client", prompt: "Search clients", text: $words) }
+    private var search: some View { SearchBox("Search clients", words: $words) }
 
     private var count: some View {
         Beside {

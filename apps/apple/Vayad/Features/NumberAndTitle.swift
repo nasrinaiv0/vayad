@@ -8,7 +8,7 @@ struct NumberPage: View {
     var body: some View {
         Form {
             Section {
-                FieldRow(Text("Invoice number"), text: number, prompt: prompt, kind: .code)
+                FieldRow(Text("Invoice number"), text: number, prompt: prompt, kind: .code, problem: used)
             } footer: { hint }
             .listRowBackground(Look.surface)
             if let next = draft.offeredNumber {
@@ -35,9 +35,11 @@ struct NumberPage: View {
     /// The number that a new invoice gets when nothing is typed.
     private var prompt: Text { Text(verbatim: draft.isNew ? draft.nextNumber ?? "" : "") }
 
+    private var used: Text? { draft.isNumberUsed ? Text("\(draft.usedNumber) is already used. Choose another number.") : nil }
+
     private var hint: some View {
         Group {
-            if draft.isNumberUsed { Text("\(draft.usedNumber) is already used. Choose another number.").foregroundStyle(Look.late) }
+            if draft.isNumberUsed { EmptyView() }
             else if !draft.fields.number.trimmed.isEmpty { Text("The next invoice counts on from this number.") }
             else if draft.isNew { Text("The number is added when you save.") }
             else { Text("This invoice has no number.") }
