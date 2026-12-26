@@ -150,7 +150,7 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
         : workspace.from('recurring_draft_rules').update({enabled: !rule.enabled});
       const {data, error} = await change.eq('id', rule.id).eq('enabled', rule.enabled).select('id').maybeSingle();
       setMessage(error || !data ? 'The schedule could not be changed. Check its current status.'
-        : cancel ? 'Schedule cancelled.' : rule.enabled ? 'Schedule paused.' : 'Schedule resumed.');
+        : cancel ? 'Schedule canceled.' : rule.enabled ? 'Schedule paused.' : 'Schedule resumed.');
       setAttempt(n => n + 1);
     } catch { setMessage('Could not reach the service. Check your schedules before retrying.'); }
     finally { setBusy(false); setCancelRule(null); }

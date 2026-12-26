@@ -339,7 +339,7 @@ def test_the_mark_keeps_away_from_the_title_and_the_total(key: str) -> None:
     changed = ImageChops.difference(full, clean)
     assert changed.getbbox(), "The logo is part of the design"
     header = changed.crop((0, 0, changed.width, round(changed.height * 52 / 297) + 1)).getbbox()
-    assert (header is None) == (spec.header == "none"), "Without a coloured corner the title stands on clean paper"
+    assert (header is None) == (spec.header == "none"), "Without a colored corner the title stands on clean paper"
     assert not any(changed.convert("L").histogram()[41:]), "Fainter than any text"
     left, top, right, bottom = total_box(content(spec, items=5, presentation=view), spec)
     assert changed.crop((left * 2, top * 2, right * 2, bottom * 2)).getbbox() is None, "Nothing runs under the amount"

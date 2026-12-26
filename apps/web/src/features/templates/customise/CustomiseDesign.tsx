@@ -9,7 +9,7 @@ import {CLOSINGS, CORNERS, ORNAMENTS, ownName, STRENGTHS, TYPEFACES, withStrengt
 import './customise.css';
 
 type Section = 'colours' | 'text' | 'artwork';
-const SECTIONS = [{value: 'colours', label: 'Colours'}, {value: 'text', label: 'Text'}, {value: 'artwork', label: 'Artwork'}] as const;
+const SECTIONS = [{value: 'colours', label: 'Colors'}, {value: 'text', label: 'Text'}, {value: 'artwork', label: 'Artwork'}] as const;
 
 /**
  * Changes how a design looks, with the page beside the controls. Where things stand on the page never
@@ -32,7 +32,7 @@ export function CustomiseDesign({design: base, draft, content, background, logoC
     await onSave(changed ? {...design, name: ownName(design.name)} : design);
     setSaving(false);
   }
-  return <Dialog open size="lg" busy={saving} title="Customise" onClose={() => onClose(changed ? design : null)} footer={<div className="customise-foot">
+  return <Dialog open size="lg" busy={saving} title="Customize" onClose={() => onClose(changed ? design : null)} footer={<div className="customise-foot">
     {changed && <button type="button" className="button secondary" disabled={saving} onClick={() => setDesign(base)}>Start again</button>}
     <button type="button" className="button primary" disabled={saving} onClick={() => void save()}>{saving ? 'Saving…' : 'Save'}</button></div>}>
     <div className="customise">

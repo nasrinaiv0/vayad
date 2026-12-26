@@ -12,7 +12,7 @@ const line = (at: Locator, kind: 'outline' | 'border-top') => at.evaluate((el, n
 }, kind);
 const main = (page: Page) => page.getByRole('main');
 
-for (const [name, media] of [['more contrast', {contrast: 'more'}], ['colours of the device', {forcedColors: 'active'}]] as const) test(`${name}: the current page, a choice, a button and a box have a line`, async ({page}) => {
+for (const [name, media] of [['more contrast', {contrast: 'more'}], ['colors of the device', {forcedColors: 'active'}]] as const) test(`${name}: the current page, a choice, a button and a box have a line`, async ({page}) => {
   await page.emulateMedia(media);
   await ownMap(page, {plans: [plan(1)]});
   expect(await line(page.locator('.dock-pill'), 'outline'), 'the current page in the bar').toBeGreaterThanOrEqual(2);
@@ -37,10 +37,10 @@ for (const [name, media] of [['more contrast', {contrast: 'more'}], ['colours of
   await page.getByRole('button', {name: 'Add client', exact: true}).first().click();
   const sheet = page.getByRole('dialog');
   expect(await line(sheet.getByLabel('Client name'), 'border-top'), 'a box').toBeGreaterThan(0);
-  if (name === 'colours of the device') expect(await line(sheet, 'border-top'), 'a sheet').toBeGreaterThan(0);
+  if (name === 'colors of the device') expect(await line(sheet, 'border-top'), 'a sheet').toBeGreaterThan(0);
 });
 
-test('with colours of the device the chosen plan can be read', async ({page}) => {
+test('with colors of the device the chosen plan can be read', async ({page}) => {
   await page.emulateMedia({forcedColors: 'active'});
   await ownMap(page);
   await page.goto('/#premium');

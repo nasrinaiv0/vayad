@@ -32,8 +32,8 @@ import XCTest
         let desk = PrivacyDesk()
         await desk.load(service(states.map { Self.row(UUID(), $0) }), grant)
         XCTAssertEqual(desk.phase, .ready)
-        XCTAssertEqual(desk.requests.map(\.badge), ["Received", "In review", "Done", "Closed", "Cancelled", "Withdrawn"])
-        XCTAssertEqual(desk.earlier.map(\.badge), ["Done", "Closed", "Cancelled", "Withdrawn"])
+        XCTAssertEqual(desk.requests.map(\.badge), ["Received", "In review", "Done", "Closed", "Canceled", "Withdrawn"])
+        XCTAssertEqual(desk.earlier.map(\.badge), ["Done", "Closed", "Canceled", "Withdrawn"])
         XCTAssertEqual(desk.requests.map(\.canBeCancelled), [true, false, false, false, false, false])
     }
 
@@ -61,10 +61,10 @@ import XCTest
         await desk.load(service([Self.row(request, "received")]), grant)
         let open = try XCTUnwrap(desk.open(.deletion))
         await desk.cancel(open, service([Self.row(request, "in_review")], change: .init(body: "[]")), grant)
-        XCTAssertEqual(desk.said, .init(words: "It can’t be cancelled any more. A person has started on it.", isProblem: true))
+        XCTAssertEqual(desk.said, .init(words: "It can’t be canceled any more. A person has started on it.", isProblem: true))
         XCTAssertEqual(desk.open(.deletion)?.badge, "In review")
         await desk.cancel(open, service([Self.row(request, "cancelled")], change: .init(body: Self.saved(request, person, "cancelled"))), grant)
-        XCTAssertEqual(desk.said, .init(words: "Your request is cancelled."))
+        XCTAssertEqual(desk.said, .init(words: "Your request is canceled."))
         XCTAssertNil(desk.open(.deletion))
     }
 

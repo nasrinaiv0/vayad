@@ -361,7 +361,7 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
                 cancelled = _cancel_collection(s, inv.id, "paid")
                 revoke_portal_links(s, inv.id, now)
                 note("automation.stopped", f"Collection stopped: paid in full; {cancelled} "
-                     "pending reminders cancelled")
+                     "pending reminders canceled")
             # Refunds can arrive first. Apply them now, as if they had arrived in order.
             refunded = _apply_waiting_refunds(s, pid, inv, now, note)
             entry["outcome"] = "review" if excess or refunded else "applied"

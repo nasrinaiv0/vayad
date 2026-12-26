@@ -98,7 +98,7 @@ import XCTest
         await desk.start(account)
         await desk.remove(factor, account)
         XCTAssertNil(desk.setup)
-        XCTAssertEqual(desk.said, .init(words: "Setup cancelled."))
+        XCTAssertEqual(desk.said, .init(words: "Setup canceled."))
         XCTAssertNil(world.status)
 
         world.status = "verified"

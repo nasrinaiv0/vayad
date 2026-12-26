@@ -52,7 +52,7 @@ test('a failed sign-in return is reported and the code is removed from the addre
   await expect(page).toHaveURL(/#home$/);
 });
 
-test('email sign-in leads into business onboarding; only category and colours reach the designer', async ({page}) => {
+test('email sign-in leads into business onboarding; only category and colors reach the designer', async ({page}) => {
   // The chosen design reaching the invoice is the entitled path: simulate a plan that includes it.
   await page.route('**/api/v1/capabilities', async route => {
     const response = await route.fetch();

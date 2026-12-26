@@ -42,7 +42,7 @@ struct CustomiseDesign: View {
         NavigationStack {
             layout
                 .background(Look.canvas)
-                .navigationTitle("Customise")
+                .navigationTitle("Customize")
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 #endif
@@ -91,7 +91,7 @@ struct CustomiseDesign: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: 20) {
             Picker("What to change", selection: $part) {
-                Text("Colours").tag(Part.colours)
+                Text("Colors").tag(Part.colours)
                 Text("Text").tag(Part.text)
                 Text("Artwork").tag(Part.artwork)
             }
@@ -227,7 +227,7 @@ private struct ColourPart: View {
     var body: some View {
         let swatches = swatches, chosen = swatches.first { $0.palette.looksLike(design.palette) }
         VStack(alignment: .leading, spacing: 10) {
-            PartHeading("Colours", detail: chosen?.name ?? String(localized: "Your own"))
+            PartHeading("Colors", detail: chosen?.name ?? String(localized: "Your own"))
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 46), spacing: 4)], alignment: .leading, spacing: 6) {
                 ForEach(swatches) { swatch in
                     Button {
@@ -242,8 +242,8 @@ private struct ColourPart: View {
             .sensoryFeedback(.selection, trigger: chosen?.name)
         }
         VStack(alignment: .leading, spacing: 4) {
-            ColorPicker("Main colour", selection: colour(\.main), supportsOpacity: false).frame(minHeight: Look.control)
-            ColorPicker("Line colour", selection: colour(\.line), supportsOpacity: false).frame(minHeight: Look.control)
+            ColorPicker("Main color", selection: colour(\.main), supportsOpacity: false).frame(minHeight: Look.control)
+            ColorPicker("Line color", selection: colour(\.line), supportsOpacity: false).frame(minHeight: Look.control)
             if let picked, design.palette.picked(main: picked.main, line: picked.line).adjusted {
                 Text("Adjusted a little, so the words on it stay easy to read.").vayadFont(.footnote).foregroundStyle(Look.muted)
             }

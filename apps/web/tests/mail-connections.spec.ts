@@ -94,12 +94,12 @@ test('a provider page connects, hands over to the provider and finishes on retur
   await expect(page.getByRole('button', {name: 'Open Automation'})).toBeVisible();
 });
 
-test('a cancelled or stale return explains itself and calls nothing', async ({page}) => {
+test('a canceled or stale return explains itself and calls nothing', async ({page}) => {
   await signedIn(page);
   let calls = 0;
   await page.route('**/api/v1/mail/connections/*/complete', route => { calls++; return route.fulfill({json: box}); });
   await page.goto('/?mail_provider=gmail&mail_result=denied#settings/email-gmail');
-  await expect(page.getByRole('alert')).toContainText('cancelled on the provider’s page');
+  await expect(page.getByRole('alert')).toContainText('canceled on the provider’s page');
   // An older link to Connected Accounts still finishes on the provider's page.
   await page.goto('/?mail_provider=gmail&mail_code=abc&mail_state=' + state + '#settings/connected');
   await expect(page).toHaveURL(/#settings\/email-gmail$/);

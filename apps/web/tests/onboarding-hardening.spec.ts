@@ -36,7 +36,7 @@ async function mockSupabase(page: Page, profiles: () => unknown[], delayMs = 0) 
   });
 }
 
-test('logo colours reach the design brief under the production image policy', async ({page}) => {
+test('logo colors reach the design brief under the production image policy', async ({page}) => {
   // Production serves img-src 'self' blob:, so a data: image never decodes there.
   await page.route('http://127.0.0.1:4173/', async route => {
     const response = await route.fetch();
@@ -361,7 +361,7 @@ test('AI designs run only after the person asks for them', async ({page}) => {
   await page.setViewportSize({width: 320, height: 568});
   await expect.poll(() => page.locator('.design-card').first().evaluate(card =>
     card.querySelector('.design-meta-row')!.getBoundingClientRect().top - card.querySelector('.pi')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
-  await expect(create).toHaveAccessibleDescription('Sends your category, style and logo colours to an AI provider.');
+  await expect(create).toHaveAccessibleDescription('Sends your category, style and logo colors to an AI provider.');
   expect(asked.every(value => value === false)).toBe(true);
   asked.length = 0;
   await create.click();

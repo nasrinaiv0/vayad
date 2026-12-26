@@ -24,14 +24,14 @@ export function ColourSection({design, logo, onChange}: {design: TemplateSpec; l
   }
   return <>
     <div role="group" aria-labelledby="customise-colours" className="customise-part">
-      <h3 id="customise-colours">Colours <span>{chosen?.name ?? 'Your own'}</span></h3>
+      <h3 id="customise-colours">Colors <span>{chosen?.name ?? 'Your own'}</span></h3>
       <div className="customise-swatches">{pairs.map(pair => <button type="button" key={pair.name} className="customise-swatch" aria-label={pair.name} title={pair.name}
         aria-pressed={pair === chosen} style={{'--main': pair.palette.primary, '--accent-line': pair.palette.metal} as CSSProperties}
         onClick={() => { setPicked(null); onChange(pair.palette); }}><span aria-hidden="true"/></button>)}</div>
     </div>
-    <div role="group" aria-label="Pick your own colours" className="customise-own">
-      <OwnColour label="Main colour" value={main} onChange={value => pick({main: value, accent})}/>
-      <OwnColour label="Line colour" value={accent} onChange={value => pick({main, accent: value})}/>
+    <div role="group" aria-label="Pick your own colors" className="customise-own">
+      <OwnColour label="Main color" value={main} onChange={value => pick({main: value, accent})}/>
+      <OwnColour label="Line color" value={accent} onChange={value => pick({main, accent: value})}/>
     </div>
     <p className="fine-print customise-note" role="status">{adjusted ? 'Adjusted a little, so the words on it stay easy to read.' : ''}</p>
   </>;

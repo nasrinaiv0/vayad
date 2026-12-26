@@ -29,12 +29,12 @@ async function templates(page: Page, paid = true, profile: object | null = PROFI
   await expect(page.locator('.carousel-page').nth(1)).toBeAttached();
   return sent;
 }
-const sheet = (page: Page) => page.getByRole('dialog', {name: 'Customise'});
+const sheet = (page: Page) => page.getByRole('dialog', {name: 'Customize'});
 const tab = (page: Page, name: string) => sheet(page).getByRole('radio', {name}).click();
 async function customise(page: Page) {
   await page.getByRole('button', {name: 'Next design'}).click();
   await expect(page.locator('.carousel-caption p')).toContainText('Imperial Navy');
-  await page.getByRole('button', {name: 'Customise'}).click();
+  await page.getByRole('button', {name: 'Customize'}).click();
   await expect(sheet(page)).toBeVisible();
 }
 
@@ -55,7 +55,7 @@ const badge = (page: Page) => page.evaluate(() => {
   return canvas.toDataURL('image/png');
 });
 
-test('a solid logo shows as fine lines, only on a coloured corner and on empty paper', async ({page}) => {
+test('a solid logo shows as fine lines, only on a colored corner and on empty paper', async ({page}) => {
   await templates(page, true, {...PROFILE, logo: await badge(page)});
   await page.getByRole('button', {name: 'See all'}).click();
   const pages = page.locator('.designs-grid .pi');
@@ -77,15 +77,15 @@ test('a solid logo shows as fine lines, only on a coloured corner and on empty p
       behindTitle: paper.querySelectorAll('.pi-art-top image').length,
     };
   })));
-  expect(new Set(read.map(({hasCorner}) => hasCorner)), 'designs with and without a coloured corner').toEqual(new Set([true, false]));
+  expect(new Set(read.map(({hasCorner}) => hasCorner)), 'designs with and without a colored corner').toEqual(new Set([true, false]));
   for (const {filled, hasCorner, behindTitle} of read) {
     expect(filled).toBeGreaterThan(0);
     expect(filled, 'lines, never a filled block').toBeLessThan(0.2);
-    expect(behindTitle, 'without a coloured corner the title stands on clean paper').toBe(hasCorner ? 1 : 0);
+    expect(behindTitle, 'without a colored corner the title stands on clean paper').toBe(hasCorner ? 1 : 0);
   }
 });
 
-test('a design takes other colours, headings and artwork, and is saved under its own name', async ({page}) => {
+test('a design takes other colors, headings and artwork, and is saved under its own name', async ({page}) => {
   await page.setViewportSize({width: 1440, height: 1000});
   const sent = await templates(page);
   await customise(page);
@@ -124,10 +124,10 @@ test('a design takes other colours, headings and artwork, and is saved under its
     backdrop: 'none', typography: {display: 'nunito'}, palette: {primary: '#0E4A52', metal: '#E0A33E'}}});
 });
 
-test('a colour that is hard to read on is adjusted, and the page says so', async ({page}) => {
+test('a color that is hard to read on is adjusted, and the page says so', async ({page}) => {
   const sent = await templates(page);
   await customise(page);
-  await sheet(page).getByLabel('Main colour').fill('#808080');
+  await sheet(page).getByLabel('Main color').fill('#808080');
   await expect(sheet(page).getByRole('status')).toHaveText('Adjusted a little, so the words on it stay easy to read.');
   await sheet(page).getByRole('button', {name: 'Save'}).click();
   await expect(sheet(page)).toHaveCount(0);
@@ -140,7 +140,7 @@ test('the picture behind the design in use stays, and can be softer or off', asy
   const {default: collection} = await import('../../../contracts/templates/premium-collection.json', {with: {type: 'json'}});
   const sent = await templates(page, true, {...PROFILE, design: {...collection.emerald, name: 'Sage Leaves'}, background: PICTURE});
   await expect(page.locator('.carousel-caption p')).toContainText('Sage Leaves1 of 10');
-  await page.getByRole('button', {name: 'Customise'}).click();
+  await page.getByRole('button', {name: 'Customize'}).click();
   await tab(page, 'Artwork');
   const picture = sheet(page).locator('.pi-background');
   await expect(sheet(page).getByText('Your picture')).toBeVisible();
@@ -157,41 +157,41 @@ test('the picture behind the design in use stays, and can be softer or off', asy
   expect(sent.profile?.background === PICTURE).toBe(true);
 });
 
-test('changes that were not saved wait until Customise is opened again', async ({page}) => {
+test('changes that were not saved wait until Customize is opened again', async ({page}) => {
   const sent = await templates(page);
   await customise(page);
   await sheet(page).getByRole('button', {name: 'Clay and sand'}).click();
   await page.keyboard.press('Escape');
-  await expect(page.getByText('Not saved yet. Open Customise to go on.')).toBeVisible();
+  await expect(page.getByText('Not saved yet. Open Customize to go on.')).toBeVisible();
   expect(sent.profile).toBeNull();
-  await page.getByRole('button', {name: 'Customise'}).click();
+  await page.getByRole('button', {name: 'Customize'}).click();
   await expect(sheet(page).getByRole('button', {name: 'Clay and sand'})).toHaveAttribute('aria-pressed', 'true');
   await sheet(page).getByRole('button', {name: 'Start again'}).click();
   await expect(sheet(page).getByRole('button', {name: 'From your logo'})).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('without Premium there is nothing to customise', async ({page}) => {
+test('without Premium there is nothing to customize', async ({page}) => {
   await templates(page, false, null);
-  await expect(page.getByRole('button', {name: 'Customise'})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Customize'})).toHaveCount(0);
   await page.getByRole('button', {name: 'Next design'}).click();
   await expect(page.getByRole('button', {name: 'Unlock with Premium'})).toBeVisible();
-  await expect(page.getByRole('button', {name: 'Customise'})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Customize'})).toHaveCount(0);
 });
 
 for (const [width, height, colorScheme] of [[320, 640, 'light'], [390, 844, 'dark'], [1440, 900, 'light']] as const) {
-  test(`Customise fits and is accessible at ${width} ${colorScheme}`, async ({page}) => {
+  test(`Customize fits and is accessible at ${width} ${colorScheme}`, async ({page}) => {
     await page.emulateMedia({colorScheme, reducedMotion: 'reduce'});
     await page.setViewportSize({width, height});
     await templates(page);
     await customise(page);
-    for (const name of ['Colours', 'Text', 'Artwork']) {
+    for (const name of ['Colors', 'Text', 'Artwork']) {
       await tab(page, name);
       await noHorizontalOverflow(page);
       expect(await sheet(page).evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
       const audit = await new AxeBuilder({page}).include('dialog[open]').analyze();
       expect(audit.violations.flatMap(v => v.nodes.map(node => v.id + ' ' + node.html.slice(0, 160)))).toEqual([]);
       const small = await sheet(page).locator('button, input').evaluateAll(all => all.filter(el => el.getBoundingClientRect().height < 44).map(el => el.textContent));
-      if (width < 1000) expect(small.filter(text => !['Colours', 'Text', 'Artwork', 'Off', 'Soft', 'Full', ''].includes(text ?? ''))).toEqual([]);
+      if (width < 1000) expect(small.filter(text => !['Colors', 'Text', 'Artwork', 'Off', 'Soft', 'Full', ''].includes(text ?? ''))).toEqual([]);
       await expect(sheet(page).getByRole('button', {name: 'Save'})).toBeInViewport({ratio: 1});
     }
   });

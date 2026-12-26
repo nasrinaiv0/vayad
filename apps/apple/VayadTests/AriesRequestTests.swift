@@ -134,7 +134,7 @@ final class AriesRequestTests: XCTestCase {
         XCTAssertFalse(answer("Is an invoice for Dirk of 3 hours x 1500 fair?").isClear, "A question wants an answer")
         guard case .terms(let options) = answer("Write me a refund policy").card else { return XCTFail("No terms") }
         XCTAssertEqual(options.count, 3)
-        XCTAssertEqual(options[0].title, "Refunds and cancelling")
+        XCTAssertEqual(options[0].title, "Refunds and canceling")
         XCTAssertEqual(answer("How should I follow up with a client").card, DeviceAnswer.usualReminders)
         XCTAssertEqual(answer("Show my reminders").card, .page(.automation))
         XCTAssertTrue(answer("Show my reminders").isClear)

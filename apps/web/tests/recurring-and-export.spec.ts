@@ -2,7 +2,7 @@ import {completeEmailSignIn, emptyAccount} from './helpers';
 import {readFile} from 'node:fs/promises';
 import {expect, test} from '@playwright/test';
 
-test('private schedules can be created, paused and cancelled, and personal records can be exported', async ({page}) => {
+test('private schedules can be created, paused and canceled, and personal records can be exported', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.emulateMedia({colorScheme: 'dark', reducedMotion: 'reduce'});
   const uid = '11111111-1111-4111-8111-111111111111';

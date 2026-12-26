@@ -45,7 +45,7 @@ struct HomeView: View {
             CardColumns {
                 attention
                 if draft.isBlank {
-                    StartCard(title: "Your invoices, organised", text: "Add a client and what you did, then check the total and share it. Every invoice you save waits for you on all your devices.",
+                    StartCard(title: "Your invoices, organized", text: "Add a client and what you did, then check the total and share it. Every invoice you save waits for you on all your devices.",
                               start: onNewInvoice)
                 }
             } second: { shortcuts(title: draft.isBlank ? "Get started" : "Shortcuts") }

@@ -76,7 +76,7 @@ private struct OwnTemplates: View {
                     await wear(WornDesign(design: design, background: editing.base == current.design ? current.background : ""))
                 } onClose: { design in
                     unsaved = design.map { (editing.base, $0) }
-                    if design != nil { said = Said(words: String(localized: "Not saved yet. Open Customise to go on.")) }
+                    if design != nil { said = Said(words: String(localized: "Not saved yet. Open Customize to go on.")) }
                 }
             }
             .task(id: account.premium) { await draft.follow(premium: account.premium, service: account.service) }

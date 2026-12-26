@@ -164,10 +164,10 @@ final class PrivacyDesk {
         guard request.canBeCancelled else { return }
         await change(service, grant) {
             _ = try await service.privacyRecords(.cancel(request.id), grant: grant)
-            return Said(words: String(localized: "Your request is cancelled."))
+            return Said(words: String(localized: "Your request is canceled."))
         } refused: { error in
             // The service changed nothing, because the request is no longer waiting.
-            error == .decoding ? Said(words: String(localized: "It can’t be cancelled any more. A person has started on it."), isProblem: true) : nil
+            error == .decoding ? Said(words: String(localized: "It can’t be canceled any more. A person has started on it."), isProblem: true) : nil
         }
     }
 

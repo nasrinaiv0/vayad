@@ -226,7 +226,7 @@ import XCTest
             context.fill(CGRect(x: 0, y: 0, width: 64, height: 32))
         }
         let colours = try XCTUnwrap(InvoiceLogo(picture)).brandColours
-        XCTAssertEqual(colours.count, 1, "The clear half is not a colour")
+        XCTAssertEqual(colours.count, 1, "The clear half is not a color")
         let red = try XCTUnwrap(colours.first.map(HexColour.channels))
         for (found, drawn) in zip(red, [200.0, 20, 30]) { XCTAssertEqual(found, drawn, accuracy: 6) }
     }

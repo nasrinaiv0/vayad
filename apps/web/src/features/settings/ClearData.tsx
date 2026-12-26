@@ -9,7 +9,7 @@ export function ResetPreferences() {
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState('');
   return <div className="card panel-card">
-    <p>Puts colours, text, formats and alerts back to how they were. Your invoices and records stay.</p>
+    <p>Puts colors, text, formats and alerts back to how they were. Your invoices and records stay.</p>
     <div><button type="button" className="button secondary" onClick={() => setConfirm(true)}>Reset preferences</button></div>
     <p role="status" className="field-hint">{message}</p>
     <Dialog open={confirm} onClose={() => setConfirm(false)} title="Reset preferences?" size="sm" description="Your invoices and records stay as they are.">

@@ -134,7 +134,7 @@ struct DesignCarousel: View {
             }
         } else {
             if let design = choice.design, let customise {
-                Button { customise(design) } label: { wide(Text("Customise")) }.buttonStyle(.vayadQuiet)
+                Button { customise(design) } label: { wide(Text("Customize")) }.buttonStyle(.vayadQuiet)
             }
             if choice.id != used {
                 Button { use(choice) } label: { wide(signedOut ? Text("Sign in to use this") : Text("Use this")) }.buttonStyle(.vayadPrimary)

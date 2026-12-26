@@ -81,7 +81,7 @@ extension AccountService {
             try await account.service.removeAuthenticator(id, grant)
             authenticators.removeAll { $0.id == id }
             setup = nil
-            return wasOn ? String(localized: "Authenticator removed.") : String(localized: "Setup cancelled.")
+            return wasOn ? String(localized: "Authenticator removed.") : String(localized: "Setup canceled.")
         }
     }
 

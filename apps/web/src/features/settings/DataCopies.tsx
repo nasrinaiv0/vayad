@@ -114,7 +114,7 @@ export function PersonalExport({user, onSignIn, onOpen, inPrivacy = false}: {
       {busy ? 'Preparing download…' : 'Download personal records'}</button> : workspace &&
       <button type="button" className="button secondary" onClick={onSignIn}>Sign in to download</button>}
       {busy && <button type="button" className="button secondary" onClick={() => {
-        pending.current?.abort(); setBusy(false); setMessage('Download cancelled.');
+        pending.current?.abort(); setBusy(false); setMessage('Download canceled.');
       }}>Cancel download</button>}
       {!inPrivacy && <button type="button" className="button secondary" disabled={busy} onClick={() => onOpen({view: 'settings', section: 'privacy'})}>Ask for something else</button>}</div>
     <p role="status" className="field-hint">{message}</p>

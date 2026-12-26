@@ -64,7 +64,7 @@ struct BusinessSetup: View {
                 Button { choosingTerms = true } label: { VayadRow("Choose ready-made terms", icon: .fileAdd, opens: true) }.buttonStyle(.plain)
             }
         case .design:
-            SetupHeading("Your premium design", lead: form.profile.brandColours.isEmpty ? "Change it any time in Templates." : "In your logo’s colours. Change it any time in Templates.")
+            SetupHeading("Your premium design", lead: form.profile.brandColours.isEmpty ? "Change it any time in Templates." : "In your logo’s colors. Change it any time in Templates.")
             DesignChoices(designs: designs, content: .sample(seller: form.profile.name, tagline: form.profile[.tagline], logo: form.profile.logo), chosen: $design)
         default:
             SetupHeading("You’re all set", lead: form.profile.name.isEmpty ? "Your invoice profile is ready. You can edit it any time in Settings."

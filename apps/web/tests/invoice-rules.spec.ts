@@ -33,7 +33,7 @@ test('a title prints in the same lines and size as in the PDF', () => {
   expect([documentTitle(null), documentTitle({document_title: ''}), documentTitle({document_title: 'Tax invoice'})]).toEqual(['Invoice', 'Invoice', 'Tax invoice']);
 });
 
-test('a design takes the logo’s colours the same way in the browser and the service', () => {
+test('a design takes the logo’s colors the same way in the browser and the service', () => {
   for (const {design, colours, palette} of cases.brands) {
     const spec: unknown = Object.entries(collection).find(([key]) => key === design)?.[1];
     if (!isTemplateSpec(spec)) throw new Error('Unknown design ' + design);
@@ -50,7 +50,7 @@ test('the background is as strong on screen as in the PDF', () => {
   }
 });
 
-test('words stay readable on any two colours picked by hand', () => {
+test('words stay readable on any two colors picked by hand', () => {
   const {palette} = collection.imperial;
   expect(handPalette(palette, '#0F1F3D', '#B8893B')).toMatchObject({adjusted: false, palette: {primary: '#0F1F3D', metal: '#B8893B'}});
   // A middle grey reads badly with both text colours, so each side moves until one of them reads well.

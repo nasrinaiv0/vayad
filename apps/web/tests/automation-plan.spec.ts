@@ -93,7 +93,7 @@ test('removing or moving the day 7 message leaves a check that sends nothing',as
   for(const next of [quiet,later]){expect(checks(next)).toEqual([7,30]);expect(await service(request,next.rule)).toEqual([]);}
 });
 
-test('move, copy and save keep each step recognisable while the dates stay in order',()=>{
+test('move, copy and save keep each step recognizable while the dates stay in order',()=>{
   const plan=planOf(template);
   const moved=changed(moveStep(plan,0,1));
   expect(days(moved)).toEqual([-3,0,7,30]);
