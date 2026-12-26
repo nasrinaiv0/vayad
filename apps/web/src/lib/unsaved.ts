@@ -31,5 +31,16 @@ export function useUnsaved<T>(name: string, parse: (value: unknown) => T | null)
   return {kept, keep: write, forget};
 }
 
-/** For a page with one text. */
-export const keptText = (value: unknown): string | null => typeof value === 'string' ? value : null;
+const isText = (value: unknown): string | null => typeof value === 'string' ? value : null;
+export const NOT_SAVED = 'You haven’t saved this yet.';
+
+/** One field with a Save button. `waiting` says that it opened with words from before. */
+export function useUnsavedText(name: string, saved: string) {
+  const {kept, keep, forget} = useUnsaved(name, isText);
+  const [text, setText] = useState(kept ?? saved);
+  const write = (next: string) => {
+    setText(next);
+    if (next === saved) forget(); else keep(next);
+  };
+  return {text, write, forget, waiting: kept !== null && kept !== saved};
+}

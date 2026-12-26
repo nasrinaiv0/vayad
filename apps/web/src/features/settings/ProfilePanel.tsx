@@ -7,6 +7,7 @@ import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {useSubscription} from '../../lib/entitlement';
 import {assertPersonalSession} from '../../lib/personalRecords';
 import type {Route} from '../../lib/router';
+import {NOT_SAVED, useUnsavedText} from '../../lib/unsaved';
 import {fixtureWorkspace, workspace} from '../../utils/supabase/client';
 import {deviceSlot} from '../account/deviceAccounts';
 import {signOut} from '../account/privateWorkspace';
@@ -43,8 +44,8 @@ export function ProfilePanel({user, demoActive, onOpen, onSignIn}: {
 
 function ProfileForm({user}: {user: User}) {
   const [saved, setSaved] = useState(typeof user.user_metadata.display_name === 'string' ? user.user_metadata.display_name : '');
-  const [name, setName] = useState(saved);
-  const [message, setMessage] = useState('');
+  const {text: name, write: setName, forget, waiting} = useUnsavedText('display-name', saved);
+  const [message, setMessage] = useState(waiting ? NOT_SAVED : '');
   const [busy, setBusy] = useState(false);
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -58,6 +59,7 @@ function ProfileForm({user}: {user: User}) {
       const {error, data} = await workspace.auth.updateUser({data: {display_name: name.trim()}});
       await assertPersonalSession(user.id, signal);
       if (error || data.user?.id !== user.id) throw new Error('Not saved');
+      forget();
       setSaved(name.trim());
       setMessage('Profile saved.');
     } catch {

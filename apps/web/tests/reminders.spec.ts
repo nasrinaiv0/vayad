@@ -76,7 +76,47 @@ test('a skip and "Mark as sent" are in the menu', async ({page}) => {
   await ready(page).getByRole('button', {name: 'More for Amihan Studio'}).click();
   await page.getByRole('menuitem', {name: 'Mark as sent'}).click();
   await expect(ready(page)).toHaveCount(0);
-  expect(state.sent.map(({body}) => body)).toEqual([{channel: 'whatsapp', sent: false}, {channel: 'whatsapp', sent: true}]);
+  await expect.poll(() => state.sent.map(({body}) => body), {timeout: 15_000}).toEqual([{channel: 'whatsapp', sent: false}, {channel: 'whatsapp', sent: true}]);
+});
+
+test('a skip and "Mark as sent" can be undone before the service hears of them', async ({page}) => {
+  const state = await world(page, {plans: [plan(1)]});
+  const row = ready(page).getByRole('listitem');
+  for (const [choice, said] of [['Skip this one', 'Skipped'], ['Mark as sent', 'Marked as sent']] as const) {
+    await row.getByRole('button', {name: 'More for Dirk'}).click();
+    await page.getByRole('menuitem', {name: choice}).click();
+    await expect(ready(page)).toHaveCount(0);
+    const note = page.getByRole('status').filter({hasText: said});
+    await note.getByRole('button', {name: 'Undo'}).click();
+    await expect(row).toBeVisible();
+    await expect(note).toHaveCount(0);
+  }
+  expect(state.sent).toEqual([]);
+  // Without Undo it counts, and a failure brings the reminder back.
+  state.failing = 1;
+  await row.getByRole('button', {name: 'More for Dirk'}).click();
+  await page.getByRole('menuitem', {name: 'Skip this one'}).click();
+  await expect(page.getByRole('alert').filter({hasText: 'Vayad couldn’t save this. Try again.'})).toBeVisible({timeout: 15_000});
+  await expect(row).toBeVisible();
+});
+
+test('own words stay with a reminder until it is sent, also when its app is opened from the list', async ({page}) => {
+  const state = await world(page, {plans: [plan(1)]});
+  const row = ready(page).getByRole('listitem'), letter = page.getByRole('dialog', {name: 'WhatsApp'});
+  const edit = async () => { await row.getByRole('button', {name: 'More for Dirk'}).click(); await page.getByRole('menuitem', {name: 'Edit the message'}).click(); };
+  await edit();
+  await letter.getByLabel('Your message').fill('Good morning Dirk');
+  await letter.getByRole('button', {name: 'Close'}).click();
+  await edit();
+  await expect(letter.getByLabel('Your message')).toHaveValue('Good morning Dirk');
+  await letter.getByRole('button', {name: 'Close'}).click();
+  await page.reload();
+  await row.getByRole('button', {name: 'Open WhatsApp'}).click();
+  await asked(page).getByRole('button', {name: 'Yes, sent'}).click();
+  await expect(ready(page)).toHaveCount(0);
+  expect(decodeURIComponent((await outside(page)).opened[0]!)).toContain('Good morning Dirk\n\n' + facts);
+  expect(state.sent).toHaveLength(1);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('vayad.unsaved.')))).toEqual([]);
 });
 
 test('nothing opens when a payment arrived meanwhile', async ({page}) => {
