@@ -9,6 +9,7 @@ struct ChatMessages: View {
     let act: (ChatAct) -> Void
     /// On an iPad a line stays short enough to read. The message bar under it is as wide.
     static let widest: CGFloat = 580
+    private static let question = "question"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -38,6 +39,10 @@ struct ChatMessages: View {
                 guard let asked = messages.last(where: \.isPerson)?.id else { return }
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { page.scrollTo(asked, anchor: .top) }
             }
+            // The button of a design can stand far above the question.
+            .onChange(of: chats.asksAboutDesigns) { _, asks in
+                if asks { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { page.scrollTo(Self.question, anchor: .bottom) } }
+            }
         }
         .onChange(of: messages.last?.id) { announce() }
     }
@@ -51,17 +56,23 @@ struct ChatMessages: View {
         if let work = chats.work {
             Working(work: work)
         } else if chats.asksAboutAI(reach) {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Let Aries AI answer?").vayadFont(.title3).foregroundStyle(Look.ink).accessibilityAddTraits(.isHeader)
-                AiConsentQuestion { act(.allowAI) } later: { act(.notNow) }
-            }
-            .card().frame(maxWidth: 520)
+            question("Let Aries AI answer?", .answers) { act(.allowAI) } later: { act(.notNow) }
+        } else if chats.asksAboutDesigns {
+            question("Let AI make the design?", .designs) { act(.allowDesigns) } later: { act(.noDesigns) }.id(Self.question)
         } else if chats.isUnanswered(reach) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("This wasn’t answered yet.").vayadFont(.body).foregroundStyle(Look.ink)
                 Button("Answer it now") { act(.again) }.buttonStyle(.vayadQuiet)
             }
         }
+    }
+
+    private func question(_ title: LocalizedStringKey, _ use: AiConsent.Use, allow: @escaping () -> Void, later: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).vayadFont(.title3).foregroundStyle(Look.ink).accessibilityAddTraits(.isHeader)
+            AiConsentQuestion(use, allow: allow, later: later)
+        }
+        .card().frame(maxWidth: 520)
     }
 
     /// Someone who hears the screen learns that the answer is there.

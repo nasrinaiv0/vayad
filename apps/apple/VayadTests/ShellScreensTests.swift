@@ -201,6 +201,8 @@ import XCTest
         chats.startNew(.design)
         try await picture("chat-looks", chat())
         chats.send("Sage green leaves with fine gold lines", with: draft.chatReach)
+        XCTAssertTrue(chats.asksAboutDesigns, "The yes to answers doesn't cover a design")
+        chats.allowDesigns(with: draft.chatReach)
         try await settled(chats)
         try await picture("chat-designs", chat())
         try await picture("chat-designs-dark", dark: true, chat())

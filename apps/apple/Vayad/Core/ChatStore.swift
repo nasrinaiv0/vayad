@@ -4,8 +4,8 @@ import Observation
 /// The chats with Aries: what was said, what is being worked on and who may answer. `ChatDisk` keeps them on this device.
 ///
 /// A simple invoice, a page or ready-made wording is worked out on this device, with Apple's model for a sentence about an
-/// invoice when the device has it. Text leaves the device in two cases only: to Aries AI after the person allowed that, and
-/// a look described for a design. An answer proposes a next step, and nothing is issued, sent or changed.
+/// invoice when the device has it. Text leaves the device in two cases only, each after the person allowed it: to Aries
+/// AI, and a look described for a design. An answer proposes a next step, and nothing is issued, sent or changed.
 @MainActor @Observable
 final class ChatStore {
     enum Work: Sendable { case reading, thinking, designing }
@@ -24,6 +24,8 @@ final class ChatStore {
     /// The person said "Not now" to the question about AI. It isn't asked again unless they ask for it.
     private var saidLater = false
     private var reopened: Chat.ID?
+    /// A design or a background that waits for the person's yes.
+    private var wish: (chat: Chat.ID, go: @MainActor (ChatReach) -> Void)?
 
     private let reader: (any InvoiceReading)?
     private let patience: Duration
@@ -68,6 +70,7 @@ final class ChatStore {
     /// The person signed out. Their chats leave this device, and nothing is written any more.
     func end() {
         ended = true
+        wish = nil
         pictures.forget()
         runs = [:]
         unsent = [:]
@@ -101,6 +104,7 @@ final class ChatStore {
     }
 
     func delete(_ id: Chat.ID) {
+        if wish?.chat == id { wish = nil }
         runs[id] = nil
         unsent[id] = nil
         history.removeAll { $0.id == id }
@@ -109,6 +113,7 @@ final class ChatStore {
     }
 
     func deleteAll() {
+        wish = nil
         pictures.forget()
         runs = [:]
         unsent = [:]
@@ -131,6 +136,7 @@ final class ChatStore {
         guard !message.isEmpty, work == nil else { return }
         reopened = nil
         let chat = current
+        if wish?.chat == chat.id { wish = nil }
         add(.person(message), to: chat.id, starting: chat)
         respond(in: chat.id, with: reach)
     }
@@ -159,7 +165,8 @@ final class ChatStore {
 
     // MARK: The question about AI
 
-    func allowsAI(_ reach: ChatReach) -> Bool { reach.person.map(consent.allows) ?? false }
+    func allowsAI(_ reach: ChatReach) -> Bool { allows(.answers, reach) }
+    private func allows(_ use: AiConsent.Use, _ reach: ChatReach) -> Bool { reach.person.map { consent.allows($0, use) } ?? false }
 
     /// Aries AI could answer here if the person allowed it.
     private func mayAsk(_ reach: ChatReach) -> Bool {
@@ -195,6 +202,31 @@ final class ChatStore {
         reopened = nil
         guard isWaiting, let text = current.asked?.text else { return }
         add(here(text, AriesRequest.read(text, clients: clients)), to: opened.id)
+    }
+
+    // MARK: The question about designs
+
+    /// The person's yes is missing for a design or a background in the open chat.
+    var asksAboutDesigns: Bool { wish?.chat == opened.id && work == nil }
+
+    /// Does `go` at once when this account allows designs, and otherwise after the person said yes.
+    func whenDesignsAllowed(_ reach: ChatReach, in id: Chat.ID? = nil, _ go: @escaping @MainActor (ChatReach) -> Void) {
+        if allows(.designs, reach) { return go(reach) }
+        wish = (id ?? opened.id, go)
+    }
+
+    func allowDesigns(with reach: ChatReach) {
+        guard let person = reach.person, let wish else { return }
+        self.wish = nil
+        consent.change(to: true, for: person, .designs)
+        wish.go(reach)
+    }
+
+    /// Not now. It is asked again only when the person asks for another design.
+    func keepDesignsHere() {
+        guard let chat = wish?.chat else { return }
+        wish = nil
+        add(.answer(.init(text: String(localized: "Nothing was sent. You can look at the ready-made designs instead."), card: .page(.templates))), to: chat)
     }
 
     // MARK: Answers
@@ -272,6 +304,10 @@ final class ChatStore {
     }
 
     private func design(_ look: String, in id: Chat.ID, with reach: ChatReach) {
+        whenDesignsAllowed(reach, in: id) { [weak self] in self?.draw(look, in: id, with: $0) }
+    }
+
+    private func draw(_ look: String, in id: Chat.ID, with reach: ChatReach) {
         guard let draw = reach.draw else { return }
         run(.designing, in: id) { try await draw(look) } then: { store, found in
             switch found {

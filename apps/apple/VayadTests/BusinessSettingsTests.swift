@@ -112,6 +112,14 @@ import XCTest
         XCTAssertTrue(consent.allows(person))
         consent.change(to: false, for: person)
         XCTAssertFalse(AiConsent(defaults: defaults).allows(person))
+        // Designs have a choice of their own, and signing out takes both.
+        consent.change(to: true, for: person, .designs)
+        XCTAssertFalse(consent.allows(person))
+        XCTAssertTrue(AiConsent(defaults: defaults).allows(person, .designs))
+        consent.change(to: true, for: person)
+        consent.forget()
+        XCTAssertFalse(AiConsent(defaults: defaults).allows(person, .designs))
+        XCTAssertFalse(AiConsent(defaults: defaults).allows(person))
     }
 
     func testTheTermsAPersonSawAreRecordedOnce() async throws {

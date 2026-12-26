@@ -1,34 +1,38 @@
 import Foundation
 import Observation
 
-/// Whether this account allowed Aries to send what a person writes to the AI provider. It is asked once for an account on
-/// this device and gone after signing out. Turning it off works at once.
+/// What this account allowed Aries to send to the AI provider: the words of a chat, and the looks for designs. Each is
+/// asked once for an account on this device and gone after signing out. Turning one off works at once.
 @MainActor @Observable
 final class AiConsent {
+    enum Use: String, CaseIterable, Sendable {
+        case answers = "vayad.ariesConsent", designs = "vayad.designConsent"
+    }
     static let shared = AiConsent()
-    static let key = "vayad.ariesConsent"
 
     private let defaults: UserDefaults
-    private var person: String?
+    private var people: [Use: String]
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        person = defaults.string(forKey: Self.key)
+        people = Dictionary(uniqueKeysWithValues: Use.allCases.compactMap { use in defaults.string(forKey: use.rawValue).map { (use, $0) } })
     }
 
     /// Another account on this device never inherits the choice.
-    func allows(_ person: UUID) -> Bool { self.person == person.uuidString }
+    func allows(_ person: UUID, _ use: Use = .answers) -> Bool { people[use] == person.uuidString }
 
-    func change(to allowed: Bool, for person: UUID) {
+    func change(to allowed: Bool, for person: UUID, _ use: Use = .answers) {
         if allowed {
-            self.person = person.uuidString
-            defaults.set(person.uuidString, forKey: Self.key)
-        } else if allows(person) { forget() }
+            people[use] = person.uuidString
+            defaults.set(person.uuidString, forKey: use.rawValue)
+        } else if allows(person, use) { forget(use) }
     }
 
-    func forget() {
-        person = nil
-        defaults.removeObject(forKey: Self.key)
+    func forget() { Use.allCases.forEach(forget) }
+
+    private func forget(_ use: Use) {
+        people[use] = nil
+        defaults.removeObject(forKey: use.rawValue)
     }
 }
 

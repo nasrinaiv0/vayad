@@ -27,7 +27,7 @@ struct DesignReply: View {
                 if !background.isEmpty { SmallPrint("This background was made with AI.") }
                 if case .failed(let words) = picture { SettingsAnswerLine(answer: SettingsAnswer(words: words, isProblem: true)) }
                 if let answer { SettingsAnswerLine(answer: answer) }
-                if paint != nil { left }
+                if draft.chatReach.paint != nil { left }
                 MoreForAnswer(name: "More for this design", reports: reports(design))
             }
             .sensoryFeedback(.success, trigger: uses)
@@ -73,12 +73,9 @@ struct DesignReply: View {
 
     @ViewBuilder private func buttons(for design: TemplateSpec) -> some View {
         Button(isSaving ? "Saving…" : "Use for my invoices") { Task { await use(design) } }.buttonStyle(.vayadPrimary).disabled(isSaving || isPainting)
-        if let paint {
+        if draft.chatReach.paint != nil {
             HStack(spacing: 4) {
-                Button {
-                    answer = nil
-                    Task { [pictures, place, look = designs.look] in await pictures.paint(place) { try await paint(look, design) } }
-                } label: {
+                Button { paint(design) } label: {
                     Label(isPainting ? "Painting background…" : background.isEmpty ? "Add a background" : "Try another background",
                           icon: background.isEmpty ? .imageAdd : .refresh, size: 18)
                 }
@@ -116,8 +113,14 @@ struct DesignReply: View {
     private var picture: DesignPictures.Picture? { pictures.picture(place) }
     private var background: String { picture?.address ?? "" }
     private var isPainting: Bool { picture == .painting }
-    /// Nil without a plan, and while the service doesn't offer it.
-    private var paint: (@Sendable (String, TemplateSpec) async throws -> PaintedBackground)? { draft.chatReach.paint }
+
+    private func paint(_ design: TemplateSpec) {
+        answer = nil
+        draft.chats.whenDesignsAllowed(draft.chatReach) { [pictures, place, look = designs.look] reach in
+            guard let paint = reach.paint else { return }
+            Task { await pictures.paint(place) { try await paint(look, design) } }
+        }
+    }
 
     private func choose(_ index: Int) {
         answer = nil
