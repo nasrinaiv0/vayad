@@ -87,6 +87,9 @@ class NativeReleaseTests(unittest.TestCase):
             "Tax invoice": "One of the titles a person can choose for their own invoice.",
             "title heading tax invoice billing statement numbering tax discounts payment terms due net days vat rounding":
                 "What someone may type to find a setting. It is never shown.",
+            "resume editing draft estimate": "What someone may type in search, as on the web. It is never shown.",
+            "create editor draft estimate": "What someone may type in search, as on the web. It is never shown.",
+            "saved drafts estimates documents archive": "What someone may type in search, as on the web. It is never shown.",
             "draft": "A word someone may type to Aries. It is never shown.",
             "Invalid draft input": "What the service answers. People read other words in its place.",
             "estimate": "The old name of an invoice without a number. It becomes Invoice before anyone reads it.",
