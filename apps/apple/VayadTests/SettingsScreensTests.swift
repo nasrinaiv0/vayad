@@ -144,6 +144,23 @@ import XCTest
         try await picture("code", shown(ScrollView { SignInCode(email: "dirk@nasrinai.example").padding(24) }.background(Look.canvas), nobody))
     }
 
+    func testTheLockAndTheWidgets() async throws {
+        let paid = try await account(paid: true)
+        defer { paid.logout() }
+        let suite = "vayad-pictures." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "vayad.deviceAppLock")
+        let lock = DeviceAppLock(defaults: defaults)
+        XCTAssertTrue(lock.locked)
+        try await picture("locked", LockPage().environment(lock))
+        try await picture("locked-dark", dark: true, LockPage().environment(lock))
+        try await picture("locked-large", LockPage().environment(lock).environment(\.dynamicTypeSize, .accessibility2))
+        try await picture("cover", LockCover())
+        try await picture("widgets", shown(WidgetSettingsView(owed: paid.owed, premium: true), paid))
+        try await picture("widgets-dark", dark: true, shown(WidgetSettingsView(owed: paid.owed, premium: false), paid))
+    }
+
     func testHelpAndPolicies() async throws {
         let paid = try await account(paid: true)
         defer { paid.logout() }

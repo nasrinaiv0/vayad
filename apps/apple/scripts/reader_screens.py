@@ -24,6 +24,8 @@ SCREENS = {
     "SettingsScreensTests/testSetupOnThisDevice": ("settings-setup-large", "settings-setup"),
     "SettingsScreensTests/testSigningIn": (
         "settings-front-dark", "settings-front", "settings-signin-dark", "settings-signin-large", "settings-signin", "settings-code"),
+    "SettingsScreensTests/testTheLockAndTheWidgets": (
+        "settings-locked-dark", "settings-locked-large", "settings-locked", "settings-cover", "settings-widgets-dark", "settings-widgets"),
     "SettingsScreensTests/testHelpAndPolicies": (
         "settings-help-dark", "settings-help-large", "settings-help", "settings-policy-dark", "settings-policy-large", "settings-policy"),
     "SettingsScreensTests/testRequestsAboutTheOwnData": ("settings-requests", "settings-deletion-asked"),

@@ -40,7 +40,7 @@ final class DeviceAppLock {
 
     func unlock() async {
         guard locked else { return }
-        await authenticate(reason: "Unlock Vayad") {
+        await authenticate(reason: String(localized: "Unlock Vayad")) {
             self.verified = self.context
             self.locked = false
         }
@@ -48,7 +48,7 @@ final class DeviceAppLock {
 
     func changeEnabled(to value: Bool) async {
         guard !locked, value != enabled else { return }
-        await authenticate(reason: value ? "Turn on App Lock for Vayad" : "Turn off App Lock for Vayad") {
+        await authenticate(reason: value ? String(localized: "Turn on App lock for Vayad") : String(localized: "Turn off App lock for Vayad")) {
             self.defaults.set(value, forKey: Self.key)
             self.enabled = value
             self.locked = false
@@ -60,7 +60,7 @@ final class DeviceAppLock {
         message = nil
         let attempt = LAContext()
         guard attempt.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else {
-            message = "Set up device authentication in system settings, then try again."
+            message = String(localized: "Set a passcode in your device’s settings first, then try again.")
             return
         }
         context = attempt
@@ -72,9 +72,9 @@ final class DeviceAppLock {
             let verified = try await attempt.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
             guard context === attempt else { return }
             if verified { onSuccess() }
-            else { message = "Authentication was unsuccessful. Try again." }
+            else { message = String(localized: "That didn’t work. Try again.") }
         } catch {
-            if context === attempt { message = "Authentication was cancelled or unavailable. Try again." }
+            if context === attempt { message = String(localized: "The check was cancelled or isn’t available. Try again.") }
         }
     }
 }
@@ -87,16 +87,7 @@ struct ProtectedAppScene<Content: View>: View {
     var body: some View {
         Group {
             if lock.locked {
-                VStack(spacing: 16) {
-                    Image(systemName: "lock.shield").font(.largeTitle).accessibilityHidden(true)
-                    Text("Vayad is locked").font(.headline)
-                    Button(lock.authenticating ? "Unlocking…" : "Unlock Vayad") { Task { await lock.unlock() } }
-                        .buttonStyle(VayadActionStyle(primary: true)).disabled(lock.authenticating)
-                    if let message = lock.message { Text(message).font(.callout).foregroundStyle(.secondary) }
-                }
-                .padding(24)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.background)
+                LockPage()
             } else {
                 content().scrollIndicators(.hidden, axes:.vertical)
             }
@@ -118,7 +109,7 @@ struct AppLockPrivacyCover: ViewModifier {
             .accessibilityHidden(covered)
             .allowsHitTesting(!covered)
             .overlay {
-                if covered { Color.black.ignoresSafeArea().accessibilityHidden(true) }
+                if covered { LockCover() }
             }
     }
 }

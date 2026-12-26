@@ -1,31 +1,38 @@
 import SwiftUI
 
+/// What the widgets show, and what Siri understands.
 struct WidgetSettingsView: View {
     @Bindable var owed: OwedStore
     let premium: Bool
 
     var body: some View {
-        Form {
+        SettingsForm {
             Section {
                 OwedCard(snapshot: preview, size: .medium)
                     .frame(maxWidth: 340).frame(height: 128).padding(16)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .background(Look.surface, in: Look.card)
                     .frame(maxWidth: .infinity)
                     .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                     .accessibilityElement(children: .combine).accessibilityLabel("Widget preview with example figures")
-            } footer: { Text("Example figures. Touch and hold your Home Screen to add a Vayad widget.") }
-            Section {
-                Toggle("Show amounts", isOn: $owed.showsAmounts).disabled(!premium)
             } footer: {
-                Text(premium ? "Anyone who sees your Home Screen can read them, and Siri can say them when your phone is unlocked. The Lock Screen widget only shows how many. Figures update when you open Vayad."
-                        : "The owed figures are part of Premium. The New invoice widget works on every plan.")
+                Text("Example figures. Touch and hold your Home Screen to add a Vayad widget.").vayadFont(.footnote).foregroundStyle(Look.muted)
             }
-            Section("Ask Siri") {
-                ForEach(["New invoice in Vayad", "Who owes me in Vayad?", "Open a client in Vayad"], id: \.self) { Text("“\($0)”") }
+            SettingsGroup("Widgets") {
+                VayadRow("New invoice", detail: "Opens a new invoice. Works on every plan.", icon: .invoice)
+                VayadRow("Owed to you", detail: premium ? "Updates when you open Vayad" : "Part of Premium", icon: .wallet)
+            }
+            SettingsGroup(note: premium
+                ? "Anyone who sees your Home Screen can read them, and Siri can say them when your phone is unlocked. The Lock Screen widget only shows how many."
+                : "The owed figures are part of Premium.") {
+                Toggle(isOn: $owed.showsAmounts) { Text("Show amounts").vayadFont(.body, .medium) }.tint(.green).disabled(!premium)
+            }
+            SettingsGroup("Ask Siri", note: "Siri asks you to unlock your device before it shows what is yours.") {
+                VayadRow("“New invoice in Vayad”", icon: .invoice)
+                VayadRow("“Who owes me in Vayad?”", icon: .wallet)
+                VayadRow("“Open a client in Vayad”", icon: .clients)
             }
         }
-        .formStyle(.grouped)
-        .navigationTitle("Widgets & Siri")
+        .innerPage("Widgets & Siri", backTo: String(localized: "Settings"))
     }
 
     private var preview: OwedSnapshot {
