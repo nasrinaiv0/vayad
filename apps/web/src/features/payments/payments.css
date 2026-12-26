@@ -12,6 +12,7 @@
 .payment-actions .icon-button[aria-disabled='true'] { opacity: .4; }
 .payment-status { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: var(--label-size); }
 .payment-status:empty { display: none; }
+.payment-status > .link-button { min-width: 44px; }
 .payment-methods > .fine-print { margin-top: 0; }
 
 /* A scanner needs dark squares on white in dark mode too. */

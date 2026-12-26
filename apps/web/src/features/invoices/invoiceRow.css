@@ -1,14 +1,10 @@
 /* One invoice in a list: who and what on the left, the money and its state on the right. */
 .row.invoice-row { grid-template-columns: minmax(0, 1fr) auto; }
-/* A dot stands between two facts. At the start of a line it lies outside the text and is cut off. */
+/* A dot stands between two facts. At the start of a line it lies outside the text and is cut off. A screen reader skips it. */
 .invoice-row .row-main { overflow: clip; }
 .invoice-row .row-main small { display: flex; flex-wrap: wrap; margin-inline-start: -14px; }
 .invoice-row .row-main small > span { position: relative; padding-inline-start: 14px; }
-.invoice-row .row-main small > span::before { content: '·'; position: absolute; inset-inline-start: 5px; }
+.invoice-row .row-main small > span::before { content: '·'; content: '·' / ''; position: absolute; inset-inline-start: 5px; }
 .invoice-row .row-main strong, .invoice-number { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-/* A long amount beside a name leaves no room for either, so on a phone it gets a line of its own. */
-@media (max-width: 479px) {
-  .invoice-row[data-long] { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .invoice-row[data-long] .row-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
-}
+@media (max-width: 479px) { .row.invoice-row[data-long] { grid-template-columns: minmax(0, 1fr); } }
 .invoice-row .amount { font-variant-numeric: tabular-nums; }

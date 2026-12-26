@@ -78,11 +78,11 @@ export function ContactStep({profile, set, onNext}: {profile: BusinessProfile; s
       </div>
       <label className="field"><span className="field-label">{business ? 'Business address' : 'Address'}</span><textarea rows={2} maxLength={240} autoComplete="street-address" value={profile.address} onChange={e => set('address', e.target.value)}/></label>
       <More title="Website, tax number and tagline" filled={[profile.website, profile.taxId, profile.tagline].some(Boolean)}>
-        <div className="ob-pair">
+        <div className="ob-pair ob-pair-long">
           <label className="field"><span className="field-label">Website</span><input type="url" maxLength={120} value={profile.website} onChange={e => set('website', e.target.value)} placeholder="https://example.com"/></label>
           <label className="field"><span className="field-label">Tax number (TIN)</span><input maxLength={32} value={profile.taxId} onChange={e => set('taxId', e.target.value)}/></label>
         </div>
-        <label className="field"><span className="field-label">Tagline</span><input maxLength={60} value={profile.tagline} onChange={e => set('tagline', e.target.value)} placeholder="Design and websites"/></label>
+        <label className="field"><span className="field-label">Tagline</span><input maxLength={60} value={profile.tagline} onChange={e => set('tagline', e.target.value)} placeholder="Web design"/></label>
       </More>
     </Form>
   </>;

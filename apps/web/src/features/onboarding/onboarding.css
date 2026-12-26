@@ -103,6 +103,8 @@
 .ob-form { display: grid; gap: var(--space-3); align-items: start; align-content: start; }
 .ob-pair { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); align-items: start; }
 @media (min-width: 340px) { .ob-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* An address of a website needs the whole line on a phone. */
+@media (max-width: 479px) { .ob-pair.ob-pair-long { grid-template-columns: minmax(0, 1fr); } }
 /* Size both selects for their longest choice, including the native indicator. */
 .onboarding[data-step=identity] .ob-pair {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.5em), 1fr));
@@ -258,7 +260,7 @@
 }
 @keyframes guide-point { 50% { transform: translateY(3px); } }
 @media (max-height: 640px) {
-  .step-guide { font-size: var(--label-size); line-height: 1.3; }
+  .step-guide { font-size: var(--caption-size); line-height: 1.3; }
 }
 @media (max-height: 680px) {
   .onboarding { --hero: 52px; }
@@ -301,12 +303,13 @@
 }
 
 /* On the shortest phones the progress row has room for the fox after Back.
-   Leave the full stage width and height for the business details and guide. */
+   Leave the full stage width and height for the fields and the guide. */
 @media (max-height:640px) and (max-width:359px) {
-  .onboarding[data-step=identity] .ob-bar {
+  .onboarding:is([data-step=identity],[data-step=contact],[data-step=payment]) .field { gap:4px; }
+  .onboarding:is([data-step=identity],[data-step=contact],[data-step=payment]) .ob-bar {
     grid-area:1/1; padding-inline-end:calc(var(--gutter) + 46px);
   }
-  .onboarding[data-step=identity] .ob-hero {
+  .onboarding:is([data-step=identity],[data-step=contact],[data-step=payment]) .ob-hero {
     grid-area:1/1; align-self:center; justify-self:end; margin-inline-end:var(--gutter);
   }
   .onboarding[data-step=identity] .logo-field { gap:8px; }
