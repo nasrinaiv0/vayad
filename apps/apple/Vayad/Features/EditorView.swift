@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// The invoice being written, in the order people think of it: who, what, when, how to pay and what else to say.
-/// Every total comes from the service. This is a draft estimate, not an issued invoice.
+/// Every total comes from the service.
 struct EditorView: View {
-    enum Page: Hashable { case client, line(UUID, fresh: Bool), dates, design, pay, notes, sender, review }
+    enum Page: Hashable { case client, line(UUID, fresh: Bool), number, title, dates, design, pay, notes, sender, review }
 
     @Environment(DraftStore.self) private var draft
     @Environment(\.dismiss) private var dismiss
@@ -20,7 +20,7 @@ struct EditorView: View {
                 .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
             if draft.form.pricesOnly {
                 Section {
-                    Text("This older record contains only the currency, quantities and prices. Review and complete its missing details before saving a new draft.")
+                    Text("This older invoice has only its currency, quantities and prices. Fill in what is missing, then save it.")
                         .vayadFont(.subheadline).foregroundStyle(Look.inkSoft)
                 }
                 .listRowBackground(Look.surface)
@@ -29,14 +29,11 @@ struct EditorView: View {
             EditorItems(open: { page = .line($0, fresh: false) }, add: add, remove: remove)
             Section { TotalParts() }.listRowBackground(Look.surface)
             EditorOptions { page = $0 }
-            Text("Draft estimate only. Vayad calculates totals online.")
-                .vayadFont(.footnote).foregroundStyle(Look.muted).frame(maxWidth: .infinity)
-                .listRowBackground(Color.clear)
         }
         .scrollContentBackground(.hidden)
         .background(Look.canvas)
         .safeAreaInset(edge: .bottom) { bottom }
-        .navigationTitle(draft.saved == nil ? "New invoice" : "Saved draft")
+        .navigationTitle(draft.saved == nil ? "New invoice" : "Saved invoice")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -55,6 +52,8 @@ struct EditorView: View {
         switch page {
         case .client: EditorClientPage(choose: choose)
         case .line(let id, let fresh): LineEditor(id, fresh: fresh, remove: remove)
+        case .number: NumberPage()
+        case .title: TitlePage()
         case .dates: DatesPage()
         case .design: DesignPicker()
         case .pay: PayPage()
@@ -172,7 +171,7 @@ private struct TotalParts: View {
 
     var body: some View {
         let included = draft.lines.contains(where: \.taxIncluded)
-        amount(included ? "Quoted subtotal" : "Subtotal", draft.amounts?.subtotal)
+        amount("Subtotal", draft.amounts?.subtotal)
         if let discount = draft.amounts?.discountTotal, discount != Money.zero(currency: draft.currency) { amount("Discounts", discount, less: true) }
         if included { amount("Subtotal before tax", draft.amounts?.taxableTotal) }
         amount(included ? "Tax (included where marked)" : "Tax", draft.amounts?.taxTotal)
@@ -193,6 +192,8 @@ private struct EditorOptions: View {
 
     var body: some View {
         Section {
+            row("Invoice number", number, .number, .number)
+            row("Title", Text(verbatim: draft.fields.title ?? InvoiceWords.title), .type, .title)
             row("Dates and currency", when, .calendar, .dates)
             row("Design", design, .palette, .design)
             row("How to pay", pay, .card, .pay)
@@ -207,6 +208,13 @@ private struct EditorOptions: View {
     }
 
     private func firstLine(_ text: String) -> String { text.trimmed.split(separator: "\n").first.map(String.init) ?? "" }
+
+    private var number: Text {
+        if draft.isNumberUsed { return Text("\(draft.usedNumber) is already used").foregroundStyle(Look.late) }
+        let shown = draft.printed.number.trimmed
+        if !shown.isEmpty { return Text(verbatim: shown) }
+        return draft.isNew ? Text("Added when you save") : Text("No number")
+    }
 
     private var when: Text {
         let form = draft.form, terms = form.terms ?? DraftForm.terms(form.days)
@@ -232,7 +240,7 @@ private struct EditorOptions: View {
 
     private var from: Text {
         let fields = draft.fields
-        let words = [fields.sender.name, fields.number, fields.reference].filter { !$0.isEmpty }.joined(separator: " · ")
+        let words = [fields.sender.name, fields.reference].filter { !$0.isEmpty }.joined(separator: " · ")
         return words.isEmpty ? Text("Add your business or your name") : Text(verbatim: words)
     }
 }
@@ -251,7 +259,7 @@ private struct TotalBar: View {
             }
             Beside {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Draft total").vayadFont(.footnote).foregroundStyle(Look.muted)
+                    Text("Total").vayadFont(.footnote).foregroundStyle(Look.muted)
                     total.vayadFont(.title3, .semibold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .accessibilityElement(children: .combine)

@@ -10,6 +10,22 @@ extension DraftExportPermit {
     }
 }
 
+@MainActor extension NativeAccount {
+    /// The last check before an invoice goes out: the plan, and then the account keeps the invoice with its number.
+    func letGo(of draft: DraftStore, _ permit: DraftExportPermit) async throws {
+        try await confirmShare()
+        guard await draft.keepFirst() else {
+            shareNotice = draft.isNumberUsed ? String(localized: "Nothing was sent. Choose another invoice number first.")
+                : String(localized: "Nothing was sent. There is a newer version of this invoice.")
+            throw CancellationError()
+        }
+        guard permit.isValid else {
+            shareNotice = String(localized: "Nothing was sent, because the invoice just got its number. Send it again.")
+            throw CancellationError()
+        }
+    }
+}
+
 @MainActor extension DraftStore {
     /// "Invoice INV-0042", or the person's own title in place of "Invoice".
     var documentName: String { InvoiceWords.name(title: printed.title, number: printed.number) }

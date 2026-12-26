@@ -62,7 +62,7 @@ import XCTest
         let draft = store { _ in
             .init(body: #"{"currency":"PHP","kind":"provisional","subtotal":"100.00","discount_total":"0.00","taxable_total":"100.00","tax_total":"12.00","total":"112.00","lines":[{"gross":"100.00","discount":"0.00","net":"100.00","tax":"12.00","total":"112.00"}]}"#)
         }
-        XCTAssertEqual([draft.documentName, draft.documentFile], ["Invoice", "invoice"])
+        XCTAssertEqual([draft.documentName, draft.documentFile], ["Invoice INV-0001", "invoice-INV-0001"])
         draft.fields.number = "INV/2027:0042"
         XCTAssertEqual([draft.documentName, draft.documentFile], ["Invoice INV/2027:0042", "invoice-INV-2027-0042"])
         draft.fields.title = "Billing statement"
@@ -92,7 +92,8 @@ import XCTest
         XCTAssertEqual(draft.paper.title, "Tax invoice")
         draft.fields.title = " "
         XCTAssertFalse(try sent().contains("document_title"))
-        XCTAssertEqual(draft.documentName, "Invoice")
+        XCTAssertEqual(draft.documentName, "Invoice INV-0001")
+        XCTAssertEqual(InvoiceWords.name(title: nil, number: " "), "Invoice")
     }
 
     func testAPlanThatEndedOrADraftThatChangedReleasesNothing() async throws {

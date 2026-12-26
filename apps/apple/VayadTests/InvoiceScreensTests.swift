@@ -30,6 +30,7 @@ import XCTest
                                    {"name":"Card","details":"Visa and Mastercard","code":"https://pay.nasrinai.example/card"}],
                  "policies":"Payment is due within 30 days."}}]
                 """#)
+        case "/api/v1/personal/invoices/next-number": return .init(body: #"{"number":"INV-0105"}"#)
         case "/api/v1/draft/invoice-totals":
             return .init(body: #"""
                 {"currency":"PHP","kind":"provisional","subtotal":"48000.00","discount_total":"0.00","taxable_total":"48000.00","tax_total":"5760.00","total":"53760.00",
@@ -56,9 +57,9 @@ import XCTest
 
     /// A small page in plain letters. It stands in for the service's PDF, so the review has something to show.
     nonisolated private static let paper: String = {
-        let words = [(28, 48, 770, "ESTIMATE"), (13, 48, 735, "NasrinAI Software Development"), (13, 48, 700, "Bill to: Dirk"),
+        let words = [(28, 48, 770, "INVOICE"), (13, 48, 735, "NasrinAI Software Development"), (13, 48, 700, "Bill to: Dirk"),
                      (12, 48, 640, "Booking website"), (12, 440, 640, "PHP 40,320.00"), (12, 48, 615, "Care plan, 3 months"),
-                     (12, 440, 615, "PHP 13,440.00"), (20, 48, 560, "Total"), (20, 396, 560, "PHP 53,760.00")]
+                     (12, 440, 615, "PHP 13,440.00"), (20, 48, 560, "Total due"), (20, 396, 560, "PHP 53,760.00")]
         let drawing = words.map { "BT /F1 \($0.0) Tf \($0.1) \($0.2) Td (\($0.3)) Tj ET" }.joined(separator: "\n")
         let parts = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
                      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
@@ -128,6 +129,13 @@ import XCTest
         try await picture("line", shown(LineEditor(draft.lines[0].id, fresh: false) { _ in }))
         try await picture("client", shown(EditorClientPage { _ in }))
         try await picture("sender", shown(SenderPage()))
+        try await picture("number", shown(NumberPage()))
+        draft.usedNumber = "INV-0104"
+        draft.fields.number = "INV-0104"
+        try await picture("number-used-dark", dark: true, shown(NumberPage()))
+        draft.use(title: "Consulting invoice")
+        try await picture("title", shown(TitlePage()))
+        try await picture("title-dark", dark: true, shown(TitlePage()))
         try await picture("large-text", shown(EditorView()).dynamicTypeSize(.accessibility3))
     }
 

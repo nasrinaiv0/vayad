@@ -49,8 +49,8 @@ final class DraftExportPermit: @unchecked Sendable {
     }
 }
 
-/// The open draft of the signed-in person. It is saved on this device as they type, and the Vayad service calculates
-/// every total. `DraftSaving.swift` keeps it in the account with Premium.
+/// The open invoice of the signed-in person. It is saved on this device as they type, and the Vayad service calculates
+/// every total. `DraftSaving.swift` keeps it in the account with Premium, `InvoiceNumber.swift` numbers it.
 @MainActor @Observable
 final class DraftStore {
     enum DeviceState { case idle, saving, saved, unavailable }
@@ -62,6 +62,14 @@ final class DraftStore {
     /// Free prints this name and logo. Premium uses them until the business profile has its own.
     var senderName = "" { didSet { if senderName != oldValue { looksChanged() } } }
     var logo: InvoiceLogo? { didSet { if logo != oldValue { looksChanged() } } }
+    /// The title a new invoice starts with. Nil is "Invoice".
+    var usualTitle: String? { didSet { if usualTitle != oldValue { looksChanged() } } }
+    /// The number of the last invoice that left this device.
+    private(set) var lastNumber = ""
+    /// The next number of the account, as the service last said it. Nil while it isn't known.
+    var counted: String? { didSet { if counted != oldValue, isNew { looksChanged() } } }
+    /// The number that another invoice turned out to have.
+    var usedNumber = ""
     /// Days of payment that someone asked for and an invoice can't have, such as 10.
     private(set) var askedDays: Int?
     private(set) var exportPermit: DraftExportPermit
@@ -71,7 +79,7 @@ final class DraftStore {
     // MARK: What the account allows and what is saved there. Only DraftSaving.swift changes these.
     var premium = false { didSet { if premium != oldValue { looksChanged() } } }
     var profile: LoadState<BusinessProfile?> = .loading { didSet { if business != oldValue.profile { looksChanged() } } }
-    var capabilities: Capabilities?
+    var capabilities: Capabilities? { didSet { if capabilities?.completeDrafts != oldValue?.completeDrafts { looksChanged() } } }
     var cloud = CloudState.idle
     var saved: SavedLink?
     var pending: PendingDraft?
@@ -86,6 +94,8 @@ final class DraftStore {
     @ObservationIgnored private let disk: DraftDisk
     @ObservationIgnored private var calculating: Task<Void, Never>?
     @ObservationIgnored private var writing: Task<Void, Never>?
+    /// The invoice gets the number that its page shows already.
+    @ObservationIgnored private var keepsPage = false
     var owner: UUID { grant.user.id }
 
     init(grant: AccountService.Grant, chats: ChatStore? = nil, service: AccountService = AccountService(), disk: DraftDisk = .standard) {
@@ -101,6 +111,8 @@ final class DraftStore {
         pending = kept?.pending
         senderName = kept?.name ?? ""
         logo = kept?.logo.flatMap { InvoiceLogo($0) }
+        lastNumber = kept?.lastNumber ?? ""
+        usualTitle = kept?.title
         exportPermit = DraftExportPermit(expiresAt: grant.expiresAt)
         calculate()
     }
@@ -160,13 +172,19 @@ final class DraftStore {
             if let own = form.fields { return own }
             let logo = business.flatMap { $0.logo.isEmpty ? nil : $0.logo } ?? logo?.dataURL
             var fields = DraftFields(profile: premium ? business : nil, name: senderName, logo: logo, premium: premium)
+            fields.title = usualTitle
             if let client = form.chosen { fields.use(client) }
             return fields
         }
         // An edit that changes nothing must not turn an untouched invoice into a started one.
         set { if newValue != fields { form.fields = newValue } }
     }
-    var printed: DraftFields { fields.printed(premium: premium) }
+    /// What this plan prints, with the number that a new invoice is going to get.
+    var printed: DraftFields {
+        var page = fields.printed(premium: premium)
+        if page.number.trimmed.isEmpty, isNew { page.number = nextNumber ?? "" }
+        return page
+    }
     /// What the client gets, and what is saved.
     var content: DraftContent { form.content(printed, over: opened) }
     var hasMark: Bool { printed.hasMark }
@@ -203,8 +221,10 @@ final class DraftStore {
         pending = nil
         cloud = .idle
         askedDays = nil
+        usedNumber = ""
         form = next
         flush()
+        if counted == nil { Task { await countInvoices() } }
     }
 
     func reset() { startBlank() }
@@ -271,8 +291,22 @@ final class DraftStore {
 
     // MARK: Changes
 
+    /// Writes a number into the invoice. A page that shows it already stays as it is, with its finished PDF.
+    func give(_ number: String) {
+        keepsPage = printed.number == number
+        fields.number = number
+        keepsPage = false
+    }
+
+    /// Without a digit there is nothing to count on from.
+    func count(from number: String) {
+        guard number.contains(where: { ("0"..."9").contains($0) }), number != lastNumber else { return }
+        lastNumber = number
+        flush()
+    }
+
     private func edited(from old: DraftForm) {
-        looksChanged()
+        if keepsPage { keepSoon() } else { looksChanged() }
         if old.currency != form.currency || old.items != form.items { calculate() }
     }
 
@@ -280,6 +314,11 @@ final class DraftStore {
         guard !ended else { return }
         newPermit()
         if case .saved = cloud { cloud = .idle }
+        keepSoon()
+    }
+
+    private func keepSoon() {
+        guard !ended else { return }
         deviceState = .saving
         writing?.cancel()
         writing = Task {
@@ -301,7 +340,7 @@ final class DraftStore {
         writing = nil
         let keeps = !form.isBlank || saved != nil
         let draft = DeviceDraft(form: keeps ? form : nil, opened: keeps ? opened : nil, saved: saved, pending: pending,
-                                name: senderName, logo: logo?.png)
+                                name: senderName, logo: logo?.png, lastNumber: lastNumber.isEmpty ? nil : lastNumber, title: usualTitle)
         do {
             try disk.write(draft, owner: owner)
             deviceState = keeps ? .saved : .idle

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The draft as this device keeps it, so nothing typed is lost when the app closes.
+/// The open invoice as this device keeps it, so nothing typed is lost when the app closes.
 struct DeviceDraft: Codable, Equatable, Sendable {
     /// Nil when nothing is typed.
     var form: DraftForm?
@@ -12,6 +12,9 @@ struct DeviceDraft: Codable, Equatable, Sendable {
     /// Free keeps the name and logo here. Premium has them in the business profile.
     var name = ""
     var logo: Data?
+    /// The next invoice counts on from this number and starts with this title.
+    var lastNumber: String?
+    var title: String?
 
     static let empty = DeviceDraft()
 }

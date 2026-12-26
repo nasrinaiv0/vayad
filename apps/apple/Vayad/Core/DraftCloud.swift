@@ -117,11 +117,11 @@ extension APIError {
     /// What to do when there is no PDF.
     static func pdfWords(_ error: any Error) -> String {
         switch (error as? APIError)?.status {
-        case 401: "Sign in again to see your PDF."
-        case 403: "Your account can’t use this design. Choose the standard design and try again."
-        case 413: "This draft is too large for a PDF. Use fewer items or a smaller logo."
-        case 422: "The PDF couldn’t be made with this text. Check what you typed and try again."
-        default: "The PDF couldn’t be made. Check your connection and try again."
+        case 401: String(localized: "Sign in again to see your PDF.")
+        case 403: String(localized: "Your account can’t use this design. Choose the standard design and try again.")
+        case 413: String(localized: "This invoice is too large for a PDF. Use fewer items or a smaller logo.")
+        case 422: String(localized: "The PDF couldn’t be made with this text. Check what you typed and try again.")
+        default: String(localized: "The PDF couldn’t be made. Check your connection and try again.")
         }
     }
 }
