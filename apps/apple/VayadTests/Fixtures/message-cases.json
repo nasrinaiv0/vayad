@@ -6,7 +6,7 @@
       "reminder": {
         "words": "Hi North Studio, a friendly reminder.",
         "business": "Luna Studio",
-        "label": "EST-7",
+        "label": "INV-7",
         "currency": "PHP",
         "balance": "1200.00",
         "dueDate": "2026-12-31",
@@ -23,36 +23,36 @@
           }
         ]
       },
-      "text": "Hi North Studio, a friendly reminder.\n\nEST-7: PHP 1,200.00, due Dec 31, 2026\n\nWallet\n0900 000 0001\n\nCard\nhttps://pay.example.com/luna\n\nLuna Studio",
-      "short": "Hi North Studio, a friendly reminder.\n\nEST-7: PHP 1,200.00, due Dec 31, 2026\n\nLuna Studio"
+      "text": "Hi North Studio, a friendly reminder.\n\nINV-7: PHP 1,200.00, due Dec 31, 2026\n\nWallet\n0900 000 0001\n\nCard\nhttps://pay.example.com/luna\n\nLuna Studio",
+      "short": "Hi North Studio, a friendly reminder.\n\nINV-7: PHP 1,200.00, due Dec 31, 2026\n\nLuna Studio"
     },
     {
       "why": "no words, no payment details, no cents in this currency",
       "reminder": {
         "words": " ",
         "business": "Luna Studio",
-        "label": "Estimate",
+        "label": "Invoice",
         "currency": "JPY",
         "balance": "90000",
         "dueDate": "2027-01-05",
         "payments": []
       },
-      "text": "Estimate: JPY 90,000, due Jan 5, 2027\n\nLuna Studio",
-      "short": "Estimate: JPY 90,000, due Jan 5, 2027\n\nLuna Studio"
+      "text": "Invoice: JPY 90,000, due Jan 5, 2027\n\nLuna Studio",
+      "short": "Invoice: JPY 90,000, due Jan 5, 2027\n\nLuna Studio"
     },
     {
       "why": "long words are cut where only a few fit, never through a letter",
       "reminder": {
         "words": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
         "business": "Luna Studio",
-        "label": "EST-7",
+        "label": "INV-7",
         "currency": "PHP",
         "balance": "1200.00",
         "dueDate": "2026-12-31",
         "payments": []
       },
-      "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\n\nEST-7: PHP 1,200.00, due Dec 31, 2026\n\nLuna Studio",
-      "short": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…\n\nEST-7: PHP 1,200.00, due Dec 31, 2026\n\nLuna Studio"
+      "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\n\nINV-7: PHP 1,200.00, due Dec 31, 2026\n\nLuna Studio",
+      "short": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀…\n\nINV-7: PHP 1,200.00, due Dec 31, 2026\n\nLuna Studio"
     },
     {
       "why": "a long number and a long business name are cut too",
@@ -72,7 +72,7 @@
   "message": {
     "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
     "short": "Short & sweet",
-    "subject": "Reminder: EST-7"
+    "subject": "Reminder: INV-7"
   },
   "ways": [
     {
@@ -87,7 +87,7 @@
       },
       "way": {
         "opening": {
-          "href": "mailto:pay%2Bme@north.test?subject=Reminder%3A%20EST-7&body=Hi%20%26%20hello%20%2B%2012%25%20off%0D%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0D%0A%0D%0AThanks",
+          "href": "mailto:pay%2Bme@north.test?subject=Reminder%3A%20INV-7&body=Hi%20%26%20hello%20%2B%2012%25%20off%0D%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0D%0A%0D%0AThanks",
           "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
           "paste": false,
           "pick": false
@@ -106,7 +106,7 @@
       },
       "way": {
         "opening": {
-          "href": "mailto:pay%2Bme@north.test?subject=Reminder%3A%20EST-7&body=Hi%20%26%20hello%20%2B%2012%25%20off%0D%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0D%0A%0D%0AThanks",
+          "href": "mailto:pay%2Bme@north.test?subject=Reminder%3A%20INV-7&body=Hi%20%26%20hello%20%2B%2012%25%20off%0D%0Ahttps%3A%2F%2Fpay.example.com%2Fluna%0D%0A%0D%0AThanks",
           "text": "Hi & hello + 12% off\nhttps://pay.example.com/luna\n\nThanks",
           "paste": false,
           "pick": false
