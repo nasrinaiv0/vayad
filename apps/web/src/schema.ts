@@ -4090,12 +4090,8 @@ export interface components {
             status: "published";
             /** Title */
             title: string;
-            /**
-             * Version
-             * @default 2026-12-26.2
-             * @constant
-             */
-            version: "2026-12-26.2";
+            /** Version */
+            version: string;
         };
         /** PolicySection */
         PolicySection: {

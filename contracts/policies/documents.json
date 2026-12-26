@@ -96,7 +96,7 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-26.2",
+        "version": "2026-12-26.3",
         "status": "published",
         "sections": [
             {
@@ -219,7 +219,7 @@
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-26.2",
+        "version": "2026-12-26.3",
         "status": "published",
         "sections": [
             {
@@ -282,7 +282,7 @@
     },
     "delete-account": {
         "title": "Delete your Vayad account",
-        "version": "2026-12-26.2",
+        "version": "2026-12-26.3",
         "status": "published",
         "sections": [
             {
