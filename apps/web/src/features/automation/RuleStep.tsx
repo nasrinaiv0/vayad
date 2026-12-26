@@ -72,7 +72,7 @@ export function RuleStep({plan, index, editable, problems, check, example, save,
       {message && <MessageText action={action} messages={check?.messages} example={example}/>}
       {testUnpaid && !changed && <button type="button" className="button secondary" onClick={testUnpaid}>Test unpaid path</button>}
       {editable && <div className="sheet-save">
-        <p className="fine-print">Draft only. No messages will be sent.</p>
+        <p className="fine-print">This changes the plan only. Nothing is sent.</p>
         <div className="button-row stretch"><button type="button" className="button secondary" onClick={close}>Cancel</button>
           <button type="submit" className="button primary">Save changes</button></div>
       </div>}

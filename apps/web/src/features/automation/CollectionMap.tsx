@@ -8,6 +8,7 @@ import {Branches, DueCard, MapPlus, SHORT_ACTION, StepCard} from './MapParts';
 import {mapColumns} from './mapLayout';
 import {mapLinks, planShape, type MapStep, type PlanShape} from './mapShape';
 import {MapLines} from './MapLines';
+import type {Whose} from './ScopePicker';
 import type {Plan} from './planModel';
 import {whenLabel} from './ruleModel';
 import {useMapView} from './useMapView';
@@ -22,13 +23,13 @@ export interface MapActions {
 }
 type Results = components['schemas']['SimulatedStep'][] | undefined;
 interface MapProps {
-  plan: Plan; scope: Scope; options: Options; busy: boolean; editable: boolean; matchedClient: string | undefined; held: boolean;
+  plan: Plan; scope: Scope; options: Options; whose: Whose; busy: boolean; editable: boolean; matchedClient: string | undefined; held: boolean;
   results: Results; problems: ReadonlySet<number>; on: MapActions;
 }
 
-export function useCollectionMap({plan, scope, options, matchedClient, editable}: Pick<MapProps, 'plan' | 'scope' | 'options' | 'matchedClient' | 'editable'>) {
+export function useCollectionMap({plan, scope, options, whose, matchedClient, editable}: Pick<MapProps, 'plan' | 'scope' | 'options' | 'whose' | 'matchedClient' | 'editable'>) {
   const shape = useMemo(() => planShape(plan.rule, plan.keys), [plan]);
-  const people = useMemo(() => peopleOn(scope, options, matchedClient), [scope, options, matchedClient]);
+  const people = useMemo(() => peopleOn(scope, options, whose, matchedClient), [scope, options, whose, matchedClient]);
   const {links, stubs} = useMemo(() => mapLinks(shape, people.columns, editable), [shape, people.columns, editable]);
   const signature = [shape.dates, [shape.due], shape.after].map(row => row.map(({key, branches}) => key + ':' + branches.length).join()).join('/')
     + (shape.answer ? 'a' : '') + (shape.thanks ? 't' : '');
@@ -47,19 +48,19 @@ function lastHint(last: NonNullable<Results>[number] | undefined): string | unde
   return last?.action === 'stop' ? `Stop on day 30` : undefined;
 }
 
-export function CollectionMap({map, scope, options, busy, editable, matchedClient, held, results, problems, on}: Omit<MapProps, 'plan'> & {map: ReturnType<typeof useCollectionMap>}) {
+export function CollectionMap({map, scope, options, whose, busy, editable, matchedClient, held, results, problems, on}: Omit<MapProps, 'plan'> & {map: ReturnType<typeof useCollectionMap>}) {
   const {shape, people, view, columns} = map;
   const {dates, due, after} = shape;
   const path = held ? 'review' : results?.[0]?.path;
   const card = (item: MapStep) => ({item, answer: shape.answer, problem: problems.has(item.index), onOpen: on.step});
-  const folder = folderLabel(scope, options);
+  const folder = folderLabel(scope, options, whose);
   const style = {'--columns': columns, ...(view.zoom === 1 ? {} : {'--view': view.viewWidth + 'px', transform: `scale(${view.zoom})`})} as CSSProperties;
   return <div className="map-view" ref={view.setView} data-large={view.large || undefined}><div className="map-space" style={view.size}>
     <div role="group" data-path={path} data-dense={columns > 4 || undefined} aria-label="Invoice workflow" className="flow-path collection-map" inert={busy} ref={view.setMap} style={style}>
       <MapLines wires={view.wires} shape={shape} people={people} path={path} results={results} matched={matchedClient}/>
       <button type="button" className="map-source" data-box="source" data-flip="" aria-haspopup="dialog" onClick={on.folders}>
         <Icon as={FolderOpen} size={26}/>
-        <span>{folder && <span className="visually-hidden">Invoice folders, </span>}{folder || 'Invoice folders'}</span>
+        <span>{folder && whose !== 'own' && <span className="visually-hidden">Invoice folders, </span>}{folder || 'Invoice folders'}</span>
       </button>
       <div role="group" aria-label="Reminder dates" className="map-timing" style={{gridTemplateColumns: columnsOf(dates)}}>
         {dates.map((item, i) => <div key={item.key} className="map-column" data-flip="">
@@ -70,7 +71,7 @@ export function CollectionMap({map, scope, options, busy, editable, matchedClien
           {editable && i === dates.length - 1 && <MapPlus box="plus-dates" label={`Add a step after ${say(item)}`} onAdd={() => on.add(due.index)}/>}
         </div>)}
       </div>
-      <MapPeople people={people} scope={scope} matched={matchedClient} onClients={on.clients}/>
+      <MapPeople people={people} scope={scope} whose={whose} matched={matchedClient} onClients={on.clients}/>
       <button className="map-decision" type="button" data-box="check" data-flip="" aria-haspopup="dialog" onClick={on.check}>
         <Icon as={GitBranch} size={19}/>Check payment &amp; replies
       </button>

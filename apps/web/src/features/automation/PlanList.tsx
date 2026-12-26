@@ -8,14 +8,14 @@ import {dateLabel, labelFor} from './ruleModel';
 import {StepMenu, type StepCommand} from './StepMenu';
 
 /** The same plan as one list: easier to read aloud, with a keyboard, or when you just prefer lists. */
-export function PlanList({shape, folders, people, editable, busy, problems, on, onCommand}: {
-  shape: PlanShape; folders: string; people: string; editable: boolean; busy: boolean; problems: ReadonlyMap<number, readonly string[]>;
+export function PlanList({shape, own, folders, people, editable, busy, problems, on, onCommand}: {
+  shape: PlanShape; own: boolean; folders: string; people: string; editable: boolean; busy: boolean; problems: ReadonlyMap<number, readonly string[]>;
   on: MapActions; onCommand: (command: StepCommand, index: number) => void;
 }) {
   const steps = [...shape.dates, shape.due, ...shape.after];
   return <div className="plan-list" inert={busy}>
-    <button type="button" className="plan-row" aria-haspopup="dialog" onClick={on.folders}><span className="plan-dot"><Icon as={FolderOpen} size={17}/></span><span><strong>Invoice folders</strong><small>{folders || 'Not chosen yet'}</small></span></button>
-    <button type="button" className="plan-row" aria-haspopup="dialog" onClick={() => on.clients('people')}><span className="plan-dot"><Icon as={Users} size={17}/></span><span><strong>Clients and groups</strong><small>{people || 'Not chosen yet'}</small></span></button>
+    <button type="button" className="plan-row" aria-haspopup="dialog" onClick={on.folders}><span className="plan-dot"><Icon as={FolderOpen} size={17}/></span><span><strong>{own ? 'Invoices' : 'Invoice folders'}</strong><small>{folders || 'Not chosen yet'}</small></span></button>
+    <button type="button" className="plan-row" aria-haspopup="dialog" onClick={() => on.clients('people')}><span className="plan-dot"><Icon as={Users} size={17}/></span><span><strong>{own ? 'Clients' : 'Clients and groups'}</strong><small>{people || 'Not chosen yet'}</small></span></button>
     <ol aria-label="Steps in order">{steps.map((item, i) => <li key={item.key}>
       {editable && <AddRow label={i ? `Add a step before ${item.step.name}` : 'Add a first step'} onAdd={() => on.add(item.index)}/>}
       <div className="plan-item">

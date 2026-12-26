@@ -41,7 +41,7 @@ export function CheckSheet({rule, editable, save, close}: {rule: Rule; editable:
         <label className="field">Maximum sends, including courtesy<input type="number" min={1} max={10} required value={limit} onChange={event => setLimit(Number(event.target.value))}/></label>
         <p className="fine-print">The service makes these checks before every message. Tap a step to add checks of your own.</p>
       </fieldset>
-      {editable && <><p className="fine-print">Draft only. No messages will be sent.</p>
+      {editable && <><p className="fine-print">This changes the plan only. Nothing is sent.</p>
         <div className="button-row stretch"><button type="button" className="button secondary" onClick={close}>Cancel</button>
           <button type="submit" className="button primary">Save changes</button></div></>}
     </form>

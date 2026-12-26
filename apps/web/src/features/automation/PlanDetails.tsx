@@ -51,7 +51,7 @@ export function PlanDetails({rule: initial, connection_id, source, editable, sav
         </select></label>}
         <MoreChoices kind="connections" source={source}/>
       </fieldset>
-      {editable && <div className="sheet-save"><p className="fine-print">Draft only. No messages will be sent.</p>
+      {editable && <div className="sheet-save"><p className="fine-print">This changes the plan only. Nothing is sent.</p>
         <div className="button-row stretch"><button type="button" className="button secondary" onClick={close}>Cancel</button>
           <button type="submit" className="button primary">Save changes</button></div></div>}
     </form>

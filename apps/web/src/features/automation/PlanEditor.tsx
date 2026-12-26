@@ -56,13 +56,14 @@ export function PlanEditor({template, member, sandbox, businesses, switchBusines
   const changes = usePlanChanges({initial, canvas, busy: saving, onChange: trace.expire, recalled: () => own ? recallPlan(owner) : undefined, keep});
   const {working, draft} = changes, {plan, scope} = working, {rule} = plan;
   const dirty = useMemo(() => !sameDraft(draft, saved ?? initial), [draft, saved, initial]);
-  const workspace = useWorkspaceOptions(member, sandbox, saved), {options} = workspace.source;
+  const [start] = useState(scope);
+  const workspace = useWorkspaceOptions(member, owner, sandbox, saved, start), {options, whose} = workspace.source;
   const preview = useWorkflowPreview(rule);
   const starters = useMemo(() => startersFor(template), [template]);
   const example = exampleFor(useDraft().draft, preview.due, preview.test.facts.outstanding_minor);
   const editable = !member || member.manage;
   const problems = useMemo(() => problemsOf(preview.forecast?.check?.problems ?? [], preview.error, rule.steps.length), [preview.forecast, preview.error, rule.steps.length]);
-  const map = useCollectionMap({plan, scope, options, matchedClient: match?.client_id, editable});
+  const map = useCollectionMap({plan, scope, options, whose, matchedClient: match?.client_id, editable});
   const load = (record: Workflow | null) => { setSaved(record); changes.reset(record ?? initial); };
   const close = () => setSheet(undefined);
   const on: MapActions = {
@@ -80,9 +81,9 @@ export function PlanEditor({template, member, sandbox, businesses, switchBusines
       <PlanTitle rule={rule} named={!!saved || rule.name !== template.name} badge={!editable ? 'Read only' : member && sandbox ? 'Sandbox' : 'Preview only'}
         businesses={businesses} member={member} busy={saving} onBusiness={id => dirty ? requestSwitch(id) : switchBusiness(id)}/>
       {workspace.failure && <ErrorState message={workspace.failure} onRetry={workspace.retry}/>}
-      {view === 'map' ? <CollectionMap map={map} scope={scope} options={options} busy={saving} editable={editable} matchedClient={match?.client_id}
+      {view === 'map' ? <CollectionMap map={map} scope={scope} options={options} whose={whose} busy={saving} editable={editable} matchedClient={match?.client_id}
           held={!!match?.forecast.discovery_hold} results={match?.forecast.simulation ?? preview.forecast?.simulation} problems={new Set(problems.steps.keys())} on={on}/>
-        : <PlanList shape={map.shape} folders={folderLabel(scope, options)} people={peopleLabel(scope, options)} editable={editable} busy={saving} problems={problems.steps} on={on} onCommand={changes.command}/>}
+        : <PlanList shape={map.shape} own={whose === 'own'} folders={folderLabel(scope, options, whose)} people={peopleLabel(scope, options, whose)} editable={editable} busy={saving} problems={problems.steps} on={on} onCommand={changes.command}/>}
       {problems.plan.map(problem => <p key={problem} className="map-problem" role="status">{problem}</p>)}
       <MapControls flow={starterOf(rule, starters)?.label ?? 'Your own flow'} onFlows={editable ? () => setSheet({kind: 'starters'}) : undefined} view={view} setView={setView}
         history={editable ? changes : undefined} zoom={map.view} busy={saving}/>

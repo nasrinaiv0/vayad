@@ -128,6 +128,8 @@ test('choose folders, clients and groups past the first page without losing earl
     const url=new URL(route.request().url());
     const item=lists[url.pathname.split('/').pop()!];
     if(!item)return route.fallback();
+    // Until a business is chosen, the plan offers the person's own clients.
+    if(item.id===client && url.searchParams.get('workspace_id')==='is.null')return route.fulfill({json:[]});
     expect(url.searchParams.get('workspace_id')).toBe('eq.'+workspace);
     expect(route.request().headers().authorization).toBe('Bearer '+token);
     expect(url.searchParams.get('order')).toBe('name.asc,id.asc');

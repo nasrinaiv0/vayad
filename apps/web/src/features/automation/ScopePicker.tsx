@@ -6,7 +6,9 @@ import {useOperation} from './useOperation';
 const labels={folders:'Folders',clients:'Clients',groups:'Client groups',connections:'Senders'};
 const normalize=(text:string)=>text.trim().normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase();
 export type LoadChoices=(kind:ChoiceKind,signal:AbortSignal)=>Promise<void>;
-export type ChoiceSource={options:Options;loadChoices:LoadChoices};
+/** Whose clients these are. A person's own account has no groups or folders. */
+export type Whose='business'|'own'|'nobody';
+export type ChoiceSource={options:Options;loadChoices:LoadChoices;whose:Whose};
 
 export function MoreChoices({kind,source}:{kind:ChoiceKind;source:ChoiceSource}) {
   const {busy,run,error}=useOperation();
@@ -18,6 +20,12 @@ export function MoreChoices({kind,source}:{kind:ChoiceKind;source:ChoiceSource})
       {busy?'Loading…':'Load more '+labels[kind].toLowerCase()}
     </button>
   </>;
+}
+
+function NoChoices({unit,whose}:{unit:string;whose:Whose}) {
+  if(whose==='business')return <p className="fine-print">No {unit} available here.</p>;
+  if(whose==='nobody')return <p className="fine-print">Sign in to choose from your own clients.</p>;
+  return <p className="fine-print">You have no clients yet. <a href="#clients">Add your first client</a></p>;
 }
 
 type PickerProps={
@@ -33,7 +41,8 @@ export function ScopePicker({kind,source,selected,change}:PickerProps) {
   const label=labels[kind];
   const unit=label.toLowerCase();
   const unavailable=missingChoices(choices,selected);
-  if(!choices.length && !unavailable.length && !more)return <p className="fine-print">No {unit} available here.</p>;
+  if(source.options.waiting)return <p className="fine-print" role="status">Loading {unit}…</p>;
+  if(!choices.length && !unavailable.length && !more)return <NoChoices unit={unit} whose={source.whose}/>;
   const many=choices.length>8 || more;
   const term=normalize(query);
   const checked=new Set(selected);
