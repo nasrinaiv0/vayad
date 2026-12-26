@@ -174,7 +174,7 @@ private struct LogOutQuestion: ViewModifier {
         content.alert("Log out and clear device data?", isPresented: $isPresented) {
             Button("Cancel", role: .cancel) {}
             if records.openDraft { Button("Open the draft first") { AppRouter.shared.open(.newInvoice) } }
-            Button("Log out and clear", role: .destructive) { account.logout() }
+            Button("Log out and clear", role: .destructive) { account.signOut() }
         } message: {
             Text(verbatim: records.warning)
         }

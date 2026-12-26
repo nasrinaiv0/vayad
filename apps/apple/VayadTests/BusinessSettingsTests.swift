@@ -114,6 +114,32 @@ import XCTest
         XCTAssertFalse(AiConsent(defaults: defaults).allows(person))
     }
 
+    func testTheTermsAPersonSawAreRecordedOnce() async throws {
+        let suite = "vayad-tests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let states = Turns(["503", "204"])
+        let service = ServiceStub.service { seen in
+            XCTAssertEqual(seen.request.url?.path, "/rest/v1/rpc/accept_terms")
+            XCTAssertEqual(seen.json as? [String: String], ["p_version": "2026-12-26.1", "p_platform": "ios"])
+            return .init(status: Int(states.next()) ?? 500)
+        }
+        await TermsAcceptance.record(service, grant, from: defaults)
+        XCTAssertEqual(ServiceStub.requests.count, 0, "Nobody saw the sentence")
+        TermsAcceptance.wereShown(version: "2026-12-26.1", in: defaults)
+        await TermsAcceptance.record(service, grant, from: defaults)
+        XCTAssertNotNil(defaults.string(forKey: TermsAcceptance.key), "It wasn't stored, so the next opening tries again")
+        await TermsAcceptance.record(service, grant, from: defaults)
+        await TermsAcceptance.record(service, grant, from: defaults)
+        XCTAssertEqual(ServiceStub.requests.count, 2)
+        XCTAssertNil(defaults.string(forKey: TermsAcceptance.key))
+    }
+
+    func testTheTermsHaveAVersionThatCanBeRecorded() throws {
+        let version = try XCTUnwrap(ReaderPage.bundled?["terms-of-service"]?.version)
+        XCTAssertNotNil(version.range(of: #"^\d{4}-\d{2}-\d{2}(\.\d{1,3})?$"#, options: .regularExpression))
+    }
+
     func testTermsGoBelowTheOwnTextWhenTheyFit() {
         let option = TermsWording.readyMade[0].text
         XCTAssertNil(TermsWording.adding(option, below: "  "))

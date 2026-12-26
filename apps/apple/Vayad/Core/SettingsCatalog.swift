@@ -4,7 +4,7 @@ import Foundation
 /// (apps/web/src/features/settings/settingsCatalog.ts). What this device can't do yet has no page here.
 enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     case profile, logOut
-    case business, paymentMethods, wording, invoiceDefaults
+    case business, paymentMethods, wording, invoiceDefaults, automation
     case appearance, region, widgets
     case appLock, devices, privacy
     case data, deleteAccount
@@ -30,7 +30,7 @@ enum SettingsSection: CaseIterable, Identifiable, Sendable {
     var pages: [SettingsPage] {
         switch self {
         case .account: [.profile, .logOut]
-        case .invoicing: [.business, .paymentMethods, .wording, .invoiceDefaults]
+        case .invoicing: [.business, .paymentMethods, .wording, .invoiceDefaults, .automation]
         case .preferences: [.appearance, .region, .widgets]
         case .signIn: [.appLock, .devices, .privacy]
         case .data: [.data, .deleteAccount]
@@ -48,6 +48,7 @@ extension SettingsPage {
         case .paymentMethods: String(localized: "Payment methods")
         case .wording: String(localized: "Terms & policies")
         case .invoiceDefaults: String(localized: "Invoice defaults")
+        case .automation: String(localized: "Automation & AI")
         case .appearance: String(localized: "Appearance")
         case .region: String(localized: "Language & region")
         case .widgets: String(localized: "Widgets & Siri")
@@ -73,6 +74,7 @@ extension SettingsPage {
         case .paymentMethods: String(localized: "How clients pay you")
         case .wording: String(localized: "Wording printed on your invoices")
         case .invoiceDefaults: String(localized: "Due date, numbers and tax")
+        case .automation: String(localized: "Schedules, reminders and Aries")
         case .appearance: String(localized: "Theme and motion")
         case .region: String(localized: "Country and currency")
         case .widgets: String(localized: "Your Home Screen and Siri")
@@ -98,6 +100,7 @@ extension SettingsPage {
         case .paymentMethods: String(localized: "qr code bank transfer wallet gcash paypal pay scan account number")
         case .wording: String(localized: "terms conditions policy late payment changes refunds delivery deposit ownership wording ready-made legal text")
         case .invoiceDefaults: String(localized: "numbering tax discounts payment terms due net days vat rounding")
+        case .automation: String(localized: "ai assistant aries openrouter provider consent permission reminder schedule recurring follow up automation chat")
         case .appearance: String(localized: "theme dark light night mode motion animation reduce accessibility introduction film video")
         case .region: String(localized: "country currency money date format number locale formatting translate english")
         case .widgets: String(localized: "widget home screen lock screen shortcuts siri voice amounts owed")
@@ -120,6 +123,7 @@ extension SettingsPage {
         case .profile: [String(localized: "Plan & usage"), String(localized: "Remove from this device")]
         case .business: [String(localized: "Branding & logo"), String(localized: "Contact details"), String(localized: "Bank details")]
         case .invoiceDefaults: [String(localized: "Payment terms"), String(localized: "Tax & discounts"), String(localized: "Invoice numbering")]
+        case .automation: [String(localized: "AI answers"), String(localized: "Automated reminders")]
         case .appearance: [String(localized: "Theme"), String(localized: "Reduce motion"), String(localized: "Introduction film")]
         case .region: [String(localized: "Country or region"), String(localized: "Home currency")]
         case .widgets: [String(localized: "Show amounts"), String(localized: "Ask Siri")]
@@ -200,7 +204,7 @@ private extension SettingsSearch.Asker {
     func offers(_ page: SettingsPage) -> Bool {
         switch page {
         case .logOut, .business, .paymentMethods, .devices, .deleteAccount: signedIn
-        case .wording: signedIn && premium
+        case .wording, .automation: signedIn && premium
         case .widgets: hasWidgets
         default: true
         }

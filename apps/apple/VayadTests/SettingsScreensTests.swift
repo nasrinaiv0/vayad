@@ -9,7 +9,7 @@ import XCTest
     /// Holds a sign-in for this test only.
     private final class Pocket: SessionVault, @unchecked Sendable {
         private var saved: SavedSession?
-        init(_ person: UUID) { saved = SavedSession(refreshToken: "saved", person: person, appleIdentifier: nil) }
+        init(_ person: UUID?) { saved = person.map { SavedSession(refreshToken: "saved", person: $0, appleIdentifier: nil) } }
         var holdsSession: Bool { saved != nil }
         func save(_ session: SavedSession) -> Bool { saved = session; return true }
         func open(_ context: LAContext?) async throws -> SavedSession? { saved }
@@ -77,6 +77,7 @@ import XCTest
         try await picture("appearance", shown(AppearanceSettings(), paid))
         try await picture("appearance-dark", dark: true, shown(AppearanceSettings(), paid))
         try await picture("defaults", shown(InvoiceDefaultsSettings(), paid))
+        try await picture("automation", shown(AutomationSettings(), paid))
         try await picture("region", shown(RegionSettings(), paid))
         try await picture("lock", shown(AppLockSettings(), paid))
         try await picture("devices", shown(DevicesSettings(), paid))
@@ -114,6 +115,20 @@ import XCTest
         defer { free.logout() }
         try await picture("setup", SetupView {}.environment(free).environment(draft))
         try await picture("setup-large", SetupView {}.environment(free).environment(draft).environment(\.dynamicTypeSize, .accessibility2))
+    }
+
+    func testSigningIn() async throws {
+        // The film would cover the page.
+        let film = UserDefaults.standard.object(forKey: IntroFilm.seenKey)
+        UserDefaults.standard.set(true, forKey: IntroFilm.seenKey)
+        defer { UserDefaults.standard.set(film, forKey: IntroFilm.seenKey) }
+        let nobody = NativeAccount(service: ServiceStub.service { Self.answer($0) }, vault: Pocket(nil))
+        try await picture("front", shown(WelcomeView(), nobody))
+        try await picture("front-dark", dark: true, shown(WelcomeView(), nobody))
+        try await picture("signin", shown(SignInView(), nobody))
+        try await picture("signin-dark", dark: true, shown(SignInView(), nobody))
+        try await picture("signin-large", shown(SignInView(), nobody).environment(\.dynamicTypeSize, .accessibility2))
+        try await picture("code", shown(ScrollView { SignInCode(email: "dirk@nasrinai.example").padding(24) }.background(Look.canvas), nobody))
     }
 
     func testABusinessOnThisDeviceOnly() async throws {

@@ -22,9 +22,11 @@ SCREENS = {
         "settings-consent", "settings-country"),
     "SettingsScreensTests/testSetupOfABusinessAndOfOnePerson": ("settings-setup-business-dark", "settings-setup-business"),
     "SettingsScreensTests/testSetupOnThisDevice": ("settings-setup-large", "settings-setup"),
+    "SettingsScreensTests/testSigningIn": (
+        "settings-front-dark", "settings-front", "settings-signin-dark", "settings-signin-large", "settings-signin", "settings-code"),
     "SettingsScreensTests/testABusinessOnThisDeviceOnly": ("settings-business-free",),
     "SettingsScreensTests/testThePagesOfSettings": (
-        "settings-appearance-dark", "settings-appearance", "settings-defaults", "settings-region", "settings-lock", "settings-devices",
+        "settings-appearance-dark", "settings-appearance", "settings-defaults", "settings-automation", "settings-region", "settings-lock", "settings-devices",
         "settings-privacy", "settings-data", "settings-support-dark", "settings-support", "settings-plans-dark", "settings-plans-large", "settings-plans"),
     "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }

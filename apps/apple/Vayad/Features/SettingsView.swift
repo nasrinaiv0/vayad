@@ -101,6 +101,7 @@ extension SettingsPage {
         case .paymentMethods: .qrCode
         case .wording: .fileEdit
         case .invoiceDefaults: .invoice
+        case .automation: .workflow
         case .appearance: .palette
         case .region: .globe
         case .widgets: .grid
@@ -130,6 +131,7 @@ struct SettingsDestination: View {
         case .paymentMethods: PaymentMethodsScreen()
         case .wording: WordingSettings()
         case .invoiceDefaults: InvoiceDefaultsSettings()
+        case .automation: AutomationSettings()
         case .appearance: AppearanceSettings()
         case .region: RegionSettings()
         case .widgets: WidgetSettingsView(owed: account.owed, premium: account.premium)

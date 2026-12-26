@@ -2,128 +2,176 @@ import AuthenticationServices
 import CryptoKit
 import SwiftUI
 
+/// Sign in with Apple or with a code by email. New people get an account the same way.
 struct SignInView: View {
     @Environment(NativeAccount.self) private var account
-    @Environment(\.colorScheme) private var scheme
     @State private var policy: PolicyDraftView.Document?
-    @State private var appleState: String?
-    @State private var email = ""
-    @State private var code = ""
+    @State private var isWithApple = false
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                FoxChase().frame(height:155)
-                Text(account.deletionOnly ? "Verify your account" : "Sign in to Vayad").font(.title.bold())
-                if account.deletionOnly {
-                    Text("Sign in to review or request deletion. You will confirm before any request is submitted.")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                if account.connecting {
-                    ProgressView("Connecting to Vayad…")
-                } else if !account.service.configured {
-                    Text("Sign-in is unavailable right now.")
-                    Button("Try again") { Task { await account.connect() } }
-                    Link("Open Vayad on the web", destination:URL(string:"https://vayad.nasrinai.com/")!)
-                } else if account.needsPlan {
-                    if account.busy {
-                        Text("Checking your account…")
-                    } else {
-                        Button("Try again") { Task { await account.retryPlan() } }
-                            .buttonStyle(VayadActionStyle(primary:true))
-                        Button("Return to sign-in") { account.logout() }
-                    }
-                } else if account.needsFactor || account.codeEmail != nil {
-                    Text(account.needsFactor ? "Enter your authenticator code" : "Enter the code sent to \(account.codeEmail ?? "")")
-                    TextField("6-digit code", text:$code).textContentType(.oneTimeCode)
-                        .textFieldStyle(.roundedBorder)
-                    Button("Verify") {
-                        let body = account.needsFactor ? ["code":code] :
-                            ["email":account.codeEmail ?? "", "token":code, "type":"email"]
-                        code = ""
-                        Task { await account.authenticate("/auth/v1/verify", body:body) }
-                    }.buttonStyle(VayadActionStyle(primary:true)).disabled(code.count != 6 || !code.allSatisfy { $0.isASCII && $0.isNumber })
-                    Button(account.deletionOnly ? "Use another email" : "Use another method") {
-                        code = ""
-                        if account.deletionOnly { account.startDeletion() } else { account.logout() }
-                    }
-                } else {
-                    if !account.deletionOnly {
-                        SignInWithAppleButton(.continue) { request in
-                            let challenge = account.beginAppleSignIn()
-                            appleState = challenge.state
-                            request.state = challenge.state
-                            request.nonce = SHA256.hash(data:Data(challenge.nonce.utf8)).map { String(format:"%02x",$0) }.joined()
-                            request.requestedScopes = [.email]
-                        } onCompletion: { result in
-                            guard let state = appleState else { return }
-                            appleState = nil
-                            switch result {
-                            case .success(let authorization):
-                                guard let apple = authorization.credential as? ASAuthorizationAppleIDCredential,
-                                      apple.state == state else {
-                                    account.cancelAppleSignIn(state)
-                                    account.message = "Apple couldn’t verify this request. Try again."
-                                    return
-                                }
-                                let identity = apple.identityToken
-                                let identifier = apple.user
-                                Task { await account.completeAppleSignIn(state:state, identity:identity, identifier:identifier) }
-                            case .failure(let error):
-                                account.cancelAppleSignIn(state)
-                                if (error as? ASAuthorizationError)?.code != .canceled {
-                                    account.message = "Apple sign-in didn’t finish. Try again or use email."
-                                }
-                            }
-                        }
-                        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
-                        .frame(height:50).clipShape(Capsule())
-                        Text("or").foregroundStyle(.secondary)
-                    } else {
-                        Text("Use the email on your existing account. If you used Apple’s private relay, you can also request deletion after signing in with Apple.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    TextField("Email address", text:$email).textContentType(.emailAddress)
-                        .textFieldStyle(.roundedBorder).autocorrectionDisabled()
-                    Button("Email me a sign-in code") {
-                        let address = email.trimmingCharacters(in:.whitespacesAndNewlines)
-                        Task { await account.authenticate("/auth/v1/otp", body:["email":address]) }
-                    }.buttonStyle(VayadActionStyle(primary:true)).disabled(!email.contains("@"))
-                    if !account.deletionOnly {
-                        Text("Signing in creates your account if you’re new.").font(.footnote)
-                    }
-                }
-                if !account.deletionOnly && !account.busy && !account.needsFactor && account.codeEmail == nil {
-                    Button("Delete account") { code = ""; account.startDeletion() }
-                        .buttonStyle(.plain).font(.footnote).frame(minHeight: 44)
-                }
-                HStack(spacing:18) {
-                    Button("Terms of Service") { policy = .terms }
-                    Button("Privacy Policy") { policy = .privacy }
-                }.font(.caption)
-                if account.deletionOnly {
-                    Button("Deletion instructions") { policy = .deletion }.font(.footnote)
-                    Link("Get help from NasrinAI", destination:URL(string:"mailto:dpo@nasrinai.com")!)
-                        .font(.footnote)
-                }
-                if account.busy { ProgressView() }
-                if !account.message.isEmpty { Text(account.message).font(.callout).foregroundStyle(.secondary) }
+            VStack(spacing: 18) {
+                FoxChase().frame(height: 140).accessibilityHidden(true)
+                heading
+                step
+                if !account.message.isEmpty { SettingsAnswerLine(answer: SettingsAnswer(words: account.message, isProblem: true)) }
+                if isAsking && !account.deletionOnly { TermsLine() }
+                links
             }
-            .disabled(account.busy || appleState != nil).multilineTextAlignment(.center).tint(Color.primary).padding(24)
-            .frame(maxWidth:420).frame(maxWidth:.infinity)
+            .disabled(account.busy || isWithApple)
+            .padding(24).frame(maxWidth: 440).frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Look.canvas)
         .task { await account.connect() }
-        .onDisappear {
-            if let state = appleState { account.cancelAppleSignIn(state) }
-            appleState = nil
+        .onDisappear { account.recordTerms() }
+        .sheet(item: $policy) { document in
+            ReaderSheet(document: document).modifier(AppLockPrivacyCover())
         }
-        .sheet(item:$policy) { document in
-            NavigationStack {
-                PolicyDraftView(document:document)
-                    .toolbar { ToolbarItem(placement:.confirmationAction) { Button("Done") { policy = nil } } }
+    }
+
+    /// The first page, where a person chooses how to sign in.
+    private var isAsking: Bool {
+        account.service.configured && !account.connecting && !account.needsPlan && !account.needsFactor && account.codeEmail == nil
+    }
+
+    private var heading: some View {
+        VStack(spacing: 6) {
+            Text(account.deletionOnly ? "Verify your account" : "Sign in to Vayad")
+                .vayadFont(.title, .bold).foregroundStyle(Look.ink).accessibilityAddTraits(.isHeader)
+            if account.deletionOnly {
+                Text("Use the email of your account. Signing in alone won’t delete it.").vayadFont(.callout).foregroundStyle(Look.inkSoft)
             }
-            .scrollIndicators(.hidden, axes: .vertical)
-            .modifier(AppLockPrivacyCover())
+        }
+        .multilineTextAlignment(.center)
+    }
+
+    @ViewBuilder private var step: some View {
+        if account.connecting {
+            ProgressView("Connecting to Vayad…")
+        } else if !account.service.configured {
+            Text("Sign-in is unavailable right now.").vayadFont(.callout).foregroundStyle(Look.inkSoft)
+            Button("Try again") { Task { await account.connect() } }.buttonStyle(.vayadPrimary)
+        } else if account.needsPlan {
+            plan
+        } else if account.needsFactor {
+            SignInCode(email: nil)
+        } else if let email = account.codeEmail {
+            SignInCode(email: email)
+        } else {
+            if !account.deletionOnly {
+                AppleSignIn(isOpen: $isWithApple)
+                Text("or").vayadFont(.subheadline).foregroundStyle(Look.muted)
+            }
+            SignInEmail()
+        }
+    }
+
+    @ViewBuilder private var plan: some View {
+        if account.busy {
+            ProgressView("Opening your account…")
+        } else {
+            Button("Try again") { Task { await account.retryPlan() } }.buttonStyle(.vayadPrimary)
+            Button("Back to sign-in") { account.signOut() }.buttonStyle(.vayadQuiet)
+        }
+    }
+
+    private var links: some View {
+        VStack(spacing: 2) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 18) { documents }
+                VStack(spacing: 0) { documents }
+            }
+            if account.deletionOnly {
+                Button("How deletion works") { policy = .deletion }.frame(minHeight: Look.control)
+                Link("Email our privacy team", destination: URL(string: "mailto:dpo@nasrinai.com")!).frame(minHeight: Look.control)
+            } else if isAsking && !account.busy {
+                Button("Delete account") { account.startDeletion() }.frame(minHeight: Look.control)
+            }
+        }
+        .buttonStyle(.plain).vayadFont(.footnote, .semibold).foregroundStyle(Look.link)
+    }
+
+    @ViewBuilder private var documents: some View {
+        Button("Terms of Service") { policy = .terms }.frame(minHeight: Look.control)
+        Button("Privacy Policy") { policy = .privacy }.frame(minHeight: Look.control)
+    }
+}
+
+/// Says that the terms apply. Signing in after reading it is recorded once.
+private struct TermsLine: View {
+    var body: some View {
+        Text("New here? Signing in creates your account. By continuing you agree to the Terms of Service. The Privacy Policy explains how we use your data. Vayad is for people 18 and over.")
+            .vayadFont(.footnote).foregroundStyle(Look.muted).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            .onAppear { TermsAcceptance.wereShown() }
+    }
+}
+
+private struct SignInEmail: View {
+    @Environment(NativeAccount.self) private var account
+    @State private var email = ""
+
+    private var address: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            SettingsField("Email address", text: $email, prompt: "you@example.com", kind: .email).submitLabel(.send).onSubmit(send).card()
+            Button(action: send) { Text(account.busy ? "Sending…" : "Email me a sign-in code").frame(maxWidth: .infinity) }
+                .buttonStyle(.vayadPrimary).disabled(!EmailAddress.isLikely(address))
+        }
+    }
+
+    private func send() {
+        guard EmailAddress.isLikely(address), !account.busy else { return }
+        let address = address
+        Task { await account.authenticate("/auth/v1/otp", body: ["email": address]) }
+    }
+}
+
+private struct AppleSignIn: View {
+    @Binding var isOpen: Bool
+    @Environment(NativeAccount.self) private var account
+    @Environment(\.colorScheme) private var scheme
+    @State private var expected: String?
+
+    var body: some View {
+        SignInWithAppleButton(.continue) { request in
+            let challenge = account.beginAppleSignIn()
+            expected = challenge.state
+            isOpen = true
+            request.state = challenge.state
+            request.nonce = SHA256.hash(data: Data(challenge.nonce.utf8)).map { String(format: "%02x", $0) }.joined()
+            request.requestedScopes = [.email]
+        } onCompletion: { result in
+            guard let state = expected else { return }
+            expected = nil
+            isOpen = false
+            finish(result, state)
+        }
+        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+        .frame(height: 50).clipShape(Capsule())
+        .onDisappear {
+            if let expected { account.cancelAppleSignIn(expected) }
+            expected = nil
+            isOpen = false
+        }
+    }
+
+    private func finish(_ result: Result<ASAuthorization, any Error>, _ state: String) {
+        switch result {
+        case .success(let authorization):
+            guard let apple = authorization.credential as? ASAuthorizationAppleIDCredential, apple.state == state else {
+                account.cancelAppleSignIn(state)
+                account.message = String(localized: "Apple couldn’t verify this request. Try again.")
+                return
+            }
+            let identity = apple.identityToken, identifier = apple.user
+            Task { await account.completeAppleSignIn(state: state, identity: identity, identifier: identifier) }
+        case .failure(let error):
+            account.cancelAppleSignIn(state)
+            if (error as? ASAuthorizationError)?.code != .canceled {
+                account.message = String(localized: "Apple sign-in didn’t finish. Try again or use email.")
+            }
         }
     }
 }

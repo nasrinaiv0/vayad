@@ -31,3 +31,11 @@ final class AiConsent {
         defaults.removeObject(forKey: Self.key)
     }
 }
+
+extension NativeAccount {
+    /// Leaves the account because the person asked for it. Their choice about AI goes too.
+    func signOut() {
+        AiConsent.shared.forget()
+        logout()
+    }
+}

@@ -18,7 +18,7 @@ final class SettingsCatalogTests: XCTestCase {
         XCTAssertEqual(pages(""), SettingsSection.allCases.flatMap(\.pages))
         XCTAssertEqual(pages("   "), pages(""))
         let signedOut = pages("", .init(signedIn: false))
-        for page in [SettingsPage.logOut, .business, .paymentMethods, .wording, .devices, .deleteAccount] { XCTAssertFalse(signedOut.contains(page)) }
+        for page in [SettingsPage.logOut, .business, .paymentMethods, .wording, .automation, .devices, .deleteAccount] { XCTAssertFalse(signedOut.contains(page)) }
         XCTAssertFalse(pages("", .init(premium: false)).contains(.wording), "Terms need the account's business details")
         XCTAssertFalse(pages("", .init(hasWidgets: false)).contains(.widgets))
         XCTAssertFalse(pages("siri", .init(hasWidgets: false)).contains(.widgets))
@@ -30,6 +30,7 @@ final class SettingsCatalogTests: XCTestCase {
         XCTAssertEqual(pages("how do I change my currency?"), [.region])
         XCTAssertEqual(pages("qr code"), [.paymentMethods])
         XCTAssertEqual(pages("refunds"), [.wording])
+        XCTAssertEqual(pages("ai"), [.automation])
         XCTAssertEqual(pages("face id"), [.appLock])
         XCTAssertEqual(pages("erase").contains(.deleteAccount), true)
         XCTAssertEqual(pages("lost phone"), [.devices])

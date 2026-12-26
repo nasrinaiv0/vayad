@@ -34,10 +34,16 @@ class AppleSettingsTests(unittest.TestCase):
 
     def test_settings_have_no_system_symbols_stars_or_gradients(self):
         for name in ("SettingsView", "SettingsParts", "AccountViews", "AppearanceSettings", "InvoiceDefaultsSettings", "RegionSettings",
-                     "BusinessSettings", "WordingSettings", "TermsSheet", "SetupView", "SetupParts", "BusinessSetup", "AiConsentQuestion", "ReportSheet", "SettingsFields", "SecuritySettings", "DataSettings", "SupportSettings", "PlanView"):
+                     "BusinessSettings", "WordingSettings", "TermsSheet", "SetupView", "SetupParts", "BusinessSetup", "AiConsentQuestion", "ReportSheet", "SettingsFields", "AutomationSettings", "SignInView", "SignInCode", "UnlockView", "WelcomeView", "SecuritySettings", "DataSettings", "SupportSettings", "PlanView"):
             source = (SWIFT / f"Features/{name}.swift").read_text()
             for word in ("systemImage", "systemName", "crown", "sparkle", "Gradient(", ".yellow"):
                 self.assertNotIn(word, source, name)
+
+    def test_signing_in_says_that_the_terms_apply(self):
+        line = (WEB / "TermsLine.tsx").read_text().split("signin-fine\">")[1].split("</p>")[0]
+        sentence = re.sub(r"\s+", " ", line).strip()
+        self.assertIn(sentence, (SWIFT / "Features/SignInView.swift").read_text())
+        self.assertIn("Vayad is for people 18 and over.", (SWIFT / "Features/SignInView.swift").read_text())
 
     def test_ready_made_terms_have_the_web_apps_words(self):
         web = (WEB.parent / "terms/terms.ts").read_text()

@@ -3,21 +3,13 @@ import SwiftUI
 /// Public previews and documents never create a draft. AccountGate owns the editor.
 struct WelcomeView: View {
     @Environment(NativeAccount.self) private var account
-    @Environment(\.dynamicTypeSize) private var size
-    @Environment(\.colorScheme) private var scheme
-    @State private var previewingTemplates = false
-    @State private var reader: PolicyDraftView.Document?
     @State private var signingIn = false
 
     var body: some View {
         if let grant = account.deletionGrant {
             NavigationStack {
                 PrivacyCenter(grant: grant, deletionOnly: true)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Sign out") { account.logout() }
-                        }
-                    }
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Sign out") { account.signOut() } } }
             }
         } else if signingIn || !account.message.isEmpty || account.deletionOnly || account.needsPlan || account.needsFactor || account.codeEmail != nil {
             NavigationStack {
@@ -25,8 +17,8 @@ struct WelcomeView: View {
                     .onAppear { signingIn = true }
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Back") {
-                                account.logout()
+                            BackButton(inBar: true) {
+                                account.signOut()
                                 signingIn = false
                             }
                             .disabled(account.busy)
@@ -34,94 +26,94 @@ struct WelcomeView: View {
                     }
             }
         } else {
-            GeometryReader { bounds in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        HStack(spacing: 8) {
-                            VayadMark().frame(width: 40, height: 40)
-                            Text("Vayad").font(.title2.bold())
-                            Spacer()
-                            Button { reader = .help } label: {
-                                Image(systemName: "questionmark.circle").frame(width: 44, height: 44)
-                            }.buttonStyle(.plain).accessibilityLabel("Help Center")
-                        }
-                        Spacer(minLength: 2)
-                        let wide = bounds.size.width >= 760 && !size.isAccessibilitySize
-                        let layout = wide ? AnyLayout(HStackLayout(spacing: 36)) : AnyLayout(VStackLayout(spacing: 22))
-                        layout {
-                            VStack(spacing: 12) {
-                                Text("Invoicing,\nminus the fuss.")
-                                    .font(.largeTitle.bold()).multilineTextAlignment(.center)
-                                    .accessibilityAddTraits(.isHeader)
-                                FoxChase().frame(maxWidth: 440).frame(height: min(260, max(112, bounds.size.height * 0.29)))
-                            }
-                            .frame(maxWidth: .infinity)
-                            VStack(spacing: 12) {
-                                Button { signingIn = true } label: {
-                                    Text("Sign in").frame(maxWidth: .infinity)
-                                }.buttonStyle(VayadActionStyle(primary: true))
-                                Button { previewingTemplates = true } label: {
-                                    Text("Browse templates").frame(maxWidth: .infinity)
-                                }.buttonStyle(VayadActionStyle())
-                                Text("Sign in to create an invoice.")
-                                    .foregroundStyle(Color.primary.opacity(0.76)).font(.callout).multilineTextAlignment(.center)
-                            }
-                            .frame(maxWidth: 400)
-                        }
-                        .frame(maxWidth: .infinity)
-                        Spacer(minLength: 0)
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 18) { legal }.fixedSize(horizontal: true, vertical: false)
-                            VStack(spacing: 0) { legal }
-                        }
-                        .frame(maxWidth: .infinity)
+            FrontPage { signingIn = true }.modifier(IntroGate())
+        }
+    }
+}
+
+/// What everyone sees before signing in.
+private struct FrontPage: View {
+    let signIn: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    @State private var previewingTemplates = false
+    @State private var reader: PolicyDraftView.Document?
+
+    var body: some View {
+        GeometryReader { bounds in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    top
+                    Spacer(minLength: 2)
+                    let wide = bounds.size.width >= 760 && !size.isAccessibilitySize
+                    let layout = wide ? AnyLayout(HStackLayout(spacing: 36)) : AnyLayout(VStackLayout(spacing: 22))
+                    layout {
+                        promise(height: min(260, max(112, bounds.size.height * 0.29))).frame(maxWidth: .infinity)
+                        buttons.frame(maxWidth: 400)
                     }
-                    .padding(22)
-                    .frame(maxWidth: 980, minHeight: bounds.size.height)
+                    .frame(maxWidth: .infinity)
+                    Spacer(minLength: 0)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 18) { legal }.fixedSize(horizontal: true, vertical: false)
+                        VStack(spacing: 0) { legal }
+                    }
                     .frame(maxWidth: .infinity)
                 }
+                .padding(22)
+                .frame(maxWidth: 980, minHeight: bounds.size.height)
+                .frame(maxWidth: .infinity)
             }
-            .background {
-                RadialGradient(colors: [Color.yellow.opacity(scheme == .dark ? 0.12 : 0.19), .clear],
-                               center: .center, startRadius: 8, endRadius: 330).ignoresSafeArea()
-            }
-            .sheet(isPresented: $previewingTemplates) {
-                NavigationStack {
-                    TemplatesView(onOpenDraft: {
-                        previewingTemplates = false
-                        signingIn = true
-                    })
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { previewingTemplates = false }
-                        }
-                    }
-                }
-                .modifier(AppLockPrivacyCover())
-                #if os(macOS)
-                .frame(minWidth: 520, minHeight: 560)
-                #endif
-            }
-            .sheet(item: $reader) { document in
-                NavigationStack {
-                    PolicyDraftView(document: document)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) { Button("Done") { reader = nil } }
-                        }
-                }
-                .modifier(AppLockPrivacyCover())
-                #if os(macOS)
-                .frame(minWidth: 500, minHeight: 580)
-                #endif
-            }
-            .modifier(IntroGate())
         }
+        .background(Look.canvas)
+        .sheet(isPresented: $previewingTemplates) {
+            templates.modifier(AppLockPrivacyCover())
+        }
+        .sheet(item: $reader) { document in
+            ReaderSheet(document: document).modifier(AppLockPrivacyCover())
+        }
+    }
+
+    private var top: some View {
+        HStack(spacing: 8) {
+            VayadMark().frame(width: 40, height: 40)
+            Text(verbatim: "Vayad").vayadFont(.title2, .bold).foregroundStyle(Look.ink)
+            Spacer()
+            IconButton("Help Center", icon: .help) { reader = .help }.foregroundStyle(Look.ink)
+        }
+    }
+
+    private func promise(height: CGFloat) -> some View {
+        VStack(spacing: 12) {
+            Text("Invoicing,\nminus the fuss.").vayadFont(.largeTitle, .bold).foregroundStyle(Look.ink).multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            FoxChase().frame(maxWidth: 440).frame(height: height)
+        }
+    }
+
+    private var buttons: some View {
+        VStack(spacing: 12) {
+            Button(action: signIn) { Text("Sign in").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)
+            Button { previewingTemplates = true } label: { Text("Browse templates").frame(maxWidth: .infinity) }.buttonStyle(.vayadQuiet)
+            Text("Sign in to create an invoice.").vayadFont(.callout).foregroundStyle(Look.muted).multilineTextAlignment(.center)
+        }
+    }
+
+    private var templates: some View {
+        NavigationStack {
+            TemplatesView(onOpenDraft: {
+                previewingTemplates = false
+                signIn()
+            })
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { previewingTemplates = false } } }
+        }
+        #if os(macOS)
+        .frame(minWidth: 520, minHeight: 560)
+        #endif
     }
 
     @ViewBuilder private var legal: some View {
         ForEach([PolicyDraftView.Document.terms, .privacy, .retention]) { document in
             Button(document.title) { reader = document }
-                .buttonStyle(.plain).font(.footnote).foregroundStyle(Color.primary.opacity(0.78)).frame(minHeight: 44)
+                .buttonStyle(.plain).vayadFont(.footnote, .semibold).foregroundStyle(Look.link).frame(minHeight: Look.control)
         }
     }
 }
