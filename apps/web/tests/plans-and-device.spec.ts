@@ -194,7 +194,9 @@ test('a second paid account cannot reuse that slot after downgrading to Free',as
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   await expect(page.getByText(/one account on this device/i)).toBeVisible();
   await expect(page.locator('.app-header')).toHaveCount(0);
-  await page.getByRole('button',{name:'Return to sign-in'}).click();
+  // This account was open here before, so its records are on this device and leaving asks first.
+  await page.getByRole('button',{name:'Use another account'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Log out and clear'}).click();
   await login(1);
   await expect(page.locator('.app-header')).toBeVisible();
   await expect(page.getByLabel('Ask AI or create an invoice')).toHaveCount(0);
@@ -225,6 +227,28 @@ test('a failed plan check never shows a paid account the Free device limit or cl
   await page.unroute('**/api/v1/capabilities');
   await page.getByRole('button',{name:'Try again'}).click();
   await expect(page.locator('.app-header')).toBeVisible();
+});
+
+test('a plan that can’t be checked never costs a Free person what is on this device',async ({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  const key='vayad.contacts.'+identity(1);
+  await page.evaluate(([name,clients])=>localStorage.setItem(name!,clients!),
+    [key,JSON.stringify([{id:identity(50),name:'Dirk',email:''}])]);
+  await page.route('**/api/v1/capabilities',r=>r.fulfill({status:503,json:{detail:'unavailable'}}));
+  await page.reload();
+  await expect(page.getByText('We couldn’t check your plan.',{exact:false})).toBeVisible();
+  await expect(page.locator('.access-retry .button.primary')).toHaveText('Try again');
+  await page.getByRole('button',{name:'Log out',exact:true}).click();
+  const question=page.getByRole('dialog',{name:'Log out and clear device data?'});
+  await expect(question).toBeVisible();
+  expect(await page.evaluate(name=>localStorage.getItem(name),key)).toContain('Dirk');
+  await question.getByRole('button',{name:'Cancel'}).click();
+  await page.unroute('**/api/v1/capabilities');
+  await page.getByRole('button',{name:'Try again'}).click();
+  await page.goto('/#clients');
+  await expect(page.getByText('Dirk')).toBeVisible();
 });
 
 test('a denied session locks the current workspace until a verified retry',async ({page})=>{

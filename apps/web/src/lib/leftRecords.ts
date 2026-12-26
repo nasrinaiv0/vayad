@@ -14,6 +14,11 @@ export function forgetAccounts(except?: string): void {
   } catch { /* storage unavailable */ }
 }
 
+/** Whether this account wrote anything on this device. When that can't be read, it may have. */
+export function hasRecords(owner: string): boolean {
+  try { return Object.keys(localStorage).some(key => RECORD.exec(key)?.[1] === owner); } catch { return true; }
+}
+
 // Sent when a person signs out and when the server refuses a saved sign-in, never because of a lost connection. So an
 // offline start keeps an unsaved draft.
 workspace?.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT') forgetAccounts(); });
