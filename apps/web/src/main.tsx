@@ -16,6 +16,7 @@ import './styles/motion.css';
 import {App} from './app/App';
 import {ToastProvider} from './components/ui/Toast';
 import {android, useVaultBlocked} from './utils/android';
+import {offerSharing} from './utils/androidShare';
 import {fixtureWorkspace} from './utils/supabase/client';
 import {Boot} from './features/intro/Intro';
 import {Landing} from './features/landing/Landing';
@@ -169,6 +170,7 @@ window.addEventListener('hashchange', () => { if (!!link !== payDate.test(window
 
 window.vayadBack = phoneBack;
 if (android) followBarColour();
+offerSharing();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

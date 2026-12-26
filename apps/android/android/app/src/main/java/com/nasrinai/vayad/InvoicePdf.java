@@ -15,6 +15,13 @@ final class InvoicePdf {
         return title != null && NAME.matcher(title).matches() ? title : "invoice.pdf";
     }
 
+    /** A subject or a message for another app: plain text of a sensible length, or nothing. */
+    static String words(String text, int longest) {
+        if (text == null || text.trim().isEmpty()) return null;
+        if (text.length() > longest || text.indexOf('\0') >= 0) throw new IllegalArgumentException();
+        return text;
+    }
+
     static byte[] decode(String encoded) {
         if (encoded == null || encoded.length() > 16 * 1024 * 1024) throw new IllegalArgumentException();
         byte[] data = Base64.getDecoder().decode(encoded);

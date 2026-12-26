@@ -2,6 +2,7 @@ package com.nasrinai.vayad;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -19,6 +20,15 @@ public class InvoicePdfTest {
         assertThrows(IllegalArgumentException.class, () -> InvoicePdf.decode(null));
         assertThrows(IllegalArgumentException.class, () -> InvoicePdf.decode("?bad?"));
         assertThrows(IllegalArgumentException.class, () -> InvoicePdf.decode("1".repeat(16 * 1024 * 1024 + 1)));
+    }
+
+    @Test
+    public void onlyPlainTextOfASensibleLengthIsHandedOver() {
+        assertEquals("Hi Dirk,\nINV-0104", InvoicePdf.words("Hi Dirk,\nINV-0104", 100));
+        assertNull(InvoicePdf.words(null, 100));
+        assertNull(InvoicePdf.words(" \n", 100));
+        assertThrows(IllegalArgumentException.class, () -> InvoicePdf.words("x".repeat(101), 100));
+        assertThrows(IllegalArgumentException.class, () -> InvoicePdf.words("a\0b", 100));
     }
 
     @Test

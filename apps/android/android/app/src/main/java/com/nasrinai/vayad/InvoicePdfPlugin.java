@@ -1,28 +1,38 @@
 package com.nasrinai.vayad;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.SystemClock;
 import androidx.activity.result.ActivityResult;
+import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.UUID;
 
-/** A single, system-selected destination. No file paths or persistent URI grants cross the bridge. */
+/** One destination the person chose: a place to save, or an app to share with. No file path or lasting permission crosses the bridge. */
 @CapacitorPlugin(name = "VayadPDF")
 public final class InvoicePdfPlugin extends Plugin {
+    private static final int LONGEST_SUBJECT = 300;
+    private static final int LONGEST_MESSAGE = 10_000;
     private Uri destination;
     private String ticket;
     private long expires;
     private boolean choosing;
     private boolean json;
+
+    @Override
+    public void load() {
+        SharedFiles.clean(getContext().getCacheDir(), System.currentTimeMillis());
+    }
 
     @PluginMethod
     public synchronized void choose(PluginCall call) {
@@ -100,6 +110,49 @@ public final class InvoicePdfPlugin extends Plugin {
         } catch (IOException | IllegalArgumentException | SecurityException error) {
             call.reject("The file could not be saved.");
         }
+    }
+
+    /** Android's own share window. Android doesn't tell which app was chosen, so the page asks the person whether it was sent. */
+    @PluginMethod
+    public synchronized void share(PluginCall call) {
+        if (choosing) {
+            call.reject("Another window is already open.");
+            return;
+        }
+        try {
+            Intent window = Intent.createChooser(message(call), null);
+            choosing = true;
+            startActivityForResult(call, window, "shared");
+        } catch (IOException | RuntimeException error) {
+            choosing = false;
+            call.reject("Sharing is unavailable.");
+        }
+    }
+
+    private Intent message(PluginCall call) throws IOException {
+        Intent message = new Intent(Intent.ACTION_SEND);
+        String subject = InvoicePdf.words(call.getString("title"), LONGEST_SUBJECT);
+        String text = InvoicePdf.words(call.getString("text"), LONGEST_MESSAGE);
+        String encoded = call.getString("base64");
+        if (subject != null) message.putExtra(Intent.EXTRA_SUBJECT, subject);
+        if (text != null) message.putExtra(Intent.EXTRA_TEXT, text);
+        if (encoded == null) {
+            if (text == null) throw new IllegalArgumentException();
+            return message.setType("text/plain");
+        }
+        File file = SharedFiles.write(getContext().getCacheDir(), InvoicePdf.fileName(call.getString("name")),
+            InvoicePdf.decode(encoded), System.currentTimeMillis());
+        Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".shared", file);
+        message.setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .setClipData(ClipData.newRawUri(null, uri));
+        return message;
+    }
+
+    @ActivityCallback
+    private synchronized void shared(PluginCall call, ActivityResult result) {
+        choosing = false;
+        if (call != null) call.resolve();
     }
 
     private void clear() {
