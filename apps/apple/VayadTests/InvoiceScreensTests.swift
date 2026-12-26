@@ -94,5 +94,20 @@ import XCTest
         fill(own)
         try await picture("list-free", NavigationStack { InvoicesView {} }.environment(free).environment(own))
     }
+
+    func testTheEditorAndItsPages() async throws {
+        let paid = try await account(paid: true)
+        let draft = try XCTUnwrap(paid.draft)
+        defer { paid.logout() }
+        func shown(_ page: some View) -> some View { NavigationStack { page }.environment(paid).environment(draft) }
+        try await picture("editor-new", shown(EditorView()))
+        fill(draft)
+        try await picture("editor", shown(EditorView()))
+        try await picture("editor-dark", dark: true, shown(EditorView()))
+        try await picture("line", shown(LineEditor(draft.lines[0].id, fresh: false) { _ in }))
+        try await picture("client", shown(ClientPage { _ in }))
+        try await picture("sender", shown(SenderPage()))
+        try await picture("large-text", shown(EditorView()).dynamicTypeSize(.accessibility3))
+    }
 }
 #endif

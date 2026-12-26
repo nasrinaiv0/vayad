@@ -150,17 +150,7 @@ private struct SavedDraftFilters: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            HStack(spacing: 8) {
-                VayadIcon(.search, size: 19).foregroundStyle(Look.muted)
-                TextField("Find drafts", text: $list.words)
-                    .textFieldStyle(.plain).autocorrectionDisabled().submitLabel(.search)
-                if !list.words.isEmpty {
-                    Button { list.words = "" } label: { VayadIcon(.close, size: 16).foregroundStyle(Look.muted).frame(width: 32, height: Look.control) }
-                        .buttonStyle(.plain).accessibilityLabel("Clear search")
-                }
-            }
-            .padding(.leading, 12).frame(minHeight: Look.control)
-            .background(Look.raised, in: RoundedRectangle(cornerRadius: Look.innerRadius, style: .continuous))
+            SearchBox("Find drafts", words: $list.words)
             Menu {
                 Picker("Sort by", selection: $list.order) {
                     Text("Most recent").tag(SavedDraftList.Order.recent)
@@ -191,21 +181,11 @@ struct UndoMove: View {
     var body: some View {
         Group {
             if let moved = list.moved {
-                HStack(spacing: Look.gap) {
-                    VayadIcon(moved.to == .archived ? .archive : .unarchive, size: 20)
-                    Text(moved.to == .archived ? "Draft archived. Schedules stay unchanged." : "Draft restored")
-                        .vayadFont(.callout, .medium).frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Undo") { undo() }.vayadFont(.callout, .semibold).frame(minHeight: Look.control)
-                }
-                .padding(.horizontal, 18).padding(.vertical, 4)
-                .vayadGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                .padding(.horizontal, 16).padding(.bottom, 8)
-                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-                .task(id: moved) {
-                    AccessibilityNotification.Announcement(moved.to == .archived ? "Draft archived. Undo is at the bottom." : "Draft restored").post()
-                    do { try await Task.sleep(for: .seconds(8)) } catch { return }
-                    list.forgetMove()
-                }
+                NoteBar(text: moved.to == .archived ? String(localized: "Draft archived. Schedules stay unchanged.") : String(localized: "Draft restored"),
+                        icon: moved.to == .archived ? .archive : .unarchive, undo: undo) { list.forgetMove() }
+                    .id(moved)
+                    .padding(.horizontal, 16).padding(.bottom, 8)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: list.moved)

@@ -96,11 +96,8 @@ struct DraftFields: Codable, Hashable, Sendable {
 
     /// One client's email address, and their own design when they have one.
     mutating func use(_ client: DraftClient) {
-        customer.email = client.email
-        guard let own = client.design else { return }
-        look.design = own.design
-        look.background = own.design == nil ? nil : own.background
-        look.catalog_template = nil
+        if !client.email.isEmpty { customer.email = client.email }
+        if let own = client.design { wear(own.design, background: own.background) }
     }
 
     /// What this plan prints. The draft itself keeps everything, so a later upgrade finds its design again.

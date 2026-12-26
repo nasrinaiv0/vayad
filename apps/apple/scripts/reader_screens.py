@@ -16,6 +16,8 @@ SCREENS = {
         "phone-bell-seen-dark", "phone-bell", "phone-notices-clear", "phone-notices"),
     "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview": ("phone-review", "phone-filled"),
     "InvoiceScreensTests/testTheListOfDrafts": ("invoice-list-dark", "invoice-list-free", "invoice-list"),
+    "InvoiceScreensTests/testTheEditorAndItsPages": (
+        "invoice-editor-new", "invoice-editor-dark", "invoice-editor", "invoice-line", "invoice-client", "invoice-sender", "invoice-large-text"),
     "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }
 

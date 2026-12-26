@@ -163,7 +163,8 @@ final class DraftStore {
             if let client = form.chosen { fields.use(client) }
             return fields
         }
-        set { form.fields = newValue }
+        // An edit that changes nothing must not turn an untouched invoice into a started one.
+        set { if newValue != fields { form.fields = newValue } }
     }
     var printed: DraftFields { fields.printed(premium: premium) }
     /// What the client gets, and what is saved.
@@ -173,6 +174,8 @@ final class DraftStore {
     /// Someone from the directory. Their own design and email address come along.
     func choose(_ client: DraftClient) {
         var next = form
+        // The last client's address must not print under this name.
+        if next.client != client.name { next.fields?.customer = .init() }
         next.client = client.name
         if next.fields == nil { next.chosen = client } else { next.fields?.use(client) }
         form = next
@@ -310,6 +313,6 @@ final class DraftStore {
     }
 }
 
-private extension LoadState where Value == BusinessProfile? {
+extension LoadState where Value == BusinessProfile? {
     var profile: BusinessProfile? { if case .ready(let profile) = self { profile } else { nil } }
 }

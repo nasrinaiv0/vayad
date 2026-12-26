@@ -25,7 +25,7 @@ final class SavedDraftList {
         var label: String { self == .all ? "All time" : self == .month ? "Last 30 days" : "Last 90 days" }
     }
     /// The last move, with a way back.
-    struct Moved: Equatable {
+    struct Moved: Hashable {
         let row: Row
         let to: DraftFolder
         let place: Int

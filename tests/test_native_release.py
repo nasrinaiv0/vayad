@@ -299,7 +299,10 @@ class NativeReleaseTests(unittest.TestCase):
                 captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
                                  "exportedFileName": source.name})
             invoices = []
-            for test, names in {"testTheListOfDrafts": ("list", "list-dark", "list-free")}.items():
+            for test, names in {
+                "testTheListOfDrafts": ("list", "list-dark", "list-free"),
+                "testTheEditorAndItsPages": ("editor-new", "editor", "editor-dark", "line", "client", "sender", "large-text"),
+            }.items():
                 shown = []
                 for name in names:
                     source = folder / f"invoice-{name}.png"
