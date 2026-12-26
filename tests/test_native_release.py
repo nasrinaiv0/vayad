@@ -87,25 +87,23 @@ class NativeReleaseTests(unittest.TestCase):
             "Tax invoice": "One of the titles a person can choose for their own invoice.",
             "title heading tax invoice billing statement numbering tax discounts payment terms due net days vat rounding":
                 "What someone may type to find a setting. It is never shown.",
-            "Aries turns one line into a draft.": "The film says the same on every device, so scenes.ts and IntroScene.swift change together.",
+            "draft": "A word someone may type to Aries. It is never shown.",
             "Invalid draft input": "What the service answers. People read other words in its place.",
             "estimate": "The old name of an invoice without a number. It becomes Invoice before anyone reads it.",
             "drafts": "A key of the service's answer.",
             "provisional": "A value of the service's answer.",
             "Drafts": "A folder on the device that nobody sees.",
         }
-        # The shell part changes these files, on its own branch.
-        elsewhere = {"RootView.swift", "ChatStore.swift", "ChatSheet.swift", "Notices.swift"}
         said, apple = set(), APPS / "apple"
         for source in chain((apple / "Vayad").rglob("*.swift"), (apple / "Shared").rglob("*.swift"), (apple / "VayadWidgets").rglob("*.swift")):
             for text in swift_texts(source.read_text()):
                 # Paths, columns and queries have no spaces. A single word is still checked.
-                is_code = not re.search(r"\s", text) and re.search(r"[/_=.%]", text)
+                # A pattern with word edges reads what someone wrote to Aries.
+                is_code = r"\b" in text or not re.search(r"\s", text) and re.search(r"[/_=.%]", text)
                 if is_code or not re.search(r"\b(drafts?|estimates?|provisional|tax invoices?)\b", text, re.IGNORECASE):
                     continue
                 said.add(text)
-                if source.name not in elsewhere:
-                    self.assertIn(text, allowed, f"{source.name} says it to a person")
+                self.assertIn(text, allowed, f"{source.name} says it to a person")
         self.assertEqual(set(allowed) - said, set(), "A reason without its text")
         self.assertNotRegex((apple / "project.yml").read_text(), r"(?i)\b(drafts?|estimates?)\b")
 
