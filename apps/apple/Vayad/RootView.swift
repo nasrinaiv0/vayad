@@ -119,7 +119,10 @@ struct RootView: View {
             Task { await greet() }
         }
         .startsDraft($start) {
-            if let idea { draft.fill(idea) }
+            if let idea {
+                draft.fill(idea)
+                Task { await draft.lookUpClient(in: account.contacts) }
+            }
             idea = nil
             sheet = .editor
         }

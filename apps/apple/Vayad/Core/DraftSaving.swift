@@ -196,6 +196,7 @@ extension DraftStore {
     func keepLookForClient() async -> String? {
         let name = form.client.trimmed, look = printed.look
         guard isSaved, !name.isEmpty, look.catalog_template == nil else { return nil }
+        if isDesignUnread { return String(localized: "New invoices for \(name) keep their earlier design.") }
         do {
             _ = try await service.keepDesign(ClientDesign(design: look.design, background: look.background), for: name,
                                              email: fields.customer.email, grant: grant)
