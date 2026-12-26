@@ -19,14 +19,14 @@ protocol InvoiceReading: Sendable {
 }
 
 /// Invoice details that occur in what the person typed. Anything else is left blank and pointed out.
-struct InvoiceIdea: Equatable, Sendable {
-    struct Item: Equatable, Sendable {
+struct InvoiceIdea: Codable, Hashable, Sendable {
+    struct Item: Codable, Hashable, Sendable {
         var description: String
         var quantity: String?
         var unit: String
         var price: String?
     }
-    enum Check: Equatable, Sendable {
+    enum Check: Codable, Hashable, Sendable {
         case client, item, currency, due
         case quantity(String), price(String), unused(String)
     }
@@ -67,7 +67,7 @@ struct InvoiceIdea: Equatable, Sendable {
     }
 
     /// The value itself when the sentence contains those words in that order. Otherwise nothing.
-    private static func typed(_ value: String, in text: String) -> String {
+    static func typed(_ value: String, in text: String) -> String {
         let words = value.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !words.isEmpty, words.count <= 120 else { return "" }
         let escaped = NSRegularExpression.escapedPattern(for: words).replacingOccurrences(of: " ", with: #"\s+"#)
@@ -98,34 +98,50 @@ struct InvoiceIdea: Equatable, Sendable {
     }
 }
 
-// The answer in the chat.
+// What the chat shows.
 extension InvoiceIdea {
-    var summary: String {
-        var lines = ["Here's what I read. Check it before you use it."]
-        if !client.isEmpty { lines.append("Client: \(client)") }
-        for item in items {
-            var parts = [item.description.isEmpty ? "Item" : item.description]
-            if let quantity = item.quantity { parts.append([Money.grouped(quantity), item.unit].filter { !$0.isEmpty }.joined(separator: " ")) }
-            if let price = item.price { parts.append("\(Money.grouped(price)) each") }
-            lines.append("Item: " + parts.joined(separator: ", "))
+    /// An invoice that Aries AI wrote down. The service checked its shape, and an amount of zero means that nobody named a price.
+    init(_ draft: AnswerCard.Draft, currency: String) {
+        let hasPrice = Money.decimal(string: draft.unit_price, digits: 4).map { $0 > 0 } ?? false
+        self.init(client: draft.client.trimmed,
+                  items: [Item(description: draft.description, quantity: draft.quantity, unit: draft.unit, price: hasPrice ? draft.unit_price : nil)],
+                  currency: currency, termsDays: nil,
+                  checks: (draft.client.trimmed.isEmpty ? [.client] : []) + (hasPrice ? [] : [.price(draft.description)]))
+    }
+
+    /// Nothing but the wish for an invoice.
+    var isBlank: Bool { client.isEmpty && items.isEmpty }
+
+    /// "3 hours × ₱1,500.00". A part that nobody named isn't there.
+    func sum(of item: Item, usual: String) -> String {
+        let count = [item.quantity ?? "1", item.unit].filter { !$0.isEmpty }.joined(separator: " ")
+        guard let price = item.price else { return count }
+        let code = currency ?? usual, amount = Money.format(string: Money.price(price, currency: code), currency: code)
+        // A price can have more decimals than the currency, such as 0.0125 for one page.
+        return count + " × " + (amount == "—" ? price + " " + code : amount)
+    }
+
+    /// The items for the service's totals. Nil when a price is missing, because then there is nothing to add up.
+    func lines(usual: String) -> (currency: String, lines: [DraftLine])? {
+        let code = currency ?? usual
+        let priced = items.compactMap { item in
+            item.price.map { DraftLine(description: item.description, quantity: item.quantity ?? "1", unit: item.unit, unitPrice: Money.price($0, currency: code)) }
         }
-        if let currency { lines.append("Currency: \(currency)") }
-        if let termsDays { lines.append(termsDays == 0 ? "Due: on receipt" : "Due: in \(termsDays) day\(termsDays == 1 ? "" : "s")") }
-        let questions = checks.map(\.question)
-        return lines.joined(separator: "\n") + (questions.isEmpty ? "" : "\n\n" + questions.joined(separator: "\n"))
+        return priced.isEmpty || priced.count < items.count ? nil : (code, priced)
     }
 }
 
-private extension InvoiceIdea.Check {
+extension InvoiceIdea.Check {
+    /// What the person still has to say or look at.
     var question: String {
         switch self {
-        case .client: "Who is this for? I left the client blank."
-        case .item: "What is it for? I left the item blank."
-        case .currency: "Which currency? I kept your usual one."
-        case .due: "When is it due? I kept your usual payment terms."
-        case .quantity(let name): "How many for \(name)? I couldn't match the quantity to your message."
-        case .price(let name): "What is the price of one for \(name)? I left it blank."
-        case .unused(let number): "I didn't use \(number)."
+        case .client: String(localized: "Who is this for? I left the client blank.")
+        case .item: String(localized: "What is it for? I left the item blank.")
+        case .currency: String(localized: "Which currency? I kept your usual one.")
+        case .due: String(localized: "When is it due? I kept your usual payment terms.")
+        case .quantity(let name): String(localized: "How many for \(name)? I couldn’t match the quantity to your message.")
+        case .price(let name): String(localized: "What is the price of one for \(name)? I left it blank.")
+        case .unused(let number): String(localized: "I didn’t use \(number).")
         }
     }
 }

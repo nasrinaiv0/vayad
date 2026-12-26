@@ -27,6 +27,15 @@ enum AppTab: String, CaseIterable, Identifiable {
 
     /// How far a page scrolls before its own title is gone. Two of them have Apple's large title, which goes at once.
     var titleLeavesAfter: CGFloat { self == .invoices || self == .templates ? 4 : 40 }
+
+    init(_ page: AnswerCard.Page) {
+        self = switch page {
+        case .invoices: .invoices
+        case .clients: .clients
+        case .templates: .templates
+        case .automation: .automation
+        }
+    }
 }
 
 /// Five native tabs on every device: bottom tab bar on iPhone, floating tabs on iPad,
@@ -50,11 +59,12 @@ struct RootView: View {
     @State private var sheet: Sheet?
     @State private var pages: [AppTab: Page] = [:]
     @State private var start: DraftStart?
+    /// What the chat read. It fills the new invoice once that is open.
+    @State private var idea: InvoiceIdea?
     @State private var clientSearch = ""
     @State private var opensClient = false
     /// Waits for the open sheet to close, because a question can't appear while a sheet is leaving.
     @State private var afterSheet: (() -> Void)?
-    @State private var replacement: InvoiceIdea?
     private let router = AppRouter.shared
     @Environment(DraftStore.self) private var draft
     @Environment(NativeAccount.self) private var account
@@ -68,7 +78,7 @@ struct RootView: View {
                         .toolbar { header(for: item) }
                         .safeAreaInset(edge: .bottom) {
                             if account.premium {
-                                AssistantComposer(onSend: { draft.chats.send($0); sheet = .chat }, onNewInvoice: { start = .blank },
+                                AssistantComposer(onSend: { say($0) }, onNewInvoice: { begin(.blank) }, onDesign: designs,
                                                   onAddClient: { sheet = .client }, onTemplates: { show(.templates) })
                             }
                         }
@@ -92,29 +102,30 @@ struct RootView: View {
         .task(id: phase) { if phase == .active { await welcome.keepTime() } }
         .task { await greet() }
         // The business's logo stands in the header, and Aries has to know what the service can do.
-        .task(id: account.premium) { await draft.follow(premium: account.premium, service: account.service) }
+        .task(id: account.premium) {
+            await draft.follow(premium: account.premium, service: account.service)
+            await draft.chats.meetClients(of: account)
+        }
         .onChange(of: sheet) { closed, next in
             // The name can have changed there.
             guard next == nil, closed == .account || closed == .settings else { return }
             Task { await greet() }
         }
-        .startsDraft($start) { sheet = .editor }
+        .startsDraft($start) {
+            if let idea { draft.fill(idea) }
+            idea = nil
+            sheet = .editor
+        }
         .sheet(item: $sheet, onDismiss: goOn) { sheet in
             screen(for: sheet).modifier(AppLockPrivacyCover())
         }
-        .alert("Replace the current draft?", isPresented: Binding(get: { replacement != nil }, set: { if !$0 { replacement = nil } }),
-               presenting: replacement) { idea in
-            Button("Keep my draft", role: .cancel) {}
-            Button("Replace", role: .destructive) { draft.fill(idea); sheet = .editor }
-        } message: { _ in Text("You have an open draft. Replacing it can't be undone.") }
         .sensoryFeedback(.selection, trigger: tab)
     }
 
     @ViewBuilder private func screen(for sheet: Sheet) -> some View {
         switch sheet {
         case .setup: SetupView { self.sheet = .editor }.scrollIndicators(.hidden, axes:.vertical)
-        case .chat:
-            ChatSheet(onNewInvoice: { self.sheet = .editor }, onTemplates: { self.sheet = nil; show(.templates) }, onReview: review)
+        case .chat: ChatSheet { step in close { follow(step) } }
         case .search: SearchSheet { found in close { open(found) } }
         case .client:
             ClientEditor(card: ClientCard(), isNew: true) { change in
@@ -127,13 +138,36 @@ struct RootView: View {
         }
     }
 
-    /// Aries only fills an empty form. An open draft is replaced after a yes.
-    private func review(_ idea: InvoiceIdea) {
-        if draft.isBlank {
-            draft.fill(idea)
+    /// A new invoice, or one that was kept. The open invoice is saved first, or the person is asked.
+    private func begin(_ next: DraftStart, with idea: InvoiceIdea? = nil) {
+        self.idea = idea
+        start = next
+    }
+
+    // MARK: Aries
+
+    private func say(_ words: String) {
+        draft.chats.begin(words, with: draft.chatReach)
+        sheet = .chat
+    }
+
+    /// Opens a chat that makes designs, where the service offers that.
+    private var designs: (() -> Void)? {
+        guard draft.chatReach.draw != nil else { return nil }
+        return {
+            draft.chats.startNew(.design)
+            sheet = .chat
+        }
+    }
+
+    private func follow(_ step: ChatStep) {
+        switch step {
+        case .newInvoice: begin(.blank)
+        case .invoice(let idea): begin(.blank, with: idea)
+        case .terms(let words):
+            draft.fields.policies = words
             sheet = .editor
-        } else {
-            close { replacement = idea }
+        case .page(let page): show(AppTab(page))
         }
     }
 
@@ -171,7 +205,7 @@ struct RootView: View {
     private func open(_ found: SearchResult) {
         switch found {
         case .client(let contact): pages[tab] = .client(contact.id, name: contact.name)
-        case .invoice(let invoice): start = .saved(invoice.id)
+        case .invoice(let invoice): begin(.saved(invoice.id))
         case .setting(let match, _): pages[tab] = .settings(match.page)
         case .action(let action): open(action)
         }
@@ -180,7 +214,7 @@ struct RootView: View {
     private func open(_ action: SearchAction) {
         switch action {
         case .resume: sheet = .editor
-        case .newInvoice: start = .blank
+        case .newInvoice: begin(.blank)
         case .invoices: show(.invoices)
         case .templates: show(.templates)
         case .clients: show(.clients)
@@ -210,7 +244,7 @@ struct RootView: View {
         switch item {
         case .home:
             HomeView(onNewInvoice: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
-                     onOpenDraft: { start = .saved($0) }, onNotices: { sheet = .notices })
+                     onOpenDraft: { begin(.saved($0)) }, onNotices: { sheet = .notices })
         case .invoices: InvoicesView(onNewInvoice: { sheet = .editor })
         case .templates: TemplatesView(onOpenDraft: { sheet = .editor })
         case .automation: ReminderPreviewView()

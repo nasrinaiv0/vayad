@@ -62,6 +62,9 @@ SCREENS = {
         "shell-header-night-dark", "shell-header-scrolled", "shell-header-large", "shell-header-free", "shell-header"),
     "ShellScreensTests/testTheSearch": (
         "shell-search-found-dark", "shell-search-found", "shell-search-none", "shell-search-large", "shell-search"),
+    "ShellScreensTests/testAries": (
+        "shell-chat-start", "shell-chat-asks-large", "shell-chat-asks", "shell-chat-answer-dark", "shell-chat-answer-large", "shell-chat-answer",
+        "shell-chat-terms", "shell-chat-looks", "shell-chat-designs-dark", "shell-chat-designs", "shell-chat-history"),
     "ShellScreensTests/testTheTabs": ("shell-tabs-dark", "shell-tabs-free", "shell-tabs"),
     "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }

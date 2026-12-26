@@ -106,11 +106,11 @@ import XCTest
                                             user: .init(id: UUID(), email: nil, factors: nil)), chats: ChatStore(reader: Reader()))
         defer { draft.cancel() }
         draft.chats.send("Invoice Maria 3 hours of design at 1,500, due in 14 days")
-        for _ in 0..<300 where draft.chats.reading { try await Task.sleep(for: .milliseconds(100)) }
-        var reviewed: InvoiceIdea?
-        try await picture("review", ChatSheet(onNewInvoice: {}, onTemplates: {}, onReview: { reviewed = $0 }).environment(draft))
-        guard case .reviewInvoice(let idea) = draft.chats.current.messages.last?.action else { return XCTFail("No invoice to review") }
-        XCTAssertNil(reviewed, "Nothing is filled in until the person taps the button")
+        for _ in 0..<300 where draft.chats.work != nil { try await Task.sleep(for: .milliseconds(100)) }
+        var step: ChatStep?
+        try await picture("review", ChatSheet { step = $0 }.environment(draft).environment(NativeAccount(vault: Locked())))
+        guard case .invoice(let idea) = draft.chats.current.messages.last?.card else { return XCTFail("No invoice to review") }
+        XCTAssertNil(step, "Nothing is filled in until the person taps the button")
         draft.fill(idea)
         try await picture("filled", NavigationStack { EditorView() }.environment(draft).environment(NativeAccount(vault: Locked())))
     }

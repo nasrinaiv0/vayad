@@ -20,7 +20,7 @@ struct SentenceNumbers {
         "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
         "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30]
     private static let units: Set<String> = ["hour", "hours", "hr", "hrs", "h", "day", "days", "week", "weeks", "month", "months",
-        "piece", "pieces", "pc", "pcs", "set", "sets", "unit", "units", "session", "sessions", "page", "pages", "x"]
+        "piece", "pieces", "pc", "pcs", "set", "sets", "unit", "units", "session", "sessions", "page", "pages", "item", "items", "x"]
     private static let joining: Set<String> = ["for", "per", "each", "and", "or", "to", "on", "with", "plus", "due", "net", "total",
         "in", "by", "less", "off", "discount", "tax", "vat"]
 
@@ -41,7 +41,7 @@ struct SentenceNumbers {
             if let digits = part("digits") {
                 value = Self.decimal(digits, locale: locale).map { part("kilo") == nil ? $0 : $0 * 1000 }
             } else { value = part("word").flatMap { Self.words[$0] }.map { Decimal($0) } }
-            let before = lower[..<whole.lowerBound].split { !$0.isLetter && $0 != "@" }.suffix(3).map(String.init)
+            let before = lower[..<whole.lowerBound].split { !$0.isLetter && $0 != "@" && $0 != "×" }.suffix(3).map(String.init)
             let after = lower[whole.upperBound...]
             let next = String(after.drop { $0 == " " }.prefix { $0.isLetter })
 
@@ -53,7 +53,7 @@ struct SentenceNumbers {
             }
             let rest = after.drop { $0 == " " }
             let marked = part("mark") != nil
-            let perUnit = ["at", "@", "x"].contains(before.last ?? "") || lower[..<whole.lowerBound].hasSuffix("@") ||
+            let perUnit = ["at", "@", "x", "×"].contains(before.last ?? "") || lower[..<whole.lowerBound].hasSuffix("@") ||
                 ["each", "per", "apiece"].contains(next) || (rest.first == "/" && rest.dropFirst().first?.isLetter == true)
             let role: Role = marked || perUnit ? .price : Self.units.contains(next) ? .quantity :
                 next.isEmpty || Self.joining.contains(next) || before.last == "for" || next.count < 2 ? .other : .quantity

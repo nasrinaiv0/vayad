@@ -89,7 +89,7 @@ import XCTest
             NavigationStack { WidgetSettingsView(owed: self.account.owed, premium: true) }
         })
         try await photograph("widgets", WidgetBoard(report: account.owed.state))
-        let chat = ChatSheet(onNewInvoice: {}, onTemplates: {}).environment(draft).environment(account)
+        let chat = ChatSheet { _ in }.environment(draft).environment(account)
         try await photograph("chat", app.sheet(isPresented: .constant(true)) { chat })
     }
 
@@ -99,7 +99,7 @@ import XCTest
         var idea: InvoiceIdea?
         for _ in 0..<50 where idea == nil {
             try await Task.sleep(for: .milliseconds(100))
-            if case .reviewInvoice(let found) = draft.chats.current.messages.last?.action { idea = found }
+            if case .invoice(let found) = draft.chats.current.messages.last?.card { idea = found }
         }
         draft.fill(try XCTUnwrap(idea, "No invoice to review"))
         draft.clientName = "Dirk"

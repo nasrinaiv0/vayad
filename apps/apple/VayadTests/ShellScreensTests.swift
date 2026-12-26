@@ -38,11 +38,41 @@ import XCTest
     nonisolated private static func start(_ seen: ServiceStub.Seen) -> ServiceStub.Answer {
         switch seen.request.url?.path ?? "" {
         case "/auth/v1/user": .init(body: "{\"id\":\"\(person)\",\"user_metadata\":{\"display_name\":\"Dirk\"}}")
-        case "/api/v1/capabilities": .init(body: #"{"verified_identity":true,"premium_designs":true,"ai_assistant":true,"complete_drafts_configured":true}"#)
+        case "/api/v1/capabilities": .init(body: #"{"verified_identity":true,"premium_designs":true,"ai_assistant":true,"ai_designs_configured":true,"complete_drafts_configured":true}"#)
         case "/rest/v1/business_profiles": .init(body: #"[{"profile":{"use":"business","name":"NasrinAI Software Development"}}]"#)
         case "/rest/v1/workspace_clients", "/rest/v1/invoice_drafts": .init(body: "[]")
+        case "/api/v1/assistant/chat": .init(body: aries(seen))
+        case "/api/v1/designs/generate": .init(body: designs)
+        case "/api/v1/draft/invoice-totals": .init(body: totals)
         default: .init(status: 404, body: "{}")
         }
+    }
+
+    /// What Aries AI answers here. It looks at the last thing that was written.
+    nonisolated private static func aries(_ seen: ServiceStub.Seen) -> String {
+        let turns = seen.json?["messages"] as? [[String: Any]], words = turns?.last?["text"] as? String ?? ""
+        if words.contains("refund") {
+            return #"""
+                {"source":"model","text":"Here are two ways to say it. Choose the one that fits how you work.","nothing_done":false,
+                 "card":{"kind":"terms","options":[
+                   {"title":"Refund before the work starts","text":"You can cancel before the work starts and get your payment back. Work that is already done is charged."},
+                   {"title":"No refund of a deposit","text":"The deposit reserves your dates and isn’t refunded. Anything else you paid comes back within 14 days."}]}}
+                """#
+        }
+        return #"""
+            {"source":"model","text":"A small website usually has three parts to price:\n- Design and pages\n- Writing and pictures\n- Care after the launch\n\nI put the first part on an invoice.",
+             "nothing_done":true,
+             "card":{"kind":"draft","client":"Dirk","description":"Web design","quantity":"3","unit":"hours","unit_price":"1500.00"}}
+            """#
+    }
+    nonisolated private static let totals = #"""
+        {"currency":"PHP","kind":"provisional","subtotal":"4500.00","discount_total":"0.00","taxable_total":"4500.00","tax_total":"0.00","total":"4500.00",
+         "lines":[{"gross":"4500.00","discount":"0.00","net":"4500.00","tax":"0.00","total":"4500.00"}]}
+        """#
+    nonisolated private static var designs: String {
+        guard let all = try? PremiumCollection.bundled(),
+              let made = try? JSONEncoder().encode(DesignSet(source: .openrouter, designs: Array(all.prefix(3)), note: "Made from your description")) else { return "{}" }
+        return String(decoding: made, as: UTF8.self)
     }
 
     nonisolated private static let alerts = Data(#"""
@@ -133,6 +163,45 @@ import XCTest
         try await picture("search-found-dark", dark: true, search("river"))
         try await picture("search-none", search("zebra"))
         try await picture("search-large", search("river").environment(\.dynamicTypeSize, .accessibility2))
+    }
+
+    private func settled(_ chats: ChatStore) async throws {
+        for _ in 0..<300 where chats.work != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertNil(chats.work)
+    }
+
+    /// Everything the chat can show, from the first question to a design. The words go to this file and nowhere else.
+    func testAries() async throws {
+        let paid = try await account(paid: true)
+        let draft = try XCTUnwrap(paid.draft), chats = draft.chats
+        defer { paid.logout() }
+        await draft.follow(premium: true, service: paid.service)
+        func chat() -> some View { ChatSheet { _ in }.environment(paid).environment(draft) }
+        try await picture("chat-start", chat())
+
+        chats.send("What should a small website cost?", with: draft.chatReach)
+        XCTAssertTrue(chats.asksAboutAI(draft.chatReach), "Nothing is sent before the person allows it")
+        try await picture("chat-asks", chat())
+        try await picture("chat-asks-large", chat().environment(\.dynamicTypeSize, .accessibility2))
+        chats.allowAI(with: draft.chatReach)
+        try await settled(chats)
+        XCTAssertNotNil(chats.current.messages.last?.card)
+        try await picture("chat-answer", chat())
+        try await picture("chat-answer-dark", dark: true, chat())
+        try await picture("chat-answer-large", chat().environment(\.dynamicTypeSize, .accessibility2))
+
+        chats.startNew()
+        chats.send("How do I explain my refund rules?", with: draft.chatReach)
+        try await settled(chats)
+        try await picture("chat-terms", chat())
+
+        chats.startNew(.design)
+        try await picture("chat-looks", chat())
+        chats.send("Sage green leaves with fine gold lines", with: draft.chatReach)
+        try await settled(chats)
+        try await picture("chat-designs", chat())
+        try await picture("chat-designs-dark", dark: true, chat())
+        try await picture("chat-history", NavigationStack { ChatList(chats: chats, ask: { _ in }) {} })
     }
 
     func testTheTabs() async throws {

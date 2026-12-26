@@ -17,12 +17,29 @@ private struct ComposerSurface: ViewModifier {
 struct MessageBar<Accessory: View>: View {
     @Binding var text: String
     let prompt: LocalizedStringKey
+    var limit = ChatQuestion.questionLimit
+    /// What happens to the words, when that has to be said where they are written.
+    var note: LocalizedStringKey?
+    /// Takes the place of Send while Aries works.
+    var stop: (() -> Void)?
     let onSend: (String) -> Void
     @ViewBuilder let accessory: () -> Accessory
     @State private var sent = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            field
+            if let note { SmallPrint(note).padding(.horizontal, 14).padding(.bottom, 10) }
+        }
+        .padding(4)
+        .modifier(ComposerSurface())
+        .padding(.horizontal, 12).padding(.bottom, 6)
+        .onChange(of: text) { if text.utf16.count > limit { text = text.cut(to: limit) } }
+        .sensoryFeedback(.impact(weight: .light), trigger: sent)
+    }
+
+    private var field: some View {
         HStack(alignment: .bottom, spacing: 4) {
             accessory()
             // The system's hint colour is too faint on the bar.
@@ -32,11 +49,9 @@ struct MessageBar<Accessory: View>: View {
                 .lineLimit(1...6)
                 .padding(.vertical, 12).padding(.leading, 12)
                 .accessibilityLabel("Message")
-            sendButton
+            // Two buttons, so a press on Stop never becomes a press on Send.
+            if let stop { StopButton(stop: stop) } else { sendButton }
         }
-        .padding(4)
-        .modifier(ComposerSurface())
-        .padding(.horizontal, 12).padding(.bottom, 6)
     }
 
     private var sendButton: some View {
@@ -58,7 +73,21 @@ struct MessageBar<Accessory: View>: View {
         .buttonStyle(.plain)
         .disabled(inactive)
         .accessibilityLabel("Send")
-        .sensoryFeedback(.impact(weight: .light), trigger: sent)
+    }
+}
+
+private struct StopButton: View {
+    let stop: () -> Void
+
+    var body: some View {
+        Button(action: stop) {
+            RoundedRectangle(cornerRadius: 3.5, style: .continuous).fill(Look.canvas).frame(width: 12, height: 12)
+                .padding(11)
+                .background(Look.ink, in: Circle())
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Stop")
     }
 }
 
@@ -66,6 +95,8 @@ struct MessageBar<Accessory: View>: View {
 struct AssistantComposer: View {
     var onSend: (String) -> Void
     var onNewInvoice: () -> Void
+    /// Nil where designs from a description aren't offered.
+    var onDesign: (() -> Void)?
     var onAddClient: () -> Void
     var onTemplates: () -> Void
     @State private var text = ""
@@ -74,6 +105,7 @@ struct AssistantComposer: View {
         MessageBar(text: $text, prompt: "Ask Aries…", onSend: onSend) {
             Menu {
                 Button(action: onNewInvoice) { Label("New invoice", systemSized: .invoice) }
+                if let onDesign { Button(action: onDesign) { Label("Design a template", systemSized: .palette) } }
                 Button(action: onAddClient) { Label("Add client", systemSized: .personAdd) }
                 Button(action: onTemplates) { Label("Browse templates", systemSized: .grid) }
             } label: {
