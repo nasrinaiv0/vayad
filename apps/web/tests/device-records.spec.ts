@@ -240,7 +240,7 @@ for(const acceptLoss of [false,true]) {
     await expect(page.locator('.app-header,.bill-to')).toHaveCount(0);
     await action(page,'Log out').click();
     const confirmation=page.getByRole('dialog');
-    await expect(confirmation).toContainText('removes this account’s drafts');
+    await expect(confirmation).toContainText('removes this account’s open invoice, contacts and chats');
     await confirmation.getByRole('button',{name:'Cancel'}).click();
     expect(await page.evaluate(k=>localStorage.getItem(k),key)).toContain('Previous client');
     if(acceptLoss) {
@@ -280,13 +280,23 @@ for (const change of ['reset','logout','navigate','current'] as const) {
         window.dispatchEvent(new Event('afterprint'));
       }});
     });
-    await Promise.all([page.waitForResponse('**/api/v1/capabilities'), print.click()]);
+    // The invoice is saved before it is printed. The change comes while that save is on its way.
+    let answer=()=>{};
+    const changed=new Promise<void>(resolve=>{answer=resolve;});
+    await page.route('**/api/v1/personal/drafts/*',async r=>{ await changed; await r.fallback(); });
+    await Promise.all([page.waitForRequest('**/api/v1/personal/drafts/*'), print.click()]);
     await expect(print).toBeHidden();
     if (change==='reset') await page.evaluate(id=>localStorage.setItem('vayad.record-version.'+id,crypto.randomUUID()),identity(1));
     if (change==='logout') await page.context().clearCookies();
     if (change==='navigate') await page.evaluate(()=>{location.hash='#clients';});
-    await page.clock.runFor(150);
-    expect(await page.evaluate(()=>Reflect.get(window,'printed'))).toEqual(change==='current'?['invoice-INV-0001']:[]);
+    const isSave=(request:{url():string})=>request.url().includes('/api/v1/personal/drafts/');
+    const over=Promise.race([page.waitForEvent('requestfinished',isSave), page.waitForEvent('requestfailed',isSave)]);
+    answer();
+    await over;
+    const printed=async()=>{ await page.clock.runFor(150); return await page.evaluate(()=>Reflect.get(window,'printed')); };
+    if (change==='current') await expect.poll(printed).toEqual(['invoice-INV-0001']);
+    // As many looks as the print above may need.
+    else for(let look=0;look<8;look++) expect(await printed()).toEqual([]);
     expect(await page.title()).toBe(change==='navigate'?'Clients · Vayad':title);
   });
 }

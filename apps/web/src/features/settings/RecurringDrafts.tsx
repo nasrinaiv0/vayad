@@ -69,10 +69,10 @@ export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSi
   if (runs === 'error') return <ErrorState message="Your automation history couldn’t be loaded." onRetry={() => { setRuns(null); setAttempt(n => n + 1); }}/>;
   if (!runs) return <PanelSkeleton label="Loading your automation history"/>;
   return <section className="card panel-card" aria-label="Automation history">
-    {runs.length ? <><p className="fine-print">Your 30 newest repeated invoices. Open them from Invoices.</p>
+    {runs.length ? <><p className="fine-print">Your 30 newest recurring invoices. Open them from Invoices.</p>
       <ol className="timeline">{runs.map(run => <li key={run.draft_id}><span className="timeline-dot" aria-hidden="true"/>
         <span className="timeline-body"><strong>Invoice ready to check</strong><small>{formatRunDate(run.generated_at, run.timezone)} · {run.timezone}</small>
-          <small>Scheduled for {formatRunDate(run.scheduled_at, run.timezone)}</small></span></li>)}</ol></> : <EmptyState small title="No repeated invoices yet">Invoices your schedules make are listed here.</EmptyState>}
+          <small>Scheduled for {formatRunDate(run.scheduled_at, run.timezone)}</small></span></li>)}</ol></> : <EmptyState small title="No recurring invoices yet">Invoices your schedules make are listed here.</EmptyState>}
   </section>;
 }
 

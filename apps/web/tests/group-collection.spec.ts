@@ -697,13 +697,13 @@ test('History separates actual collection records from recurring drafts, with fi
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(first).toHaveCount(0);
   await page.getByRole('radio',{name:'Recurring invoices'}).click();
-  await expect(page.getByText('No recurring drafts yet')).toBeVisible();
+  await expect(page.getByText('No recurring invoices yet')).toBeVisible();
   await page.getByRole('button',{name:/Back to automation/i}).click();
   await expect(page.getByRole('heading',{name:'Automation',exact:true})).toBeVisible();
   await expect(page.getByLabel('Business workspace',{exact:true})).toHaveValue(workspace);
 });
 
-test('viewers can open draft history without reading the manager queue', async ({page})=>{
+test('viewers can open the invoice history without reading the manager queue', async ({page})=>{
   let reads=0;
   await page.route('**/workflows/history**',route=>{reads++;return route.fulfill({status:403});});
   await setup(page,'viewer');
@@ -711,7 +711,7 @@ test('viewers can open draft history without reading the manager queue', async (
   await expect(page.getByText(/business owners and admins/)).toBeVisible();
   await expect(page.getByLabel('History workspace')).toHaveCount(0);
   await page.getByRole('radio',{name:'Recurring invoices'}).click();
-  await expect(page.getByText('No recurring drafts yet')).toBeVisible();
+  await expect(page.getByText('No recurring invoices yet')).toBeVisible();
   expect(reads).toBe(0);
 });
 
