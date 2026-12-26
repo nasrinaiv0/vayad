@@ -9,6 +9,7 @@ import type {PlanCheck} from './forecast';
 import {ANSWERED, labelFor, remainingChecks, runsLabel, type Step} from './ruleModel';
 import {StepChecks} from './StepChecks';
 import {StepMenu, type StepCommand} from './StepMenu';
+import {StepProblem} from './StepProblem';
 import {StepTiming} from './StepTiming';
 import type {Example} from './example';
 
@@ -52,7 +53,7 @@ export function RuleStep({plan, index, editable, problems, check, example, save,
   const notes = problem ? [problem] : changed ? [] : problems;
   return <Dialog open size="md" title={original.name.trim() || 'Untitled step'} onClose={close}>
     <form className="form-stack" onSubmit={event => { event.preventDefault(); apply(save); }}>
-      {!!notes.length && <div className="step-problem" role="alert">{notes.map(note => <p key={note}>{note}</p>)}</div>}
+      {!!notes.length && <StepProblem notes={notes}/>}
       <fieldset className="node-fields" disabled={!editable}>
         <div className="step-name">
           <label className="field"><span className="field-label">{message ? 'Reminder name' : 'Step name'}</span><input required maxLength={80} pattern=".*\S.*" value={step.name} onChange={event => patch({name: event.target.value})}/></label>

@@ -350,6 +350,8 @@
   :root[data-glass='off'] #root > .bottom::before { content: none; }
   /* Below the soft edge, like the rest of the page: on a short page the bar starts under the tabs. */
   .bottom > .composer-wrap { grid-row: 6; justify-self: center; z-index: 1; margin-block: 4px 10px; max-width: calc(100% - 24px); }
+  /* The button that closes the menu comes up with it. */
+  .quick-menu { scroll-margin-block-end: 68px; }
   .bottom > .dock { grid-row: 7; position: sticky; bottom: env(safe-area-inset-bottom); z-index: 3; justify-self: center; margin-bottom: env(safe-area-inset-bottom); max-width: calc(100% - 24px); }
   /* The tabs alone have no message bar above them to hold the page back, so their edge is as strong as the top one. */
   #root > .bottom > .edge-blur { --veil-at: 34px; --glass-veil: color-mix(in srgb, var(--canvas) 92%, transparent);

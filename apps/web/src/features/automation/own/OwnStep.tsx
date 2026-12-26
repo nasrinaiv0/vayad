@@ -4,6 +4,7 @@ import {SwitchRow} from '../../../components/ui/primitives';
 import {CHANNELS, type Channel} from '../channels';
 import {saveReminder, type Change, type Plan} from '../planModel';
 import {StepMenu, type StepCommand} from '../StepMenu';
+import {StepProblem} from '../StepProblem';
 import {StepTiming} from '../StepTiming';
 import {withApp} from './ownFlows';
 import {LONGEST_STEP, remindersOf, usualWords} from './ownPlan';
@@ -35,7 +36,7 @@ export function OwnStep({plan, index, emailNote, save, command, close}: {
   };
   return <Dialog open size="sm" title={step.name} onClose={close}>
     <form className="form-stack" onSubmit={event => { event.preventDefault(); submit(); }}>
-      {problem && <div className="step-problem" role="alert"><p>{problem}</p></div>}
+      {problem && <StepProblem notes={[problem]}/>}
       <div className="own-when">
         <StepTiming dayOnly value={schedule} onChange={next => { setProblem(''); setSchedule(next); }}/>
         <StepMenu name={step.name} first={index === 0} last={index === plan.rule.steps.length - 1} onCommand={value => command(value, index)}/>
