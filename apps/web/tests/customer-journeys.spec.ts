@@ -68,7 +68,8 @@ test('Home and search keep guest drafts accessible and protected', async ({page}
   await expect(resume).toBeInViewport();
   await page.keyboard.press('Control+k');
   const box = page.getByRole('searchbox', {name: 'Search Vayad'});
-  await box.fill('overdue');
+  // The sample business's invoices are never a guest's.
+  await box.fill('INV-');
   await expect(page.getByText(/No results/)).toBeVisible();
   await box.fill('new invoice');
   await box.press('Enter');

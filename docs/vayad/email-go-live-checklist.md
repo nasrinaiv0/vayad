@@ -5,6 +5,9 @@ branch `claude/email-connections-production`. In production, Gmail and Outlook s
 the steps below are done. Connecting an account never sends mail. Sending stays off in code
 (`LIVE_PROVIDERS_VERIFIED = False` in `services/api/mail.py`) until a separate, explicit approval.
 
+This page is about a **business workspace's** mailbox. For a person's own mailbox and for WhatsApp, Messenger and the
+other apps, see [own accounts](own-accounts-setup.md).
+
 Never paste a client secret, key or database password into a chat, an issue or a commit. Enter them only
 in Google Cloud, Microsoft Entra, Supabase and Vercel.
 
@@ -93,6 +96,10 @@ until every mailbox has reconnected.
 - **Live sending.** Requires Codex's security review of this branch (queue item CX25), provider
   verification, a test send from an authorized account, and your written go-ahead. Until then every
   send returns "disabled until provider review".
-- **Provider-side revocation on disconnect.** Disconnect deletes Vayad's stored tokens; users can also
-  remove access in their Google or Microsoft account (both disconnect dialogs say so). Vayad does not call
-  Google's revoke endpoint, because it can end access for other workspaces using the same mailbox (CX26).
+- **Withdrawing access at the provider.** A person's own Gmail mailbox is withdrawn at Google when they
+  disconnect it, and when their account is deleted. It is not withdrawn when they only connect it again, or
+  when another account or a business still uses the same mailbox, because Google ends the access for all of
+  them. Before you turn mailboxes on, test one thing with a real account: disconnect Gmail, then sign in to
+  Vayad with Google. Google may ask for permission once more, because both use the same Google project.
+  Microsoft has no such request, so Vayad shows the person where to remove it. A **business workspace's**
+  connection still only deletes Vayad's copy (CX26).

@@ -5,9 +5,7 @@ const instructions = {
   use: 'Choose business or personal use, then tap Continue.',
   identity: 'Use the name clients will see.',
   contact: 'Add contact details or tap Continue to skip.',
-  details: 'Add business details or tap Continue to skip.',
-  payment: 'Payment details print on invoices. Tap Continue.',
-  clients: 'Add names and tap Save clients, or tap Choose later.',
+  payment: 'Add payment details and terms, or tap Continue.',
   design: 'Pick a favourite, then tap Use this design.',
   done: 'Setup complete. Tap Start invoicing.',
 };
@@ -15,21 +13,19 @@ const instructions = {
 export type Step = keyof typeof instructions;
 const deviceInstructions = {
   sender:'Enter your name for the invoice, then tap Continue.',
-  currency:'Choose your usual currency and tap Continue.',
-  terms:'Select when payment is due, then tap Finish setup.',
+  invoice:'Choose your currency and when payment is due, then tap Finish setup.',
   ready:'Setup complete. Tap Start invoicing. Add a client and items to review your draft.',
 };
 
 /** Read only fixed instructions. Names, addresses and payment fields never enter speech synthesis. */
-export function StepGuide({step, index, count, needsChoice, clientsSaved, fallback}: {
-  step:Step | keyof typeof deviceInstructions; index:number; count:number; needsChoice:boolean; clientsSaved:boolean; fallback:boolean;
+export function StepGuide({step, index, count, needsChoice, fallback}: {
+  step:Step | keyof typeof deviceInstructions; index:number; count:number; needsChoice:boolean; fallback:boolean;
 }) {
   const [enabled, setEnabled] = useState(false);
   const [failed, setFailed] = useState(false);
   const canSpeak = typeof window.speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
   const text = fallback ? 'Retry the designs or finish with the standard layout.'
     : step === 'use' && !needsChoice ? 'Tap Continue to add your details.'
-    : step === 'clients' && clientsSaved ? 'Your contacts are saved. Tap Continue.'
     : {...instructions,...deviceInstructions}[step];
   const progress = (step === 'done' || step === 'ready') ? '' : 'Step ' + (index + 1) + ' of ' + count + '. ';
   useEffect(() => {

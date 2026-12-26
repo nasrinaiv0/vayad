@@ -9,7 +9,7 @@ import type {Save} from './useConsole';
 const FEATURES = [
   {id: 'designs', icon: LayoutTemplate, sub: 'Invoice templates made from a description'},
   {id: 'backgrounds', icon: Image, sub: 'Artwork behind a template, about $0.03 each'},
-  {id: 'help', icon: LifeBuoy, sub: 'Answers to three preset questions'},
+  {id: 'help', icon: LifeBuoy, sub: 'Answers in the chat, and terms'},
 ] as const satisfies readonly {id: AiFeature; icon: typeof Image; sub: string}[];
 
 export function ConsoleAi({ai, busy, save}: {ai: AiState; busy: boolean; save: Save}) {

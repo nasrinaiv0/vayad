@@ -7,7 +7,9 @@ import {workspace} from '../../utils/supabase/client';
 import {ConsoleAccounts} from './ConsoleAccounts';
 import {ConsoleAi} from './ConsoleAi';
 import {ConsoleHistory} from './ConsoleHistory';
+import {ConsoleReports} from './ConsoleReports';
 import {ConsoleRequests} from './ConsoleRequests';
+import {isWaiting} from './consoleData';
 import {useConsole} from './useConsole';
 import './console.css';
 
@@ -33,14 +35,14 @@ function Console({owner, onTwoFactor}: {owner: string; onTwoFactor: () => void})
       <div><button type="button" className="button primary" onClick={onTwoFactor}>Set it up</button></div></section>;
   }
   const {data} = state;
-  const waiting = data.requests.filter(request => request.open).length;
+  const waiting = data.requests.filter(isWaiting).length;
   return <div className="console panel-stack">
     <Segmented label="Console section" value={tab} onChange={next => { clearMessage(); setTab(next); }} options={[
       {value: 'accounts', label: 'Accounts'}, {value: 'ai', label: 'AI'},
       {value: 'requests', label: waiting ? `Privacy (${waiting})` : 'Privacy'}, {value: 'history', label: 'History'}]}/>
     <p role="status" className="console-status">{message}</p>
     {tab === 'accounts' && <ConsoleAccounts accounts={data.accounts} search={search} onSearch={setSearch} busy={busy} save={save}/>}
-    {tab === 'ai' && <ConsoleAi ai={data.ai} busy={busy} save={save}/>}
+    {tab === 'ai' && <><ConsoleAi ai={data.ai} busy={busy} save={save}/><ConsoleReports owner={owner}/></>}
     {tab === 'requests' && <ConsoleRequests requests={data.requests} busy={busy} save={save}/>}
     {tab === 'history' && <ConsoleHistory entries={data.history}/>}
   </div>;

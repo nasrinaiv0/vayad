@@ -1,31 +1,27 @@
+/* One flat tint for the whole page, and small drops or flakes when it rains or snows. */
 .weather-scene {
   position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: -1;
-  --glow: #ffc633; --haze: #70c6ff;
-  background: radial-gradient(ellipse at 92% 8%,color-mix(in srgb,var(--glow) 25%, transparent),transparent 44%),
-    linear-gradient(155deg,color-mix(in srgb,var(--haze) 18%,transparent),transparent 68%);
+  --tint: #ffc633;
+  background: color-mix(in srgb, var(--tint) 8%, transparent);
 }
 #root:has(> .weather-scene) { isolation: isolate; }
-.weather-scene[data-sky=cloud] { --glow: #9eaace; --haze: #97b6c2; }
-.weather-scene[data-sky=rain] { --glow: #3697ce; --haze: #477ed4; }
-.weather-scene[data-sky=night] { --glow: #947af6; --haze: #4f5bd2; }
-.weather-scene[data-sky=storm] { --glow: #8565b7; --haze: #4e6992; }
-.weather-scene[data-sky=snow] { --glow: #95d9ff; --haze: #adbbff; }
-.weather-scene::before, .weather-scene::after {
-  content: ''; position: absolute; inset: -16%;
-  background: radial-gradient(ellipse at 22% 45%,color-mix(in srgb,var(--glow) 13%,transparent),transparent 35%);
+.weather-scene[data-sky=cloud] { --tint: #97b6c2; }
+.weather-scene[data-sky=rain] { --tint: #477ed4; }
+.weather-scene[data-sky=night] { --tint: #4f5bd2; }
+.weather-scene[data-sky=storm] { --tint: #4e6992; }
+.weather-scene[data-sky=snow] { --tint: #95d9ff; }
+.weather-scene:is([data-sky=rain], [data-sky=storm], [data-sky=snow])::after { content: ''; position: absolute; inset: -16%; }
+.weather-scene:is([data-sky=rain], [data-sky=storm])::after {
+  background: linear-gradient(106deg, transparent 48%, #659ed929 49%, transparent 51%) 0 0 / 74px 90px;
 }
-.weather-scene:is([data-sky=rain],[data-sky=storm])::after {
-  background: linear-gradient(106deg,transparent 48%,#659ed929 49%,transparent 51%) 0 0 / 74px 90px;
+.weather-scene[data-sky=snow]::after {
+  background: radial-gradient(circle, #98bad963 1.4px, transparent 1.8px) 0 0 / 83px 69px,
+    radial-gradient(circle, #a7c6ef42 1px, transparent 1.4px) 0 0 / 47px 51px;
 }
-.weather-scene:is([data-sky=snow],[data-sky=night])::after {
-  background: radial-gradient(circle,#98bad963 1.4px,transparent 1.8px) 0 0 / 83px 69px,
-    radial-gradient(circle,#a7c6ef42 1px,transparent 1.4px) 0 0 / 47px 51px;
+@media (prefers-reduced-motion: no-preference) {
+  .weather-scene:is([data-sky=rain], [data-sky=storm])::after { animation: rainfall 3s linear infinite; }
+  .weather-scene[data-sky=snow]::after { animation: snowfall 12s ease-in-out infinite alternate; }
 }
-@media (prefers-reduced-motion:no-preference) {
-  .weather-scene::before { animation: breeze 20s ease-in-out infinite alternate; }
-  .weather-scene:is([data-sky=rain],[data-sky=storm])::after { animation: rainfall 3s linear infinite; }
-  .weather-scene[data-sky=snow]::after { animation: breeze 12s ease-in-out infinite alternate; }
-}
-@keyframes breeze { from {transform:translate3d(-8%,-6%,0)} to {transform:translate3d(9%,7%,0)} }
-@keyframes rainfall { to {transform:translate3d(0,90px,0)} }
-@media print, (forced-colors: active) { .weather-scene { display:none; } }
+@keyframes snowfall { from { transform: translate3d(-8%, -6%, 0); } to { transform: translate3d(9%, 7%, 0); } }
+@keyframes rainfall { to { transform: translate3d(0, 90px, 0); } }
+@media print, (forced-colors: active) { .weather-scene { display: none; } }

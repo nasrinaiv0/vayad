@@ -31,6 +31,7 @@ for family in "${families[@]}"; do
   plutil -lint "$bundle/PrivacyInfo.xcprivacy"
   cmp "$bundle/documents.json" ../../contracts/policies/documents.json
   cmp "$bundle/catalog.json" ../../contracts/markets/catalog.json
+  cmp "$bundle/premium-collection.json" ../../contracts/templates/premium-collection.json
   ditto -c -k --keepParent "$bundle" "build/Vayad-${target}simulator.zip"
   if [[ "${VAYAD_CAPTURE_WELCOME:-}" == "1" ]]; then
     # Only the named, account-free screenshots can leave the runner.

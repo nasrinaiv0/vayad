@@ -167,7 +167,7 @@ class WorkflowTests(unittest.TestCase):
     def test_only_the_iphone_and_ipad_app_uses_a_mac(self):
         for path in WORKFLOWS.glob("*.yml"):
             macs = re.findall(r"^    runs-on: ((?:xcode|macos)\S*)", path.read_text(), re.MULTILINE)
-            self.assertEqual(macs, ["xcode-27"] if path.name in ("mobile-verification.yml", "iphone-testflight.yml") else [], path.name)
+            self.assertEqual(macs, ["xcode-27"] if path.name in ("mobile-verification.yml", "iphone-testflight.yml", "store-pictures.yml") else [], path.name)
 
     def test_the_mac_job_runs_the_families_that_still_need_one(self):
         workflow = (WORKFLOWS / "mobile-verification.yml").read_text()

@@ -1,0 +1,18 @@
+.help { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
+.help .search-field { background: var(--surface); }
+.help-answers { padding: 0; overflow: hidden; }
+.help-answer + .help-answer { border-block-start: var(--line) solid var(--hairline); }
+.help-answer > summary {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3);
+  min-height: 56px; padding: 12px 16px; cursor: pointer; list-style: none;
+}
+.help-answer > summary::-webkit-details-marker { display: none; }
+.help-answer > summary:hover { background: var(--surface-2); }
+.help-answer > summary:focus-visible { outline-offset: -3px; }
+.help-answer h3 { font-size: 1rem; font-weight: var(--weight-label); line-height: 1.35; }
+.help-answer > summary > svg { color: var(--muted); transition: transform var(--dur) var(--ease-out); }
+.help-answer[open] > summary > svg { transform: rotate(180deg); }
+.help-body { display: grid; gap: var(--space-3); padding: 0 16px 16px; color: var(--text-2); font-size: .9375rem; line-height: 1.6; }
+.help-body > p { max-width: 65ch; }
+.help-body a { color: var(--text); text-underline-offset: .2em; }
+@media (prefers-reduced-motion: reduce) { .help-answer > summary > svg { transition: none; } }

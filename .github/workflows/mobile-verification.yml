@@ -13,6 +13,7 @@ on:
       - 'tests/test_mobile_access.py'
       - 'tools/export-app-icons.mjs'
       - 'public/logo/**'
+      - 'public/film/**'
       - 'public/vayad-dispatch.svg'
       - 'public/manifest.webmanifest'
       - 'tools/publicPages.ts'
@@ -102,12 +103,8 @@ jobs:
           path: |
             apps/apple/build/toolchain.txt
             apps/apple/build/artifact-sha256.txt
-            apps/apple/build/*-welcome.png
-            apps/apple/build/*-privacy.png
-            apps/apple/build/*-help.png
-            apps/apple/build/*-chat-*.png
-            apps/apple/build/*-phone-*.png
-            apps/apple/build/*-intro-*.png
+            apps/apple/build/iphone-*.png
+            apps/apple/build/ipad-*.png
           if-no-files-found: error
           retention-days: 7
   android:
@@ -152,9 +149,11 @@ jobs:
           path: |
             artifacts/android/toolchain.txt
             artifacts/android/SHA256SUMS
+            artifacts/android/android-introduction.png
             artifacts/android/android-welcome.png
             artifacts/android/android-templates.png
             artifacts/android/android-signin.png
+            artifacts/android/android-last.png
           if-no-files-found: error
           retention-days: 7
   browsers:

@@ -96,7 +96,7 @@ final class ChatStore {
         if current.id == id { startNew() }
     }
 
-    /// "Invoice Maria 3 hours of design" is billing. "Design an invoice" asks for a template.
+    /// "Invoice Dirk 3 hours of design" is billing. "Design an invoice" asks for a template.
     static func isBilling(_ prompt: String) -> Bool {
         let bills = prompt.range(of: #"\b(?:invoice|bill|charge)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
         let looks = prompt.range(of: #"\b(?:template|design|background)"#, options: [.regularExpression, .caseInsensitive]) != nil

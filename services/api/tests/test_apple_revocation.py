@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime
 from urllib.parse import parse_qs
 
@@ -64,6 +65,17 @@ def test_code_exchange_sends_a_short_lived_client_secret_and_returns_the_bound_t
     assert jwt.get_unverified_header(secret)["kid"] == KEY.key_id
     assert (claims["iss"], claims["sub"], claims["iat"]) == (KEY.team, KEY.client, int(NOW.timestamp()))
     assert claims["exp"] - claims["iat"] == 300
+
+
+def test_a_browsers_code_is_exchanged_with_the_page_it_came_back_to() -> None:
+    web = replace(KEY, client=KEY.client + ".web")
+    apple = Apple(body=grant(id_token=identity(aud=web.client)))
+    back = "https://vayad.example/api/v1/account/deletion/apple/callback"
+    assert exchange_code("c0de", key=web, transport=apple, now=NOW, redirect_uri=back).subject == SUBJECT
+    assert apple.calls[0][2]["redirect_uri"] == [back] and apple.calls[0][2]["client_id"] == [web.client]
+    # A token for the iPhone app is not one for the web, although both belong to Vayad.
+    with pytest.raises(AppleRevocationError):
+        exchange_code("c0de", key=web, transport=Apple(body=grant()), now=NOW, redirect_uri=back)
 
 
 @pytest.mark.parametrize("body", [

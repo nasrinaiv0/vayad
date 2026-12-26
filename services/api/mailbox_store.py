@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from hashlib import sha256
 from logging import getLogger
 from typing import Annotated, Any, NamedTuple
 from uuid import UUID
@@ -36,16 +37,24 @@ class MailboxSetup:
     clients: Mapping[Provider, tuple[OAuthProviderConfig, str]] = field(repr=False)
 
 
-def mailbox_setup() -> MailboxSetup | None:
-    """None, and so off, until every shared setting is present and valid."""
-    url = os.getenv("VAYAD_MAILBOX_DATABASE_URL", "").strip()
-    origin = os.getenv("VAYAD_PUBLIC_ORIGIN", "").rstrip("/")
-    state_key, keys = decode_key(os.getenv("VAYAD_MAIL_STATE_KEY", "")), credential_keys()
-    if os.getenv("VAYAD_MAILBOXES_ENABLED") != "1" or not POOLED_LOGIN.match(url):
+def mailbox_url(env: Mapping[str, str]) -> str | None:
+    """The database login that may only use the mailbox functions. Nothing is emailed without it."""
+    url = env.get("VAYAD_MAILBOX_DATABASE_URL", "").strip()
+    if not POOLED_LOGIN.match(url):
         return None
     try:
         validate_database_url(url)
     except ValueError:
+        return None
+    return url
+
+
+def mailbox_setup() -> MailboxSetup | None:
+    """None, and so off, until every shared setting is present and valid."""
+    url = mailbox_url(os.environ)
+    origin = os.getenv("VAYAD_PUBLIC_ORIGIN", "").rstrip("/")
+    state_key, keys = decode_key(os.getenv("VAYAD_MAIL_STATE_KEY", "")), credential_keys()
+    if os.getenv("VAYAD_MAILBOXES_ENABLED") != "1" or url is None:
         return None
     if not ORIGIN.fullmatch(origin) or not 32 <= len(state_key) <= 128 or keys is None:
         return None
@@ -94,16 +103,44 @@ class StoredMailbox:
     refused: bool
 
 
-class MailboxStore:
-    """One short transaction. Keep network calls to mail providers outside it."""
-    def __init__(self, db: psycopg.Connection[tuple[object, ...]], who: Person, setup: MailboxSetup) -> None:
-        self._db, self._who, self._setup = db, who, setup
+DAY_LIMITS = {
+    ("emails", True): "You've sent 50 emails from Vayad's address in 24 hours, the most for one day. Nothing was sent. "
+                      "Send more tomorrow, or from your own mailbox.",
+    ("people", True): "You've emailed 20 different people from Vayad's address in 24 hours, the most for one day. Nothing was "
+                      "sent. Email more people tomorrow, or from your own mailbox.",
+    ("emails", False): "You've sent 200 emails from your mailboxes in 24 hours, the most for one day. Nothing was sent. Send more tomorrow.",
+}
+
+
+class SendClaims:
+    """Each email is claimed once before it is sent. The claims of the last 24 hours are also the day's count."""
+    def __init__(self, db: psycopg.Connection[tuple[object, ...]], who: Person) -> None:
+        self._db, self._who = db, who
 
     def call(self, sql: str, *args: object) -> Any:
         row = self._db.execute(sql, (*self._who, *args)).fetchone()
         if row is None:
             raise psycopg.DatabaseError("Missing mailbox answer")
         return row[0]
+
+    def claim(self, digest: bytes, to: str, *, by_vayad: bool) -> str:
+        """`new`, or `accepted` or `unknown` for an email that was claimed before. Refuses anything over the day's limit."""
+        recipient = sha256(f"{self._who.owner}\n{to.casefold()}".encode()).digest()
+        answer = str(self.call("select vayad_private.claim_mailbox_send(%s,%s,%s,%s,%s,%s)", digest, recipient, by_vayad))
+        if (answer, by_vayad) in DAY_LIMITS:
+            log.warning("daily email limit reached (%s)", answer)
+            raise HTTPException(429, DAY_LIMITS[answer, by_vayad])
+        return answer
+
+    def settle(self, digest: bytes, *, accepted: bool) -> None:
+        self._db.execute("select vayad_private.finish_mailbox_send(%s,%s,%s,%s,%s)", (*self._who, digest, accepted))
+
+
+class MailboxStore(SendClaims):
+    """One short transaction. Keep network calls to mail providers outside it."""
+    def __init__(self, db: psycopg.Connection[tuple[object, ...]], who: Person, setup: MailboxSetup) -> None:
+        super().__init__(db, who)
+        self._setup = setup
 
     def begin_oauth(self, provider: Provider, digest: bytes) -> None:
         self.call("select vayad_private.begin_mailbox_oauth(%s,%s,%s,%s,%s)", provider, digest)
@@ -159,24 +196,22 @@ class MailboxStore:
     def remove(self, mailbox: UUID) -> bool:
         return self.call("select vayad_private.remove_mailbox(%s,%s,%s,%s)", mailbox) is True
 
-    def claim(self, digest: bytes) -> str:
-        return str(self.call("select vayad_private.claim_mailbox_send(%s,%s,%s,%s)", digest))
-
-    def settle(self, digest: bytes, *, accepted: bool) -> None:
-        self._db.execute("select vayad_private.finish_mailbox_send(%s,%s,%s,%s,%s)", (*self._who, digest, accepted))
+    def held_elsewhere(self, address: str) -> bool:
+        """Whether another account or a business still uses this Google mailbox. Ask after removing it here."""
+        return self.call("select vayad_private.mailbox_held_elsewhere(%s,%s,%s,%s)", address) is not False
 
 
 @contextmanager
-def mailbox_database(setup: MailboxSetup, who: Person) -> Iterator[MailboxStore]:
+def _transaction(database_url: str) -> Iterator[psycopg.Connection[tuple[object, ...]]]:
     try:
-        with psycopg.connect(setup.database_url, sslmode="verify-full", sslrootcert=DATABASE_CA, gssencmode="disable",
+        with psycopg.connect(database_url, sslmode="verify-full", sslrootcert=DATABASE_CA, gssencmode="disable",
                              connect_timeout=5, prepare_threshold=None, application_name="vayad-mailboxes") as db:
             if db.execute("select session_user = %s", (LOGIN,)).fetchone() != (True,):
                 raise psycopg.DatabaseError("Dedicated mailbox login required")
             db.execute("set local statement_timeout = '5s'")
             db.execute("set local lock_timeout = '2s'")
             db.execute("set local role vayad_mailbox_api")
-            yield MailboxStore(db, who, setup)
+            yield db
     except InsufficientPrivilege:
         raise HTTPException(403, "Sign in again to use your mailboxes.") from None
     except ProgramLimitExceeded:
@@ -184,3 +219,22 @@ def mailbox_database(setup: MailboxSetup, who: Person) -> Iterator[MailboxStore]
     except (psycopg.Error, OSError) as error:
         log.warning("mailbox storage failed (%s)", type(error).__name__)
         raise HTTPException(503, "Your mailboxes are unavailable right now. Try again in a moment.") from None
+
+
+@contextmanager
+def mailbox_database(setup: MailboxSetup, who: Person) -> Iterator[MailboxStore]:
+    with _transaction(setup.database_url) as db:
+        yield MailboxStore(db, who, setup)
+
+
+@contextmanager
+def send_claims(database_url: str, who: Person) -> Iterator[SendClaims]:
+    """For emails from Vayad's own address, which need no mailbox."""
+    try:
+        with _transaction(database_url) as db:
+            yield SendClaims(db, who)
+    except HTTPException as error:
+        if error.status_code == 429:
+            raise
+        words = "Sign in again to send this email." if error.status_code == 403 else "Email sending is unavailable right now."
+        raise HTTPException(error.status_code, f"{words} Nothing was sent.") from None

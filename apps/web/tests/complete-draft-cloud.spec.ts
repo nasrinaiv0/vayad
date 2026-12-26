@@ -38,8 +38,12 @@ test('a complete draft survives a lost response, reload, conflicting revision an
     }
     if (url.pathname === '/rest/v1/invoice_draft_snapshots') {
       expect(url.searchParams.get('owner_id')).toBe('eq.' + uid);
-      return route.fulfill({json: Array.from(snapshots, ([draft_id, record]) => url.searchParams.get('select') === 'draft_id'
-        ? {draft_id} : {previous_draft_id: record.snapshot.content.previous_draft_id ?? null})});
+      const wanted = /ilike\.%(.*)%/.exec(url.searchParams.get('snapshot->content->>client_name') ?? url.searchParams.get('snapshot->content->>draft_number') ?? '')?.[1];
+      const matches = Array.from(snapshots).filter(([, record]) => !wanted || (url.searchParams.has('snapshot->content->>client_name')
+        ? record.snapshot.content.client_name : record.snapshot.content.draft_number ?? '').toLowerCase().includes(wanted.toLowerCase()));
+      return route.fulfill({json: matches.map(([draft_id, {snapshot: {content, totals}}]) => url.searchParams.get('select')?.startsWith('draft_id')
+        ? {draft_id, client: content.client_name, number: content.draft_number ?? null, total: totals.total, draft: {currency: content.invoice.currency}}
+        : {previous_draft_id: content.previous_draft_id ?? null})});
     }
     return route.fulfill({json: []});
   });
@@ -133,8 +137,19 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   });
 
   await page.keyboard.press('Escape');
+  // Search finds the newest copy by its client and opens it like the list does.
+  await page.goto('/#home');
+  await page.getByRole('banner').getByRole('button', {name: 'Search', exact: true}).click();
+  const search = page.getByRole('dialog', {name: 'Search'});
+  await search.getByRole('searchbox', {name: 'Search Vayad'}).fill('example cl');
+  const found = search.getByRole('region', {name: 'Saved drafts'}).getByRole('button');
+  await expect(found).toHaveCount(1);
+  await expect(found).toContainText('¥231');
+  await found.click();
+  await expect(search).toBeHidden();
+  await page.getByRole('button', {name: 'Keep current draft'}).click();
   await page.goto('/#invoices');
-  await page.getByRole('button', {name: /JPY draft/}).click();
+  await page.getByRole('button', {name: /^Example Client.*¥231/}).click();
   await page.getByRole('button', {name: 'Open saved draft', exact: true}).click();
   await expect(page.getByRole('heading', {name: 'Saved draft', exact: true})).toBeVisible();
   await expect(page.getByRole('button', {name: /Studio session/})).toBeVisible();
@@ -238,10 +253,10 @@ test('a complete draft survives a lost response, reload, conflicting revision an
     previous = [id, record];
   }
   await page.goto('/#invoices');
-  await expect(page.getByRole('button', {name: /JPY draft/})).toHaveCount(1);
-  await expect(page.getByRole('button', {name: /USD draft/})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /^Example Client.*¥231/})).toHaveCount(1);
+  await expect(page.getByRole('button', {name: /^Example Client.*\$100/})).toHaveCount(0);
   await page.getByRole('button', {name: 'Load older drafts'}).click();
-  await expect(page.getByRole('button', {name: /USD draft/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Example Client.*\$100/})).toBeVisible();
   await page.evaluate(() => {
     const schedule = window.setTimeout;
     Object.defineProperty(window, 'setTimeout', {
@@ -263,16 +278,18 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await page.goto('/#invoices/new');
   await editLine(page, 1, {description: 'Private device edit'});
   expect(await page.evaluate(owner => localStorage.getItem('vayad.draft.' + owner), uid)).toBeNull();
+  await page.getByRole('banner').getByRole('button', {name: 'Back to invoices'}).click();
   await page.getByRole('button', {name: /Switch account/}).click();
   const accounts = page.getByRole('dialog', {name: 'Switch account'});
   await accounts.getByRole('radio', {name: 'Business'}).click();
   await accounts.getByRole('button', {name: /Horizon/}).click();
+  await page.goto('/#invoices/new');
   const editor = page.getByRole('region', {name: 'Invoice draft'});
   await expect(editor.getByRole('status').filter({hasText: /^Draft · /})).toBeVisible();
   await expect(page.getByRole('button', {name: /Private device edit/})).toHaveCount(0);
   expect(await page.evaluate(owner => localStorage.getItem('vayad.draft.' + owner), uid)).toContain('Private device edit');
   await page.goto('/#invoices');
-  await expect(page.getByRole('heading', {name: 'Saved private drafts'})).toHaveCount(0);
+  await expect(page.getByRole('heading', {name: 'Drafts', exact: true})).toHaveCount(0);
 
 });
 

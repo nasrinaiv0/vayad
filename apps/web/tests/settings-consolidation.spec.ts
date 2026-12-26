@@ -75,7 +75,7 @@ test('date format changes every rendered date and survives reload', async ({page
 
 test('notification switches control the bell and Home, and unavailable channels are not switchable', async ({page}) => {
   await page.goto('/#settings/notifications');
-  await expect(page.getByText('Push alerts are unavailable.')).toBeVisible();
+  await expect(page.getByRole('listitem').filter({hasText: 'Push notifications'})).toContainText('Not available yet');
   await expect(page.getByRole('switch', {name: 'Push notifications'})).toHaveCount(0);
   const overdue = page.getByRole('switch', {name: 'Overdue'});
   await expect(overdue).toHaveAttribute('aria-checked', 'true');
@@ -85,7 +85,7 @@ test('notification switches control the bell and Home, and unavailable channels 
   await expect(overdue).toBeDisabled();
   await page.getByRole('switch', {name: 'In-app notifications'}).click();
   await page.getByRole('button', {name: 'Back to settings'}).click();
-  await page.getByRole('button', {name: 'Close settings'}).click();
+  await page.getByRole('button', {name: /^Back to (home|invoices|clients|templates|automation)/}).click();
   await expect(page.getByRole('heading', {name: 'Follow-ups'})).toBeVisible();
   await expect(page.getByText('Overdue invoices', {exact: true})).toHaveCount(0);
 });
@@ -140,7 +140,7 @@ test('search finds the old setting titles after grouping', async ({page})=>{
   for(const [term, panel] of [['Home currency','Language & region'],['Cloud sync','Data & storage'],
     ['Default date range','Invoice defaults'],['Text size & font','Appearance']] as const){
     await page.getByRole('searchbox',{name:'Search settings'}).fill(term);
-    await expect(page.getByRole('button',{name:panel,exact:true})).toBeVisible();
+    await expect(page.getByRole('button',{name:new RegExp('^'+panel)})).toBeVisible();
   }
 });
 

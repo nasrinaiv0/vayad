@@ -10,10 +10,16 @@ type Picker = {
   choose(input: {filename: string}): Promise<{ticket?: string; cancelled?: boolean}>;
   save(input: {ticket: string; content: string}): Promise<void>;
 };
+/** Part of Capacitor itself. DARK means light icons, for a dark page. */
+type Bars = {setStyle(input: {style: 'DARK' | 'LIGHT'}): Promise<void>};
 const shell = typeof window === 'undefined' ? undefined :
-  (window as Window & {Capacitor?: {getPlatform?: () => string; Plugins?: {VayadSecureSession?: Vault; VayadPDF?: Picker}}}).Capacitor;
+  (window as Window & {Capacitor?: {getPlatform?: () => string; Plugins?: {VayadSecureSession?: Vault; VayadPDF?: Picker; SystemBars?: Bars}}}).Capacitor;
 export const android = typeof document !== 'undefined' &&
   (document.querySelector('meta[name="vayad-android"]') !== null || shell?.getPlatform?.() === 'android');
+/** Keeps the clock, the battery and the navigation bar readable over a dark or a light page. */
+export function darkBars(dark: boolean): void {
+  void shell?.Plugins?.SystemBars?.setStyle({style: dark ? 'DARK' : 'LIGHT'}).catch(() => undefined);
+}
 export const androidSessionKey = 'vayad-android-session-v1';
 
 // The SDK must get an initial result even when Android cannot unlock the vault.

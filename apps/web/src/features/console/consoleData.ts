@@ -10,8 +10,12 @@ export type Term = 'month' | 'year' | 'end';
 export type Step = 'in_review' | 'completed' | 'closed';
 
 export interface Account {id: string; email: string | null; joined: string | null; last_seen: string | null; until: string | null; owner: boolean}
+export type HoldReason = keyof typeof HOLD_REASONS;
 export interface PrivacyRequest {
   id: string; kind: keyof typeof REQUEST_KINDS; status: keyof typeof REQUEST_STATUS; received: string; changed: string; email: string | null; open: boolean;
+  due_on: string; hold_reason: HoldReason | null; hold_until: string | null; told_at: string | null;
+  /** The address of a deleted account, until the person is told. */
+  notify: string | null;
 }
 export interface AiState {designs: boolean; help: boolean; backgrounds: boolean; used: number}
 export interface HistoryEntry {id: number; at: string; action: string; detail: string; email: string | null}
@@ -21,22 +25,25 @@ export interface ConsoleData {
 
 export const REQUEST_KINDS = {access: 'Copy of their data', rectification: 'Correction', erasure: 'Erase or block data', account_deletion: 'Delete account'} as const;
 export const REQUEST_STATUS = {received: 'New', in_review: 'In review', completed: 'Completed', closed: 'Closed', cancelled: 'Cancelled'} as const;
+export const HOLD_REASONS = {identity: 'Checking who they are', handover: 'A business needs another owner', dispute: 'An open dispute',
+  legal_duty: 'A legal duty', security: 'A security check'} as const;
 export const AI_NAMES: Record<AiFeature, string> = {designs: 'AI template designs', help: 'Aries help', backgrounds: 'AI page backgrounds'};
 
 const isBool = (value: unknown) => typeof value === 'boolean';
-const isWhen = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value));
-const keyOf = (names: object) => (value: unknown) => typeof value === 'string' && Object.hasOwn(names, value);
+export const isWhen = (value: unknown) => typeof value === 'string' && Number.isFinite(Date.parse(value));
+export const keyOf = (names: object) => (value: unknown) => typeof value === 'string' && Object.hasOwn(names, value);
 
 const isAccount = (v: unknown): v is Account => hasFields(v, {
   id: isUuid, email: nullable(isString), joined: nullable(isWhen), last_seen: nullable(isWhen), until: nullable(isWhen), owner: isBool});
 const isRequest = (v: unknown): v is PrivacyRequest => hasFields(v, {
-  id: isUuid, kind: keyOf(REQUEST_KINDS), status: keyOf(REQUEST_STATUS), received: isWhen, changed: isWhen, email: nullable(isString), open: isBool});
+  id: isUuid, kind: keyOf(REQUEST_KINDS), status: keyOf(REQUEST_STATUS), received: isWhen, changed: isWhen, email: nullable(isString), open: isBool,
+  due_on: isWhen, hold_reason: nullable(keyOf(HOLD_REASONS)), hold_until: nullable(isWhen), told_at: nullable(isWhen), notify: nullable(isString)});
 const isAi = (v: unknown): v is AiState => hasFields(v, {
   designs: isBool, help: isBool, backgrounds: isBool, used: isInt});
 const isEntry = (v: unknown): v is HistoryEntry => hasFields(v, {
   id: isInt, at: isWhen, action: isString, detail: isString, email: nullable(isString)});
-const isConsoleData = (v: unknown): v is ConsoleData => isObject(v) && isObject(v.accounts) && isInt(v.accounts.total) &&
-  isArrayOf(v.accounts.rows, isAccount) && isArrayOf(v.requests, isRequest) && isAi(v.ai) && isArrayOf(v.history, isEntry);
+const isConsoleData = (v: unknown): v is Omit<ConsoleData, 'requests'> => isObject(v) && isObject(v.accounts) && isInt(v.accounts.total) &&
+  isArrayOf(v.accounts.rows, isAccount) && isAi(v.ai) && isArrayOf(v.history, isEntry);
 
 export class ConsoleError extends Error {
   constructor(message: string, readonly kind: 'refused' | 'stale' | 'failed') {
@@ -45,7 +52,7 @@ export class ConsoleError extends Error {
   }
 }
 
-async function call(owner: string, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
+export async function call(owner: string, name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
   if (!workspace) throw new ConsoleError('Account services are unavailable in this build.', 'failed');
   const token = await assertPersonalSession(owner, signal);
   const reply: {data: unknown; error: {code?: string} | null} = await workspace.rpc(name, args)
@@ -55,6 +62,7 @@ async function call(owner: string, name: string, args: Record<string, unknown>, 
     const {code} = reply.error;
     if (code === '42501') throw new ConsoleError('Sign in again to use the console.', 'refused');
     if (code === '40001') throw new ConsoleError('This changed since the page loaded. Check it, then try again.', 'stale');
+    if (code === '23514') throw new ConsoleError('Not possible yet. The account still exists, or the request is on hold.', 'stale');
     throw new ConsoleError('The change wasn’t saved. Check your connection and try again.', 'failed');
   }
   return reply.data;
@@ -67,15 +75,18 @@ export async function readAccess(owner: string, signal: AbortSignal): Promise<Ac
 }
 
 export async function readConsole(owner: string, search: string, signal: AbortSignal): Promise<ConsoleData> {
-  const value = await call(owner, 'console_read', {p_search: search}, signal);
-  if (isConsoleData(value)) return value;
+  const [value, requests] = await Promise.all([call(owner, 'console_read', {p_search: search}, signal), call(owner, 'console_requests', {}, signal)]);
+  if (isConsoleData(value) && isArrayOf(requests, isRequest)) return {...value, requests};
   throw new ConsoleError('Unexpected reply', 'failed');
 }
 
 export type Change =
   | {type: 'access'; account: Account; term: Term}
   | {type: 'ai'; feature: AiFeature; on: boolean}
-  | {type: 'request'; request: PrivacyRequest; to: Step};
+  | {type: 'request'; request: PrivacyRequest; to: Step}
+  | {type: 'hold'; request: PrivacyRequest; reason: HoldReason; until: string}
+  | {type: 'release'; request: PrivacyRequest}
+  | {type: 'told'; request: PrivacyRequest};
 
 export async function applyChange(owner: string, change: Change): Promise<void> {
   const {signal} = new AbortController();
@@ -83,6 +94,9 @@ export async function applyChange(owner: string, change: Change): Promise<void> 
     case 'access': await call(owner, 'console_set_access', {p_account: change.account.id, p_term: change.term, p_seen: change.account.until}, signal); return;
     case 'ai': await call(owner, 'console_set_ai', {p_feature: change.feature, p_on: change.on}, signal); return;
     case 'request': await call(owner, 'console_move_request', {p_request: change.request.id, p_from: change.request.status, p_to: change.to}, signal); return;
+    case 'hold': await call(owner, 'console_hold_request', {p_request: change.request.id, p_reason: change.reason, p_until: change.until}, signal); return;
+    case 'release': await call(owner, 'console_hold_request', {p_request: change.request.id, p_reason: null, p_until: null}, signal); return;
+    case 'told': await call(owner, 'console_person_told', {p_request: change.request.id}, signal); return;
   }
 }
 
@@ -92,5 +106,8 @@ export async function consoleEntry(owner: string, signal: AbortSignal): Promise<
   if (signal.aborted || level?.data?.currentLevel !== 'aal2') return false;
   return await readAccess(owner, signal) === 'open';
 }
+
+/** Still to do: an open request, or a deleted account whose owner hasn't been told. */
+export const isWaiting = (request: PrivacyRequest): boolean => request.open || request.notify !== null;
 
 export const hasAccess = (account: Account, now = Date.now()): boolean => account.until !== null && Date.parse(account.until) > now;

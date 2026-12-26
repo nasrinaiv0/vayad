@@ -1,125 +1,115 @@
-import {CalendarCheck,CalendarClock,CircleCheck,Clock,FolderOpen,GitBranch,ListChecks,MailClock,MessageCircle,Plus,UserPlus,Users} from 'lucide-react';
+import {useMemo, type CSSProperties} from 'react';
+import {BellRing, CircleCheck, FolderOpen, GitBranch, HandHeart, MessageCircle} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
 import type {components} from '../../schema';
-import type {Options,Rule,Scope} from './collection';
+import type {Options, Scope} from './collection';
+import {folderLabel, MapPeople, peopleOn, type ClientIntent, type Recipient} from './MapPeople';
+import {Branches, DueCard, MapPlus, SHORT_ACTION, StepCard} from './MapParts';
+import {mapColumns} from './mapLayout';
+import {mapLinks, planShape, type MapStep, type PlanShape} from './mapShape';
+import {MapLines} from './MapLines';
+import type {Whose} from './ScopePicker';
+import type {Plan} from './planModel';
+import {whenLabel} from './ruleModel';
+import {useMapView} from './useMapView';
 import type {Outcome} from './WorkflowPreview';
 import './collectionMap.css';
 
-export type ClientIntent = 'people' | 'groups' | 'all';
-export type Recipient = {id:string; group:boolean; name:string};
+/** Where a new step can go: before the step with this number, or at the end of one of the two answers. */
+export type AddPlace = number | 'paid' | 'answered';
+export interface MapActions {
+  folders: () => void; step: (index: number) => void; clients: (intent: ClientIntent, recipient?: Recipient) => void;
+  check: () => void; outcome: (path: Exclude<Outcome, 'outstanding'>) => void; add: (place: AddPlace) => void;
+}
+type Results = components['schemas']['SimulatedStep'][] | undefined;
 interface MapProps {
-  rule: Rule; scope: Scope; options: Options; busy: boolean;
-  matchedClient: string|undefined;
-  held: boolean;
-  folders: ()=>void; reminder: (index:number)=>void; clients: (intent:ClientIntent,recipient?:Recipient)=>void;
-  decision: ()=>void; testPath: (path:Outcome)=>void;
-  results: components['schemas']['SimulatedStep'][]|undefined;
+  plan: Plan; scope: Scope; options: Options; whose: Whose; busy: boolean; editable: boolean; matchedClient: string | undefined; held: boolean;
+  results: Results; problems: ReadonlySet<number>; on: MapActions;
 }
 
-// Keep the connector endpoints at the centres of 1–4 equal columns, even with larger text.
-function Wires({count,stage,active}:{count:number; stage:1|2|3|4|5; active:(index:number)=>boolean}) {
-  const join=stage===2 || stage===4;
-  return <svg viewBox="0 0 340 22" preserveAspectRatio="none" data-stage={stage} className={join?'map-wires join':'map-wires'} aria-hidden="true">
-    {Array.from({length:count},(_,i)=>{
-      const x=340*(i+.5)/count;
-      const sign=Math.sign(x-170);
-      const d=sign===0?'M170 0V22':'M170 0V5 Q170 11 '+(170+sign*7)+' 11 H'+(x-sign*7)+' Q'+x+' 11 '+x+' 17 V22';
-      return <g key={i}>
-        <path vectorEffect="non-scaling-stroke" d={d}/>
-        {active(i) && <path className="map-pulse" d={d} pathLength={100}/>}
-      </g>;
-    })}
-  </svg>;
+export function useCollectionMap({plan, scope, options, whose, matchedClient, editable}: Pick<MapProps, 'plan' | 'scope' | 'options' | 'whose' | 'matchedClient' | 'editable'>) {
+  const shape = useMemo(() => planShape(plan.rule, plan.keys), [plan]);
+  const people = useMemo(() => peopleOn(scope, options, whose, matchedClient), [scope, options, whose, matchedClient]);
+  const {links, stubs} = useMemo(() => mapLinks(shape, people.columns, editable), [shape, people.columns, editable]);
+  const signature = [shape.dates, [shape.due], shape.after].map(row => row.map(({key, branches}) => key + ':' + branches.length).join()).join('/')
+    + (shape.answer ? 'a' : '') + (shape.thanks ? 't' : '');
+  const view = useMapView({links, stubs, shape: signature});
+  const columns = mapColumns({dates: shape.dates.map(widthOf), people: people.columns, after: [shape.due, ...shape.after].map(widthOf)});
+  return {shape, people, view, columns};
+}
+const widthOf = (item: MapStep) => item.branches.length;
+const columnsOf = (items: readonly MapStep[]) => items.map(item => `minmax(0, ${Math.max(1, widthOf(item))}fr)`).join(' ');
+
+/** What became of the day 30 step in this test, when that isn't simply "Day 30". */
+function lastHint(last: NonNullable<Results>[number] | undefined): string | undefined {
+  if (last?.blocked_by_safety === 'missed run') return 'Missed';
+  if (last?.blocked_by_safety === 'send limit reached') return 'Limit met';
+  if (last?.branch === 'stopped') return 'Stopped';
+  return last?.action === 'stop' ? `Stop on day 30` : undefined;
 }
 
-function selectedClients(scope:Scope, options:Options):Recipient[] {
-  if(scope.all_clients) return [{name:'All eligible clients',id:'all',group:true}];
-  return [
-    ...(scope.client_ids??[]).map(id=>({id,group:false,name:options.clients.find(c=>c.id===id)?.name || 'Unavailable client · '+id.slice(-8)})),
-    ...(scope.client_group_ids??[]).map(id=>({id,group:true,name:options.groups.find(g=>g.id===id)?.name || 'Unavailable group · '+id.slice(-8)})),
-  ];
+export function CollectionMap({map, scope, options, whose, busy, editable, matchedClient, held, results, problems, on}: Omit<MapProps, 'plan'> & {map: ReturnType<typeof useCollectionMap>}) {
+  const {shape, people, view, columns} = map;
+  const {dates, due, after} = shape;
+  const path = held ? 'review' : results?.[0]?.path;
+  const card = (item: MapStep) => ({item, answer: shape.answer, problem: problems.has(item.index), onOpen: on.step});
+  const folder = folderLabel(scope, options, whose);
+  const style = {'--columns': columns, ...(view.zoom === 1 ? {} : {'--view': view.viewWidth + 'px', transform: `scale(${view.zoom})`})} as CSSProperties;
+  return <div className="map-view" ref={view.setView} data-large={view.large || undefined}><div className="map-space" style={view.size}>
+    <div role="group" data-path={path} data-dense={columns > 4 || undefined} aria-label="Invoice workflow" className="flow-path collection-map" inert={busy} ref={view.setMap} style={style}>
+      <MapLines wires={view.wires} shape={shape} people={people} path={path} results={results} matched={matchedClient}/>
+      <button type="button" className="map-source" data-box="source" data-flip="" aria-haspopup="dialog" onClick={on.folders}>
+        <Icon as={FolderOpen} size={26}/>
+        <span>{folder && whose !== 'own' && <span className="visually-hidden">Invoice folders, </span>}{folder || 'Invoice folders'}</span>
+      </button>
+      <div role="group" aria-label="Reminder dates" className="map-timing" style={{gridTemplateColumns: columnsOf(dates)}}>
+        {dates.map((item, i) => <div key={item.key} className="map-column" data-flip="">
+          {editable && <MapPlus box={i ? undefined : 'plus-start'} onAdd={() => on.add(item.index)}
+            label={i ? `Add a step between ${say(dates[i - 1]!)} and ${say(item)}` : `Add a step before ${say(item)}`}/>}
+          <StepCard {...card(item)}/>
+          <Branches item={item} onOpen={on.step}/>
+          {editable && i === dates.length - 1 && <MapPlus box="plus-dates" label={`Add a step after ${say(item)}`} onAdd={() => on.add(due.index)}/>}
+        </div>)}
+      </div>
+      <MapPeople people={people} scope={scope} whose={whose} matched={matchedClient} onClients={on.clients}/>
+      <button className="map-decision" type="button" data-box="check" data-flip="" aria-haspopup="dialog" onClick={on.check}>
+        <Icon as={GitBranch} size={19}/>Check payment &amp; replies
+      </button>
+      <div role="group" aria-label="Collection outcomes" className="map-outcomes" style={{gridTemplateColumns: `1fr 1fr ${columnsOf([widest([due, ...after])])}`}}>
+        <OutcomeColumn path="paid" shape={shape} active={path === 'paid'} editable={editable} on={on}/>
+        <OutcomeColumn path="review" shape={shape} active={path === 'review'} editable={editable} on={on}/>
+        <div className="map-column" data-flip="">
+          <DueCard {...card(due)} active={path === 'outstanding'} hint={path === 'outstanding' ? lastHint(results?.find(r => r.step_index === due.index)) : undefined}/>
+          <div className="map-chain"><Branches item={due} onOpen={on.step}/>
+          {after.map((item, i) => <div key={item.key} className="map-next" data-flip="">
+            {editable ? <MapPlus label={`Add a step between ${say(i ? after[i - 1]! : due)} and ${say(item)}`} onAdd={() => on.add(item.index)}/> : <span className="map-gap"/>}
+            <StepCard {...card(item)}/>
+            <Branches item={item} onOpen={on.step}/>
+          </div>)}
+          {editable && <MapPlus box="plus-end" label={`Add a step after ${say(after.at(-1) ?? due)}`} onAdd={() => on.add(due.index + after.length + 1)}/>}</div>
+        </div>
+      </div>
+    </div>
+  </div></div>;
 }
 
-const dates=[
-  {label:'3 days before',icon:CalendarClock},
-  {label:'Due today',icon:CalendarCheck},
-  {label:'7 days overdue',icon:Clock},
-] as const;
+const say = (item: MapStep) => whenLabel(item.step.schedule);
+const widest = (items: readonly MapStep[]) => items.reduce((a, b) => widthOf(b) > widthOf(a) ? b : a);
 
-const outcomes=[
-  {path:'paid',label:'Paid in full',hint:'Stop',icon:CircleCheck},
-  {path:'review',label:'Needs review',hint:'Hold',icon:MessageCircle},
-  {path:'outstanding',label:'Still due',hint:'Day 30',icon:MailClock},
-] as const;
+const OUTCOMES = {
+  paid: {label: 'Paid in full', hint: 'Stop', icon: CircleCheck, box: 'paid', place: 'paid', add: 'Add a step after Paid in full'},
+  review: {label: 'Needs review', hint: 'Hold', icon: MessageCircle, box: 'answered', place: 'answered', add: 'Add a step after Needs review'},
+} as const;
 
-export function CollectionMap({rule,scope,options,busy,matchedClient,held,folders,reminder,clients,decision,testPath,results}:MapProps) {
-  const folderIDs=scope.folder_ids??[];
-  const folder=scope.all_folders?'All folders':folderIDs.length===1 ?
-    options.folders.find(f=>f.id===folderIDs[0])?.name??'1 folder':folderIDs.length?folderIDs.length+' folders':'Invoice folders';
-  const selected=selectedClients(scope,options);
-  const direct=selected.find(person=>!person.group && person.id===matchedClient);
-  // A match through a group identifies the invoice's recipient, not which of
-  // several overlapping groups included them. Show that person only once.
-  const viaScope=matchedClient && !direct ? {
-    id:matchedClient,group:false,name:options.clients.find(c=>c.id===matchedClient)?.name??'Invoice client',
-  } : undefined;
-  const shown=viaScope?[viaScope]:selected.slice(0,3);
-  if(direct && !shown.includes(direct))shown[2]=direct;
-  const columns=shown.length?shown.length+1:3;
-  const path=held?'review':results?.[0]?.path;
-  const timed=(index:number)=>!!results?.some(s=>s.step_index===index && !s.blocked_by_safety);
-  const last=results?.find(s=>s.step_index===3);
-  const lastHint=last?.blocked_by_safety==='missed run'?'Missed':
-    last?.blocked_by_safety==='send limit reached'?'Limit met':
-    last?.branch==='stopped'?'Stopped':last?.action==='stop'?'Stop on day 30':undefined;
-  const included=(index:number)=>!!path && (matchedClient ?
-    shown[index]?.id===matchedClient && !shown[index]?.group : index<(shown.length || columns));
-  return <div role="group" data-path={path} aria-label="Invoice workflow" className="flow-path collection-map" inert={busy}>
-    <button type="button" className="map-source" aria-haspopup="dialog" onClick={folders}>
-      <Icon as={FolderOpen} size={26}/>
-      <span>{folder!=='Invoice folders' && <span className="visually-hidden">Invoice folders, </span>}{folder}</span>
+function OutcomeColumn({path, shape, active, editable, on}: {path: 'paid' | 'review'; shape: PlanShape; active: boolean; editable: boolean; on: MapActions}) {
+  const {label, hint, icon, box, place, add} = OUTCOMES[path];
+  const next = path === 'paid' ? shape.thanks ? 'Thank them' : undefined : shape.answer && SHORT_ACTION[shape.answer];
+  return <div className="map-column" data-flip="">
+    <button type="button" className="map-outcome" data-box={box} data-outcome={path} aria-haspopup="dialog" aria-current={active ? 'step' : undefined} onClick={() => on.outcome(path)}>
+      <span className="outcome-icon"><Icon as={icon} size={19}/></span><strong>{label}</strong><small>{hint}</small>
     </button>
-    <Wires stage={1} count={dates.length} active={timed}/>
-    <div role="group" aria-label="Reminder dates" className="map-timing">
-      {dates.map(({label,icon},i)=><button key={label} type="button" aria-haspopup="dialog" title={rule.steps[i]!.name} onClick={()=>reminder(i)}>
-        <Icon as={icon} size={20}/>
-        <strong>{label}</strong>
-        <small>{rule.steps[i]!.schedule.local_time}</small>
-        <span className="visually-hidden">{rule.steps[i]!.name}</span>
-        {i===0 && <span className="visually-hidden">Find invoices due in three days, {rule.timezone}</span>}
-      </button>)}
-    </div>
-    <Wires stage={2} count={dates.length} active={timed}/>
-    <Wires stage={3} count={columns} active={included}/>
-    <div className="map-clients" role="group" aria-label="Clients and groups">
-      {shown.length ? <>
-        {shown.map((person,i)=><button key={(person.group?'g':'c')+person.id} type="button" aria-haspopup="dialog" title={person.name}
-          aria-current={matchedClient && included(i)?'true':undefined}
-          onClick={()=>viaScope?clients(scope.all_clients?'people':'groups'):
-            person.id==='all'?clients('people'):clients(person.group?'groups':'people',person)}>
-          <span className="map-avatar" aria-hidden="true">{person.group?<Icon as={Users} size={18}/>:Array.from(person.name.trim())[0]?.toUpperCase()}</span>
-          <span className="map-client-name">{person.name}</span>
-        </button>)}
-        <button type="button" aria-haspopup="dialog" onClick={()=>clients('people')} >
-          <span className="visually-hidden">Choose clients, </span><Icon as={Plus} size={22}/><span>{!viaScope && selected.length>shown.length?'+'+(selected.length-shown.length)+' more':'Edit'}</span>
-        </button>
-      </>:<>
-        <button type="button" aria-haspopup="dialog" onClick={()=>clients('people')} aria-label="Choose clients"><Icon as={UserPlus} size={20}/>Clients</button>
-        <button type="button" aria-haspopup="dialog" onClick={()=>clients('groups')}><Icon as={Users} size={20}/>Groups</button>
-        <button type="button" aria-haspopup="dialog" onClick={()=>clients('all')}><Icon as={ListChecks} size={20}/>All clients</button>
-      </>}
-    </div>
-    <Wires stage={4} count={columns} active={included}/>
-    <button className="map-decision" type="button" aria-haspopup="dialog" onClick={decision}>
-      <Icon as={GitBranch} size={19}/>Check payment &amp; replies
-    </button>
-    <Wires stage={5} count={outcomes.length} active={i=>path===outcomes[i]?.path}/>
-    <div role="group" aria-label="Collection outcomes" className="map-outcomes">
-      {outcomes.map(item=><button key={item.path} type="button" aria-haspopup="dialog" data-outcome={item.path}
-        aria-current={path===item.path?'step':undefined} onClick={()=>testPath(item.path)}>
-        <span className="outcome-icon"><Icon as={item.icon} size={19}/></span><strong>{item.label}</strong>
-        <small>{item.path==='outstanding' && path===item.path && lastHint ? lastHint : item.hint}</small>
-      </button>)}
-    </div>
+    <div className="map-chain">{next ? <><span className="map-gap"/><button type="button" className="map-step map-after" data-box={'after-' + box} data-tone="on" aria-haspopup="dialog" onClick={() => editable ? on.add(place) : on.outcome(path)}>
+      <Icon as={path === 'paid' ? HandHeart : BellRing} size={19}/><strong>{next}</strong><span className="visually-hidden"> after {label}</span></button></>
+      : editable && <MapPlus box={'after-' + box} label={add} onAdd={() => on.add(place)}/>}</div>
   </div>;
 }

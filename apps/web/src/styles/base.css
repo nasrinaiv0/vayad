@@ -18,9 +18,10 @@ body {
 #root:has(> main.full-screen .settings) > .offline {
   position: fixed; z-index: 40; inset-inline: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 24px);
   bottom: calc(12px + env(safe-area-inset-bottom)); pointer-events: none;
+  background: color-mix(in srgb, var(--warning) 14%, var(--surface));
 }
 #root > .toasts { grid-row: 3; }
-#root > :is(.signin-celebration, .dialog-wait) { grid-row: 4; }
+#root > .signin-celebration { grid-row: 4; }
 #root > main { grid-row: 5; min-width: 0; min-height: 0; }
 #root > .bottom { grid-row: 6; }
 #root > .auth-challenge { overflow-y: auto; }
@@ -79,7 +80,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 @media (min-width: 768px) { .desk-only-block { display: block; } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+  /* The introduction's clock holds its movements still and shows finished pictures instead (features/film/timeline.ts). */
+  :not([data-clock] *), :not([data-clock] *)::before, :not([data-clock] *)::after { animation: none !important; }
 }
 
 @media print {
@@ -98,8 +101,9 @@ input:is(:not([type]), [type='text'], [type='search'], [type='email']), textarea
 .row-main strong, .bill-to strong, .page-title h1, .tile-label strong { unicode-bidi: isolate; }
 
 :root[data-motion='reduce'] *, :root[data-motion='reduce'] *::before, :root[data-motion='reduce'] *::after {
-  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+  transition: none !important; scroll-behavior: auto !important;
 }
+:root[data-motion='reduce'] :not([data-clock] *), :root[data-motion='reduce'] :not([data-clock] *)::before, :root[data-motion='reduce'] :not([data-clock] *)::after { animation: none !important; }
 :root[data-motion='reduce'] :is(.confetti,.celebration-ring) { display:none; }
 :root[data-motion='reduce'] :is(.otp-done,.celebration-check) path { stroke-dashoffset:0; }
 :root[data-motion='reduce'] .signin-celebration.leaving { opacity: 0; }

@@ -59,7 +59,7 @@ struct ChatSheet: View {
                 Label { Text("What are you billing for?") } icon: {
                     Image("VayadFox").resizable().scaledToFit().frame(width: 96, height: 96)
                 }
-            } description: { Text(chats.readsSentences ? "Try “Invoice Maria 3 hours of design at 1,500, due in 14 days”. Your words stay on this device." :
+            } description: { Text(chats.readsSentences ? "Try “Invoice Dirk 3 hours of design at 1,500, due in 14 days”. Your words stay on this device." :
                         "Aries works offline here. It can start a draft or open your templates.") }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

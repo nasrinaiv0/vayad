@@ -5,66 +5,68 @@ import SwiftUI
 struct DraftCurrencyPicker: View {
     @Binding var selection: String
     @State private var choosing = false
+
+    var body: some View {
+        Button { choosing = true } label: {
+            LabeledContent("Currency") {
+                HStack(spacing: 6) {
+                    Text(verbatim: selection)
+                    VayadIcon(.forward, size: 18)
+                }
+            }
+            .frame(minHeight: Look.control)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Currency")
+        .accessibilityValue(selection)
+        .sheet(isPresented: $choosing) {
+            NavigationStack { CurrencyList(selection: $selection) }
+                .modifier(AppLockPrivacyCover())
+                .presentationDetents([.large])
+                #if os(macOS)
+                .frame(minWidth: 390, minHeight: 480)
+                #endif
+        }
+    }
+}
+
+private struct CurrencyList: View {
+    @Binding var selection: String
+    @Environment(\.dismiss) private var dismiss
     @State private var search = ""
 
     private var options: [LocalCurrency] {
-        let term = search.trimmingCharacters(in:.whitespacesAndNewlines)
+        let term = search.trimmed
         return LocalCurrency.available.filter {
             term.isEmpty || $0.code.localizedCaseInsensitiveContains(term) || $0.name.localizedCaseInsensitiveContains(term)
         }
     }
 
     var body: some View {
-        Button {
-            search = ""
-            choosing = true
-        } label: {
-            LabeledContent("Currency") {
-                HStack(spacing:6) {
-                    Text(selection).monospaced()
-                    Image(systemName:"magnifyingglass").imageScale(.small).accessibilityHidden(true)
-                }
-            }
-            .frame(minHeight:44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Currency")
-        .accessibilityValue(selection)
-        .sheet(isPresented:$choosing) {
-            NavigationStack {
-                List(options) { currency in
-                    Button {
-                        selection = currency.code
-                        choosing = false
-                    } label: {
-                        HStack(spacing:12) {
-                            Text(currency.code).font(.body.monospaced().weight(.medium))
-                            Text(currency.name).multilineTextAlignment(.leading)
-                            Spacer(minLength:0)
-                            if selection == currency.code {
-                                Image(systemName:"checkmark").accessibilityHidden(true)
-                            }
+        List {
+            Section {
+                SearchBox("Name or code", words: $search)
+                if options.isEmpty { EmptyState("No matching currencies", button: "Clear search") { search = "" } }
+                ForEach(options) { currency in
+                    Button { selection = currency.code; dismiss() } label: {
+                        VayadRow(verbatim: currency.name, detail: currency.code) {
+                            if selection == currency.code { VayadIcon(.check, size: 20).foregroundStyle(Look.link) }
                         }
-                        .frame(minHeight:44)
-                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selection == currency.code ? .isSelected : [])
                 }
-                .navigationTitle("Currency")
-                .searchable(text:$search, prompt:"Name or code")
-                .overlay {
-                    if options.isEmpty { ContentUnavailableView.search(text:search) }
-                }
-                .toolbar {
-                    ToolbarItem(placement:.cancellationAction) { Button("Cancel") { choosing = false } }
-                }
             }
-            .modifier(AppLockPrivacyCover())
-            #if os(macOS)
-            .frame(minWidth:390, minHeight:480)
-            #endif
+            .listRowBackground(Look.surface)
         }
+        .scrollContentBackground(.hidden)
+        .background(Look.canvas)
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Currency")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .sheetClose { dismiss() }
     }
 }

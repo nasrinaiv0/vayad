@@ -66,13 +66,15 @@ test('the header capsule is as tall as the profile button beside it', async ({pa
 test('the schedule preview reads as dates, with centred values on iPhone', async ({page}) => {
   await page.goto('/#automation');
   const preview = page.locator('section[aria-labelledby="group-schedule"]');
+  await preview.getByText('Advanced').click();
   await preview.getByLabel('Approval time (UTC)').fill('2027-01-01T09:00');
   await preview.getByLabel('Issue date').fill('2027-01-06');
   await preview.getByLabel('Due date').fill('2027-01-20');
   const first = preview.locator('.timeline li').first();
   await expect(first.locator('.date-leaf')).toHaveText(/17\s*Jan/);
   await expect(first).toContainText('3 days before due');
-  await expect(first).toContainText('2027-01-17 01:00 UTC');
+  await expect(first).not.toContainText('UTC');
+  await expect(preview.locator('.utc-times')).toContainText('2027-01-17 01:00 UTC');
   await expect(preview.locator('.timeline li').nth(1)).toContainText('On the due date');
   await expect(preview.locator('.timeline li').nth(2)).toContainText('7 days overdue');
   // iOS Safari only centres the value of a date field that is a flex box.

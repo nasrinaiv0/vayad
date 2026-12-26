@@ -1,14 +1,13 @@
 import {useEffect, useRef, useState} from 'react';
 import {documents, ReadingTitle, ReadingBody} from '../../components/ui/Reading';
-import {Dialog} from '../../components/ui/Dialog';
 import './policies.css';
 import {Glide} from '../../components/ui/Glide';
 import {Badge, ErrorState} from '../../components/ui/primitives';
 import {getJson, isArrayOf, isObject} from '../../lib/api';
 import type {components} from '../../schema';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
+import {POLICIES, type PolicyId} from './policyNames';
 
-export type PolicyId = 'terms-of-service' | 'privacy-policy' | 'retention';
 type Market = components['schemas']['MarketReview'];
 
 function isMarket(value: unknown): value is Market {
@@ -43,22 +42,19 @@ export function Markets() {
   </section>)}<p className="fine-print">Drafts are available for review. Tax issuance and payment collection require market approval.</p></div>;
 }
 
-const labels = {'terms-of-service': 'Terms', 'privacy-policy': 'Privacy', retention: 'Retention'} as const;
-const ids = Object.keys(labels) as PolicyId[];
-
 /** Use the same bundled copy as the public pages. Opening a policy never needs a session or an API. */
 export function Policy({id, onSelect}: {id: PolicyId; onSelect: (next: PolicyId) => void}) {
   const indexTitle = useRef<HTMLElement>(null);
   const doc = documents[id];
   return <article className="reader policy-reader" aria-label={doc.title}>
-    <ReadingTitle title={doc.title}/>
+    <ReadingTitle title={doc.title} version={doc.version}/>
     <nav className="reader-tabs" aria-label="Policy documents">
-      {ids.map(next => <button key={next} type="button" aria-current={id===next?'page':undefined}
+      {POLICIES.map(({id: next, tab}) => <button key={next} type="button" aria-current={id===next?'page':undefined}
         onClick={event => {
           if (next === id) return;
           event.currentTarget.closest('.settings-scroll, .sheet-content')?.scrollTo(0, 0);
           onSelect(next);
-        }}>{labels[next]}</button>)}
+        }}>{tab}</button>)}
       <Glide to="chosen"/>
     </nav>
     <details className="reader-index policy-index" key={id}><summary ref={indexTitle}>On this page</summary>
@@ -81,18 +77,4 @@ export function Policy({id, onSelect}: {id: PolicyId; onSelect: (next: PolicyId)
       }}>Back to contents</button>
     </div>
   </article>;
-}
-
-/** Open the same versioned document without leaving the sign-in or code step. */
-export function PolicyLinks({compact = false}: {compact?: boolean}) {
-  const [selected, select] = useState<PolicyId | null>(null);
-  return <>
-    <nav className="policy-links" aria-label="Legal">
-      {ids.filter(id => !compact || id !== 'retention').map(id =>
-        <button key={id} type="button" aria-haspopup="dialog" onClick={() => select(id)}>{documents[id].title}</button>)}
-    </nav>
-    {selected && <Dialog open title={documents[selected].title} onClose={() => select(null)} size="lg">
-      <Policy id={selected} onSelect={select}/>
-    </Dialog>}
-  </>;
 }

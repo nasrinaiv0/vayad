@@ -1,12 +1,13 @@
 import type {components} from '../schema';
 import {isBackground} from '../features/design/background';
+import {isPaymentMethods} from '../features/design/scan';
 import {isTemplateSpec} from '../features/design/spec';
 import {isObject} from './api';
 import {catalogTemplateFromReference} from './catalogTemplate';
 import {isDraftLogo} from './draftLogo';
 
 type Content = components['schemas']['DraftContent'];
-export type SnapshotFields = Pick<Content, 'sender' | 'customer' | 'draft_number' | 'reference' | 'payment_instructions' | 'presentation' | 'custom_fields'>;
+export type SnapshotFields = Pick<Content, 'sender' | 'customer' | 'draft_number' | 'reference' | 'payment_instructions' | 'payment_methods' | 'policies' | 'presentation' | 'custom_fields'>;
 export type Party = components['schemas']['DraftParty'];
 export const emptyParty: Party = {name: '', address: '', email: '', phone: '', tax_id: '', website: ''};
 const partyLimits = {name: 120, address: 1000, email: 254, phone: 80, tax_id: 80, website: 254} satisfies Record<keyof Party, number>;
@@ -35,12 +36,13 @@ function isCustomFields(value: unknown): value is Record<string, string> {
 export function isSnapshotFields(value: unknown): value is SnapshotFields {
   return isObject(value) && optional(value.sender, isParty) && optional(value.customer, isParty) &&
     optional(value.draft_number, stringWithin(80)) && optional(value.reference, stringWithin(80)) &&
-    optional(value.payment_instructions, stringWithin(1000)) && optional(value.presentation, isPresentation) &&
+    optional(value.payment_instructions, stringWithin(1000)) && optional(value.payment_methods, isPaymentMethods) &&
+    optional(value.policies, stringWithin(1000)) && optional(value.presentation, isPresentation) &&
     optional(value.custom_fields, isCustomFields);
 }
 
-export function snapshotFields({sender, customer, draft_number, reference, payment_instructions, presentation, custom_fields}: SnapshotFields): SnapshotFields {
+export function snapshotFields({sender, customer, draft_number, reference, payment_instructions, payment_methods, policies, presentation, custom_fields}: SnapshotFields): SnapshotFields {
   return {sender: sender ?? null, customer: customer ?? null, draft_number: draft_number ?? null,
-    reference: reference ?? null, payment_instructions: payment_instructions ?? null, presentation: presentation ?? null,
+    reference: reference ?? null, payment_instructions: payment_instructions ?? null, payment_methods: payment_methods?.length ? payment_methods : null, policies: policies ?? null, presentation: presentation ?? null,
     custom_fields: custom_fields ?? null};
 }

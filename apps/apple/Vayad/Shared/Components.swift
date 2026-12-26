@@ -1,147 +1,132 @@
 import SwiftUI
 
-/// App-owned actions keep the same touch target, even when the label wraps.
-struct VayadActionStyle: ButtonStyle {
-    private let primary: Bool
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+// MARK: Cards and headings
 
-    init(primary: Bool = false) { self.primary = primary }
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.callout.weight(.semibold))
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(primary ? Color.black : Color.primary)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            .frame(minHeight: 44)
-            .background(primary ? Color("AccentColor") : Color.primary.opacity(0.08),
-                        in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .contentShape(Rectangle())
-            .opacity(isEnabled ? (configuration.isPressed ? 0.86 : 1) : 0.55)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
+extension View {
+    /// A card on the page. Keep one main button in it.
+    func card(padding: CGFloat = Look.cardPadding) -> some View {
+        self.padding(padding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Look.surface, in: Look.card)
     }
 }
 
-struct StatusBadge: View {
-    let status: InvoiceStatus
-    var body: some View {
-        Text(status.label)
-            .font(.caption.weight(.medium))
-            .padding(.horizontal, 8).padding(.vertical, 3)
-            .foregroundStyle(.primary)
-            .background(tint.opacity(0.14), in: Capsule())
-            .accessibilityLabel("Status: \(status.label)")
+/// What a page is called and, when it helps, one line about it. Pages with a navigation title use that instead.
+struct PageHeader<Action: View>: View {
+    let title: LocalizedStringKey
+    var subtitle: LocalizedStringKey?
+    @ViewBuilder let action: () -> Action
+
+    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, @ViewBuilder action: @escaping () -> Action = { EmptyView() }) {
+        self.title = title
+        self.subtitle = subtitle
+        self.action = action
     }
-    private var tint: Color {
-        switch status {
-        case .paid, .ready: .green
-        case .sent: .blue
-        case .partiallyPaid: .orange
-        case .overdue: .red
-        case .draft, .void: .secondary
+
+    var body: some View {
+        Beside(alignment: .lastTextBaseline) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).vayadFont(.largeTitle).accessibilityAddTraits(.isHeader)
+                if let subtitle { Text(subtitle).vayadFont(.subheadline).foregroundStyle(Look.muted) }
+            }
+        } trailing: { action() }
+    }
+}
+
+/// The name of a group of cards or rows.
+struct SectionHeading<Action: View>: View {
+    let title: LocalizedStringKey
+    var subtitle: LocalizedStringKey?
+    @ViewBuilder let action: () -> Action
+
+    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, @ViewBuilder action: @escaping () -> Action = { EmptyView() }) {
+        self.title = title
+        self.subtitle = subtitle
+        self.action = action
+    }
+
+    var body: some View {
+        Beside(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).vayadFont(.title3).accessibilityAddTraits(.isHeader)
+                if let subtitle { Text(subtitle).vayadFont(.footnote).foregroundStyle(Look.muted) }
+            }
+        } trailing: { action() }
+    }
+}
+
+/// Two things side by side. The second one moves below when the text is very large.
+struct Beside<Leading: View, Trailing: View>: View {
+    var alignment: VerticalAlignment = .center
+    @ViewBuilder let leading: () -> Leading
+    @ViewBuilder let trailing: () -> Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: Look.gap))
+        layout {
+            leading().frame(maxWidth: .infinity, alignment: .leading)
+            trailing()
         }
     }
 }
 
-private struct RecordIcon: View {
-    let symbol: String
-    var tint: Color = .secondary
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.body.weight(.medium))
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(tint)
-            .frame(minWidth: 36, minHeight: 36)
-            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .accessibilityHidden(true)
-    }
-}
+// MARK: Figures
 
 struct KPIGrid<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        let column = GridItem(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 160), spacing: 10)
-        LazyVGrid(columns: [column], spacing: 10, content: content)
+        let column = GridItem(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 150), spacing: Look.gap)
+        LazyVGrid(columns: [column], spacing: Look.gap, content: content)
     }
 }
 
+/// One figure with its name, such as what is overdue. `value` is already written the way the person reads money.
 struct KPICard: View {
-    let title: String
+    let title: LocalizedStringKey
     let value: String
-    let symbol: String
-    var tint: Color = .secondary
+    let icon: VayadIcon.Name
+    var tone: Tone = .neutral
+
     var body: some View {
-        let icon = RecordIcon(symbol: symbol, tint: tint)
-        let name = Text(title).font(.footnote).foregroundStyle(.secondary)
-        let amount = Text(value).font(.headline.monospacedDigit())
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                icon
-                VStack(alignment: .leading, spacing: 2) {
-                    name
-                    amount
-                }
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) { icon; name }
-                amount
+        VStack(alignment: .leading, spacing: 10) {
+            IconTile(icon, tone: tone)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).vayadFont(.footnote).foregroundStyle(Look.muted)
+                Text(value).vayadFont(.title3).foregroundStyle(tone == .late ? Look.late : Look.ink)
+                    .lineLimit(1).minimumScaleFactor(0.6)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .card()
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Let the amount move below the identity when the available width or text size requires it.
-struct BalanceRow<Identity: View, Balance: View>: View {
-    @ViewBuilder let identity: () -> Identity
-    @ViewBuilder let balance: () -> Balance
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                identity()
-                Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 4) { balance() }
+#if DEBUG
+#Preview("Cards and rows") {
+    ScrollView {
+        VStack(alignment: .leading, spacing: 20) {
+            PageHeader("Clients", subtitle: "Who you work with and what they owe.")
+            KPIGrid {
+                KPICard(title: "Overdue", value: "₱18,500.00", icon: .calendar, tone: .late)
+                KPICard(title: "Due soon", value: "₱62,400.00", icon: .clock)
             }
-            VStack(alignment: .leading, spacing: 6) {
-                identity()
-                balance()
+            VStack(alignment: .leading, spacing: 4) {
+                SectionHeading("Recent") { Button("See all") {}.buttonStyle(.vayadQuiet) }
+                VayadRow(verbatim: "River Lane Studio", detail: "Due 14 January", icon: .person, opens: true) { Text(verbatim: "₱1,200.00") }
+                Divider()
+                VayadRow(verbatim: "Harbor Café", detail: "INV-0042", icon: .invoice, tone: .late) { StatusChip("Late", tone: .late) }
+                Divider()
+                VayadRow(verbatim: "Northwind Print", detail: "INV-0041", icon: .check, tone: .paid) { StatusBadge(status: .paid) }
             }
+            .card()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding()
     }
+    .background(Look.canvas)
+    .vayadLook()
 }
-
-struct StateView<Value, Content: View>: View {
-    let state: LoadState<Value>
-    let loadingLabel: LocalizedStringKey
-    var retry: () async -> Void = {}
-    @ViewBuilder let content: (Value) -> Content
-    var body: some View {
-        switch state {
-        case .loading:
-            ProgressView(loadingLabel)
-                .progressViewStyle(DocumentLoadingStyle())
-                .frame(maxWidth: .infinity, minHeight: 240)
-        case .empty:
-            ContentUnavailableView("Nothing here yet", systemImage: "tray",
-                                   description: Text("Issued invoices appear here once issuance is enabled for your workspace."))
-        case .failed(let message):
-            ContentUnavailableView {
-                Label("Something went wrong", systemImage: "exclamationmark.triangle")
-            } description: { Text(message) } actions: {
-                Button("Try again") { Task { await retry() } }.buttonStyle(VayadActionStyle())
-            }
-        case .ready(let value): content(value)
-        }
-    }
-}
+#endif

@@ -1,24 +1,29 @@
-import {requiresSubscription, useSubscription} from '../../lib/entitlement';
-import type {ReactNode} from 'react';
+import {useId, type ReactNode} from 'react';
+import {ChevronRight, Cloud, Smartphone, Users} from 'lucide-react';
 import {Badge, Icon, Segmented, Toggle, type IconType} from '../../components/ui/primitives';
-import type {Route} from '../../lib/router';
-import {PANEL_TITLE, policies} from './settingsCatalog';
+import {useSubscription} from '../../lib/entitlement';
+import {needsPlan} from './settingsCatalog';
 
-/** Which store a setting lives in, so people know whether it follows them to another device. */
+/** Which store a page writes to, so people know whether a choice follows them to another device. */
 export type Scope = 'device' | 'account' | 'workspace';
-const SCOPE_LABEL: Record<Scope, string> = {device: 'This device', account: 'Your account', workspace: 'Business workspace'};
+const SCOPE: Record<Scope, {icon: IconType; text: string}> = {
+  device: {icon: Smartphone, text: 'Saved on this device'},
+  account: {icon: Cloud, text: 'Saved to your account'},
+  workspace: {icon: Users, text: 'Shared with your business workspace'},
+};
 
-export function ScopeBadge({scope}: {scope: Scope}) {
-  return <span className="scope-badge" data-scope={scope}>{SCOPE_LABEL[scope]}</span>;
+/** Said once, at the top of a page. */
+export function ScopeNote({scope}: {scope: Scope}) {
+  return <p className="scope-note"><Icon as={SCOPE[scope].icon} size={15}/>{SCOPE[scope].text}</p>;
 }
 
 /** A labelled single choice: visible title, the options, then what the choice affects. */
-export function Choice<T extends string>({label, value, onChange, options, note, scope = 'device', id}: {
-  label: string; value: T; onChange: (v: T) => void; options: ReadonlyArray<{value: T; label: string}>; note: string; scope?: Scope; id?: string;
+export function Choice<T extends string>({label, value, onChange, options, note}: {
+  label: string; value: T; onChange: (v: T) => void; options: ReadonlyArray<{value: T; label: string}>; note: string;
 }) {
-  const titleId = 'choice-' + label.toLowerCase().replace(/[^a-z]+/g, '-');
-  return <section className="card panel-card choice-card" aria-labelledby={titleId} {...(id ? {id} : {})}>
-    <div className="choice-head"><h2 className="choice-title" id={titleId}>{label}</h2><ScopeBadge scope={scope}/></div>
+  const titleId = useId();
+  return <section className="card panel-card choice-card" aria-labelledby={titleId}>
+    <h3 className="choice-title" id={titleId}>{label}</h3>
     <Segmented label={label} value={value} onChange={onChange} options={options}/><p className="fine-print">{note}</p></section>;
 }
 
@@ -26,13 +31,13 @@ export function Info({rows, note}: {rows: ReadonlyArray<readonly [string, string
   return <div className="card panel-card"><dl className="facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>{note && <p className="fine-print">{note}</p>}</div>;
 }
 
-/** A titled block inside a consolidated page. `anchor` lets legacy deep links land on it. */
-export function Block({anchor, title, scope, children}: {anchor: string; title: string; scope?: Scope; children: ReactNode}) {
-  // A grouped page can be available while one of its legacy panels needs a plan.
+/** A titled block inside a page. `anchor` lets old links and search results land on it. */
+export function Block({anchor, title, children}: {anchor: string; title: string; children: ReactNode}) {
+  // A page can be open to everyone while one of its blocks belongs to a plan.
   const paid = useSubscription();
-  if (!paid && requiresSubscription(anchor)) return null;
+  if (!paid && needsPlan(anchor)) return null;
   return <section className="settings-block" id={'sec-' + anchor} aria-labelledby={'sec-title-' + anchor}>
-    <div className="choice-head"><h2 id={'sec-title-' + anchor} tabIndex={-1}>{title}</h2>{scope && <ScopeBadge scope={scope}/>}</div>
+    <h2 id={'sec-title-' + anchor} tabIndex={-1}>{title}</h2>
     {children}
   </section>;
 }
@@ -52,20 +57,19 @@ export function UnavailableRow({icon, title, sub}: {icon: IconType; title: strin
   return <li className="grouped-row muted">
     <span className="grouped-icon"><Icon as={icon} size={19}/></span>
     <span className="grouped-label">{title}<small>{sub}</small></span>
-    <Badge>Unavailable</Badge>
+    <Badge>Not available yet</Badge>
   </li>;
 }
 
-export function LinkRow({icon, title, sub, onClick}: {icon: IconType; title: string; sub?: string; onClick: () => void}) {
-  return <li className="grouped-row-wrap"><button type="button" className="grouped-row" onClick={onClick}>
+/** One row that opens something. The line below the label describes it or says the current value, and is read with it. */
+export function LinkRow({icon, title, sub, onClick, id, danger = false, leads = true}: {
+  icon: IconType; title: string; sub?: string | undefined; onClick: () => void; id?: string; danger?: boolean;
+  /** Whether the row opens a page. A row that acts in place has no arrow. */
+  leads?: boolean;
+}) {
+  return <li className="grouped-row-wrap"><button type="button" data-setting={id} className={'grouped-row' + (danger ? ' danger' : '')} onClick={onClick}>
     <span className="grouped-icon"><Icon as={icon} size={19}/></span>
-    <span className="grouped-label">{title}{sub && <small>{sub}</small>}</span>
+    <span className="grouped-label"><span>{title}</span>{sub && <> <small>{sub}</small></>}</span>
+    {leads && <span className="row-chevron" aria-hidden="true"><Icon as={ChevronRight} size={17}/></span>}
   </button></li>;
-}
-
-export function PolicyLinks({onOpen}: {onOpen: (route: Route) => void}) {
-  return <nav className="policy-links" aria-label="Legal">
-    {policies.map(section => <button type="button" key={section}
-      onClick={() => onOpen({view:'settings', section})}>{PANEL_TITLE[section]}</button>)}
-  </nav>;
 }

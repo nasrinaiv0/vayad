@@ -48,13 +48,15 @@ def main() -> None:
 
     if actions.keys() & EDITOR:
         raise SystemExit("Unexpected editor control on a public screen.")
-    if screen == "welcome" and "Sign in" in actions and "Browse templates" in actions and any(
+    if screen == "film" and "Skip" in actions and "Play with sound" in actions:
+        print(*actions["Skip"])
+    elif screen == "welcome" and "Sign in" in actions and "Browse templates" in actions and any(
         "Sign in to create an invoice" in label for label in labels
     ):
         print(*actions["Browse templates"])
     elif screen == "templates" and "Sign in" in actions and any(
         "Preview any design" in label for label in labels
-    ) and any("Standard" in label for label in labels) and any("Imperial Navy" in label for label in labels):
+    ) and any("Standard" in label for label in labels) and "See all" in actions:
         print(*actions["Sign in"])
     elif screen == "signin" and "Sign in to Vayad" in labels and EMAIL in actions and not labels & PROVIDERS:
         # Stop at the account gate. Never type an address or trigger a provider.

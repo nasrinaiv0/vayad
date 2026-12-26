@@ -32,10 +32,11 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
               user: .init(id: id ?? person, email: nil, factors: factors), refresh_token: refresh)
     }
 
-    private func account(renew: @escaping @Sendable (String) async throws -> AccountService.Grant,
+    private func account(service: AccountService = AccountService(),
+                         renew: @escaping @Sendable (String) async throws -> AccountService.Grant,
                          paid: @escaping @Sendable () async throws -> Bool = { true }) throws -> NativeAccount {
         let slots = AccountSlots(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
-        return NativeAccount(vault: vault, slots: slots, checks: .init(
+        return NativeAccount(service: service, vault: vault, slots: slots, checks: .init(
             renew: { _, token in try await renew(token) }, validate: { _, grant in grant }, subscribed: { _, _ in try await paid() }))
     }
 
@@ -180,4 +181,72 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         XCTAssertTrue(account.awaitsUnlock)
         XCTAssertEqual(vault.saved?.refreshToken, "second")
     }
+
+    /// The service refuses "fresh" and accepts every other sign-in.
+    private func refusingService() -> AccountService {
+        ServiceStub.service { $0.token == "Bearer fresh" ? .init(status: 401, body: #"{"detail":"Verified session required"}"#) : .init(status: 204) }
+    }
+
+    func testRefusedRequestsShareOneRenewalAndRepeatOnce() async throws {
+        keep()
+        let fresh = grant("fresh", refresh: "second"), later = grant("later", refresh: "third")
+        let renewals = Counter()
+        let account = try account(service: refusingService(), renew: { token in
+            await renewals.add()
+            guard token != "saved" else { return fresh }
+            try await Task.sleep(for: .milliseconds(100))
+            return later
+        })
+        await account.resume()
+        let service = account.service, open = try XCTUnwrap(account.grant)
+        async let first: Void = service.vayad(.get, "/api/v1/one", grant: open)
+        async let second: Void = service.vayad(.post, "/api/v1/two", grant: open)
+        _ = try await (first, second)
+        XCTAssertEqual(account.grant?.access_token, "later")
+        XCTAssertEqual(vault.saved?.refreshToken, "third")
+        // A request that still holds the old sign-in finds the new one without another renewal.
+        try await service.vayad(.get, "/api/v1/three", grant: open)
+        let count = await renewals.count
+        XCTAssertEqual(count, 2, "Once to open, once for all three requests")
+        XCTAssertEqual(ServiceStub.requests.count, 6)
+        account.logout()
+    }
+
+    func testASecondRefusalLocks() async throws {
+        keep()
+        let fresh = grant("fresh", refresh: "second"), later = grant("later", refresh: "third")
+        let service = ServiceStub.service { _ in .init(status: 401) }
+        let account = try account(service: service, renew: { $0 == "saved" ? fresh : later })
+        await account.resume()
+        let open = try XCTUnwrap(account.grant)
+        do {
+            try await service.vayad(.get, "/api/v1/one", grant: open)
+            XCTFail("The service refused twice")
+        } catch { XCTAssertEqual(error as? APIError, .server(401)) }
+        XCTAssertEqual(ServiceStub.requests.count, 2)
+        XCTAssertNil(account.grant)
+        XCTAssertTrue(account.awaitsUnlock)
+        XCTAssertEqual(vault.saved?.refreshToken, "third")
+    }
+
+    func testASignInThatIsNotKeptEndsOnTheFirstRefusal() async throws {
+        keep()
+        vault.refusesToSave = true
+        let fresh = grant("fresh"), service = refusingService()
+        let account = try account(service: service, renew: { _ in fresh })
+        await account.resume()
+        let open = try XCTUnwrap(account.grant)
+        do {
+            try await service.vayad(.get, "/api/v1/one", grant: open)
+            XCTFail("The service refused")
+        } catch { XCTAssertEqual(error as? APIError, .server(401)) }
+        XCTAssertEqual(ServiceStub.requests.filter { $0.request.url?.path == "/api/v1/one" }.count, 1)
+        XCTAssertNil(account.grant)
+        XCTAssertFalse(account.awaitsUnlock)
+    }
+}
+
+private actor Counter {
+    private(set) var count = 0
+    func add() { count += 1 }
 }

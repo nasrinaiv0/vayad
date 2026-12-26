@@ -1,6 +1,53 @@
 {
   "components": {
     "schemas": {
+      "AiReport": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "description": "What Aries wrote, as the person sees it",
+            "maxLength": 4000,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Answer",
+            "type": "string"
+          },
+          "feature": {
+            "enum": [
+              "chat",
+              "terms",
+              "design",
+              "background"
+            ],
+            "title": "Feature",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Note",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "offensive",
+              "unsafe",
+              "wrong",
+              "other"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "feature",
+          "reason",
+          "answer"
+        ],
+        "title": "AiReport",
+        "type": "object"
+      },
       "AiSetup": {
         "additionalProperties": false,
         "description": "What the server is set up to run, before the owner's own switches.",
@@ -218,6 +265,15 @@
       "AppleConfirmation": {
         "additionalProperties": false,
         "properties": {
+          "client": {
+            "default": "app",
+            "enum": [
+              "app",
+              "web"
+            ],
+            "title": "Client",
+            "type": "string"
+          },
           "code": {
             "maxLength": 2048,
             "minLength": 1,
@@ -249,6 +305,21 @@
           }
         },
         "title": "AppleConfirmed",
+        "type": "object"
+      },
+      "AppleStart": {
+        "additionalProperties": false,
+        "description": "Apple's page for this person. The browser adds its own state before it goes there.",
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "AppleStart",
         "type": "object"
       },
       "ApprovedRevision": {
@@ -607,6 +678,143 @@
           "templates"
         ],
         "title": "Catalog",
+        "type": "object"
+      },
+      "ChannelState": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channel",
+          "ready"
+        ],
+        "title": "ChannelState",
+        "type": "object"
+      },
+      "ChatAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "card": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "design": "#/components/schemas/DesignCard",
+                    "draft": "#/components/schemas/DraftIdea",
+                    "page": "#/components/schemas/PageCard",
+                    "reminders": "#/components/schemas/RemindersCard",
+                    "terms": "#/components/schemas/TermsCard"
+                  },
+                  "propertyName": "kind"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/DraftIdea"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TermsCard"
+                  },
+                  {
+                    "$ref": "#/components/schemas/DesignCard"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RemindersCard"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PageCard"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card"
+          },
+          "nothing_done": {
+            "title": "Nothing Done",
+            "type": "boolean"
+          },
+          "source": {
+            "const": "model",
+            "default": "model",
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "card",
+          "nothing_done"
+        ],
+        "title": "ChatAnswer",
+        "type": "object"
+      },
+      "ChatQuestion": {
+        "additionalProperties": false,
+        "description": "The end of one chat and three facts that shape the answer. Never a client list, an invoice or a bank detail.",
+        "properties": {
+          "can": {
+            "items": {
+              "enum": [
+                "design",
+                "reminders"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Can",
+            "type": "array"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Messages",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "messages",
+          "currency",
+          "today",
+          "can"
+        ],
+        "title": "ChatQuestion",
         "type": "object"
       },
       "Clause-Input": {
@@ -1181,7 +1389,7 @@
             "items": {
               "$ref": "#/components/schemas/CollectionHistoryStep"
             },
-            "maxItems": 4,
+            "maxItems": 12,
             "title": "Steps",
             "type": "array"
           },
@@ -1289,7 +1497,7 @@
             "type": "string"
           },
           "step_index": {
-            "maximum": 3.0,
+            "exclusiveMaximum": 12.0,
             "minimum": 0.0,
             "title": "Step Index",
             "type": "integer"
@@ -2202,6 +2410,30 @@
         "title": "DesignBrief",
         "type": "object"
       },
+      "DesignCard": {
+        "additionalProperties": false,
+        "description": "A look the person can send to the design service. Nothing goes there before they press the button.",
+        "properties": {
+          "description": {
+            "maxLength": 240,
+            "minLength": 3,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Description",
+            "type": "string"
+          },
+          "kind": {
+            "const": "design",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "description"
+        ],
+        "title": "DesignCard",
+        "type": "object"
+      },
       "DesignCollection": {
         "additionalProperties": false,
         "properties": {
@@ -2248,6 +2480,37 @@
           "note"
         ],
         "title": "DesignSet",
+        "type": "object"
+      },
+      "Disconnected": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MailboxView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/MailboxOption"
+            },
+            "title": "Providers",
+            "type": "array"
+          },
+          "withdrawn": {
+            "description": "True when the provider confirmed that Vayad's access ended. Otherwise the person removes Vayad, or the app password, there.",
+            "title": "Withdrawn",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "providers",
+          "items",
+          "withdrawn"
+        ],
+        "title": "Disconnected",
         "type": "object"
       },
       "DraftCatalogTemplate": {
@@ -2346,6 +2609,23 @@
             ],
             "title": "Payment Instructions"
           },
+          "payment_methods": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PaymentMethod"
+                },
+                "maxItems": 3,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Up to three ways to pay, printed with their QR codes on premium designs.",
+            "title": "Payment Methods"
+          },
           "payment_terms_days": {
             "enum": [
               0,
@@ -2356,6 +2636,20 @@
             ],
             "title": "Payment Terms Days",
             "type": "integer"
+          },
+          "policies": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The owner's own terms and policies, such as late payment, changes or refunds.",
+            "title": "Policies"
           },
           "presentation": {
             "anyOf": [
@@ -3918,6 +4212,40 @@
         "type": "object"
       },
       "JsonValue": {},
+      "LaterExportRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "record": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Record",
+            "type": "object"
+          },
+          "section": {
+            "enum": [
+              "recorded_payments",
+              "client_designs",
+              "client_details",
+              "archived_drafts",
+              "mailboxes",
+              "follow_ups",
+              "message_plans",
+              "ai_reports",
+              "terms_accepted",
+              "account"
+            ],
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "record"
+        ],
+        "title": "LaterExportRecord",
+        "type": "object"
+      },
       "LegacyDraft": {
         "additionalProperties": false,
         "properties": {
@@ -4458,6 +4786,135 @@
         "title": "MatchForecast",
         "type": "object"
       },
+      "MessagePlan": {
+        "additionalProperties": false,
+        "properties": {
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reach"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "estimate_id": {
+            "format": "uuid",
+            "title": "Estimate Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "ready": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The position of the message that is ready to send now.",
+            "title": "Ready"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "paused",
+              "finished",
+              "paid",
+              "archived",
+              "opted_out"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedMessage"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "estimate_id",
+          "number",
+          "client",
+          "currency",
+          "balance",
+          "due_date",
+          "state",
+          "ready",
+          "steps"
+        ],
+        "title": "MessagePlan",
+        "type": "object"
+      },
+      "MessageText": {
+        "additionalProperties": false,
+        "description": "The words a sending action uses, with its placeholders such as {{client_name}}.",
+        "properties": {
+          "action": {
+            "enum": [
+              "send_invoice",
+              "send_reminder",
+              "send_due_notice",
+              "send_final_notice",
+              "notify_owner",
+              "request_review",
+              "record_activity",
+              "stop"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "subject",
+          "text"
+        ],
+        "title": "MessageText",
+        "type": "object"
+      },
       "MonthPoint": {
         "additionalProperties": false,
         "properties": {
@@ -4572,6 +5029,83 @@
           "plan"
         ],
         "title": "NewFollowUp",
+        "type": "object"
+      },
+      "NewMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "send_on": {
+            "format": "date",
+            "title": "Send On",
+            "type": "string"
+          },
+          "words": {
+            "description": "What the person writes. The amount, due date and payment details are added when it is sent.",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b-\\x1f\\x7f]*$",
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "send_on",
+          "channel",
+          "words"
+        ],
+        "title": "NewMessage",
+        "type": "object"
+      },
+      "NewMessagePlan": {
+        "additionalProperties": false,
+        "properties": {
+          "estimate_id": {
+            "format": "uuid",
+            "title": "Estimate Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/NewMessage"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          },
+          "time_zone": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "estimate_id",
+          "time_zone",
+          "steps"
+        ],
+        "title": "NewMessagePlan",
         "type": "object"
       },
       "NewPayment": {
@@ -4893,6 +5427,32 @@
         "title": "OwingClient",
         "type": "object"
       },
+      "PageCard": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "page",
+            "title": "Kind",
+            "type": "string"
+          },
+          "page": {
+            "enum": [
+              "invoices",
+              "clients",
+              "templates",
+              "automation"
+            ],
+            "title": "Page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "page"
+        ],
+        "title": "PageCard",
+        "type": "object"
+      },
       "Palette": {
         "additionalProperties": false,
         "properties": {
@@ -5091,6 +5651,44 @@
         "title": "PayDateLink",
         "type": "object"
       },
+      "PaymentMethod": {
+        "additionalProperties": false,
+        "description": "One way to pay, such as a wallet or a bank account.",
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The text inside the owner's payment QR code.",
+            "title": "Code"
+          },
+          "details": {
+            "default": "",
+            "maxLength": 160,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Details",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PaymentMethod",
+        "type": "object"
+      },
       "PersonalCurrencySummary": {
         "additionalProperties": false,
         "properties": {
@@ -5152,12 +5750,22 @@
             "items": {
               "discriminator": {
                 "mapping": {
+                  "account": "#/components/schemas/LaterExportRecord",
+                  "ai_reports": "#/components/schemas/LaterExportRecord",
+                  "archived_drafts": "#/components/schemas/LaterExportRecord",
                   "business_profile": "#/components/schemas/BusinessProfileExportRecord",
+                  "client_designs": "#/components/schemas/LaterExportRecord",
+                  "client_details": "#/components/schemas/LaterExportRecord",
                   "clients": "#/components/schemas/ClientExportRecord",
                   "drafts": "#/components/schemas/DraftExportRecord",
+                  "follow_ups": "#/components/schemas/LaterExportRecord",
+                  "mailboxes": "#/components/schemas/LaterExportRecord",
+                  "message_plans": "#/components/schemas/LaterExportRecord",
                   "privacy_requests": "#/components/schemas/PrivacyRequestExportRecord",
+                  "recorded_payments": "#/components/schemas/LaterExportRecord",
                   "recurring_drafts": "#/components/schemas/RecurringDraftExportRecord",
-                  "recurring_runs": "#/components/schemas/RecurringRunExportRecord"
+                  "recurring_runs": "#/components/schemas/RecurringRunExportRecord",
+                  "terms_accepted": "#/components/schemas/LaterExportRecord"
                 },
                 "propertyName": "section"
               },
@@ -5179,6 +5787,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/BusinessProfileExportRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/LaterExportRecord"
                 }
               ]
             },
@@ -5193,7 +5804,17 @@
               "recurring_drafts",
               "recurring_runs",
               "privacy_requests",
-              "business_profile"
+              "business_profile",
+              "recorded_payments",
+              "client_designs",
+              "client_details",
+              "archived_drafts",
+              "mailboxes",
+              "follow_ups",
+              "message_plans",
+              "ai_reports",
+              "terms_accepted",
+              "account"
             ],
             "title": "Section",
             "type": "string"
@@ -5248,6 +5869,130 @@
           "currencies"
         ],
         "title": "PersonalSummary",
+        "type": "object"
+      },
+      "PlanCheck": {
+        "additionalProperties": false,
+        "description": "What the builder shows beside the dates.",
+        "properties": {
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelState"
+            },
+            "title": "Channels",
+            "type": "array"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageText"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/PlanProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "problems",
+          "messages",
+          "channels"
+        ],
+        "title": "PlanCheck",
+        "type": "object"
+      },
+      "PlanProblem": {
+        "additionalProperties": false,
+        "description": "Something to change before the plan can be saved. Without an index it concerns the whole plan.",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "step_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Index"
+          }
+        },
+        "required": [
+          "step_index",
+          "message"
+        ],
+        "title": "PlanProblem",
+        "type": "object"
+      },
+      "PlannedMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "send_on": {
+            "format": "date",
+            "title": "Send On",
+            "type": "string"
+          },
+          "settled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Settled At"
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "sent",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "words": {
+            "title": "Words",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position",
+          "send_on",
+          "channel",
+          "words",
+          "status",
+          "settled_at"
+        ],
+        "title": "PlannedMessage",
         "type": "object"
       },
       "PlannedReminder": {
@@ -5367,8 +6112,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-24.1",
-            "default": "2026-12-24.1",
+            "const": "2026-12-26.1",
+            "default": "2026-12-26.1",
             "title": "Version",
             "type": "string"
           }
@@ -5606,6 +6351,80 @@
         "title": "QuoteResult",
         "type": "object"
       },
+      "Reach": {
+        "additionalProperties": false,
+        "description": "How this client can be reached. Empty means unknown.",
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "enum": [
+                  "email",
+                  "whatsapp",
+                  "messenger",
+                  "instagram",
+                  "viber",
+                  "telegram",
+                  "line",
+                  "sms"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "",
+                "type": "string"
+              }
+            ],
+            "title": "Channel"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "instagram": {
+            "title": "Instagram",
+            "type": "string"
+          },
+          "messenger": {
+            "title": "Messenger",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "opted_out": {
+            "title": "Opted Out",
+            "type": "boolean"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "telegram": {
+            "title": "Telegram",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "phone",
+          "messenger",
+          "instagram",
+          "telegram",
+          "channel",
+          "opted_out"
+        ],
+        "title": "Reach",
+        "type": "object"
+      },
       "ReadingAcceptance": {
         "additionalProperties": false,
         "properties": {
@@ -5769,6 +6588,73 @@
           "generated_at"
         ],
         "title": "RecurringRunExportRecord",
+        "type": "object"
+      },
+      "ReminderStep": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "maximum": 90.0,
+            "minimum": 0.0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "when": {
+            "enum": [
+              "before",
+              "on",
+              "after"
+            ],
+            "title": "When",
+            "type": "string"
+          }
+        },
+        "required": [
+          "when",
+          "days"
+        ],
+        "title": "ReminderStep",
+        "type": "object"
+      },
+      "RemindersCard": {
+        "additionalProperties": false,
+        "description": "A suggestion to look at. Automation opens, and nothing is scheduled from here.",
+        "properties": {
+          "kind": {
+            "const": "reminders",
+            "title": "Kind",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ReminderStep"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "steps"
+        ],
+        "title": "RemindersCard",
+        "type": "object"
+      },
+      "ReportSaved": {
+        "additionalProperties": false,
+        "properties": {
+          "saved": {
+            "const": true,
+            "title": "Saved",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "saved"
+        ],
+        "title": "ReportSaved",
         "type": "object"
       },
       "RuleDefinition-Input": {
@@ -5985,6 +6871,16 @@
       "SchedulePreview": {
         "additionalProperties": false,
         "properties": {
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "digest": {
             "title": "Digest",
             "type": "string"
@@ -6209,6 +7105,36 @@
         "title": "SettingsStatus",
         "type": "object"
       },
+      "SettledMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "sent": {
+            "description": "True when the person says they sent it, false when they skip it.",
+            "title": "Sent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "channel",
+          "sent"
+        ],
+        "title": "SettledMessage",
+        "type": "object"
+      },
       "Shape": {
         "additionalProperties": false,
         "description": "One vector path inside a fixed page zone, coloured by palette reference only.",
@@ -6406,6 +7332,21 @@
       "Step-Input": {
         "additionalProperties": false,
         "properties": {
+          "channel": {
+            "description": "Left out for email.",
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
           "clauses": {
             "items": {
               "$ref": "#/components/schemas/Clause-Input"
@@ -6465,6 +7406,21 @@
       "Step-Output": {
         "additionalProperties": false,
         "properties": {
+          "channel": {
+            "description": "Left out for email.",
+            "enum": [
+              "email",
+              "whatsapp",
+              "messenger",
+              "instagram",
+              "viber",
+              "telegram",
+              "line",
+              "sms"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
           "clauses": {
             "items": {
               "$ref": "#/components/schemas/Clause-Output"
@@ -6524,6 +7480,21 @@
       "TemplateSpec": {
         "additionalProperties": false,
         "properties": {
+          "backdrop": {
+            "anyOf": [
+              {
+                "enum": [
+                  "none",
+                  "soft"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backdrop"
+          },
           "closing": {
             "enum": [
               "business",
@@ -6635,6 +7606,183 @@
           "closing"
         ],
         "title": "TemplateSpec",
+        "type": "object"
+      },
+      "TermsAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/TermsOption"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Options",
+            "type": "array"
+          },
+          "source": {
+            "const": "model",
+            "default": "model",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "title": "TermsAnswer",
+        "type": "object"
+      },
+      "TermsBrief": {
+        "additionalProperties": false,
+        "description": "Choices only. There is no field for free text, so nothing private can be in it.",
+        "properties": {
+          "business": {
+            "enum": [
+              "consulting",
+              "creative",
+              "hospitality",
+              "wellness",
+              "legal",
+              "retail",
+              "interiors",
+              "food",
+              "construction",
+              "health",
+              "technology",
+              "education",
+              "events",
+              "logistics",
+              "personal",
+              "other"
+            ],
+            "title": "Business",
+            "type": "string"
+          },
+          "country": {
+            "pattern": "^[A-Z]{2}$",
+            "title": "Country",
+            "type": "string"
+          },
+          "deposit": {
+            "enum": [
+              "none",
+              "quarter",
+              "half",
+              "full"
+            ],
+            "title": "Deposit",
+            "type": "string"
+          },
+          "subjects": {
+            "items": {
+              "enum": [
+                "late_payment",
+                "changes",
+                "refunds",
+                "delivery",
+                "ownership"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Subjects",
+            "type": "array"
+          },
+          "tone": {
+            "enum": [
+              "friendly",
+              "plain",
+              "formal"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "business",
+          "country",
+          "deposit",
+          "subjects",
+          "tone"
+        ],
+        "title": "TermsBrief",
+        "type": "object"
+      },
+      "TermsCard": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "const": "terms",
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/TermsOption"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "options"
+        ],
+        "title": "TermsCard",
+        "type": "object"
+      },
+      "TermsOption": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 60,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "text"
+        ],
+        "title": "TermsOption",
+        "type": "object"
+      },
+      "Turn": {
+        "additionalProperties": false,
+        "properties": {
+          "by": {
+            "enum": [
+              "person",
+              "aries"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 1500,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f]*$",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "text"
+        ],
+        "title": "Turn",
         "type": "object"
       },
       "Typography": {
@@ -6778,6 +7926,52 @@
   "openapi": "3.1.0",
   "paths": {
     "/api/v1/account/deletion/apple": {
+      "get": {
+        "operationId": "startAppleDeletion",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppleStart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal owner session with required MFA is required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Disconnecting Apple is not set up on this deployment"
+          }
+        },
+        "summary": "Start Apple Deletion"
+      },
       "post": {
         "operationId": "confirmAppleDeletion",
         "requestBody": {
@@ -6865,6 +8059,47 @@
         "summary": "Confirm Apple Deletion"
       }
     },
+    "/api/v1/assistant/chat": {
+      "post": {
+        "description": "Answer the last message. Nothing is created, sent or stored by this call.",
+        "operationId": "askAries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified signed-in session is required"
+          },
+          "422": {
+            "description": "The request is not valid, or a message holds a private detail"
+          },
+          "429": {
+            "description": "The AI service has reached its limit"
+          },
+          "503": {
+            "description": "Aries AI is unavailable. What works on the device still does"
+          }
+        },
+        "summary": "Chat"
+      }
+    },
     "/api/v1/assistant/propose": {
       "post": {
         "description": "Propose one reviewable action. Nothing is created, sent or recorded by this call.",
@@ -6911,6 +8146,94 @@
           }
         },
         "summary": "Propose Action"
+      }
+    },
+    "/api/v1/assistant/report": {
+      "post": {
+        "operationId": "reportAiAnswer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified signed-in session is required"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many reports in one day"
+          },
+          "503": {
+            "description": "The report was not saved"
+          }
+        },
+        "summary": "Report"
+      }
+    },
+    "/api/v1/assistant/terms": {
+      "post": {
+        "description": "Up to three general texts to choose from. The person edits the one they use.",
+        "operationId": "writeTerms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TermsBrief"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "A verified signed-in session is required"
+          },
+          "422": {
+            "description": "The request is not valid, or a message holds a private detail"
+          },
+          "429": {
+            "description": "The AI service has reached its limit"
+          },
+          "503": {
+            "description": "Aries AI is unavailable. What works on the device still does"
+          }
+        },
+        "summary": "Terms"
       }
     },
     "/api/v1/automation/clients/{client_id}/collection-profile": {
@@ -7708,7 +9031,7 @@
             "description": "Invalid draft or address, or a draft that cannot be made into a PDF"
           },
           "429": {
-            "description": "The email service has reached its limit; nothing was sent"
+            "description": "The account's limit for one day, or the email service's limit, is reached; nothing was sent"
           },
           "502": {
             "description": "The message may have been sent; the same message is never sent twice"
@@ -8501,7 +9824,7 @@
     },
     "/api/v1/mailboxes/{mailbox_id}/disconnect": {
       "post": {
-        "description": "Delete the stored access. Doing it twice is fine.",
+        "description": "Delete the stored access, then withdraw it at the provider if that can be done from here. Doing it twice is fine.",
         "operationId": "disconnectMailbox",
         "parameters": [
           {
@@ -8520,7 +9843,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Mailboxes"
+                  "$ref": "#/components/schemas/Disconnected"
                 }
               }
             },
@@ -9549,6 +10872,453 @@
         "summary": "Save"
       }
     },
+    "/api/v1/personal/messages": {
+      "get": {
+        "operationId": "listMessagePlans",
+        "parameters": [
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MessagePlan"
+                  },
+                  "title": "Response Listmessageplans",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The plan or estimate is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The estimate already has a plan, or nothing is left to pay"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Read"
+      },
+      "post": {
+        "description": "Asking twice with the same ID is safe.",
+        "operationId": "startMessagePlan",
+        "parameters": [
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMessagePlan"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MessagePlan"
+                  },
+                  "title": "Response Startmessageplan",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The plan or estimate is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The estimate already has a plan, or nothing is left to pay"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Start"
+      }
+    },
+    "/api/v1/personal/messages/{plan_id}/steps/{position}": {
+      "post": {
+        "description": "The person says what they did with a message. Older ones that were never sent are closed with it.",
+        "operationId": "settleMessage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "position",
+            "required": true,
+            "schema": {
+              "title": "Position",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettledMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MessagePlan"
+                  },
+                  "title": "Response Settlemessage",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The plan or estimate is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The estimate already has a plan, or nothing is left to pay"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Settle"
+      }
+    },
+    "/api/v1/personal/messages/{plan_id}/{action}": {
+      "post": {
+        "operationId": "changeMessagePlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Plan Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pause",
+                "continue",
+                "remove"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person's own calendar day",
+            "in": "query",
+            "name": "today",
+            "required": true,
+            "schema": {
+              "description": "The person's own calendar day",
+              "format": "date",
+              "title": "Today",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MessagePlan"
+                  },
+                  "title": "Response Changemessageplan",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "A verified bearer session is required"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "An active personal plan and required MFA are required"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The plan or estimate is not in the active account"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "The estimate already has a plan, or nothing is left to pay"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDetail"
+                }
+              }
+            },
+            "description": "Complete draft storage is unavailable"
+          }
+        },
+        "summary": "Change"
+      }
+    },
     "/api/v1/personal/receivables": {
       "get": {
         "operationId": "readReceivables",
@@ -9709,7 +11479,17 @@
                 "recurring_drafts",
                 "recurring_runs",
                 "privacy_requests",
-                "business_profile"
+                "business_profile",
+                "recorded_payments",
+                "client_designs",
+                "client_details",
+                "archived_drafts",
+                "mailboxes",
+                "follow_ups",
+                "message_plans",
+                "ai_reports",
+                "terms_accepted",
+                "account"
               ],
               "title": "Section",
               "type": "string"

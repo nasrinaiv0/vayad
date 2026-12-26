@@ -8,15 +8,18 @@ test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}}
 
 type Call = {name: string; body: Record<string, unknown>};
 const customer = {id: identity(7), email: 'studio.with.a.long.address@example.test', joined: '2026-12-20T00:00:00Z', last_seen: null as string | null, until: null as string | null, owner: false};
-const request = {id: identity(8), kind: 'account_deletion', status: 'received', received: '2026-12-21T00:00:00Z', changed: '2026-12-21T00:00:00Z', email: customer.email, open: true};
+const request = {id: identity(8), kind: 'account_deletion', status: 'received', received: '2026-12-21T00:00:00Z', changed: '2026-12-21T00:00:00Z', email: customer.email as string | null, open: true,
+  due_on: '2099-01-20', hold_reason: null as string | null, hold_until: null as string | null, told_at: null as string | null, notify: null as string | null};
 
-async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal2') {
+async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal2', requests = [request]) {
   const calls: Call[] = [];
   const store = {
     accounts: {total: 2, rows: [{...customer}, {...customer, id: identity(1), email: 'person1@example.test', owner: true, until: '2099-12-23T00:00:00Z', last_seen: '2026-12-23T00:00:00Z'}]},
-    requests: [{...request}], ai: {designs: true, help: true, backgrounds: false, daily_limit: null, used: 4}, history: [] as object[],
+    requests: requests.map(item => ({...item})), ai: {designs: true, help: true, backgrounds: false, daily_limit: null, used: 4}, history: [] as object[],
   };
   const fail = {code: ''};
+  const reports = [{id: 2, at: '2026-12-24T08:00:00Z', feature: 'chat', reason: 'unsafe', note: 'This is not legal here', answer: 'Send the client a threat.\nThen wait.'},
+    {id: 1, at: '2026-12-23T08:00:00Z', feature: 'terms', reason: 'wrong', note: '', answer: 'Deposit first'}];
   const session = await prepare(page);
   const user = {id: identity(1), email: 'person1@example.test', role: 'authenticated', aud: 'authenticated', app_metadata: {}, user_metadata: {}};
   const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: user.id, aal, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
@@ -31,6 +34,8 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
       const term = String(body.p_search);
       return route.fulfill({json: {...store, accounts: {...store.accounts, rows: store.accounts.rows.filter(row => row.email.includes(term))}}});
     }
+    if (name === 'console_requests') return route.fulfill({json: store.requests});
+    if (name === 'console_ai_reports') return route.fulfill({json: reports});
     if (fail.code) return route.fulfill({status: 400, json: {code: fail.code, message: 'private database detail'}});
     if (name === 'console_set_access') {
       const row = store.accounts.rows.find(item => item.id === body.p_account);
@@ -38,12 +43,15 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
       store.history = [{id: 1, at: '2026-12-23T04:00:00Z', action: 'access_given', detail: '2099-01-23', email: customer.email}];
     }
     if (name === 'console_set_ai') store.ai = {...store.ai, [String(body.p_feature)]: body.p_on};
-    if (name === 'console_move_request') store.requests = store.requests.map(item => ({...item, status: String(body.p_to), open: body.p_to === 'in_review'}));
+    const change = (values: Partial<typeof request>) => { store.requests = store.requests.map(item => item.id === body.p_request ? {...item, ...values} : item); };
+    if (name === 'console_move_request') change({status: String(body.p_to), open: body.p_to === 'in_review'});
+    if (name === 'console_hold_request') change({hold_reason: body.p_reason as string | null, hold_until: body.p_until as string | null});
+    if (name === 'console_person_told') change({notify: null, told_at: '2026-12-25T00:00:00Z'});
     return route.fulfill({json: null});
   });
   await session.login();
   await page.getByText('Skip for now').click();
-  return {calls, fail};
+  return {calls, fail, store};
 }
 const open = (page: Page) => page.evaluate(() => { location.hash = '#settings/console'; });
 
@@ -108,18 +116,81 @@ test('paid backgrounds need a confirmation, and Vayad adds no limit of its own',
     {p_feature: 'backgrounds', p_on: true}]);
 });
 
-test('a privacy request moves one step at a time', async ({page}) => {
-  const {calls} = await signIn(page, 'open');
+const sent = (calls: Call[]) => calls.filter(call => !['console_access', 'console_read', 'console_requests'].includes(call.name));
+
+test('a deletion is reviewed here, carried out by the command, and ends when the person is told', async ({page}) => {
+  const {calls, store} = await signIn(page, 'open');
   await open(page);
   await page.getByRole('radio', {name: 'Privacy (1)'}).click();
-  await page.getByRole('button', {name: /Delete account/}).click();
-  await page.getByRole('dialog').getByRole('button', {name: 'Start review'}).click();
-  await page.getByRole('button', {name: /Delete account.*In review/}).click();
-  await expect(page.getByText('Only after the data is deleted.', {exact: false})).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', {name: 'Mark as completed'}).click();
+  const row = page.getByRole('list', {name: 'To do'}).getByRole('button', {name: /Delete account/});
+  await expect(row).toContainText('Due Jan 20, 2099');
+  await row.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: 'Start review'}).click();
+  await row.click();
+  // While the account exists there is no way to call it done.
+  await expect(dialog.getByText(request.id, {exact: true})).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Copy request number'})).toBeVisible();
+  await expect(dialog.getByRole('button', {name: /Complete/})).toHaveCount(0);
+  await dialog.getByRole('button', {name: 'Close', exact: true}).click();
+
+  store.requests = store.requests.map(item => ({...item, status: 'completed', open: false, email: null, notify: customer.email}));
+  await page.reload();
+  await page.getByRole('radio', {name: 'Privacy (1)'}).click();
+  await row.click();
+  const link = await dialog.getByRole('link', {name: 'Write the email'}).getAttribute('href') ?? '';
+  expect(link.startsWith('mailto:' + encodeURIComponent(customer.email) + '?subject=')).toBe(true);
+  expect(decodeURIComponent(link)).toContain('as you asked on Dec 21, 2026');
+  await dialog.getByRole('button', {name: 'I’ve told them'}).click();
+  await expect(page.getByText('Marked as told. Their address is removed.')).toBeVisible();
   await expect(page.getByRole('radio', {name: 'Privacy', exact: true})).toBeVisible();
-  expect(calls.filter(call => call.name === 'console_move_request').map(call => [call.body.p_from, call.body.p_to])).toEqual([
-    ['received', 'in_review'], ['in_review', 'completed']]);
+  await page.getByText('Done (1)').click();
+  await expect(page.getByText('Deleted account')).toBeVisible();
+  await expect(page.getByText(customer.email)).toHaveCount(0);
+  expect(sent(calls).map(call => [call.name, call.body])).toEqual([
+    ['console_move_request', {p_request: request.id, p_from: 'received', p_to: 'in_review'}], ['console_person_told', {p_request: request.id}]]);
+});
+
+test('a hold has a reason and a day to look again, and blocks completion until it is released', async ({page}) => {
+  const {calls} = await signIn(page, 'open', 'aal2', [{...request, kind: 'erasure', status: 'in_review'}]);
+  await open(page);
+  await page.getByRole('radio', {name: 'Privacy (1)'}).click();
+  const row = page.getByRole('button', {name: /Erase or block data/});
+  await row.click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', {name: 'Put on hold…'}).click();
+  await expect(dialog.getByRole('button', {name: 'Put on hold', exact: true})).toBeDisabled();
+  await dialog.getByLabel('Why it has to wait').selectOption({label: 'An open dispute'});
+  await dialog.getByLabel('Look at it again on').fill('2027-02-01');
+  await dialog.getByRole('button', {name: 'Put on hold', exact: true}).click();
+  await expect(row).toContainText('On hold');
+  await row.click();
+  await expect(dialog.getByText('Feb 1, 2027')).toBeVisible();
+  await expect(dialog.getByRole('button', {name: /Complete/})).toHaveCount(0);
+  await dialog.getByRole('button', {name: 'Release the hold'}).click();
+  await row.click();
+  // Nothing is chosen in advance: a result takes two presses.
+  await dialog.getByRole('button', {name: 'Complete…'}).click();
+  await expect(dialog.getByText('Only after the data is removed or blocked', {exact: false})).toBeVisible();
+  await dialog.getByRole('button', {name: 'Mark as completed'}).click();
+  await expect(page.getByText('Nothing is waiting for you')).toBeVisible();
+  expect(sent(calls).map(call => call.body)).toEqual([
+    {p_request: request.id, p_reason: 'dispute', p_until: '2027-02-01'}, {p_request: request.id, p_reason: null, p_until: null},
+    {p_request: request.id, p_from: 'in_review', p_to: 'completed'}]);
+});
+
+test('late requests are marked, and a refused result is explained without database details', async ({page}) => {
+  const {fail} = await signIn(page, 'open', 'aal2', [{...request, status: 'in_review', email: null, due_on: '2026-01-02'}, {...request, id: identity(9), kind: 'access'}]);
+  await open(page);
+  await page.getByRole('radio', {name: 'Privacy (2)'}).click();
+  const late = page.getByRole('list', {name: 'To do'}).getByRole('button').first();
+  await expect(late).toContainText('Late');
+  fail.code = '23514';
+  await late.click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Complete…'}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Mark as completed'}).click();
+  await expect(page.getByText('Not possible yet. The account still exists, or the request is on hold.')).toBeVisible();
+  await expect(page.getByText('private database detail')).toHaveCount(0);
 });
 
 for (const [name, width, height, theme] of [['phone', 320, 640, 'light'], ['desktop', 1440, 900, 'dark']] as const) {
@@ -136,3 +207,16 @@ for (const [name, width, height, theme] of [['phone', 320, 640, 'light'], ['desk
     }
   });
 }
+
+test('the owner reads what people reported about AI, and never who did', async ({page}) => {
+  await signIn(page, 'open');
+  await open(page);
+  await page.getByRole('radio', {name: 'AI'}).click();
+  const reports = page.getByRole('region', {name: 'Reported answers'});
+  await expect(reports.getByRole('listitem')).toHaveText([/^Harmful or unsafe\s*Chat answer/, /^Wrong or misleading\s*Terms/]);
+  await reports.getByRole('button', {name: /^Harmful/}).click();
+  const dialog = page.getByRole('dialog', {name: 'Harmful or unsafe'});
+  await expect(dialog).toContainText('Send the client a threat.');
+  await expect(dialog).toContainText('This is not legal here');
+  await expect(dialog).not.toContainText('@');
+});

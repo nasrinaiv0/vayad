@@ -1,5 +1,7 @@
 import {expect, test} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import documents from '../../../contracts/policies/documents.json' with {type: 'json'};
+import {updatedOn} from '../src/components/ui/readingText';
 import {noHorizontalOverflow} from './helpers';
 
 test('a guest can read policies during sign-in without losing their progress', async ({page}) => {
@@ -11,7 +13,7 @@ test('a guest can read policies during sign-in without losing their progress', a
   await page.getByRole('button', {name:'Sign in',exact:true}).click();
   await page.getByLabel('Email address').fill('studio@example.test');
   await page.getByRole('button', {name: 'Privacy Policy'}).click();
-  await expect(page.getByRole('dialog')).toContainText('Updated 23 December 2026');
+  await expect(page.getByRole('dialog')).toContainText(updatedOn(documents['privacy-policy'].version));
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('Email address')).toHaveValue('studio@example.test');
   await expect(page.getByText(/guest workspace/i)).toHaveCount(0);
@@ -23,7 +25,7 @@ test('the dock opens the group flow and restores focus after a cancelled change'
   expect(await dock.getByRole('button').evaluateAll(items => items.map(button => button.getAttribute('aria-label')))).toEqual(['Home','Invoices','Templates','Automation','Clients']);
   await dock.getByRole('button', {name:'Automation'}).click();
   await expect(page).toHaveURL(/#automation$/);
-  const node = page.getByRole('button', {name:/Find invoices due in three days/});
+  const node = page.getByRole('button', {name:/^Details/});
   await node.focus();
   await node.press('Enter');
   const dialog = page.getByRole('dialog');

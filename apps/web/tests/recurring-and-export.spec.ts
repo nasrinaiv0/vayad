@@ -32,7 +32,13 @@ test('private schedules can be created, paused and cancelled, and personal recor
       return route.fulfill({json: {version: 2, section, next_after: legacy.id, records: [{...legacy, section, snapshot: null}]}});
     }
     if (section === 'drafts') expect(url.searchParams.get('after')).toBe(legacy.id);
-    return route.fulfill({json: {version: 2, section, next_after: null, records: section === 'business_profile' ? [{...profile, section}] : []}});
+    const later: Record<string, object> = {
+      recorded_payments: {id: 'fictional-payment', amount: '40.00', currency: 'PHP'},
+      account: {follow_ups_paused: true, plan: null},
+    };
+    const record = later[String(section)];
+    return route.fulfill({json: {version: 2, section, next_after: null,
+      records: section === 'business_profile' ? [{...profile, section}] : record ? [{section, record}] : []}});
   });
 
   await page.route('https://vayad-fixture.supabase.co/**', async route => {
@@ -115,7 +121,7 @@ test('private schedules can be created, paused and cancelled, and personal recor
   expect(json).not.toHaveProperty('access_token');
   oversized = true;
   await page.getByRole('button', {name: 'Download personal records'}).click();
-  await expect(page.getByText('Your records exceed the direct download limit.', {exact: false})).toBeVisible();
+  await expect(page.getByText('Your records are too large to download here.', {exact: false})).toBeVisible();
   paged = true;
   await page.reload();
   const pagedDownload = page.waitForEvent('download');
@@ -124,5 +130,11 @@ test('private schedules can be created, paused and cancelled, and personal recor
   expect(result.version).toBe(2);
   expect(result.drafts).toEqual([{...legacy, section: 'drafts', snapshot: null}]);
   expect(result.business_profile).toEqual([{...profile, section: 'business_profile'}]);
-  expect(sections).toEqual(['drafts', 'drafts', 'clients', 'recurring_drafts', 'recurring_runs', 'privacy_requests', 'business_profile']);
+  expect(sections).toEqual(['drafts', 'drafts', 'clients', 'recurring_drafts', 'recurring_runs', 'privacy_requests', 'business_profile',
+    'recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups', 'message_plans', 'ai_reports', 'terms_accepted', 'account']);
+  // The same names and shapes as the direct download.
+  expect(result.recorded_payments).toEqual([{id: 'fictional-payment', amount: '40.00', currency: 'PHP'}]);
+  expect(result.mailboxes).toEqual([]);
+  expect(result).toMatchObject({follow_ups_paused: true, plan: null});
+  expect(result).not.toHaveProperty('account');
 });

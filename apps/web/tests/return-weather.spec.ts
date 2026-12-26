@@ -5,7 +5,7 @@ test('back returns to the initiating workflow without adding a Settings loop',as
   await page.goto('/#home');
   await page.getByRole('navigation',{name:'Primary'}).getByRole('button',{name:'Automation'}).click();
   await page.getByRole('button',{name:'Recurring invoices'}).click();
-  const back = page.locator('.settings-back');
+  const back = page.locator('.back-header .back-button');
   await back.hover();
   await expect(back).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
   await back.click();
@@ -18,7 +18,7 @@ test('plan policy returns to the plan comparison, including after refresh',async
   await page.goto('/#premium');
   await page.getByRole('button',{name:'Privacy',exact:true}).click();
   await page.reload();
-  await page.locator('.settings-back').click();
+  await page.locator('.back-header .back-button').click();
   await expect(page).toHaveURL(/#premium$/);
   await expect(page.getByRole('table',{name:'Compare plans'})).toContainText('Free');
 });
@@ -67,13 +67,16 @@ test('automation dates reject a backwards range and recover without a stale time
   await expect(preview.locator('.timeline')).toContainText('17 Jan');
 });
 
-test('opening recurring invoices and returning preserves a custom workflow in progress',async ({page})=>{
+test('opening recurring invoices and returning preserves a plan in progress',async ({page})=>{
   await page.goto('/#automation');
-  await page.getByRole('radio',{name:'Custom rules'}).click();
+  await page.getByRole('button',{name:/^Details/}).click();
   await page.getByLabel('Workflow name').fill('Overdue follow-up');
+  await page.getByRole('button',{name:'Save changes'}).click();
   await page.getByRole('button',{name:'Recurring invoices'}).click();
-  await page.locator('.settings-back').click();
-  await expect(page.getByLabel('Workflow name')).toHaveValue('Overdue follow-up');
+  await page.locator('.back-header .back-button').click();
+  await expect(page.getByRole('heading',{name:'Overdue follow-up'})).toBeVisible();
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Group Invoice Collection'})).toBeVisible();
 });
 
 test('the comparison updates and an enlarged invoice can be dismissed',async ({page})=>{
@@ -86,16 +89,15 @@ test('the comparison updates and an enlarged invoice can be dismissed',async ({p
   await expect(page.getByRole('button',{name:'Enlarge Imperial Navy'})).toBeFocused();
 });
 
-test('malformed schedule times cannot be shown as a valid custom workflow',async ({page})=>{
-  await page.route('**/api/v1/automation/example-rule',r=>r.fulfill({json:{
+test('malformed schedule times cannot be shown as a valid plan',async ({page})=>{
+  await page.route('**/api/v1/automation/group-collection/template',r=>r.fulfill({json:{
     name:'Draft',timezone:'UTC',steps:[{name:'First',schedule:{anchor:'due_date',offset_days:3,local_time:'27:30'}}]
   }}));
   await page.goto('/#automation');
-  await page.getByRole('radio',{name:'Custom rules'}).click();
-  await expect(page.locator('.automation-page').getByRole('alert')).toContainText('Automation templates are unavailable');
-  await page.unroute('**/api/v1/automation/example-rule');
+  await expect(page.locator('.automation-page').getByRole('alert')).toContainText('Could not load the collection schedule');
+  await page.unroute('**/api/v1/automation/group-collection/template');
   await page.getByRole('button',{name:'Try again'}).click();
-  await expect(page.getByLabel('Workflow name')).toBeVisible();
+  await expect(page.getByRole('group',{name:'Invoice workflow'})).toBeVisible();
 });
 
 test('dock stays flat while the held icon grows and a switch has a full touch target', async ({page})=>{

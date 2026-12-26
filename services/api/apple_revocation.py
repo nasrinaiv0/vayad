@@ -73,10 +73,14 @@ def _opaque(value: object) -> str:
     return value
 
 
-def exchange_code(code: str, *, key: AppleSignInKey, transport: Transport, now: datetime) -> AppleAuthorization:
-    """Exchange a single-use code. The caller must match the subject with the signed-in account."""
-    data = _post(TOKEN_URL, {"code": _opaque(code), "grant_type": "authorization_code"},
-                 key=key, transport=transport, now=now)
+def exchange_code(code: str, *, key: AppleSignInKey, transport: Transport, now: datetime,
+                  redirect_uri: str | None = None) -> AppleAuthorization:
+    """Exchange a single-use code. The caller must match the subject with the signed-in account.
+
+    A code from a browser needs the page Apple sent it back to. A code from the app has none.
+    """
+    form = {"code": _opaque(code), "grant_type": "authorization_code"} | ({"redirect_uri": redirect_uri} if redirect_uri else {})
+    data = _post(TOKEN_URL, form, key=key, transport=transport, now=now)
     try:
         answer = json.loads(data)
         # The token comes straight from Apple over verified TLS (OpenID Connect Core 3.1.3.7), so

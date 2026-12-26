@@ -12,9 +12,10 @@ export function useSubscription(): boolean {
   return entitled || fixtureWorkspace;
 }
 
+/** Help, reports and service status answer everyone, and payment methods say what Premium adds. */
 const paidSettings = new Set([
   'routines','automation','automation-history','recurring','history','reminders','ai','ai-share','business','design',
-  'sync','backup','connected','email-gmail','email-outlook','branding','report','help','status',
-  'methods','email-notify','archive',
+  'sync','backup','connected','email-gmail','email-outlook','branding',
+  'email-notify','archive',
 ]);
 export const requiresSubscription = (panel:string|null) => panel !== null && paidSettings.has(panel);

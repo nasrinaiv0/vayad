@@ -1,8 +1,10 @@
 import {useId, type KeyboardEvent, type CSSProperties, type ReactNode} from 'react';
 import {Search, X} from 'lucide-react';
+import {Fox} from './Fox';
 import {Glide} from './Glide';
 import {Icon, type IconType} from './ActionIcons';
 import {avatarHue, initials} from '../../lib/format';
+import {useLargeTitle} from '../../lib/pageTitle';
 import {STATUS_LABEL, type InvoiceStatus} from '../../lib/workspace';
 
 export {Icon, type IconType};
@@ -53,7 +55,7 @@ export function EmptyState({art = 'curious', title, children, action, tips, smal
   const size = small ? 84 : 120;
   const Title = `h${level}` as const;
   return <div className={'empty' + (small ? ' empty-small' : '')} role={live ? 'status' : undefined}>
-    <span className="empty-art" aria-hidden="true"><img src={art === 'curious' ? '/fox/working.webp' : '/fox/welcome.webp'} alt="" width={size} height={size} decoding="async"/></span>
+    <span className="empty-art" aria-hidden="true"><Fox pose={art === 'curious' ? 'working' : 'welcome'} size={size}/></span>
     <Title>{title}</Title>
     {children && <p>{children}</p>}
     {action}
@@ -69,10 +71,12 @@ export function ErrorState({message, onRetry}: {message: string; onRetry: () => 
   </div>;
 }
 
+/** The large title of a page. The bar above shows a small copy once this one has scrolled away. */
 export function PageHeader({title, subtitle, action, meta}: {title: string; subtitle?: ReactNode; action?: ReactNode; meta?: ReactNode}) {
+  const heading = useLargeTitle(title);
   return <div className="page-header">
     <div className="page-title">
-      <h1>{title}</h1>
+      <h1 ref={heading}>{title}</h1>
       {(subtitle || meta) && <div className="page-sub">{subtitle && <p>{subtitle}</p>}{meta}</div>}
     </div>
     {action && <div className="page-action">{action}</div>}

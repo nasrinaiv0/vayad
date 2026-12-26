@@ -30,15 +30,17 @@ select
                       to_regprocedure('vayad_private.export_client_records()'))
         and a.grantee <> p.proowner and (a.grantee <> 'authenticated'::regrole or a.is_grantable)
     )
-    -- The two parts it joins: drafts and clients, then recorded payments and default designs.
-    and 2 = (select count(*) from pg_proc p join (values
-        ('vayad_private.export_verified_personal_records()','c178aed66a8f44232cd0441324c5f7ab4092bb8a920ba9dcf95b7030b3003543'),
-        ('vayad_private.export_client_records()','49614cdc6f805360ecaabb41fb524e4b0215115992113af7af00b610e3b34de7')
-      ) part(signature,body) on p.oid=to_regprocedure(part.signature)
+    -- The two parts it joins, drafts and clients, then everything else a person gave Vayad, and the source of the second.
+    -- That source answers for any account it is asked about, so nobody may call it directly.
+    and 3 = (select count(*) from pg_proc p join (values
+        ('vayad_private.export_verified_personal_records()','c178aed66a8f44232cd0441324c5f7ab4092bb8a920ba9dcf95b7030b3003543',true),
+        ('vayad_private.export_client_records()','544720407a830f1bd112b1e07d64dcf9af1ad0c10bd0dd833f688cc29f58fab8',true),
+        ('vayad_private.personal_extras(uuid,text)','5f55581f618c8ed0a83132a4ff89666b6dd0193862fa79dddb0dc58acbe1f1d6',false)
+      ) part(signature,body,open) on p.oid=to_regprocedure(part.signature)
       where p.prolang=(select oid from pg_language where lanname='plpgsql')
         and p.provolatile='s' and p.proconfig=array['search_path=""']
         and p.proowner=(select proowner from pg_proc where oid=to_regprocedure('public.export_personal_records()'))
-        and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute')
+        and p.prosecdef and has_function_privilege('authenticated',p.oid,'execute') = part.open
         and not has_function_privilege('anon',p.oid,'execute')
         and encode(sha256(convert_to(p.prosrc,'UTF8')),'hex') = part.body)
     as identity_and_export,

@@ -12,6 +12,7 @@ on:
       - 'contracts/policies/**'
       - 'contracts/markets/**'
       - 'public/logo/**'
+      - 'public/film/**'
       - 'tools/prepare-branding.py'
       - 'tools/app_release.py'
       - 'tools/apple_signing.py'

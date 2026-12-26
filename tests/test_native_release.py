@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
+from itertools import chain
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -32,8 +33,8 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertIn("Sign in to create an invoice", welcome)
         self.assertIn("Browse templates", welcome)
         templates = (apple / "Features/TemplatesView.swift").read_text()
-        self.assertIn("Sign in to use Standard", templates)
         self.assertNotIn("temporary draft", templates)
+        self.assertIn("Sign in to use this", (apple / "Features/DesignCarousel.swift").read_text())
         app = (apple / "VayadApp.swift").read_text()
         self.assertIn("if let grant = account.grant, let draft = account.draft", app)
         self.assertEqual(app.count("AccountGate {"), 2)
@@ -127,6 +128,11 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertIsNotNone(application)
         for key in ("allowBackup", "usesCleartextTraffic"):
             self.assertEqual(application.get("{http://schemas.android.com/apk/res/android}" + key), "false")
+        # Android 12 and later still copies an app to a new phone when backups are off. Drafts and clients must stay.
+        rules = application.get("{http://schemas.android.com/apk/res/android}dataExtractionRules").removeprefix("@")
+        for way in ElementTree.parse(app / f"src/main/res/{rules}.xml").getroot():
+            self.assertEqual({(rule.tag, rule.get("domain"), rule.get("path")) for rule in way},
+                             {("exclude", domain, ".") for domain in ("root", "file", "database", "sharedpref", "external")}, way.tag)
 
     def test_apple_distribution(self):
         root = APPS / "apple"
@@ -288,7 +294,11 @@ class NativeReleaseTests(unittest.TestCase):
             phone = ["phone-" + n for n in ("owed", "client", "settings", "widgets", "widgets-dark", "unlock", "review", "filled",
                                              "bell", "notices", "bell-seen-dark", "notices-clear")]
             intro = ["intro-" + n for n in ("open", "write", "style", "plan", "share")]
-            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, "debug"):
+            listed = ("ReaderTests/", "ChatScreensTests/", "PhoneScreensTests/", "IntroScreensTests/")
+            work = {test: list(names) for test, names in reader.SCREENS.items() if not test.startswith(listed)}
+            self.assertIn("work-home", work["WorkScreensTests/testHomeScreens"])
+            self.assertIn("invoice-review", work["InvoiceScreensTests/testTheReview"])
+            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, *chain(*work.values()), "debug"):
                 source = folder / (name + ".png")
                 source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
                 captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
@@ -299,13 +309,15 @@ class NativeReleaseTests(unittest.TestCase):
                         {"testIdentifier": "PhoneScreensTests/testPhoneScreens()", "attachments": captures[7:13]},
                         {"testIdentifier": "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview()", "attachments": captures[13:15]},
                         {"testIdentifier": "PhoneScreensTests/testNotificationScreens()", "attachments": captures[15:19]},
-                        {"testIdentifier": "IntroScreensTests/testIntroductionScenes()", "attachments": captures[19:]},
+                        {"testIdentifier": "IntroScreensTests/testEverySceneHasItsPictureAndWords()", "attachments": captures[19:24] + captures[-1:]},
+                        *({"testIdentifier": f"{test}()", "attachments": [c for c in captures if c["exportedFileName"][:-4] in names] + captures[-1:]}
+                          for test, names in work.items()),
                         {"testIdentifier": "AnotherTest", "attachments": captures}]
             (folder / "manifest.json").write_text(json.dumps(manifest))
             reader.collect(folder, "iphone")
             self.assertEqual({f.name for f in root.glob("*.png")}, {
                 "iphone-privacy.png", "iphone-help.png", "iphone-chat-bar.png", "iphone-chat-empty.png", "iphone-chat-typing.png",
-                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in phone + intro)})
+                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in chain(phone, intro, *work.values()))})
             (folder / "manifest.json").write_text(json.dumps(manifest[:1]))
             with self.assertRaises(ValueError):
                 reader.collect(folder, "ipad")

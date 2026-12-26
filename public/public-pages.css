@@ -8,11 +8,11 @@
 :root {
   color-scheme: light dark;
   font-family: Nunito, ui-rounded, system-ui, sans-serif;
-  color: #15161c;
-  background: #eef3ff;
+  color: #0a0a0a;
+  background: #f4f4f4;
   -webkit-text-size-adjust: 100%;
 }
-@media (prefers-color-scheme: dark) { :root { background: #080b11; } }
+@media (prefers-color-scheme: dark) { :root { background: #000; } }
 * { box-sizing: border-box; }
 body {
   min-height: 100dvh;

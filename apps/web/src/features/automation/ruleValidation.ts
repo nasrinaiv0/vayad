@@ -1,5 +1,6 @@
 import {isInt, isObject} from '../../lib/api';
 import type {components} from '../../schema';
+import {CHANNELS} from './channels';
 import {ACTIONS, ANCHORS, RULE_LIMITS, type RuleInput} from './ruleModel';
 
 type Schema = components['schemas'];
@@ -53,14 +54,19 @@ function isDefinition(v:unknown):v is RuleInput {
   return v.steps.every(s=>isObject(s) && name(s.name) && isObject(s.schedule) &&
     anchor(s.schedule.anchor) && inRange(s.schedule.offset_days,-60,120) &&
     time(s.schedule.local_time) && action(s.otherwise) &&
+    (s.channel===undefined || CHANNELS.some(c=>c.value===s.channel)) &&
     (s.clauses===undefined || (Array.isArray(s.clauses) && s.clauses.length<=RULE_LIMITS.clauses &&
       s.clauses.every(c=>isObject(c) && action(c.then) && valid(c.when)))));
 }
 
-export const isCustomRule = (v:unknown):v is RuleInput =>
-  isDefinition(v) && v.steps.every(s=>s.profile_checkpoint==null);
-
+// The same shape the service asks of every Group Collection. How many steps there are, and when, is
+// up to the owner. The client's page needs one check on day 7 and one on day 30.
 export const isCollectionRule = (v:unknown):v is RuleInput =>
-  isDefinition(v) && v.steps.length===4 && v.steps.every((s,i)=>
-    s.schedule.anchor==='due_date' && s.schedule.offset_days===[-3,0,7,30][i] &&
-    (s.profile_checkpoint??null)===[null,null,7,30][i]);
+  isDefinition(v) && v.steps.every((s,i)=>s.schedule.anchor==='due_date' &&
+    (s.profile_checkpoint==null || s.profile_checkpoint===s.schedule.offset_days) &&
+    (!i || inOrder(v.steps[i-1]!.schedule,s.schedule))) &&
+  [7,30].every(day=>v.steps.filter(s=>s.profile_checkpoint===day).length===1);
+
+function inOrder(a:RuleInput['steps'][number]['schedule'],b:RuleInput['steps'][number]['schedule']) {
+  return a.offset_days<b.offset_days || (a.offset_days===b.offset_days && a.local_time<=b.local_time);
+}

@@ -190,13 +190,12 @@ for (const [width, height] of [[320, 568], [390, 844], [834, 1194], [1440, 900]]
     await page.getByLabel('Business name').fill('Altavera Consulting Group');
     await page.getByRole('button', {name: 'Use name'}).click();
     await check('identity');
-    for (const label of ['contact', 'details', 'payment']) { await continueSteps(page); await check(label); }
-    await continueSteps(page); await check('clients');
-    await page.getByRole('button', {name: 'Choose later'}).click();
+    for (const label of ['contact', 'payment']) { await continueSteps(page); await check(label); }
+    await continueSteps(page);
     await page.getByRole('radiogroup', {name: 'Invoice designs'}).waitFor();
     await check('design');
     await page.getByRole('button', {name: 'Use this design'}).click();
-    await expect(page.getByRole('heading', {name: "You're all set!"})).toBeVisible();
+    await expect(page.getByRole('heading', {name: 'You’re all set'})).toBeVisible();
     await check('done');
     expect(new Set(seen.map(s => `${s.y}:${s.h}`)).size, 'Continue never moves between steps').toBe(1);
   });
@@ -210,6 +209,19 @@ test('Aries renders once wherever it appears (no duplicate still image under the
   await page.waitForTimeout(1200);
   const visible = await hero.evaluate(el => [...el.querySelectorAll('img, canvas')].filter(n => getComputedStyle(n).display !== 'none').length);
   expect(visible).toBe(1);
+});
+
+test('the code of Home arrives while the opening animation plays', async ({page}) => {
+  await withIntro(page);
+  // Home may only start once the cover is there, so the request itself says whether it was.
+  let covered: boolean | null = null;
+  await page.route('**/features/home/Home.tsx*', async route => {
+    covered ??= await page.locator('.intro').isVisible();
+    await route.continue();
+  });
+  await page.goto('/#home', {waitUntil: 'domcontentloaded'});
+  await expect(page.getByRole('heading', {name: 'Home', level: 1})).toBeVisible();
+  expect(covered).toBe(true);
 });
 
 for (const input of ['tap', 'keyboard']) {

@@ -1,6 +1,21 @@
 # Legal readiness
 
-Updated 23 December 2026 by Claude Code. The owner decided on 23 December 2026 to remove the "Draft for review" label and publish the policies as version `2026-12-23.2`. Version `.3` adds Email to client, the monthly count of AI backgrounds and what Resend receives. No lawyer or accountant has reviewed them. The `published` status is not evidence of a legal review. The working papers are held by the owner, outside this public repository.
+Updated 25 December 2026 by Claude Code. The policies are published as version `2026-12-26.1`, dated 26 December 2026. The owner decided on 23 December 2026 to publish them without the "Draft for review" label. No lawyer or accountant has reviewed them, and the `published` status is not evidence of a legal review. The working papers are held by the owner, outside this public repository.
+
+## Version 2026-12-26.1
+
+What changed for a reader:
+
+- **One promise on time.** Every privacy request, deletion included, is 30 calendar days, or sooner where the law asks for it. It was 30 working days.
+- **Rights by place.** The Philippines, the EU, EEA and Switzerland, the UK, California, other US states, Brazil, Canada, Australia and New Zealand, Singapore, and everywhere else. Anyone may use the common rights. The policy calls this a summary and claims no certification.
+- **Reasons for using data**, in plain words, and a way to complain that is confirmed within 30 days.
+- **New features.** Aries chats and terms, reports of AI results, payment methods with QR codes, messages opened in other apps, design changes and what stays on the device.
+- **Who can see an account** inside NasrinAI, and what they can't see.
+- Account deletion has a version and a date too. The date a reader sees comes from the version.
+
+Two sentences are unchanged because the facts are missing: that provider contracts and periods are still being confirmed, and that record-specific periods are not set. The table names what the owner has to supply.
+
+**Release this version together with** the privacy update (`20261225110000_privacy_cases.sql`), the new Aries chat and its Report button. The policy describes the pause while a deletion request is open, the wider download, the record of accepted terms, the daily clean-up and reports. If one of them stays behind, take its sentence out first.
 
 ## Confirmed
 
@@ -14,14 +29,22 @@ The owner confirmed on 23 December 2026 that NasrinAI made the Vayad logo, the m
 
 | Owner | Work | Needed before |
 | --- | --- | --- |
-| Agent | Sign in with Apple revocation on account deletion | App Store submission |
-| Agent | Alerts and due dates for privacy requests, then propose switching intake on | App Store submission |
+| Agent | Rehearse one account deletion from request to email, with Sign in with Apple withdrawn, then propose opening online requests | Store submission |
 | Agent | Add contact deletion to the Apple app. The database update and the web action have been live since 23 December 2026 | Public launch |
-| Agent | Record acceptance of the terms, with version and time | Final terms |
 | Agent | Deletion for workspace creators and rule approvers, keeping shared contacts | Shared workspaces |
-| Agent | Cancel Google mail access on disconnect | Live mail |
 | Agent | Legal hold and lawful expiry for issued invoices | Official invoices |
 | Agent | Country and language codes from Unicode CLDR. Official Apple and Google sign-in marks | Store submission |
-| Owner | BIR registration and local business permit, prices and any trial entered in both stores, backup period | Final policies |
-| Lawyer | Contracting party, liability limit, governing law and venue, legal bases, tax ID handling, registration with the privacy regulator | Final policies |
+| Agent | The 14-day right to cancel, an online way to use it, and *Manage subscription* on every platform. Add them with the purchase feature, not before | Premium sales |
+| Agent | Check whether AI pictures and texts need a mark a machine can read, and add it | EU launch of AI designs |
+| Owner | Agree to the promise of 30 calendar days | This version going live |
+| Owner | Accept and keep the data processing agreements of Vercel, Supabase, Resend, Google Workspace and OpenRouter, and note the countries where each one works. Then the policy can name them and add the "equal protection" sentence Apple asks for | Store submission |
+| Owner | Look up how long Supabase keeps backups and Vercel keeps logs on the current plans. Then the retention policy can give periods | Final policies |
+| Owner | Choose a public business address that isn't a home, for example a serviced office you may legally use, and a business phone number. Or decide not to sell in the EU and the UK at launch. Google can show the address once an app earns money, and removing it later may not hide it | Payments in the Play Console, trader status at Apple, Premium sales |
+| Owner | BIR registration and local business permit, prices and any trial entered in both stores | Final policies |
+| Lawyer | Contracting party, liability limit, governing law and venue, tax ID handling, registration with the privacy regulator | Final policies |
+| Lawyer | The reasons for using data under EU, UK, Brazilian and Philippine law, the safeguards for data that leaves a country, and whether Vayad needs a representative in the EU or the UK | Offering Vayad in the EU, UK and Brazil |
+| Lawyer | Whether the Philippine Internet Transactions Act asks for an address on the site, and which one will do. How the EU rules on marking AI content apply | Premium sales |
+| Lawyer | The wording of the ready-made terms in the app and what Aries writes. Both are shown as general wording, not legal advice | Final policies |
 | Accountant | VAT on plan sales, invoices for store sales, record-keeping period, invoice fields and software registration | Setting prices |
+
+The answers for Apple's privacy questions and Google's data safety form, with the review rules, are in [the store guide](../../store/README.md#privacy-answers).

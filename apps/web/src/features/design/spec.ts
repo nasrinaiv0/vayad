@@ -20,6 +20,7 @@ const HEADERS = new Set(['full', 'angled', 'arched', 'none']);
 const TABLES = new Set(['solid', 'metal', 'outline', 'minimal']);
 const TOTALS = new Set(['bar', 'ribbon', 'boxed']);
 const FOOTERS = new Set(['full', 'angled', 'wave', 'line']);
+const BACKDROPS = new Set(['none', 'soft']);
 const CLOSINGS = new Set(['business', 'trust', 'partnership', 'choosing']);
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -39,6 +40,7 @@ export function isTemplateSpec(v: unknown): v is TemplateSpec {
     && oneOf(v.totals, TOTALS) && oneOf(v.footer, FOOTERS) && oneOf(v.closing, CLOSINGS)
     && oneOf(typography.display, DISPLAYS) && oneOf(typography.labels, LABELS) && oneOf(typography.tracking, TRACKING)
     && ['ink', 'paper', 'primary', 'secondary', 'metal', 'metal_light'].every(k => typeof palette[k] === 'string' && HEX.test(palette[k] as string))
+    && (v.backdrop === undefined || v.backdrop === null || oneOf(v.backdrop, BACKDROPS))
     && (v.shapes === undefined || (Array.isArray(v.shapes) && v.shapes.length <= 24 && v.shapes.every(isShape)));
 }
 
@@ -92,7 +94,24 @@ export async function logoColours(logo: Blob | null): Promise<string[]> {
     const bucket = buckets.get(key) ?? {count: 0, r: 0, g: 0, b: 0};
     buckets.set(key, {count: bucket.count + 1, r: bucket.r + r, g: bucket.g + g, b: bucket.b + b});
   }
+  const found = [...buckets.values()].sort((x, y) => y.count - x.count);
+  const total = found.reduce((sum, bucket) => sum + bucket.count, 0);
+  const own: Colour[] = [];
+  for (const {count, r, g, b} of found) {
+    const colour: Colour = [r / count, g / count, b / count];
+    if (count < total * SMALL_SHARE || own.length === 3) break;
+    if (!own.some((from, i) => own.some((to, j) => i <= j && distanceToBlend(colour, from, to) < BLEND_DISTANCE))) own.push(colour);
+  }
   const hex = (n: number) => Math.round(n).toString(16).padStart(2, '0').toUpperCase();
-  return [...buckets.values()].sort((x, y) => y.count - x.count).slice(0, 3)
-    .map(({count, r, g, b}) => `#${hex(r / count)}${hex(g / count)}${hex(b / count)}`);
+  return own.map(([r, g, b]) => `#${hex(r)}${hex(g)}${hex(b)}`);
+}
+
+type Colour = [number, number, number];
+const SMALL_SHARE = 0.03, BLEND_DISTANCE = 36;
+/** How far a colour is from the mixes of two others. Smoothed edges make such mixes, and they are not brand colours. */
+function distanceToBlend(c: Colour, from: Colour, to: Colour): number {
+  const along: Colour = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+  const length = along[0] ** 2 + along[1] ** 2 + along[2] ** 2;
+  const t = length ? Math.max(0, Math.min(1, ((c[0] - from[0]) * along[0] + (c[1] - from[1]) * along[1] + (c[2] - from[2]) * along[2]) / length)) : 0;
+  return Math.hypot(c[0] - from[0] - t * along[0], c[1] - from[1] - t * along[1], c[2] - from[2] - t * along[2]);
 }

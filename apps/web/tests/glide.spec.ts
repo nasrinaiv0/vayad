@@ -36,9 +36,9 @@ test.describe('pointed at', () => {
     await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
     await expect(layer(capsule)).toHaveCSS('opacity', '0');
     await bell.tap();
-    const sheet = page.getByRole('dialog', {name: 'Notifications'});
-    await sheet.getByRole('button', {name: 'Close'}).tap();
-    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('region', {name: 'Notifications'})).toBeVisible();
+    await page.getByRole('button', {name: 'Back to Home'}).tap();
+    await expect(bell).toBeVisible();
     await expect(layer(capsule)).toHaveCSS('opacity', '0');
     await context.close();
   });
@@ -76,7 +76,7 @@ test.describe('chosen', () => {
   test('tabs slide, also when they wrap onto two rows', async ({page}) => {
     await page.setViewportSize({width: 390, height: 844});
     await page.goto('/#automation');
-    const kinds = page.getByRole('radiogroup', {name: 'Workflow type'});
+    const kinds = page.getByRole('radiogroup', {name: 'Test scenario'});
     await slides(page, kinds, kinds.getByRole('radio').last());
     await page.goto('/#clients');
     await page.locator('main .row').first().click();
@@ -104,7 +104,7 @@ test.describe('chosen', () => {
   test('the pill is right in right-to-left layouts', async ({page}) => {
     await page.goto('/#automation');
     await page.evaluate(() => { document.documentElement.dir = 'rtl'; });
-    const kinds = page.getByRole('radiogroup', {name: 'Workflow type'});
+    const kinds = page.getByRole('radiogroup', {name: 'Test scenario'});
     await slides(page, kinds, kinds.getByRole('radio').last());
   });
 
@@ -119,7 +119,7 @@ test.describe('chosen', () => {
   test('with reduced motion nothing slides and the choice still shows', async ({page}) => {
     await page.emulateMedia({reducedMotion: 'reduce'});
     await page.goto('/#automation');
-    const kinds = page.getByRole('radiogroup', {name: 'Workflow type'}), next = kinds.getByRole('radio').last();
+    const kinds = page.getByRole('radiogroup', {name: 'Test scenario'}), next = kinds.getByRole('radio').last();
     await next.click();
     expect(await state(kinds, next)).toMatchObject({seen: 0, moving: false});
     await expect(kinds).not.toHaveAttribute('data-gliding');
@@ -129,7 +129,7 @@ test.describe('chosen', () => {
   test('high contrast outlines the choice instead', async ({page}) => {
     await page.emulateMedia({forcedColors: 'active'});
     await page.goto('/#automation');
-    const kinds = page.getByRole('radiogroup', {name: 'Workflow type'}), next = kinds.getByRole('radio').last();
+    const kinds = page.getByRole('radiogroup', {name: 'Test scenario'}), next = kinds.getByRole('radio').last();
     await next.click();
     await expect(next).toHaveCSS('outline-style', 'solid');
     await expect(layer(kinds)).toBeHidden();
@@ -152,7 +152,7 @@ test.describe('chosen in setup', () => {
     const {login} = await prepare(page);
     await login();
     await page.getByLabel('Your name').fill('River Lane');
-    await continueSteps(page, 2);
+    await continueSteps(page);
     const terms = page.getByRole('group', {name: 'Payment terms'});
     await slides(page, terms, terms.getByRole('button').first());
   });

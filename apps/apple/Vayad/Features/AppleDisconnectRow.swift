@@ -61,7 +61,7 @@ struct AppleDisconnectRow: View {
         do {
             try await service.confirmAppleDeletion(request: request, code: code, grant: grant)
             phase = .confirmed
-        } catch APIError.server(let status) where [404, 405, 503].contains(status) {
+        } catch let error as APIError where [404, 405, 503].contains(error.status) {
             phase = .manual
         } catch {
             phase = .retry

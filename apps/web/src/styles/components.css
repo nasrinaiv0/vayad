@@ -42,7 +42,8 @@
   .page-header .page-title { flex: 1 1 min-content; min-width: min-content; max-width: 100%; }
   .page-action .button { min-height: var(--control); padding-inline: 14px; font-size: var(--action-size); gap: 6px; }
 }
-.page-title { min-width: 0; display: grid; gap: 4px; }
+/* As tall as a page's one action, so the title sits at the same height with and without it. */
+.page-title { min-width: 0; min-height: 44px; align-content: center; display: grid; gap: 4px; }
 .page-title p { line-height: 1.48; color: var(--muted); font-size: 0.875rem; }
 .page-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .page-sub .fictional { margin-top: 0; }
@@ -110,7 +111,7 @@
   .field :is(input,select,textarea) { border:1px solid FieldText; }
   .field :is(input,select,textarea):focus-visible { outline:2px solid Highlight; }
 }
-.field input::placeholder, .field textarea::placeholder { color: var(--muted); opacity: .85; }
+.field input::placeholder, .field textarea::placeholder { color: var(--muted); opacity: 1; }
 .field-row { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .field-row.three > :last-child:nth-child(3) { grid-column: 1 / -1; }
 .field-row.four .span-2 { grid-column: span 2; }
@@ -131,8 +132,7 @@
 .search-field input { flex: 1; min-width: 0; min-height: 42px; border: 0; background: transparent; color: var(--text); outline: none; font-size: 0.9375rem; }
 .search-field input::placeholder { color: var(--muted); }
 .search-field input::-webkit-search-cancel-button { display: none; }
-.search-field .clear { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
-.search-field.large { padding-left: 14px; margin-bottom: 8px; }
+.search-field .clear { display: grid; place-items: center; width: 44px; height: 44px; margin-inline-end: -8px; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
 
 /* ---- Chips and segmented control -------------------------------------------------------------- */
 .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: 0 -2px; }
@@ -324,15 +324,27 @@
   opacity: 0;
 }
 .sheet[open] { opacity: 1; }
-.sheet[open]::backdrop { background: var(--canvas); }
+.sheet[open]::backdrop { background: var(--scrim); }
+@media (prefers-reduced-transparency: reduce) { .sheet[open]::backdrop { background: var(--canvas); } }
 .sheet-sm { width: min(calc(100vw - 24px), 400px); }
 .sheet-lg { width: min(calc(100vw - 24px), 720px); }
-.sheet-body { padding: 18px 18px 20px; display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; gap: 12px; }
-.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px -6px 0 0; }
-.sheet-head h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+.sheet-body { --pad: 18px; padding: 0 var(--pad) 20px; display: grid; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; gap: 12px; }
+/* The title with Close, and the buttons at the end, stay in reach while a long sheet scrolls between them. */
+.sheet-head, .sheet-foot { position: sticky; z-index: 2; margin-inline: calc(-1 * var(--pad)); background: inherit; }
+.sheet > .sheet-body { background: inherit; }
+.sheet-head { top: 0; display: flex; align-items: center; gap: 4px; min-height: var(--bar); margin-block-end: -10px; padding: 6px 8px 6px var(--pad); }
+.sheet-head h2 { flex: 1; min-width: 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.02em; }
+.sheet-head > .back-button { margin-inline-start: -10px; }
+.sheet-head > .back-button + h2 { font-size: 1.0625rem; text-align: center; }
+/* A soft disc inside the full target, so Close is easy to see and to hit. */
+.sheet-close { position: relative; isolation: isolate; margin-inline-start: auto; }
+.sheet-close::before { content: ''; position: absolute; z-index: -1; inset: 5px; border-radius: 50%; background: var(--surface-2); }
+.sheet-close:hover:not(:disabled) { background: transparent; }
+.sheet-close:hover:not(:disabled)::before { background: var(--surface-3); }
+.sheet-foot { bottom: 0; margin-block-end: -20px; padding: 12px var(--pad) 20px; }
 .sheet-description { color: var(--muted); font-size: 0.875rem; }
 .sheet-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
-@media (min-width: 600px) { .sheet-body { padding: 22px 24px 24px; } }
+@media (min-width: 600px) { .sheet-body { --pad: 24px; } .sheet-head { padding-block: 10px 6px; padding-inline-end: 14px; } }
 
 /* ---- Timeline -------------------------------------------------------------------------------- */
 .timeline { display: grid; gap: 2px; }
@@ -443,20 +455,13 @@
 @container kpis (max-width: 700px) { .kpis-3 .kpi.with-icon { display: grid; gap: 8px; --kpi-side: 0px; } }
 
 /* ---- Workspace switcher and period selector --------------------------------------------------- */
-.workspace-switch {
-  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 8px 0 0; margin-left: -1px; border: 0; border-radius: var(--radius-pill);
-  background: transparent; color: var(--text-2); font-size: 0.9375rem; font-weight: 500;
-  transition: color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
-}
-.workspace-switch:hover { color: var(--text); }
-.workspace-switch:active { transform: scale(.97); }
 .period { position: relative; display: inline-flex; align-items: center; }
 .period select {
   appearance: none; -webkit-appearance: none; min-height: 34px; padding: 0 30px 0 12px; border-radius: var(--radius-pill);
   border: 0; background: var(--surface-2); color: var(--text); font-size: var(--label-size); font-weight: 500;
 }
 .period svg { position: absolute; right: 10px; pointer-events: none; color: var(--muted); }
-@media (pointer: coarse) { .period select { min-height: 40px; } }
+@media (pointer: coarse) { .period select { min-height: 44px; } }
 .total-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
 /* ---- Dark mode: outlined active chips and accent amount, as in the dark reference --------------- */
@@ -506,7 +511,6 @@
 .signin .signin-email input, .signin .signin-email input:focus-visible {
   padding-inline: 0; background: none; color: var(--text); box-shadow: none; border: none; flex: 1;
 }
-.signin .signin-email input::placeholder { color: var(--muted); opacity: 1; }
 .signin .field-label, .otp-field .field-label { color: var(--text-2); font-size: var(--label-size); font-weight: var(--weight-label); }
 .signin .policy-links button { font-size: var(--label-size); font-weight: var(--weight-label); }
 .signin-sent strong { overflow-wrap: anywhere; }
@@ -573,6 +577,8 @@
 /* Sign-in success moment (played at the root, see SignInCelebration). */
 .signin-celebration { display: grid; place-items: center; padding: 8px; animation: celebrate-in 180ms var(--ease-out) both; }
 .signin-celebration.leaving { display: none; }
+/* In the setup bar it takes the height of the buttons beside it, however far the words wrap, so nothing moves when it goes. */
+.ob-progress > .signin-celebration { height: 44px; align-content: center; }
 .signin-celebration-card { display: flex; align-items: center; gap: 8px; color: var(--positive); }
 .signin-celebration .otp-done { width: 24px; height: 24px; }
 @keyframes celebrate-in { from { opacity: 0; } }
@@ -690,3 +696,16 @@ dialog.sheet { margin-block: auto; bottom: var(--keyboard-inset, 0px); max-heigh
   background:var(--surface); box-shadow:0 5px 25px #0002;
   border-radius:24px; padding:6px 18px 6px 4px;
 }
+
+/* A short menu that opens from a round button (MenuButton). Its place comes from the page it is on. */
+.small-menu {
+  --round: var(--radius-lg); --glide: var(--surface-2); position: absolute; z-index: 3; top: calc(100% - 2px); inset-inline-start: 12px; display: grid; min-width: 236px; padding: 6px;
+  border-radius: var(--round); background: var(--sheet-raised); box-shadow: var(--shadow-sheet); transform-origin: top left; animation: small-menu-in var(--dur) var(--ease-spring);
+}
+@keyframes small-menu-in { from { opacity: 0; transform: translateY(-6px) scale(.95); } }
+.small-menu button {
+  display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: none;
+  color: var(--text); font-size: .95rem; font-weight: 550; text-align: start;
+}
+.small-menu .danger { color: var(--danger); }
+@media (forced-colors: active) { .small-menu { border: 1px solid ButtonText; } }

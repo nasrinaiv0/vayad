@@ -1,206 +1,221 @@
 import SwiftUI
 
-/// The public catalog can only hand off to sign-in. The account workspace owns editing.
+/// Every invoice design: Standard, which is free, and the premium ones. All of them can be looked at, and the service
+/// decides who can use them. Before sign-in every button leads to `onOpenDraft`, which asks to sign in.
 struct TemplatesView: View {
     let onOpenDraft: () -> Void
     @Environment(NativeAccount.self) private var account
-    @State private var catalog = TemplateCatalog.standardOnly
-    @State private var loading = true
-    @State private var unavailable = false
-    @State private var query = ""
-    @State private var tier = "all"
-    private let api = APIClient.live
-    @Environment(\.dynamicTypeSize) private var typeSize
-    private var columns: [GridItem] {
-        [GridItem(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 150), spacing: 12)]
-    }
+    @State private var shown: DesignChoice.ID?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if loading {
-                    ProgressView("Loading designs…").font(.callout)
-                } else if unavailable {
-                    Button("Refresh premium previews") { Task { await load() } }
-                        .buttonStyle(VayadActionStyle())
-                }
-                let filter = Picker("Template type", selection: $tier) {
-                    Text("All").tag("all"); Text("Free").tag("free"); Text("Premium").tag("premium")
-                }
-                if typeSize.isAccessibilitySize {
-                    filter.pickerStyle(.menu)
-                } else {
-                    filter.pickerStyle(.segmented)
-                }
-                if !account.premium {
-                    NavigationLink("Compare plans") { PlanView() }.tint(Color.primary)
-                }
-                let matches = visible(catalog.templates)
-                if matches.isEmpty {
-                    ContentUnavailableView {
-                        Label("No matching templates", systemImage: "doc.text.magnifyingglass")
-                    } description: {
-                        Text("Try another name.")
-                    } actions: {
-                        if !query.isEmpty || tier != "all" {
-                            Button("Clear filters") { query = ""; tier = "all" }
-                                .buttonStyle(VayadActionStyle())
-                        }
-                    }
-                } else {
-                    LazyVGrid(columns: columns, spacing: 12) {
-                        ForEach(matches) { template in
-                            NavigationLink(value: template) { tile(template) }
-                                .buttonStyle(.plain)
-                                .accessibilityHint("Opens template details")
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal)
-        }
-        .navigationTitle("Templates")
-        .navigationDestination(for: TemplateSelection.self) { template in
-            details(template)
-        }
-        .searchable(text: $query, prompt: "Search designs")
-        .task { if loading { await load() } }
-        .refreshable { await load() }
-    }
-
-    private func visible(_ all: [TemplateSelection]) -> [TemplateSelection] {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return all.filter { (tier == "all" || $0.tier == tier) && (term.isEmpty || $0.name.localizedCaseInsensitiveContains(term)) }
-    }
-
-    private func artwork(_ template: TemplateSelection) -> some View {
-        let premium = template.tier != "free"
-        let locked = premium && !account.premium
-        return TemplateArtwork(design:template.design)
-            .saturation(locked ? 0 : 1)
-            .brightness(locked ? -0.16 : 0)
-            .overlay(alignment:.topTrailing) {
-                if premium {
-                    Image(systemName:"crown.fill")
-                        .font(.system(size:16, weight:.semibold))
-                        .foregroundStyle(.yellow)
-                        .shadow(color:.yellow.opacity(0.6), radius:4)
-                        .frame(width:34, height:34)
-                        .background(.black.opacity(0.9), in:Circle())
-                        .shadow(color:.orange.opacity(0.48), radius:9)
-                        .padding(9)
-                        .accessibilityHidden(true)
-                }
-            }
-    }
-
-    @ViewBuilder private func tile(_ template: TemplateSelection) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            artwork(template)
-            Text(template.name).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
-            Text(template.tier == "free" ? "Included" : account.premium ? "Premium" : "Premium · Locked")
-                .font(.caption).foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func details(_ template: TemplateSelection) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(template.name).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                artwork(template)
-                Text(template.tier == "free" ? "Included" : "Premium preview")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                if template.tier == "free" {
-                    Text(account.grant == nil ? "Sign in before you create a draft." : "Continue with your current draft.")
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button(account.grant == nil ? "Sign in to use Standard" : "Open invoice draft",
-                           systemImage: account.grant == nil ? "person.crop.circle" : "square.and.pencil",
-                           action: onOpenDraft)
-                        .buttonStyle(VayadActionStyle(primary: true))
-                } else {
-                    if account.premium {
-                        Link("Use Premium designs on the web", destination:URL(string:"https://vayad.nasrinai.com/#templates")!).tint(Color.primary)
-                    } else {
-                        NavigationLink("Compare plans") { PlanView() }.tint(Color.primary)
-                    }
-                }
-            }
-            .frame(maxWidth: 480, alignment: .leading)
-            .padding()
-        }
-        .navigationTitle("Template details")
-    }
-
-    private func load() async {
-        loading = true
-        defer { loading = false }
-        do {
-            let response: TemplateCatalog = try await api.get("/api/v1/designs/collection")
-            guard !Task.isCancelled else { return }
-            catalog = response
-            unavailable = response.templates.count < 2
-        } catch {
-            if !Task.isCancelled { unavailable = true }
+        if let draft = account.draft {
+            OwnTemplates(onNewInvoice: onOpenDraft).environment(draft)
+        } else {
+            TemplateGallery(collection: PremiumCollection.shown, mine: [], used: nil, content: .sample(seller: ""), premium: false, signedOut: true,
+                            shown: $shown) { _ in onOpenDraft() }
         }
     }
 }
 
-/// A scaled layout sketch based on public catalog fields. It never reads the user's invoice.
-private struct TemplateArtwork: View {
-    let design: TemplateSelection.Design
+/// A design and the picture that belongs behind it.
+private struct WornDesign: Equatable {
+    var design: TemplateSpec?
+    var background = ""
+}
 
-    private var accent: Color? {
-        let hex = design.accent
-        guard hex.count == 7, hex.first == "#",
-              let rgb = UInt32(hex.dropFirst(), radix: 16) else { return nil }
-        return Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255,
-                     blue: Double(rgb & 255) / 255)
+private struct OwnTemplates: View {
+    let onNewInvoice: () -> Void
+    @Environment(NativeAccount.self) private var account
+    @Environment(DraftStore.self) private var draft
+    @State private var shown: DesignChoice.ID?
+    /// What was in use when this page opened. It stays in the row, so a change can be taken back.
+    @State private var first: WornDesign?
+    @State private var editing: Editing?
+    /// Changes to a design that were not saved. They are kept while this page is there.
+    @State private var unsaved: (base: TemplateSpec, design: TemplateSpec)?
+    @State private var said: Said?
+    @State private var saves = 0
+    @State private var isSaving = false
+    @State private var start: DraftStart?
+
+    private struct Editing: Identifiable {
+        let id = UUID()
+        let base: TemplateSpec
+    }
+    private struct Said: Equatable {
+        let id = UUID()
+        let words: String
+        var isProblem = false
+    }
+
+    private var profile: BusinessProfile? { account.premium ? draft.profile.profile : nil }
+    private var current: WornDesign { WornDesign(design: profile?.design, background: profile?.background ?? "") }
+    /// The trading name and logo only. Banking and contact details stay out of the gallery.
+    private var sample: PaperContent {
+        let name = profile?.name ?? ""
+        return .sample(seller: name.isEmpty ? draft.senderName.trimmed : name, logo: profile?.logo ?? draft.logo?.dataURL ?? "")
     }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(.fill.tertiary)
-            .aspectRatio(1.3, contentMode: .fit)
-            .overlay {
-                if let accent {
-                    Canvas { context, size in
-                        // Use a 100 × 140 page at both thumbnail and detail sizes.
-                        let scale = min(size.width / 120, size.height / 164)
-                        context.translateBy(x: size.width / 2 - 50 * scale, y: size.height / 2 - 70 * scale)
-                        context.scaleBy(x: scale, y: scale)
-                        func block(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color) {
-                            context.fill(Path(CGRect(x: x, y: y, width: w, height: h)), with: .color(color))
-                        }
-                        let serif = ["frame", "crest"].contains(design.layout)
-                        let line = Color.gray.opacity(0.28)
-                        block(0, 0, 100, 140, .white)
-                        switch design.layout {
-                        case "split": block(0, 0, 7, 140, accent)
-                        case "frame":
-                            block(4, 4, 92, 132, accent)
-                            block(6, 6, 88, 128, .white)
-                        case "banner": block(0, 0, 100, 14, accent)
-                        case "crest": block(43, 4, 14, 10, accent)
-                        default: break
-                        }
-                        let heading = Text("Invoice")
-                            .font(.system(size: 12, weight: .semibold, design: serif ? .serif : .default))
-                            .foregroundColor(accent)
-                        context.draw(heading, at: CGPoint(x: 12, y: 19), anchor: .topLeading)
-                        block(12, 40, 34, 4, line)
-                        block(55, 40, 33, 4, line)
-                        block(12, 54, 76, 8, accent)
-                        for y: CGFloat in [70, 82, 94] {
-                            block(12, y, 42, 3, line)
-                            block(68, y, 20, 3, line)
-                        }
-                        block(55, 110, 33, 7, accent)
-                    }
-                } else {
-                    Image(systemName: "doc.richtext").font(.largeTitle).foregroundStyle(.secondary)
+        content
+            .startsDraft($start, onOpen: onNewInvoice)
+            .safeAreaInset(edge: .bottom) {
+                if let said {
+                    NoteBar(text: said.words, icon: said.isProblem ? .alertCircle : .check) { self.said = nil }
+                        .id(said.id).padding(.horizontal, 16).padding(.bottom, 8)
                 }
             }
-            .accessibilityHidden(true)
+            .sensoryFeedback(.success, trigger: saves)
+            .sheet(item: $editing) { editing in
+                CustomiseDesign(base: editing.base, start: unsaved?.base == editing.base ? unsaved?.design : nil, content: sample,
+                                background: editing.base == current.design ? current.background : "", logoColours: profile?.brandColours ?? []) { design in
+                    // Changing the design in use keeps the picture behind it.
+                    await wear(WornDesign(design: design, background: editing.base == current.design ? current.background : ""))
+                } onClose: { design in
+                    unsaved = design.map { (editing.base, $0) }
+                    if design != nil { said = Said(words: String(localized: "Not saved yet. Open Customise to go on.")) }
+                }
+            }
+            .task(id: account.premium) { await draft.follow(premium: account.premium, service: account.service) }
+    }
+
+    @ViewBuilder private var content: some View {
+        if case .failed(let message) = draft.profile {
+            ScrollView { ErrorState(message: message) { await draft.loadProfile() }.card().padding(16) }
+                .background(Look.canvas).navigationTitle("Templates")
+        } else if case .loading = draft.profile {
+            ScrollView { LoadingRows(label: "Loading templates").padding(16) }.background(Look.canvas).navigationTitle("Templates")
+        } else {
+            TemplateGallery(collection: draft.designs, mine: [current.design, first?.design], used: place(of: current.design), content: sample,
+                            background: current.background, premium: account.premium, isBusy: isSaving, shown: $shown) { choice in
+                Task { await use(choice.design) }
+            } customise: { editing = Editing(base: $0) } start: { start = .blank }
+                .onAppear {
+                    guard first == nil else { return }
+                    first = current
+                    shown = place(of: current.design)
+                }
+        }
+    }
+
+    private func place(of design: TemplateSpec?) -> DesignChoice.ID {
+        let choices = DesignChoice.all(mine: [current.design, first?.design], collection: draft.designs)
+        return choices[choices.place(of: design)].id
+    }
+
+    /// The design of this visit's start gets its picture back.
+    private func use(_ design: TemplateSpec?) async {
+        let returns = design != nil && design == first?.design
+        if let problem = await wear(WornDesign(design: design, background: returns ? first?.background ?? "" : "")) { said = Said(words: problem, isProblem: true) }
+    }
+
+    /// Returns what went wrong, or nil.
+    private func wear(_ next: WornDesign) async -> String? {
+        guard !isSaving else { return String(localized: "Another change is still being saved. Try again in a moment.") }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            try await draft.useForNewInvoices(next.design, background: next.background)
+            unsaved = nil
+            shown = place(of: next.design)
+            saves += 1
+            let name = next.design?.name ?? String(localized: "Standard")
+            said = Said(words: String(localized: "\(name) is now your invoice design"))
+            return nil
+        } catch { return error.localizedDescription }
+    }
+}
+
+/// The designs one by one, or all at once.
+private struct TemplateGallery: View {
+    let collection: [TemplateSpec]
+    let mine: [TemplateSpec?]
+    let used: DesignChoice.ID?
+    let content: PaperContent
+    var background = ""
+    let premium: Bool
+    var signedOut = false
+    var isBusy = false
+    @Binding var shown: DesignChoice.ID?
+    let use: (DesignChoice) -> Void
+    var customise: ((TemplateSpec) -> Void)?
+    var start: (() -> Void)?
+    @State private var seesAll = false
+    @State private var room = CGSize.zero
+
+    var body: some View {
+        let choices = DesignChoice.all(mine: mine, collection: collection)
+        ScrollView {
+            VStack(spacing: 14) {
+                Beside {
+                    subtitle.vayadFont(.subheadline).foregroundStyle(Look.muted)
+                } trailing: {
+                    Button(seesAll ? "One by one" : "See all") { seesAll.toggle() }.buttonStyle(.vayadQuiet)
+                }
+                .padding(.horizontal, 20)
+                if seesAll {
+                    DesignGrid(choices: choices, used: used, content: content, background: background, premium: premium) { choice in
+                        shown = choice.id
+                        seesAll = false
+                    }
+                    .padding(.horizontal, 16)
+                } else if room != .zero {
+                    DesignCarousel(choices: choices, used: used, content: content, background: background, premium: premium, signedOut: signedOut, room: room,
+                                   around: 420, shown: $shown, isBusy: isBusy, use: use, customise: customise, start: start)
+                }
+            }
+            .padding(.vertical, 8)
+        }
+        .background(Look.canvas)
+        .navigationTitle("Templates")
+        // The whole height, so the pages keep their size while the title folds away.
+        .onGeometryChange(for: CGSize.self) { space in
+            CGSize(width: space.size.width, height: space.size.height + space.safeAreaInsets.top + space.safeAreaInsets.bottom)
+        } action: { room = $0 }
+    }
+
+    private var subtitle: Text {
+        if signedOut { return Text("Preview any design. Sign in to create an invoice.") }
+        return premium ? Text("Standard and \(collection.count) premium designs") : Text("Standard is free. Premium adds \(collection.count) more.")
+    }
+}
+
+/// Every design at once. Choosing one opens it in the row, where it can be used.
+struct DesignGrid: View {
+    let choices: [DesignChoice]
+    let used: DesignChoice.ID?
+    let content: PaperContent
+    let background: String
+    let premium: Bool
+    let open: (DesignChoice) -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 240 : 150, maximum: 260), spacing: 16, alignment: .top)], spacing: 18) {
+            ForEach(choices) { choice in
+                Button { open(choice) } label: { tile(choice, isLocked: choice.design != nil && !premium) }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(choice.id == used ? .isSelected : [])
+            }
+        }
+    }
+
+    private func tile(_ choice: DesignChoice, isLocked: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            DesignPaper(design: choice.design, content: content, background: choice.id == used ? background : "", isLocked: isLocked)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: choice.name).vayadFont(.subheadline, .semibold)
+                if choice.id == used || isLocked {
+                    HStack(spacing: 4) {
+                        VayadIcon(choice.id == used ? .check : .lock, size: 14, relativeTo: .footnote)
+                        Text(choice.id == used ? "In use" : "Premium")
+                    }
+                    .vayadFont(.footnote).foregroundStyle(Look.muted)
+                }
+            }
+            .padding(.horizontal, 2)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }

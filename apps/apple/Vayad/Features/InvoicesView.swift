@@ -1,151 +1,88 @@
 import SwiftUI
 
+/// The open draft and, with Premium, every draft saved in the account.
 struct InvoicesView: View {
     var onNewInvoice: () -> Void
-    private struct Page: Equatable { let folder: DraftFolder; let offset: Int }
-    private struct SavedDraft: Decodable, Identifiable {
-        struct Line: Decodable { let quantity: String; let unit_price: String }
-        let id: UUID
-        let currency: String
-        let created_at: String
-        let items: [Line]
-    }
     @Environment(NativeAccount.self) private var account
-    @State private var state: LoadState<[SavedDraft]> = .loading
-    @State private var folder: DraftFolder = .active
-    @State private var lookup = UUID()
-    @State private var moving: UUID?
-    @State private var moveFailed = false
-    @State private var offset = 0
+    @Environment(DraftStore.self) private var draft
+    @State private var list = SavedDraftList()
+    @State private var start: DraftStart?
 
     var body: some View {
         List {
+            Section { header }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+            if !draft.isBlank {
+                Section { ContinueDraft(open: onNewInvoice) }.listRowBackground(Look.surface)
+            }
             if account.premium {
-                Section {
-                    Picker("Saved draft folder", selection:$folder) {
-                        Text("Active").tag(DraftFolder.active)
-                        Text("Archived").tag(DraftFolder.archived)
-                    }
-                    .pickerStyle(.segmented)
-                    .disabled(moving != nil)
-                    .onChange(of:folder) { offset = 0; state = .loading }
-                    StateView(state:state, loadingLabel:"Loading drafts…", retry:load) { drafts in
-                        if drafts.isEmpty {
-                            if folder == .active {
-                                ContentUnavailableView("No saved drafts", systemImage:"doc.text")
-                            } else {
-                                ContentUnavailableView("No archived drafts", systemImage:"archivebox")
-                            }
-                        }
-                        ForEach(drafts.prefix(50)) { draft in revision(draft) }
-                        if offset > 0 || drafts.count > 50 {
-                            HStack {
-                                if offset > 0 {
-                                    Button("Newer") { offset = max(0, offset - 50) }
-                                }
-                                Spacer()
-                                if drafts.count > 50 {
-                                    Button("Older") { offset += 50 }
-                                }
-                            }
-                            .buttonStyle(.borderless).tint(Color.primary)
-                            .disabled(moving != nil)
-                        }
-                    }
-                } header: {
-                    Text("Saved revisions")
-                } footer: {
-                    Text("Archiving leaves recurring schedules unchanged.")
-                }
+                SavedDraftSection(list: list, start: $start)
             } else {
-                Section("This device") {
-                    Button("Open current draft", systemImage:"doc.text", action:onNewInvoice).tint(Color.primary)
-                    Text("Download a standard PDF before you log out. Access saved revisions with Premium.")
-                        .foregroundStyle(.secondary).font(.footnote)
-                    NavigationLink("Compare plans") { PlanView() }
-                }
+                Section { onThisDevice }.listRowBackground(Look.surface)
             }
         }
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        #endif
+        .scrollContentBackground(.hidden)
+        .background(Look.canvas)
         .navigationTitle("Invoices")
-        .toolbar { ToolbarItem(placement:.primaryAction) {
-            Button("Open invoice", systemImage:"plus", action:onNewInvoice)
-        } }
-        .task(id:account.premium ? Page(folder:folder, offset:offset) : nil) { await load() }
-        .refreshable { await load() }
-        .alert("Couldn’t confirm the move", isPresented:$moveFailed) {
-            Button("Refresh") { Task { await load() } }
-            Button("Close", role:.cancel) {}
-        } message: {
-            Text("Refresh the folder to see whether the draft moved.")
+        .safeAreaInset(edge: .bottom) { if account.premium { UndoMove(list: list) } }
+        .startsDraft($start, onOpen: onNewInvoice)
+        .task(id: account.premium) {
+            draft.wake()
+            await draft.follow(premium: account.premium, service: account.service)
+            await reload()
         }
+        // The draft that was open may have been saved meanwhile.
+        .onChange(of: draft.saved?.id) { Task { await reload() } }
+        .refreshable { await reload() }
     }
 
-    private func revision(_ draft: SavedDraft) -> some View {
-        DisclosureGroup {
-            ForEach(draft.items.indices, id:\.self) { index in
-                let item = draft.items[index]
-                LabeledContent("Line \(index + 1)", value:"\(item.quantity) × \(draft.currency) \(item.unit_price)")
-            }
-            if moving == draft.id {
-                ProgressView("Moving draft…")
-            } else {
-                Button {
-                    Task { await move(draft.id) }
-                } label: {
-                    if folder == .active {
-                        Label("Archive draft", systemImage:"archivebox")
-                    } else {
-                        Label("Restore draft", systemImage:"arrow.uturn.backward")
-                    }
-                }
-                .buttonStyle(.borderless).tint(Color.primary)
-                .disabled(moving != nil)
-            }
-        } label: {
-            VStack(alignment:.leading) {
-                Text("Draft · " + draft.currency).font(.headline)
-                Text(Dates.long(draft.created_at)).font(.footnote).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func load() async {
-        guard moving == nil else { return }
-        let request = UUID(), source = folder, pageOffset = offset
-        lookup = request
-        state = .loading
+    private func reload() async {
         guard account.premium, let grant = account.grant else { return }
-        do {
-            let path = source.listPath(owner:grant.user.id, offset:pageOffset)
-            let data = try await account.service.request(path, grant:grant)
-            let rows = try JSONDecoder().decode([SavedDraft].self, from:data)
-            guard !Task.isCancelled, request == lookup, source == folder, offset == pageOffset, account.premium,
-                  account.isOpen(for: grant) else { return }
-            if rows.isEmpty && pageOffset > 0 {
-                offset = max(0, pageOffset - 50)
-                return
-            }
-            state = .ready(rows)
-        } catch {
-            guard !Task.isCancelled, request == lookup, source == folder, offset == pageOffset else { return }
-            state = .failed("Saved drafts are unavailable.")
+        await list.load(account.service, grant)
+    }
+
+    private var header: some View {
+        Beside {
+            Text("Drafts and documents").vayadFont(.subheadline).foregroundStyle(Look.muted)
+        } trailing: {
+            Button { start = .blank } label: { Label("New invoice", icon: .add) }.buttonStyle(.vayadPrimary)
         }
     }
 
-    private func move(_ id: UUID) async {
-        guard moving == nil, account.premium, let grant = account.grant,
-              case .ready(let drafts) = state, drafts.contains(where:{ $0.id == id }) else { return }
-        let destination: DraftFolder = folder == .active ? .archived : .active
-        moving = id
-        do {
-            try await account.service.moveDraft(id:id, to:destination, grant:grant)
-            moving = nil
-            guard !Task.isCancelled, account.premium, account.isOpen(for: grant) else { return }
-            await load()
-        } catch {
-            moving = nil
-            guard account.premium, account.isOpen(for: grant) else { return }
-            moveFailed = true
+    /// Free keeps one draft, on this device.
+    private var onThisDevice: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(draft.isBlank ? "Your first draft" : "Ready to invoice?").vayadFont(.title3).accessibilityAddTraits(.isHeader)
+            Text("Add a client and your items, check the total and download a standard PDF.")
+                .vayadFont(.subheadline).foregroundStyle(Look.inkSoft)
+            Text("Your draft stays on this device until you sign out. Download a PDF to keep a copy.")
+                .vayadFont(.footnote).foregroundStyle(Look.muted)
+            NavigationLink("Compare plans") { PlanView() }.vayadFont(.callout, .semibold).frame(minHeight: Look.control)
         }
+        .padding(.vertical, 6)
+    }
+}
+
+/// The way back into the draft in the editor. It has the same name everywhere.
+struct ContinueDraft: View {
+    let open: () -> Void
+    @Environment(DraftStore.self) private var draft
+
+    var body: some View {
+        Button(action: open) {
+            VayadRow(Text("Continue your draft"), detail: detail, icon: .draftFolder, tone: .accent, opens: true)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var detail: Text {
+        let client = draft.clientName.isEmpty ? String(localized: "No client yet") : draft.clientName
+        let count = draft.lines.count
+        return count == 1 ? Text("\(client) · 1 item · \(draft.currency)") : Text("\(client) · \(count) items · \(draft.currency)")
     }
 }

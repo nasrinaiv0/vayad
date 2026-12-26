@@ -1,0 +1,10 @@
+/* Nunito's currency signs in 6 KB. Without this, one peso sign downloads the whole 35 KB file with every accented letter.
+   Cut from @fontsource-variable/nunito with pyftsubset (U+20A0-20C0). Must come after that package, so that it wins. */
+@font-face {
+  font-family: 'Nunito Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 1000;
+  src: url('./fonts/nunito-currency.woff2') format('woff2-variations');
+  unicode-range: U+20A1,U+20A3-20A4,U+20A6-20A7,U+20A9,U+20AB,U+20AD-20AE,U+20B1-20B2,U+20B4-20B5,U+20B8-20BA,U+20BC-20BD;
+}

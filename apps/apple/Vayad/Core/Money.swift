@@ -110,8 +110,8 @@ extension LineTotal {
 extension InvoiceTotals {
     /// Only accept responses for this draft, at its currency's precision.
     /// Reconcile the returned components without pricing the draft on device.
-    /// Native DraftLineInput currently sends tax-exclusive items.
-    func matches(currency expected: String, lineCount: Int) -> Bool {
+    /// `taxIncluded` says for each line whether its price holds the tax already. Without it, no line does.
+    func matches(currency expected: String, lineCount: Int, taxIncluded: [Bool] = []) -> Bool {
         guard kind == "provisional", currency == expected, (1...100).contains(lineCount),
               lines.count == lineCount, let digits = Money.minorDigits[currency] else { return false }
         func amount(_ text: String) -> Decimal? {
@@ -122,10 +122,11 @@ extension InvoiceTotals {
             return number
         }
         var gross = Decimal.zero, discounts = Decimal.zero, taxable = Decimal.zero, taxes = Decimal.zero
-        for line in lines {
+        for (index, line) in lines.enumerated() {
+            let included = taxIncluded.indices.contains(index) && taxIncluded[index]
             guard let price = amount(line.gross), let discount = amount(line.discount),
                   let net = amount(line.net), let tax = amount(line.tax), let sum = amount(line.total),
-                  price - discount == net, net + tax == sum else { return false }
+                  price - discount == (included ? sum : net), net + tax == sum else { return false }
             gross += price
             discounts += discount
             taxable += net

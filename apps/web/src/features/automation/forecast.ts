@@ -1,5 +1,6 @@
 import {isArrayOf, isInt, isObject} from '../../lib/api';
 import type {components} from '../../schema';
+import {CHANNELS} from './channels';
 import {ACTIONS, type RuleInput} from './ruleModel';
 
 type Simulated = components['schemas']['SimulatedStep'];
@@ -22,9 +23,22 @@ export function isDigest(value:unknown):value is string {
   return typeof value==='string' && /^[a-f0-9]{64}$/.test(value);
 }
 
+export type PlanCheck = components['schemas']['PlanCheck'];
+function isPlanCheck(value:unknown,steps:number):value is PlanCheck {
+  return isObject(value) && isArrayOf(value.problems,(p):p is PlanCheck['problems'][number]=>isObject(p) &&
+      typeof p.message==='string' && !!p.message &&
+      (p.step_index===null || (isInt(p.step_index) && p.step_index>=0 && p.step_index<steps))) &&
+    isArrayOf(value.messages,(m):m is PlanCheck['messages'][number]=>isObject(m) &&
+      ACTIONS.some(a=>a.value===m.action) && typeof m.subject==='string' && typeof m.text==='string') &&
+    isArrayOf(value.channels,(c):c is PlanCheck['channels'][number]=>isObject(c) &&
+      CHANNELS.some(known=>known.value===c.channel) && typeof c.ready==='boolean');
+}
+
 export function isForecast(value:unknown,rule:RuleInput):value is Forecast {
   if(!isObject(value) || !isDigest(value.digest))return false;
-  const {occurrences,simulation}=value;
+  const {occurrences,simulation,check}=value;
+  // A service that doesn't check plans yet leaves this out. Half an answer is no answer.
+  if(check!=null && !isPlanCheck(check,rule.steps.length))return false;
   if(!isArrayOf(occurrences,(o):o is Forecast['occurrences'][number]=>isObject(o) &&
     isInt(o.step_index) && typeof o.step_name==='string' && typeof o.note==='string' &&
     typeof o.local==='string' && typeof o.utc==='string' && /(?:Z|\+00:00)$/.test(o.utc) &&

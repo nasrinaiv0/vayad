@@ -24,6 +24,7 @@ from .auth import Identity
 from .automation import RuleDefinition, validate_group_schedule
 from .collection_api import Cursor, GroupSelection, InputUUID, require_workspace
 from .collection_history import CollectionHistoryPage, RecordedTime, history_page
+from .collection_plan import plan_problems
 from .database import DATABASE_CA, validate_database_url
 from .domain import StrictModel
 
@@ -274,6 +275,11 @@ def get_group_approval(workflow_id: UUID, manager: GroupManager) -> GroupApprova
 
 @router.put("/{workflow_id}", operation_id="saveGroupWorkflow", responses=ERRORS)
 def save_group_workflow(workflow_id: UUID, draft: DraftWorkflow, manager: GroupManager) -> GroupWorkflow:
+    # Only a new revision must meet today's limits. What was approved before them stays as it is.
+    if problems := plan_problems(draft.rule):
+        first = problems[0]
+        where = "" if first.step_index is None else f"Step {first.step_index + 1} '{draft.rule.steps[first.step_index].name}': "
+        raise HTTPException(422, where + first.message)
     scope = draft.scope.model_copy(update={
         "folder_ids": sorted(set(draft.scope.folder_ids)),
         "client_ids": sorted(set(draft.scope.client_ids)),

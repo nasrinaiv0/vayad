@@ -1,6 +1,6 @@
 import {BrandMark} from '../../components/ui/BrandMark';
 import {navigate} from '../../lib/router';
-import {PolicyLinks} from '../settings/Policies';
+import {PolicyLinks} from '../settings/PolicyLinks';
 import './welcome.css';
 
 const flight = 'M32 230 C8 149 55 86 93 104 C134 123 92 163 70 122 C38 61 151 13 274 26 C406 40 469 32 488 156 C505 275 449 373 367 386 C227 411 75 393 32 230Z';
@@ -34,17 +34,11 @@ function InvoiceFlight() {
       </div>
     </div>
     <img className="welcome-fox" src="/fox/working.webp" alt="" width="320" height="320" fetchPriority="high"/>
-    <svg className="welcome-sparks" viewBox="0 0 520 420" fill="currentColor">
-      <path d="M79 188Q82 205 96 207Q82 209 79 227Q76 209 62 207Q76 205 79 188Z"/>
-      <path d="M100 176Q101 185 109 187Q101 188 100 198Q98 188 91 187Q98 185 100 176Z"/>
-      <path d="M462 258Q464 271 476 273Q464 275 462 289Q460 275 448 273Q460 271 462 258Z"/>
-    </svg>
   </div>;
 }
 
 export function Welcome() {
   return <div className="arrival welcome-page">
-    <div className="welcome-light" aria-hidden="true"/>
     <div className="welcome-frame">
       <div className="welcome-top">
         <div className="welcome-brand"><BrandMark size={40}/>Vayad</div>

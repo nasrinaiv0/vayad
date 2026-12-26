@@ -1,6 +1,19 @@
 import {publicPages} from "./tools/publicPages.ts";
+import {fontPreload} from './tools/fontPreload.ts';
 import {underSecurityPolicy} from './tools/policyPlugin.ts';
+import {execFileSync} from 'node:child_process';
 import {defineConfig,loadEnv} from 'vite';
+
+/** The commit this copy is built from. A copy without its history says so instead of guessing. */
+function revision() {
+  const deployed=process.env.VERCEL_GIT_COMMIT_SHA;
+  if (deployed && /^[0-9a-f]{40}$/.test(deployed)) return deployed.slice(0,8);
+  try {
+    return execFileSync('git',['rev-parse','--short=8','HEAD'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
+  } catch {
+    return 'unknown';
+  }
+}
 
 export default defineConfig(({mode})=>{
   const env=loadEnv(mode,process.cwd(),['NEXT_PUBLIC_SUPABASE_','VITE_SUPABASE_']);
@@ -9,7 +22,7 @@ export default defineConfig(({mode})=>{
   const publicKey = /^sb_publishable_[A-Za-z0-9_-]+$/.test(publishable) ? publishable : '';
   return {
     // Native builds can discover only the same publishable value delivered to browsers.
-    plugins:[publicPages(),underSecurityPolicy(),{
+    plugins:[publicPages(),underSecurityPolicy(),fontPreload(),{
       name:'vayad-public-auth',
       generateBundle() {
         if (publicKey && url === 'https://zeuvupohuhhmlwhcomnb.supabase.co') {
@@ -21,6 +34,7 @@ export default defineConfig(({mode})=>{
     define:{
       'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(url),
       'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY':JSON.stringify(publicKey),
+      'import.meta.env.VITE_REVISION':JSON.stringify(revision()),
     },
     server:{host:'127.0.0.1',proxy:{'/api':{target:'http://127.0.0.1:8765',changeOrigin:true}}},
     build:{

@@ -1,6 +1,7 @@
 import {useEffect, useState, type FormEvent} from 'react';
-import {ErrorState} from '../../components/ui/primitives';
+import {EmptyState, ErrorState} from '../../components/ui/primitives';
 import {isObject} from '../../lib/api';
+import type {Route} from '../../lib/router';
 import {CURRENCIES} from '../../lib/draft';
 import {PAYMENT_TERMS, type Preferences} from '../../lib/preferences';
 import {workspace} from '../../utils/supabase/client';
@@ -33,7 +34,7 @@ function isBusiness(value: unknown): value is Business {
     value.workspace_members.every(member => isObject(member) && typeof member.role === 'string');
 }
 
-export function BusinessProfiles({userId, onSignIn}: {userId: string | null; onSignIn: () => void}) {
+export function BusinessProfiles({userId, onSignIn, onOpen}: {userId: string | null; onSignIn: () => void; onOpen: (route: Route) => void}) {
   const [rows, setRows] = useState<Business[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -51,12 +52,14 @@ export function BusinessProfiles({userId, onSignIn}: {userId: string | null; onS
     return () => controller.abort();
   }, [userId, attempt]);
 
-  if (!workspace) return <p className="card panel-card">Business profiles require private workspace storage.</p>;
-  if (!userId) return <SignInPrompt title="Sign in to manage business profiles" onSignIn={onSignIn}>
-    See the businesses you belong to and set their default currency, payment terms and time zone.</SignInPrompt>;
-  if (failed) return <ErrorState message="Business profiles could not be loaded." onRetry={() => setAttempt(n => n + 1)}/>;
-  if (!rows) return <PanelSkeleton label="Loading business profiles" rows={3}/>;
-  if (rows.length === 0) return <p className="card panel-card">You don’t belong to a business workspace yet.</p>;
+  if (!workspace) return <p className="card panel-card">Shared workspaces aren’t available here.</p>;
+  if (!userId) return <SignInPrompt title="Sign in to manage a shared workspace" onSignIn={onSignIn}>
+    See the businesses you belong to and set their currency, payment terms and time zone.</SignInPrompt>;
+  if (failed) return <ErrorState message="Your shared workspaces couldn’t be loaded. Nothing has changed." onRetry={() => setAttempt(n => n + 1)}/>;
+  if (!rows) return <PanelSkeleton label="Loading shared workspaces" rows={3}/>;
+  if (rows.length === 0) return <section className="card panel-card"><EmptyState small level={2} title="You’re not in a shared workspace"
+    action={<button type="button" className="button secondary" onClick={() => onOpen({view: 'welcome'})}>Open business details</button>}>
+    Your own business has its place in Business details & invoice design.</EmptyState></section>;
   return <div className="panel-stack">{rows.map(row => <BusinessDefaults key={row.id} row={row}/>)}</div>;
 }
 
@@ -82,14 +85,14 @@ function BusinessDefaults({row}: {row: Business}) {
       const {data, error} = await workspace.from('workspaces').update(patch).eq('id', row.id)
         .select(DEFAULT_COLUMNS).single();
       if (error || !isDefaults(data)) {
-        setMessage(error?.code === '23514' ? 'Enter a supported time zone, such as Asia/Manila.' : 'Could not save workspace defaults. Check your access and try again.');
+        setMessage(error?.code === '23514' ? 'Enter a supported time zone, such as Asia/Manila.' : 'Not saved. Check that you may change this workspace, then try again.');
         return;
       }
       setSaved(data);
       setDraft(data);
       setMessage('Workspace defaults saved.');
     } catch {
-      setMessage('Could not save workspace defaults. Check your connection and try again.');
+      setMessage('Not saved. Check your connection and try again.');
     } finally {
       setBusy(false);
     }
@@ -111,7 +114,7 @@ function BusinessDefaults({row}: {row: Business}) {
     </fieldset>
     {canWrite ? <div><button type="submit" className="button primary" disabled={!changed || busy}>{busy ? 'Saving…' : 'Save defaults'}</button></div>
       : <p className="fine-print">Owners and admins can edit these defaults.</p>}
-    <p className="fine-print">These workspace settings are stored separately from your personal drafts and preferences.</p>
+    <p className="fine-print">Everyone in this workspace shares these. Your own drafts and preferences stay as they are.</p>
     <p className="field-hint" role="status">{message}</p>
   </form>;
 }

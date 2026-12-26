@@ -7,7 +7,6 @@ import type {DemoWorkspace} from '../../lib/workspace';
 import {useFollowUps} from '../followUps/followUps';
 import {fromAlert, fromFollowUps, fromSample, loadAlerts, type Notice, type OwedAlerts} from './notices';
 
-const NOTHING: ReadonlySet<string> = new Set();
 /** Coming back to the page asks again, but not more often than this. */
 const FRESH_MS = 5 * 60_000;
 
@@ -46,6 +45,8 @@ export interface Notices {
   seen: ReadonlySet<string>;
   /** How many the account hasn't looked at yet. */
   news: number;
+  /** The payments to look at today in a few words, or that there are none. Empty unless Vayad has really looked. */
+  today: string;
   markSeen: () => void;
   reload: () => void;
 }
@@ -65,8 +66,9 @@ export function useNotices({device, owner, followUps, sample}: {
   const {owed, reload: reloadOwed} = useOwed(on ? owner : null);
   const {state: replies, reload: reloadReplies} = useFollowUps(on && followUps ? owner : null);
   const [marks, setMarks] = useState(() => ({device, seen: readSeen(device)}));
-  const seen = marks.device === device ? marks.seen : NOTHING;
-  useEffect(() => { setMarks(now => now.device === device ? now : {device, seen: readSeen(device)}); }, [device]);
+  // Another account on this device: its own marks, before anything is drawn with the old ones.
+  if (marks.device !== device) setMarks({device, seen: readSeen(device)});
+  const {seen} = marks;
 
   const items = useMemo((): Notice[] => {
     if (!on) return [];
@@ -88,7 +90,13 @@ export function useNotices({device, owner, followUps, sample}: {
     writeSeen(device, next);
   }, [items, seen, device, assertCurrent]);
 
+  const looked = on && (sample !== null || owed?.status === 'ready'), beyond = owed?.status === 'ready' && owed.data.more > 0 ? '+' : '';
+  const count = (group: Notice['group']) => items.filter(notice => notice.group === group).length;
+  const late = count('Overdue'), soon = count('Due soon');
+  // A switch of the bell that is off hides payments, so then nothing is said about there being none.
+  const clear = overdueAlerts && paymentReminders ? 'All caught up' : '';
   return {
+    today: !looked ? '' : late ? `${late}${beyond} overdue` : soon ? `${soon}${beyond} due soon` : clear,
     status: !on ? 'off' : owed?.status ?? 'ready',
     items, seen, markSeen,
     more: on && owed?.status === 'ready' ? owed.data.more : 0,

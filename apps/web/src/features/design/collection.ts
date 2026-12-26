@@ -1,16 +1,18 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {getJson, isObject} from '../../lib/api';
 import {android} from '../../utils/android';
 import type {PremiumContent} from './PremiumInvoice';
 import {isTemplateSpec, type TemplateSpec} from './spec';
-
-import {emptyProfile, useProfile} from '../../lib/profile';
+import {useDraftLogoUrl} from '../../lib/draftLogo';
+import {emptyProfile, useSavedProfile} from '../../lib/profile';
 import {previewContent} from '../onboarding/preview';
+import {brandDesign} from './brand';
 
-/** Include the trading name only. Keep banking and contact fields out of the gallery. */
+/** The trading name and logo only. Banking and contact details stay out of the gallery. */
 export function useDesignPreview(): PremiumContent {
-  const {state} = useProfile();
-  return previewContent({...emptyProfile('personal'), name:(state.status === 'ready' && state.profile?.name) || 'Your business'}, null);
+  const profile = useSavedProfile();
+  const logo = useDraftLogoUrl(profile?.logo ?? '');
+  return previewContent({...emptyProfile('personal'), name: profile?.name || 'Your business'}, logo);
 }
 
 export type Collection = {status: 'loading'} | {status: 'ready'; designs: TemplateSpec[]} | {status: 'unavailable'};
@@ -27,9 +29,10 @@ async function loadCollection(signal: AbortSignal) {
   return result;
 }
 
-/** The built-in Vayad premium collection (public previews; no personal data, no AI call). */
+/** The built-in Vayad premium collection in the business's logo colours (public previews, no AI call). */
 export function useDesignCollection(attempt = 0): Collection {
   const [state, setState] = useState<Collection>({status: 'loading'});
+  const colours = useSavedProfile()?.brandColours;
   useEffect(() => {
     const controller = new AbortController();
     setState({status: 'loading'});
@@ -38,5 +41,6 @@ export function useDesignCollection(attempt = 0): Collection {
       .catch(() => { if (!controller.signal.aborted) setState({status: 'unavailable'}); });
     return () => controller.abort();
   }, [attempt]);
-  return state;
+  return useMemo(() => state.status === 'ready' && colours?.length
+    ? {status: 'ready', designs: state.designs.map(design => brandDesign(design, colours))} : state, [state, colours]);
 }

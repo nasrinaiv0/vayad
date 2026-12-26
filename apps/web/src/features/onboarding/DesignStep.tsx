@@ -14,42 +14,47 @@ export type Designs = {status: 'idle' | 'loading'} | {status: 'error'; message: 
 const LOADING_LINES = ['Choosing a palette…', 'Drawing ornaments…', 'Setting the type…', 'Framing your logo…'] as const;
 const LINE_MS = 900;
 
+/** The design in use comes first, as it is: opening setup again must never swap it for another. */
+export const offered = (own: TemplateSpec | null, designs: readonly TemplateSpec[]): readonly TemplateSpec[] =>
+  own ? [own, ...designs.filter(d => d.name !== own.name)] : designs;
+
 /** The chosen design's place in a gallery: by identity, else by name (a saved design reloaded). */
 const selectedIndex = (list: readonly TemplateSpec[], chosen: TemplateSpec | null) =>
   chosen ? (list.includes(chosen) ? list.indexOf(chosen) : list.findIndex(d => d.name === chosen.name)) : -1;
 
-export function DesignStep({profile, logoUrl, designs, chosen, onChoose, onMore, onAi, onRetry}: {
-  profile: BusinessProfile; logoUrl: string | null; designs: Designs; chosen: TemplateSpec | null;
+export function DesignStep({profile, logoUrl, designs, own, background, chosen, onChoose, onMore, onAi, onRetry}: {
+  profile: BusinessProfile; logoUrl: string | null; designs: Designs; own: TemplateSpec | null; background: string | null; chosen: TemplateSpec | null;
   onChoose: (design: TemplateSpec) => void; onMore: () => void; onAi?: (() => void) | undefined; onRetry: () => void;
 }) {
   const gallery = useRef<HTMLDivElement>(null);
   // Premium designs are a preview unless the plan includes them (owner direction, 14 December).
   const premium = usePremiumDesigns();
+  const list = designs.status === 'ready' ? offered(own, designs.set.designs) : [];
   const made = <>Made for your category{profile.brandColours.length ? ' and logo colours' : ''}.</>;
   return <>
     <div className="ob-heading-row">
       <StepHeading title={premium ? 'Your premium design' : 'Premium designs'} lead={premium
-        ? <>{made} The design stays locked; Vayad fills in your details.</>
+        ? <>{made} Change its colours and artwork any time in Templates.</>
         : <>{made} They unlock with Premium. Until then your invoices use the standard Vayad design; pick a favourite to keep for later.</>}/>
       <button type="button" className="button ghost ob-more" disabled={designs.status === 'loading'} onClick={onMore}><Icon as={RefreshCw} size={16}/>More styles</button>
     </div>
     {designs.status === 'loading' && <DesignsLoading/>}
     {designs.status === 'error' && <p role="alert" className="field-error">{designs.message} <button type="button" className="button ghost" onClick={onRetry}>Try again</button></p>}
     {designs.status === 'ready' && <>
-      <div ref={gallery} className="design-gallery" role="radiogroup" aria-label="Invoice designs" onKeyDown={e => galleryKeys(e, designs.set.designs, chosen, onChoose, gallery.current)}>
-        {designs.set.designs.map((d, i, list) => {
+      <div ref={gallery} className="design-gallery" role="radiogroup" aria-label="Invoice designs" onKeyDown={e => galleryKeys(e, list, chosen, onChoose, gallery.current)}>
+        {list.map((d, i) => {
           const selected = selectedIndex(list, chosen);
           // A div, not a button: the preview is block content, which buttons may not contain.
           return <div role="radio" key={`${i}-${d.name}`} aria-checked={i === selected} tabIndex={i === Math.max(0, selected) ? 0 : -1} className="design-card"
             style={{animationDelay: `${i * 70}ms`}} onClick={() => onChoose(d)} onKeyDown={e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onChoose(d); } }}>
-            <PremiumInvoice design={d} content={previewContent(profile, logoUrl)} label={`${d.name} design preview${premium ? '' : ', Premium'}`}/>
+            <PremiumInvoice design={d} content={previewContent(profile, logoUrl)} background={d === own ? background : null} label={`${d.name} design preview${premium ? '' : ', Premium'}`}/>
             <span className="design-meta-row"><span className="design-name">{d.name}</span>{!premium && <span className="design-premium"><Icon as={LockKeyhole} size={12}/>Premium</span>}</span></div>;
         })}
       </div>
       {onAi
         ? <div className="design-ai">
           <button type="button" className="button ghost" aria-describedby="design-ai-note" onClick={onAi}><AriesGlyph size={16}/>Create with AI</button>
-          <p id="design-ai-note" className="fine-print">Sends your category, style and logo colors to an AI provider.</p>
+          <p id="design-ai-note" className="fine-print">Sends your category, style and logo colours to an AI provider.</p>
         </div>
         : <p className="design-source"><AriesGlyph size={16}/>{designs.set.note}</p>}
     </>}
@@ -81,9 +86,9 @@ function DesignsLoading() {
   </div>;
 }
 
-export function DoneStep({profile, design, logoUrl}: {profile: BusinessProfile; design: TemplateSpec | null; logoUrl: string | null}) {
+export function DoneStep({profile, design, background, logoUrl}: {profile: BusinessProfile; design: TemplateSpec | null; background: string | null; logoUrl: string | null}) {
   return <div className="ob-done">
-    {design && <div className="ob-done-paper" aria-hidden="true"><PremiumInvoice design={design} content={previewContent(profile, logoUrl)} label=""/></div>}
-    <StepHeading title="You're all set!" lead={<>Your invoice profile is ready{profile.name ? <> for <strong>{profile.name}</strong></> : ''}. You can edit it any time in Settings.</>}/>
+    {design && <div className="ob-done-paper" aria-hidden="true"><PremiumInvoice design={design} content={previewContent(profile, logoUrl)} background={background} label=""/></div>}
+    <StepHeading title="You’re all set" lead={<>Your invoice profile is ready{profile.name ? <> for <strong>{profile.name}</strong></> : ''}. You can edit it any time in Settings.</>}/>
   </div>;
 }

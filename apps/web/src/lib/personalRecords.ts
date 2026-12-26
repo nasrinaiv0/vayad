@@ -33,10 +33,14 @@ export const isUuid = (value: unknown): value is string => typeof value === 'str
   /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 
 type Page = components['schemas']['PersonalRecordsPage'];
-const sections = ['drafts', 'clients', 'recurring_drafts', 'recurring_runs', 'privacy_requests', 'business_profile'] as const satisfies readonly Page['section'][];
+/** Every part of the direct download. The list is a record, so a part the server adds can't be forgotten here. */
+const sections = Object.keys({
+  drafts: 0, clients: 0, recurring_drafts: 0, recurring_runs: 0, privacy_requests: 0, business_profile: 0, recorded_payments: 0,
+  client_designs: 0, client_details: 0, archived_drafts: 0, mailboxes: 0, follow_ups: 0, message_plans: 0, ai_reports: 0, terms_accepted: 0, account: 0,
+} satisfies Record<Page['section'], 0>) as Page['section'][];
 
 export async function collectPersonalRecords(owner: string, signal: AbortSignal) {
-  const records: Partial<Record<Page['section'], Page['records']>> = {};
+  const records: Record<string, unknown> = {};
   let bytes = 0;
   for (const section of sections) {
     const rows: Page['records'] = [];
@@ -54,7 +58,10 @@ export async function collectPersonalRecords(owner: string, signal: AbortSignal)
       rows.push(...page.records);
       cursor = page.next_after;
     } while (cursor);
-    records[section] = rows;
+    // The later parts wrap each record, so both downloads hold the same thing under the same name.
+    const parts = rows.map(row => 'record' in row ? row.record : row);
+    if (section === 'account') Object.assign(records, parts[0]);
+    else records[section] = parts;
   }
   return {version: 2, exported_at: new Date().toISOString(), ...records};
 }

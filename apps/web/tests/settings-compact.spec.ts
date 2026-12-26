@@ -4,35 +4,65 @@ import {noHorizontalOverflow} from './helpers';
 
 test.use({viewport:{width:390,height:844},reducedMotion:'reduce',colorScheme:'dark'});
 
-test('Settings groups secondary controls without hiding legal and account actions',async ({page})=>{
+// Owner direction, 25 December 2026: six clear sections in this order, with sign-in, deletion, help and
+// every legal document one tap away.
+const SECTIONS={
+  Account:['Profile & plan'],
+  Invoicing:['Business details & invoice design','Payment methods','Terms & policies','Invoice defaults','Connected accounts','Automation & AI'],
+  Preferences:['Appearance','Language & region','Notifications'],
+  'Sign-in & privacy':['Two-factor authentication','Signed-in devices','Privacy & security'],
+  'Data & cloud':['Data & storage','Delete account'],
+  'Help & legal':['Help Center','Support & about','Terms of Service','Privacy Policy','Data retention policy'],
+};
+
+test('Settings lists every section and setting in one order, each with a line that explains it',async ({page})=>{
   await page.goto('/#settings');
   const index=page.locator('.settings-index');
-  await expect(index.getByRole('button',{name:'Appearance',exact:true})).toBeVisible();
-  expect(await index.locator('button.grouped-row').count()).toBeLessThanOrEqual(11);
-  for(const name of ['Terms of Service','Privacy Policy','Data retention policy']){
-    await expect(index.getByRole('button',{name,exact:true})).toHaveCount(1);
+  await expect(index.getByRole('heading',{level:2})).toHaveText(Object.keys(SECTIONS));
+  for(const [title,names] of Object.entries(SECTIONS)){
+    const rows=index.getByRole('region',{name:title}).getByRole('button');
+    await expect(rows).toHaveCount(names.length);
+    for(const [at,name] of names.entries()){
+      // The setting's name, then the line that explains it.
+      await expect(rows.nth(at)).toHaveAccessibleName(new RegExp(`^${name} \\S`));
+      expect((await rows.nth(at).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
   }
-  await index.getByRole('button',{name:'Automation & AI',exact:true}).click();
-  for(const name of ['Recurring invoices','Automated reminders','Automation history','AI preferences']){
-    await expect(page.getByRole('button',{name,exact:true})).toBeVisible();
-  }
-  await page.getByRole('button',{name:'Back to settings'}).click();
-  await index.getByRole('button',{name:'Privacy & security',exact:true}).click();
-  for(const name of [/Two-factor authentication/,/Active sessions/,/Delete account/i]){
+  await index.getByRole('button',{name:/^Automation & AI/}).click();
+  for(const name of ['Recurring invoices','Automated reminders','Automation history']){
     await expect(page.getByRole('button',{name})).toBeVisible();
   }
-  await expect(page.getByText(/Requires the mobile app/)).toHaveCount(0);
+  await expect(page.getByRole('switch',{name:'AI answers'})).toBeVisible();
+  await page.getByRole('button',{name:'Back to settings'}).click();
+  await index.getByRole('button',{name:/^Privacy & security/}).click();
+  await expect(page.getByRole('button',{name:/^Delete account/})).toBeVisible();
 });
 
-test('payment providers have one destination and no fictitious pending applications', async ({page})=>{
+test('everyday words find the setting, and a miss says what to try',async ({page})=>{
+  await page.goto('/#settings');
+  const search=page.getByRole('searchbox',{name:'Search settings'});
+  for(const [words,row] of [['dark mode','Appearance'],['close my account','Delete account'],['how do I turn off sounds','Appearance'],
+    ['lost phone','Signed-in devices'],['gcash','Payment methods'],['refund','Terms & policies'],['something is broken','Support & about'],
+    ['download my data','Data & storage'],['password','Two-factor authentication']] as const){
+    await search.fill(words);
+    await expect(page.getByRole('button',{name:new RegExp('^'+row)}),words).toBeVisible();
+  }
+  await search.fill('face id');
+  await expect(page.getByRole('heading',{name:'No settings match “face id”'})).toBeVisible();
+  await page.getByRole('button',{name:'Clear search',exact:true}).click();
+  await expect(page.getByRole('heading',{level:2,name:'Account'})).toBeVisible();
+});
+
+test('payment methods are the owner’s own, and no page lists a provider that is not connected', async ({page})=>{
   await page.goto('/#settings/methods');
-  await expect(page.getByRole('heading',{level:1,name:'Connected Accounts'})).toBeVisible();
-  await expect(page.getByRole('heading',{level:2,name:'Payment methods'})).toBeFocused();
-  await expect(page.getByText('PayMongo',{exact:true})).toHaveCount(1);
+  await expect(page.getByRole('heading',{level:1,name:'Payment methods'})).toBeVisible();
+  await expect(page.getByText('PayMongo')).toHaveCount(0);
+  await page.goto('/#settings/connected');
+  await expect(page.getByText('Vayad doesn’t collect payments.',{exact:false})).toBeVisible();
+  await expect(page.getByText('PayMongo')).toHaveCount(0);
   await expect(page.getByText('Pending',{exact:true})).toHaveCount(0);
   await page.goto('/#settings/invoice-defaults');
   await expect(page.getByRole('heading',{level:1,name:'Invoice defaults'})).toBeVisible();
-  await expect(page.getByText('PayMongo',{exact:true})).toHaveCount(0);
   await expect(page.getByText(/atomically on the server/)).toHaveCount(0);
 });
 
@@ -69,7 +99,7 @@ test.describe('verified account settings',()=>{
 
   test('a Free account can set a sender, read every policy and reach public help',async ({page})=>{
     await page.goto('/#settings');
-    await page.getByRole('button',{name:'Invoice defaults',exact:true}).click();
+    await page.getByRole('button',{name:/^Invoice defaults/}).click();
     await page.getByLabel('Draft sender name').fill('Studio North');
     await page.getByRole('button',{name:'Save sender name'}).click();
     await expect(page.getByText('Draft sender name saved.')).toBeVisible();
@@ -78,7 +108,10 @@ test.describe('verified account settings',()=>{
     await expect(page.getByText('Choose a PNG logo')).toHaveCount(0);
     await page.goto('/#settings/help-about');
     await expect(page.locator('a[href="mailto:support@nasrinai.com"]')).toHaveCount(1);
-    await page.getByRole('button',{name:'Data retention policy',exact:true}).click();
+    await page.goto('/#settings/help');
+    await expect(page.getByRole('link',{name:'Email support'})).toHaveAttribute('href',/^mailto:support@nasrinai\.com\?/);
+    await page.goto('/#settings');
+    await page.getByRole('button',{name:/^Data retention policy/}).click();
     await expect(page).toHaveURL(/#settings\/retention$/);
     expect(await noHorizontalOverflow(page)).toBe(true);
   });
@@ -114,17 +147,17 @@ for(const problem of ['duplicate','wrong type','missing'] as const) {
       await route.fulfill({response,json:body});
     });
     await page.goto('/#settings/connected');
-    await expect(page.getByRole('alert')).toHaveText('Vayad could not verify service availability.');
+    await expect(page.getByRole('alert')).toHaveText('Vayad couldn’t check its services. Your work is safe.');
     await expect(page.getByRole('button',{name:/Gmail/})).toHaveCount(0);
   });
 }
 
-test('the full phone index fits at the default text size, with a real help destination', async ({page})=>{
+test('the question mark opens the Help Center, and Back returns to the index', async ({page})=>{
   await page.goto('/#settings');
-  await expect(page.getByRole('button',{name:'Data retention policy',exact:true})).toBeInViewport({ratio:1});
-  await page.getByRole('searchbox',{name:'Search settings'}).fill('no results');
   await page.getByRole('button',{name:'Help',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Support & about'})).toBeFocused();
+  await expect(page.getByRole('heading',{level:1,name:'Help Center'})).toBeVisible();
+  await page.getByRole('button',{name:'Back to settings'}).click();
+  await expect(page.getByRole('heading',{level:1,name:'Settings'})).toBeVisible();
 });
 
 test('appearance shows one live invoice sample without example buttons',async ({page})=>{

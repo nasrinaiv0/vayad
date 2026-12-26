@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 from contextlib import closing
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from http.client import HTTPException as TransportError
 from http.client import HTTPSConnection
 from typing import Annotated, Literal
@@ -21,8 +21,8 @@ from pydantic import (
 )
 
 from .auth import Identity, SupabaseMembershipResolver, VerifiedPrincipal
-from .automation import RuleDefinition, validate_group_schedule
-from .collection_decisions import MissingDecisionFacts, ScenarioFacts, SchedulePreview, forecast
+from .automation import RuleDefinition, lead_days, validate_group_schedule
+from .collection_decisions import DatedPlan, MissingDecisionFacts, ScenarioFacts, dated_plan
 from .domain import IsoDate, StrictModel
 
 router = APIRouter(prefix="/api/v1/automation")
@@ -126,7 +126,7 @@ class InvoiceBalance(StrictModel):
     outstanding_minor: int = Field(gt=0, le=99_999_999_999_999)
 
 
-class MatchForecast(SchedulePreview):
+class MatchForecast(DatedPlan):
     issue_date: date
     payment_status: Literal["unpaid", "partially_paid"]
     reply_observed: bool
@@ -159,17 +159,17 @@ class MatchEvidence(InvoiceBalance):
         # cohort is different: the scheduler still decides each individual run.
         hold: Literal["missed_date", "invalid_schedule", "missing_facts"] | None = None
         result = None
-        if (self.due_date - checked.astimezone(ZoneInfo(rule.timezone)).date()).days < 3:
+        if (self.due_date - checked.astimezone(ZoneInfo(rule.timezone)).date()).days < lead_days(rule):
             hold = "missed_date"
         else:
             try:
-                result = forecast(rule, self.issue_date, self.due_date, checked, facts, invoice_backed=True)
+                result = dated_plan(rule, self.issue_date, self.due_date, checked, facts, invoice_backed=True)
             except MissingDecisionFacts:
                 hold = "missing_facts"
             except ValueError:
                 hold = "invalid_schedule"
         if result is None:
-            result = SchedulePreview(digest=rule.digest(), occurrences=[], simulation=[])
+            result = DatedPlan(digest=rule.digest(), occurrences=[], simulation=[])
         details = MatchForecast(issue_date=self.issue_date, payment_status=status,
                                 reply_observed=self.reply_observed, discovery_hold=hold, **result.model_dump())
         return EligibleInvoice(invoice_id=self.invoice_id, client_id=self.client_id,
@@ -212,14 +212,20 @@ def preview_group_collection(
         # One session-scoped database snapshot for the whole page, even when
         # different invoices for the same client have different reply histories.
         start = scope.as_of or datetime.now(UTC).astimezone(ZoneInfo(scope.rule.timezone)).date()
-        arguments["p_as_of"] = start.isoformat()
+        # The database looks three days ahead of the date it is given. A plan that starts
+        # earlier looks further ahead, so move that date by the difference.
+        lead = lead_days(scope.rule)
+        try:
+            arguments["p_as_of"] = (start + timedelta(days=lead - 3)).isoformat()
+        except OverflowError as exc:
+            raise HTTPException(422, "Invalid preview date") from exc
         evidence = read_records(request, "preview_collection_matches", MATCH_EVIDENCE, arguments)
         previous = scope.after
         if len(evidence) > scope.limit + 1:
             raise HTTPException(503, "Unexpected invoice results")
         for row in evidence:
             if ((previous is not None and row.invoice_id <= previous)
-                    or (row.due_date - start).days != 3
+                    or (row.due_date - start).days != lead
                     or (not scope.all_clients and not scope.client_group_ids and row.client_id not in scope.client_ids)):
                 raise HTTPException(503, "Unexpected invoice results")
             previous = row.invoice_id

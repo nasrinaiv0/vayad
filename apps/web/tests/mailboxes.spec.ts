@@ -11,7 +11,7 @@ const box = (n: number, provider: string, address: string, ready = true) =>
 type Box = ReturnType<typeof box>;
 
 async function open(page: Page, {items = [] as Box[], paid = true, available = PROVIDERS, configured = true} = {}) {
-  const world = {items: [...items], calls: [] as {path: string; body: unknown}[], reply: null as {status: number; detail: string} | null};
+  const world = {items: [...items], calls: [] as {path: string; body: unknown}[], withdrawn: false, reply: null as {status: number; detail: string} | null};
   const fixture = await prepare(page, paid);
   await page.context().route('**/api/v1/settings/status', async route => {
     const response = await route.fetch();
@@ -36,7 +36,7 @@ async function open(page: Page, {items = [] as Box[], paid = true, available = P
     if (path === '/gmail/authorize') return route.fulfill({json: {authorization_url: 'https://accounts.google.com/o/oauth2/v2/auth?state=' + 'S'.repeat(43)}});
     if (path.endsWith('/disconnect')) {
       world.items = world.items.filter(item => !path.includes(item.id));
-      return route.fulfill({json: list()});
+      return route.fulfill({json: {...list(), withdrawn: world.withdrawn}});
     }
     const added = path === '/password' ? box(9, (body as Box).provider, (body as Box).address) : box(8, 'gmail', 'studio@example.test');
     world.items.push(added);
@@ -150,6 +150,35 @@ test('disconnecting asks first and removes the mailbox', async ({page}) => {
   await confirm.getByRole('button', {name: 'Disconnect', exact: true}).click();
   await expect(page.getByRole('status').filter({hasText: 'studio@yahoo.com is disconnected'})).toBeVisible();
   await expect(row).toHaveCount(0);
+});
+
+for (const provider of ['gmail', 'outlook'] as const) test(`${provider}: when the provider still lists Vayad, the last step is shown`, async ({page}) => {
+  const world = await open(page, {items: [box(1, provider, 'studio@example.test')]});
+  await page.goto('/#settings/connected');
+  const row = email(page).getByRole('button', {name: /studio@example\.test/});
+  await row.click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Disconnect'}).click();
+  await page.getByRole('dialog', {name: /^Disconnect/}).getByRole('button', {name: 'Disconnect', exact: true}).click();
+  const last = page.getByRole('dialog', {name: 'One step is left'});
+  await expect(last.getByRole('link')).toBeFocused();
+  await expect(last.getByRole('link', {name: provider === 'gmail' ? 'Open Google Account' : 'Open Microsoft account'}))
+    .toHaveAttribute('href', provider === 'gmail' ? 'https://myaccount.google.com/connections' : 'https://account.live.com/consent/Manage');
+  await last.getByRole('button', {name: 'Done'}).click();
+  await expect(page.getByText('studio@example.test is disconnected.')).toBeVisible();
+  await expect(row).toHaveCount(0);
+  expect(world.calls).toHaveLength(1);
+});
+
+test('Gmail that Google confirmed needs no more steps', async ({page}) => {
+  const world = await open(page, {items: [box(1, 'gmail', 'studio@example.test')]});
+  world.withdrawn = true;
+  await page.goto('/#settings/connected');
+  await email(page).getByRole('button', {name: /studio@example\.test/}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Disconnect'}).click();
+  await expect(page.getByText('Vayad also asks Google to end its access.')).toBeVisible();
+  await page.getByRole('dialog', {name: /^Disconnect/}).getByRole('button', {name: 'Disconnect', exact: true}).click();
+  await expect(page.getByRole('status').filter({hasText: 'studio@example.test is disconnected.'})).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('a provider that is not set up says so, and business rows are not mixed in', async ({page}) => {

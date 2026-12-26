@@ -37,6 +37,8 @@ class Tables:
         self.states: set[tuple[str, bytes]] = set()
         self.boxes: dict[UUID, dict[str, Any]] = {}
         self.claims: dict[bytes, bool] = {}
+        self.recipients: list[tuple[bytes, bool]] = []
+        self.over: str | None = None  # the day's limit this account has reached
         self.asked: dict[bytes, str] = {}
         self.follow_ups: dict[bytes, dict[str, Any]] = {}
         self.paused = False
@@ -44,6 +46,7 @@ class Tables:
         self.calls: list[str] = []
         self.failure: Exception | None = None
         self.open = 0
+        self.elsewhere: set[str] = set()
 
     @contextmanager
     def connect(self, *_: object, **__: object) -> Iterator[Tables]:
@@ -110,9 +113,15 @@ class Tables:
     def remove_mailbox(self, box: UUID) -> tuple[bool]:
         return (self.boxes.pop(box, None) is not None,)
 
-    def claim_mailbox_send(self, digest: bytes) -> tuple[str]:
+    def mailbox_held_elsewhere(self, address: str) -> tuple[bool]:
+        return (address in self.elsewhere,)
+
+    def claim_mailbox_send(self, digest: bytes, recipient: bytes, by_vayad: bool) -> tuple[str]:
         if digest in self.claims:
             return ("accepted" if self.claims[digest] else "unknown",)
+        if self.over:
+            return (self.over,)
+        self.recipients.append((recipient, by_vayad))
         self.claims[digest] = False
         return ("new",)
 

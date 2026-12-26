@@ -1,5 +1,7 @@
 import {completeEmailSignIn} from './helpers';
 import {test, expect} from '@playwright/test';
+import documents from '../../../contracts/policies/documents.json' with {type: 'json'};
+import {updatedOn} from '../src/components/ui/readingText';
 
 test('Philippines and policy panels distinguish review from approved availability', async ({page}) => {
   await page.goto('/#settings/region');
@@ -10,10 +12,11 @@ test('Philippines and policy panels distinguish review from approved availabilit
     {id: 'terms-of-service', heading: 'Governing law and limits'},
     {id: 'privacy-policy', heading: 'Download and privacy requests'},
     {id: 'retention', heading: 'Retention and deletion decisions'},
-  ]) {
+  ] as const) {
+    const {version} = documents[id];
     await page.goto('/#settings/' + id);
-    await expect(page.getByText('Updated 23 December 2026', {exact: true})).toBeVisible();
-    await expect(page.getByText('Version 2026-12-24.1')).toBeVisible();
+    await expect(page.getByText(updatedOn(version), {exact: true})).toBeVisible();
+    await expect(page.getByText('Version ' + version)).toBeVisible();
     await expect(page.getByRole('heading', {name: heading, exact: true})).toBeVisible();
   }
 });
@@ -59,7 +62,7 @@ test('personal draft branding validates, prints and clears the browser-local log
 test('account deletion queues a review, with cancellation and no automatic deletion', async ({page}) => {
   const uid = '11111111-1111-4111-8111-111111111111';
   const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
-  const requestRow = {id: 'example-request', kind: 'account_deletion', status: 'received', created_at: '2026-12-07T00:00:00Z'};
+  const requestRow = {id: 'example-request', kind: 'account_deletion', status: 'received', created_at: '2026-12-07T00:00:00Z', due_on: '2099-01-06', on_hold: false};
   let opened = false;
   let available = true;
   await page.route('https://vayad-fixture.supabase.co/**', async route => {
@@ -70,6 +73,7 @@ test('account deletion queues a review, with cancellation and no automatic delet
       expires_in: 3600, refresh_token: 'fixture', user: {id: uid, aud: 'authenticated', role: 'authenticated',
         email: 'studio@example.test', created_at: '2026-01-01T00:00:00Z', app_metadata: {}, user_metadata: {}}}});
     if (url.pathname === '/rest/v1/rpc/privacy_intake_available') return route.fulfill({json: available});
+    if (url.pathname === '/rest/v1/rpc/read_privacy_requests') return route.fulfill({json: opened ? [requestRow] : []});
     if (url.pathname === '/rest/v1/privacy_requests') {
       expect(request.headers().authorization).toBe('Bearer ' + token);
       if (request.method() === 'POST') {
@@ -83,9 +87,9 @@ test('account deletion queues a review, with cancellation and no automatic delet
         available = false;
         return route.fulfill({json: [{id: requestRow.id}]});
       }
-      return route.fulfill({json: opened ? [requestRow] : []});
     }
     if (url.pathname === '/rest/v1/business_profiles') return route.fulfill({json: []}); // onboarding profile lookup
+    if (url.pathname === '/rest/v1/rpc/accept_terms') return route.fulfill({status: 204, body: ''}); // the sign-in form names the terms
     throw new Error('Unexpected account deletion call: ' + url.pathname);
   });
   await page.goto('/#settings/delete');
@@ -93,13 +97,13 @@ test('account deletion queues a review, with cancellation and no automatic delet
   await page.getByLabel('Email address').fill('studio@example.test');
   await completeEmailSignIn(page, {onboarding: false});
   await page.getByRole('button', {name: 'Request account deletion'}).click();
-  await page.getByRole('dialog').getByRole('button', {name: 'Confirm request'}).click();
-  await expect(page.getByText('Your request was received. Check its progress here.')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', {name: 'Request deletion'}).click();
+  await expect(page.getByText('We aim to finish by Jan 6, 2099.', {exact: false})).toBeVisible();
   await page.getByRole('button', {name: 'Cancel request'}).click();
-  await expect(page.getByText('Request cancelled.', {exact: true})).toBeVisible();
-  await expect(page.getByText('The privacy request service is currently closed to new requests.')).toBeVisible();
+  await expect(page.getByText('Your request is cancelled.', {exact: true})).toBeVisible();
+  await expect(page.getByText('Requests are closed in the app right now.', {exact: false})).toBeVisible();
   await page.getByRole('button', {name: 'Back to settings'}).click(); // Settings is full screen
-  await page.getByRole('button', {name: 'Close settings'}).click();
+  await page.getByRole('button', {name: /^Back to (home|invoices|clients|templates|automation)/}).click();
   await expect(page.getByRole('button', {name: /studio@example\.test.*Switch account/})).toBeVisible();
 });
 
@@ -110,16 +114,18 @@ test('service and connection settings distinguish unavailable providers from a f
     else await route.continue();
   });
   await page.goto('/#settings/connected');
-  await expect(page.getByRole('alert')).toHaveText('Vayad could not verify service availability.');
+  await expect(page.getByRole('alert')).toHaveText('Vayad couldn’t check its services. Your work is safe.');
   await expect(page.getByText('Gmail', {exact: true})).toHaveCount(0);
   fail = false;
   await page.getByRole('button', {name: 'Try again'}).click();
-  // Signed out, email explains what signing in unlocks; payment providers are unavailable.
+  // Signed out, email explains what signing in unlocks. Payment collection is off.
   await expect(page.getByRole('region', {name: 'Email'}).getByRole('button', {name: /Gmail.*Not set up yet/})).toBeVisible();
-  await expect(page.getByRole('listitem').filter({hasText: 'PayMongo'})).toContainText('Unavailable');
+  await expect(page.getByText('Vayad doesn’t collect payments.', {exact: false})).toBeVisible();
   await page.goto('/#settings/status');
-  await expect(page.getByText('Operational · draft-only')).toBeVisible();
-  await expect(page.getByText('Preview and dry run')).toBeVisible();
+  const status = page.getByRole('region', {name: 'Service status'});
+  for (const [name, state] of [['Vayad service', 'Working'], ['Automation', 'Preview only'], ['Payments', 'Off'], ['Official invoices', 'Off']] as const) {
+    await expect(status.locator('dl > div').filter({hasText: name})).toHaveText(name + state);
+  }
 });
 
 test('invoice history preferences control the history and survive reload', async ({page}) => {
@@ -128,7 +134,7 @@ test('invoice history preferences control the history and survive reload', async
   await page.getByRole('switch', {name: 'Show outstanding balances'}).click();
   await expect(page.getByRole('switch', {name: 'Show outstanding balances'})).toHaveAttribute('aria-checked', 'false');
   await page.getByRole('button', {name: 'Back to settings'}).click();
-  await page.getByRole('button', {name: 'Close settings'}).click(); // Settings is full screen
+  await page.getByRole('button', {name: /^Back to (home|invoices|clients|templates|automation)/}).click(); // Settings is full screen
   await page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Invoices'}).click();
   await expect(page.getByLabel('Invoice date range')).toHaveValue('30');
   await expect(page.locator('.row-end small')).toHaveCount(0);

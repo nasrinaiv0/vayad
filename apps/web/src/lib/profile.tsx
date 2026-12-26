@@ -4,6 +4,7 @@ import type {User} from '@supabase/supabase-js';
 import {workspace} from '../utils/supabase/client';
 import {isDraftLogo} from './draftLogo';
 import {isBackground} from '../features/design/background';
+import {isPaymentMethod, MAX_METHODS, methodsText, type PaymentMethod} from '../features/design/scan';
 import {isTemplateSpec, type DesignCategory, type TemplateSpec} from '../features/design/spec';
 
 export type UseType = 'business' | 'personal';
@@ -40,6 +41,10 @@ export interface BusinessProfile {
   bankName: string;
   accountName: string;
   accountNumber: string;
+  /** Up to three ways to pay with their QR codes (Premium). The bank fields above belong to every plan. */
+  paymentMethods: PaymentMethod[];
+  /** The owner's own terms and policies, printed on every new invoice. */
+  policies: string;
   logo: string;
   brandColours: string[];
   design: TemplateSpec | null;
@@ -49,12 +54,12 @@ export interface BusinessProfile {
 
 export const emptyProfile = (use: UseType): BusinessProfile => ({
   use, name: '', tagline: '', businessType: '', category: use === 'personal' ? 'personal' : 'consulting', email: '', phone: '',
-  address: '', website: '', taxId: '', bankName: '', accountName: '', accountNumber: '', logo: '', brandColours: [], design: null, background: '',
+  address: '', website: '', taxId: '', bankName: '', accountName: '', accountNumber: '', paymentMethods: [], policies: '', logo: '', brandColours: [], design: null, background: '',
 });
 
 const LIMITS: Partial<Record<keyof BusinessProfile, number>> = {
   name: 80, tagline: 60, businessType: 40, email: 254, phone: 32, address: 240, website: 120, taxId: 32,
-  bankName: 60, accountName: 80, accountNumber: 40,
+  bankName: 60, accountName: 80, accountNumber: 40, policies: 1000,
 };
 
 /** Profiles come from device storage or the database: accept only well-formed, bounded values. */
@@ -69,12 +74,20 @@ export function parseProfile(value: unknown): BusinessProfile | null {
     ...base, category,
     name: text('name'), tagline: text('tagline'), businessType: text('businessType'), email: text('email'), phone: text('phone'),
     address: text('address'), website: text('website'), taxId: text('taxId'), bankName: text('bankName'),
-    accountName: text('accountName'), accountNumber: text('accountNumber'),
+    accountName: text('accountName'), accountNumber: text('accountNumber'), policies: text('policies'),
+    paymentMethods: Array.isArray(v.paymentMethods) ? v.paymentMethods.filter(isPaymentMethod).slice(0, MAX_METHODS) : [],
     logo: typeof v.logo === 'string' && isDraftLogo(v.logo) ? v.logo : '',
     brandColours: Array.isArray(v.brandColours) ? v.brandColours.filter((c): c is string => typeof c === 'string' && /^#[0-9A-F]{6}$/i.test(c)).slice(0, 3) : [],
     design: isTemplateSpec(v.design) ? v.design : null,
     background: isTemplateSpec(v.design) && isBackground(v.background) ? v.background : '',
   };
+}
+
+/** How clients pay this business, in the words printed on its invoices. */
+export function paymentText(p: BusinessProfile, premium: boolean): string {
+  if (premium && p.paymentMethods.length) return methodsText(p.paymentMethods);
+  return [p.bankName && 'Bank: ' + p.bankName, p.accountName && 'Account name: ' + p.accountName,
+    p.accountNumber && 'Account no.: ' + p.accountNumber].filter(Boolean).join('\n');
 }
 
 export const profileKey = (owner: string) => 'vayad.profile.' + owner;
@@ -130,6 +143,11 @@ export function ProfileProvider({owner, user, children, available=true}: {owner:
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }
 
+/** The saved profile, or null while there is none. Also for the pages people see before they sign in. */
+export function useSavedProfile(): BusinessProfile | null {
+  const state = useContext(ProfileContext)?.state;
+  return state?.status === 'ready' ? state.profile : null;
+}
 export function useProfile(): ProfileContextValue {
   const value = useContext(ProfileContext);
   if (!value) throw new Error('useProfile must be used inside ProfileProvider');

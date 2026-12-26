@@ -2,13 +2,14 @@ import {lazy, Suspense, useCallback, useEffect, useState, type ReactNode} from '
 import {createPortal} from 'react-dom';
 import {usePreferences} from '../../lib/preferences';
 import {BootBrand} from '../intro/Intro';
+import {foxReady} from './fox';
 import {filmDue} from './seen';
 
 /** As long as the closing iris in film.css. */
 const LEAVE_MS = 620;
 
 /** Reports a film that couldn't be downloaded as finished, so it never stands between a person and the app. */
-const Film = lazy(() => import('./Film').catch(() => ({default: MissingFilm})));
+const Film = lazy(() => Promise.all([import('./Film'), foxReady()]).then(([film]) => film, () => ({default: MissingFilm})));
 function MissingFilm({onEnd}: {leaving: boolean; onEnd: () => void}) {
   useEffect(onEnd, [onEnd]);
   return <></>;

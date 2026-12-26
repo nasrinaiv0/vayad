@@ -15,8 +15,9 @@ export function TurnOn({owner, mailboxes, data, only, onClose, onDone}: {
   owner: string; mailboxes: MailboxList; data: FollowUps; only?: Mailbox | undefined; onClose: () => void; onDone: (box: Mailbox) => void;
 }) {
   const [step, setStep] = useState<Step>(only ? firstStep(only) : {at: 'choose'});
-  if (step.at === 'accept') return <AcceptReading key={step.provider} owner={owner} provider={step.provider} box={step.box} version={data.version} onClose={onClose} onAccepted={onDone}/>;
-  if (step.at === 'connect') return <ConnectMailboxDialog owner={owner} providers={mailboxes.providers} start={step.provider} again={step.again} onClose={onClose}
+  const back = only ? undefined : () => setStep({at: 'choose'});
+  if (step.at === 'accept') return <AcceptReading key={step.provider} owner={owner} provider={step.provider} box={step.box} version={data.version} onBack={back} onClose={onClose} onAccepted={onDone}/>;
+  if (step.at === 'connect') return <ConnectMailboxDialog owner={owner} providers={mailboxes.providers} start={step.provider} again={step.again} onBack={back} onClose={onClose}
     onConnected={box => canFollowUp(box, data) ? onDone(box) : setStep({at: 'accept', provider: box.provider, box})}/>;
   const known = mailboxes.items.filter(box => !canFollowUp(box, data) && data.providers.includes(box.provider));
   return <Dialog open size="sm" title="Choose your mailbox" description="Reminders come from this address." onClose={onClose}>

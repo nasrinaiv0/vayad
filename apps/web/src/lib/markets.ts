@@ -1,4 +1,4 @@
-import catalog from '../../../../contracts/markets/catalog.json';
+import catalog from '../../../../contracts/markets/catalog.json' with {type: 'json'};
 
 export const countries = catalog.countries;
 export const languages = catalog.languages;

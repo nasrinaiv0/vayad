@@ -1,5 +1,6 @@
 import {isArrayOf,isInt,isObject,type Guard} from '../../lib/api';
 import type {components} from '../../schema';
+import {RULE_LIMITS} from './ruleModel';
 
 type Schema=components['schemas'];
 export type Entry=Schema['CollectionHistoryEntry'];
@@ -29,7 +30,7 @@ const name=(v:unknown)=>typeof v==='string' && v.length>0 && Array.from(v).lengt
 const cursor=(v:unknown):v is string=>typeof v==='string' && /^[1-9]\d{0,18}$/.test(v) && BigInt(v)<=9223372036854775807n;
 const instant=(v:unknown)=>typeof v==='string' && /(?:Z|[+-]\d\d:\d\d)$/.test(v) && Number.isFinite(Date.parse(v));
 function isStep(s:unknown):s is Step {
-  return isObject(s) && isInt(s.step_index) && s.step_index>=0 && s.step_index<4 && name(s.name) &&
+  return isObject(s) && isInt(s.step_index) && s.step_index>=0 && s.step_index<RULE_LIMITS.steps && name(s.name) &&
     typeof s.state==='string' && Object.hasOwn(stepLabel,s.state) && instant(s.run_at) &&
     (s.state==='retry_scheduled'?instant(s.retry_at):s.retry_at===null);
 }
@@ -40,8 +41,10 @@ function isEntry(row:unknown):row is Entry {
     !isArrayOf(row.steps,isStep))return false;
   try { new Intl.DateTimeFormat('en',{timeZone:row.timezone}); } catch { return false; }
   if(row.status==='held')return typeof row.hold==='string' && Object.hasOwn(holdText,row.hold) && row.steps.length===0;
-  return row.hold===null && row.steps.length===4 && new Set(row.steps.map(s=>s.step_index)).size===4 &&
-    row.steps.every((s,i,steps)=>!i || Date.parse(s.run_at)>Date.parse(steps[i-1]!.run_at));
+  // Every step of the approved plan is on record, so the numbers run from 0 without a gap.
+  const steps=new Set(row.steps.map(s=>s.step_index));
+  return row.hold===null && row.steps.length>=2 && steps.size===row.steps.length && Math.max(...steps)===steps.size-1 &&
+    row.steps.every((s,i,all)=>!i || Date.parse(s.run_at)>Date.parse(all[i-1]!.run_at));
 }
 
 export function historyPage(before:string|null,review:boolean):Guard<Page> {

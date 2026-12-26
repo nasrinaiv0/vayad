@@ -16,8 +16,8 @@ const company = (provider: MailboxProvider) => provider === 'gmail' ? 'Google' :
  * The page a person reads and accepts before Vayad may look for a client's emails. The service records its version,
  * so a change here needs a new VERSION in follow_ups.py. A mailbox with an app password already exists; `box` names it.
  */
-export function AcceptReading({owner, provider, box, version, onClose, onAccepted}: {
-  owner: string; provider: MailboxProvider; box?: Mailbox | undefined; version: string; onClose: () => void; onAccepted: (box: Mailbox) => void;
+export function AcceptReading({owner, provider, box, version, onBack, onClose, onAccepted}: {
+  owner: string; provider: MailboxProvider; box?: Mailbox | undefined; version: string; onBack?: (() => void) | undefined; onClose: () => void; onAccepted: (box: Mailbox) => void;
 }) {
   const id = useId();
   const [agreed, setAgreed] = useState(false);
@@ -47,7 +47,7 @@ export function AcceptReading({owner, provider, box, version, onClose, onAccepte
     setBusy(false);
   }
 
-  return <Dialog open size="sm" title="Let Vayad follow up for you" busy={busy} onClose={onClose}
+  return <Dialog open size="sm" title="Let Vayad follow up for you" busy={busy} onBack={onBack} onClose={onClose}
     footer={<>{error && <p role="alert" className="inline-error">{error}</p>}
       <button type="submit" form={id} className="button primary block" disabled={!agreed || busy}>
         {busy ? (at ? 'Opening…' : 'Checking…') : at ? 'Continue to ' + at : 'Turn on follow-ups'}</button></>}>

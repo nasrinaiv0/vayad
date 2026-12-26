@@ -5,9 +5,9 @@ import {usePreferences} from '../../lib/preferences';
 const labels = {country: 'Country or territory', language: 'Formatting language', homeCurrency: 'Home currency'};
 const placeholders = {country: 'Search country or code', language: 'Search language or code', homeCurrency: 'Search currency or code'};
 const descriptions = {
-  country: 'Sets regional formats. Tax and payment availability is separate.',
-  language: 'Formats dates and numbers. Menus stay in English.',
-  homeCurrency: 'Applies to new drafts. Existing amounts stay in their original currency.',
+  country: 'Sets the formats of your region. It does not turn on tax invoices or payments.',
+  language: 'Changes how dates and numbers look. Menus stay in English.',
+  homeCurrency: 'New drafts start in this currency. Older ones keep theirs.',
 };
 
 /** One field per preference that opens a searchable list: codes are stored, names are shown. */
@@ -15,7 +15,7 @@ const optionsFor = {
   country: (): PickerOption[] => countries.map(c => ({code: c.code, name: c.name})),
   language: (): PickerOption[] => languages.map(l => ({code: l.code, name: l.name})),
   homeCurrency: (): PickerOption[] => currencies.map(c => ({code: c.code, name: c.name,
-    ...(c.minor_units === null ? {disabled: true, note: 'Unavailable for drafts'} : {})})),
+    ...(c.minor_units === null ? {disabled: true, note: 'Not available for drafts'} : {})})),
 };
 
 export function MarketPreferences({field}: {field: keyof typeof labels}) {

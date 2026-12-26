@@ -3,7 +3,7 @@ import {CalendarClock, GitBranch} from 'lucide-react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, Icon} from '../../components/ui/primitives';
 import {formatDate,formatInstant,formatMinor} from '../../lib/format';
-import {candidatePage,collectionPath,completeScope,groupRequest,matchLabel,type Candidate,type Membership,
+import {candidatePage,collectionPath,completeScope,groupRequest,leadDays,matchLabel,type Candidate,type Membership,
   type Rule,type Scope,type TimedMatch} from './collection';
 import {labelFor} from './ruleModel';
 import {useOperation} from './useOperation';
@@ -97,7 +97,7 @@ function MatchLookup({member,scope,rule,trace,clear,chosenDate,setDate}:MatchPro
     <h3>Matching invoices</h3>
     <label className="field">Check from ({rule.timezone})<input type="date" value={date} disabled={busy}
       min="1900-01-01" max="9999-12-28" onChange={e=>{reset();setDate(e.target.value);}}/></label>
-    <p className="fine-print">{completeScope(scope)?'Check invoices due three days later. Nothing will be scheduled.':'Choose invoice folders and clients first.'}</p>
+    <p className="fine-print">{completeScope(scope)?`Check invoices due ${leadDays(rule)} days later. Nothing will be scheduled.`:'Choose invoice folders and clients first.'}</p>
     <button className="button secondary" disabled={!completeScope(scope)||busy||!date} onClick={()=>void preview(null)}>{busy?'Checking…':'Preview matches'}</button>
     {error && <p role="alert">{error}</p>}
     {rows && <p role="status">{rows.length?rows.length+(rows.length===1?' match':' matches')+' shown':'No matching invoices.'}</p>}

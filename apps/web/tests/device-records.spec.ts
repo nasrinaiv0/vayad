@@ -31,6 +31,12 @@ test('clearing a device also clears the same signed-in draft in another tab',asy
   expect(await page.evaluate(k=>localStorage.getItem(k),key)).toBeNull();
 });
 
+/** The editor shows Back in place of the gear, so go back first. */
+async function openSettings(page:Page) {
+  await page.getByRole('banner').getByRole('button',{name:/^Back to/}).click();
+  await action(page,'Settings').click();
+}
+
 // Change storage in this tab to simulate another tab's clear before the storage event arrives.
 for (const kind of ['draft','draft-sender','contacts'] as const) {
   test('a delayed clear notification cannot restore account '+kind,async({page})=>{
@@ -63,7 +69,7 @@ for(const blocked of [false,true]) {
     await signIn(page, 'invoices/new');
     await setDetails(page,{client:'Independent studio'});
     await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.00000000-0000-4000-8000-000000000001'))).toContain('Independent studio');
-    await action(page,'Settings').click();
+    await openSettings(page);
     await page.getByRole('button',{name:/Data & storage/i}).click();
     await page.evaluate(blocked=>{
       const original=Storage.prototype.setItem;
@@ -117,7 +123,7 @@ test('export includes unsaved edits when quota is exhausted and rejects copies a
     };
   });
   await setDetails(page,{client:'Current name'});
-  await action(page,'Settings').click();
+  await openSettings(page);
   await page.getByRole('button',{name:/Data & storage/i}).click();
   const pending=page.waitForEvent('download');
   await action(page,'Export device data').click();
@@ -155,7 +161,7 @@ test('Android device export uses the file picker and rechecks account ownership 
   });
   await signIn(page, 'invoices/new');
   await setDetails(page,{client:'Customer record'});
-  await action(page,'Settings').click();
+  await openSettings(page);
   await page.getByRole('button',{name:/Data & storage/i}).click();
   await action(page,'Export device data').click();
   await expect(page.getByText('Export cancelled.')).toBeVisible();
@@ -281,6 +287,52 @@ for (const [sheet, change] of [['review','reset'], ['share','logout'], ['review'
     if (change==='navigate') await page.evaluate(()=>{location.hash='#clients';});
     await page.clock.runFor(150);
     expect(await page.evaluate(()=>Reflect.get(window,'printed'))).toEqual(change==='current'?['draft-estimate']:[]);
-    expect(await page.title()).toBe(title);
+    expect(await page.title()).toBe(change==='navigate'?'Clients · Vayad':title);
   });
 }
+
+/* A shared computer: the page is closed when the sign-in ends, so nothing on screen can clear up. */
+const kept = (page:Page) => page.evaluate(()=>Object.keys(localStorage).filter(key=>key.endsWith('00000000-0000-4000-8000-000000000001')).sort());
+async function leaveRecords(page:Page) {
+  const session=await prepare(page);
+  await session.login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await setDetails(page,{client:'Private content'});
+  await expect.poll(()=>kept(page)).toContain('vayad.draft.'+identity(1));
+  // The kinds other screens store, and one that doesn't exist yet.
+  await page.evaluate(()=>{ for(const kind of ['profile','contacts','chats','draft.demo','later']) localStorage.setItem('vayad.'+kind+'.00000000-0000-4000-8000-000000000001','{"accountNumber":"0001"}'); });
+  await page.goto('about:blank');
+  return session;
+}
+
+test('a sign-in ended from another device takes its records from a browser that was closed',async({page})=>{
+  await leaveRecords(page);
+  await page.route('**/auth/v1/user',route=>route.fulfill({status:403,json:{error_code:'session_not_found',msg:'Session not found'}}));
+  await page.goto('/');
+  await expect.poll(()=>kept(page)).toEqual([]);
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.preferences'))).not.toBeNull();
+});
+
+test('an offline start keeps the draft for the same person',async({page})=>{
+  await leaveRecords(page);
+  await page.route('**/auth/v1/user',route=>route.abort());
+  await page.goto('/#invoices/new');
+  await expect(page.getByText('We couldn’t verify your session.',{exact:false})).toBeVisible();
+  expect(await kept(page)).toContain('vayad.draft.'+identity(1));
+  await page.unroute('**/auth/v1/user');
+  await action(page,'Try again').click();
+  await expect(page.locator('.bill-to')).toContainText('Private content');
+});
+
+test('the next person to sign in on a shared computer leaves nothing of the last one',async({page,context})=>{
+  const session=await leaveRecords(page);
+  await context.clearCookies();
+  await page.goto('/#signin');
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  expect(await kept(page)).toContain('vayad.draft.'+identity(1));
+  await session.login(2);
+  // Free keeps one account on a device. The last person's records go anyway.
+  await expect(page.getByRole('heading',{name:'Device limit reached'})).toBeVisible();
+  await expect.poll(()=>kept(page)).toEqual([]);
+});

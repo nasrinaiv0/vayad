@@ -1,4 +1,4 @@
-import {expect, test} from '@playwright/test';
+import {expect, test, type Page} from '@playwright/test';
 import {editLine} from './helpers';
 
 test('header search and settings remain reachable at 320px and remember the selected theme', async ({page}) => {
@@ -22,7 +22,7 @@ test('header search and settings remain reachable at 320px and remember the sele
   // Settings is full screen (no app header); its back buttons lead back to the header.
   await expect(page.getByRole('banner')).toHaveCount(0);
   await page.getByRole('button', {name: 'Back to settings'}).click();
-  await page.getByRole('button', {name: 'Close settings'}).click();
+  await page.getByRole('button', {name: /^Back to (home|invoices|clients|templates|automation)/}).click();
   expect(await header.evaluate(el => el.getBoundingClientRect().right <= innerWidth)).toBe(true);
 });
 
@@ -92,4 +92,60 @@ test('pagehide flushes the pending draft before the debounce expires', async ({p
       .map(key => JSON.parse(localStorage.getItem(key)!).lines[0].quantity);
   });
   expect(saved).toContain('7');
+});
+
+const bar = (page: Page) => page.locator('.app-header, .back-header');
+const shift = (page: Page) => bar(page).locator(':scope > :not(.edge-blur)').evaluateAll(parts => parts.map(part => part.getBoundingClientRect().toJSON() as DOMRect).map(({left, width}) => [left, width]));
+
+test('the page title moves into the header once it has scrolled away, and nothing else moves', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 640});
+  await page.goto('/#invoices');
+  await page.locator('.row-item').first().waitFor();
+  const small = page.locator('.passed-title');
+  await expect(small).toHaveCSS('opacity', '0');
+  const before = await shift(page);
+  await page.locator('main').evaluate(main => main.scrollTo(0, 240));
+  await expect(small).toHaveCSS('opacity', '1');
+  await expect(small).toHaveText('Invoices');
+  // The large title is the one that is read out.
+  await expect(page.getByRole('heading', {name: 'Invoices', exact: true})).toHaveCount(1);
+  expect(await shift(page)).toEqual(before);
+  await page.locator('main').evaluate(main => main.scrollTo(0, 0));
+  await expect(small).toHaveCSS('opacity', '0');
+});
+
+test('every page has a bar of the same height, and inner pages keep Back in it', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 640});
+  for (const [hash, back] of [['home', null], ['clients', null], ['clients/atlas', /^Back to/], ['invoices/new', /^Back to/], ['settings', /^Back to/], ['settings/appearance', /^Back to/]] as const) {
+    await page.goto('/#' + hash);
+    await page.getByRole('heading', {level: 1}).first().waitFor();
+    await expect(bar(page)).toHaveCount(1);
+    expect(await bar(page).evaluate((element: HTMLElement) => element.offsetHeight), hash).toBe(56);
+    if (!back) continue;
+    await page.locator('main, .settings-scroll').evaluateAll(all => all.forEach(one => one.scrollTo(0, one.scrollHeight)));
+    await expect(bar(page).getByRole('button', {name: back})).toBeInViewport({ratio: 1});
+  }
+});
+
+test('Back is there while a client loads and after it could not be loaded', async ({page}) => {
+  let answer = () => {};
+  const held = new Promise<void>(done => { answer = done; });
+  await page.route('**/api/v1/demo/workspace*', async route => { await held; await route.abort(); });
+  await page.goto('/#clients/atlas');
+  const back = page.getByRole('banner').getByRole('button', {name: 'Back to clients'});
+  await expect(back).toBeVisible();
+  answer();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/#clients$/);
+});
+
+test('the tab and the history name every page without naming a client', async ({page}) => {
+  await page.goto('/#start');
+  await expect(page).toHaveTitle('Vayad · Invoicing, minus the fuss');
+  for (const [hash, name] of [['#home', 'Home'], ['#invoices', 'Invoices'], ['#invoices/new', 'New invoice'], ['#clients', 'Clients'],
+    ['#clients/lumen', 'Client'], ['#templates', 'Templates'], ['#settings', 'Settings'], ['#premium', 'Plans']] as const) {
+    await page.goto('/' + hash);
+    await expect(page).toHaveTitle(name + ' · Vayad');
+  }
 });

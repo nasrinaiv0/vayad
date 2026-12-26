@@ -45,6 +45,6 @@ test('Free accounts retain a bounded private export when paged export is unavail
   expect((await file).suggestedFilename()).toBe('vayad-personal-records.json');
   await page.goto('/#settings/privacy');
   await exportButton.click();
-  await expect(page.getByRole('status').filter({hasText:'exceed the direct download limit'})).toBeVisible();
+  await expect(page.getByRole('status').filter({hasText:'too large to download here'})).toBeVisible();
   expect(downloads).toBe(2);
 });

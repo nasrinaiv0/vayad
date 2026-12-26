@@ -5,6 +5,7 @@ import {lazy, Suspense, StrictMode, useEffect, useLayoutEffect, useRef, useState
 import type {User} from '@supabase/supabase-js';
 import {createRoot} from 'react-dom/client';
 import '@fontsource-variable/nunito';
+import './styles/currency.css';
 import '@fontsource-variable/geist-mono';
 import './styles/tokens.css';
 import './styles/base.css';
@@ -14,7 +15,7 @@ import './styles/views.css';
 import './styles/motion.css';
 import {App} from './app/App';
 import {ToastProvider} from './components/ui/Toast';
-import {useVaultBlocked} from './utils/android';
+import {android, useVaultBlocked} from './utils/android';
 import {fixtureWorkspace} from './utils/supabase/client';
 import {Boot} from './features/intro/Intro';
 import {Landing} from './features/landing/Landing';
@@ -24,7 +25,9 @@ import {SignInFeedback} from './features/account/SignInCelebration';
 import type {WorkspaceChoice} from './features/account/AccountDialog';
 import {clearDraft, demoDraftOwner, DraftProvider} from './lib/draft';
 import {clearProfile, ProfileProvider} from './lib/profile';
+import {followBarColour, useBarColour} from './lib/barColour';
 import {useApplyPreferences} from './lib/preferences';
+import {phoneBack} from './lib/phoneBack';
 import {isLocalHash, navigate, parseRoute, useHash} from './lib/router';
 import {useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
 import {captureMailReturn} from './features/mail/mailReturn';
@@ -60,6 +63,7 @@ function Root() {
     finally { setSigningOut(false); }
   }
   useApplyPreferences();
+  useBarColour();
   const identity = useWorkspaceIdentity();
   const vaultBlocked = useVaultBlocked();
   const {user, challengeFor, resolved, unavailable} = vaultBlocked
@@ -100,7 +104,7 @@ function Root() {
     if (old && old !== account) {
       clearDraft(old);
       clearProfile(old);
-      try { sessionStorage.removeItem('vayad.mail.pending'); } catch { /* unavailable */ }
+      try { for (const key of ['vayad.mail.pending', 'vayad.apple.pending']) sessionStorage.removeItem(key); } catch { /* unavailable */ }
     }
     previous.current = account;
   }, [account, resolved, vaultBlocked]);
@@ -162,6 +166,9 @@ captureMailReturn();
 const payDate = /^#pay-date\/([A-Za-z0-9_-]{43})$/;
 const link = payDate.exec(window.location.hash)?.[1];
 window.addEventListener('hashchange', () => { if (!!link !== payDate.test(window.location.hash)) window.location.reload(); });
+
+window.vayadBack = phoneBack;
+if (android) followBarColour();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');

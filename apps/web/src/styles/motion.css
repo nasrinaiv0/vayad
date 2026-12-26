@@ -80,17 +80,25 @@
 @keyframes shimmer { to { transform: translateX(100%); } }
 /* ---- Toasts and offline banner ------------------------------------------------------------------- */
 .toasts {
-  display: grid; gap: 4px; justify-self: center; justify-items: center; width: min(92vw, 540px);
-  max-height: 18dvh; overflow: auto;
+  display: grid; justify-self: center; justify-items: center; width: min(92vw, 540px);
+  max-height: 30dvh; overflow: auto; pointer-events: none;
 }
+.toasts > div { display: grid; gap: 4px; justify-items: center; }
+/* Only between messages: with nothing to say, this takes no room at all. */
+.toasts > :not(:empty) + :not(:empty) { margin-top: 4px; }
+/* Over an open sheet, near the top of the screen, so the sheet itself doesn't move. */
+dialog > .toasts { position: fixed; z-index: 5; top: calc(8px + env(safe-area-inset-top)); inset-inline: 0; margin-inline: auto; }
 .toast {
-  display: inline-flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: var(--radius-pill);
-  background: var(--text); color: var(--canvas); font-size: 0.875rem; font-weight: 500; margin-block: 4px; overflow-wrap: anywhere;
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 16px; border-radius: 22px;
+  background: var(--text); color: var(--canvas); font-size: 0.875rem; font-weight: 500; line-height: 1.4; margin-block: 4px; overflow-wrap: anywhere; pointer-events: auto;
   animation: toast-in 260ms var(--ease-spring) both;
 }
+.toast > button {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: -8px -14px -8px -6px;
+  border: 0; border-radius: 50%; background: transparent; color: inherit;
+}
+.toast > button:focus-visible { outline: 2px solid currentColor; outline-offset: -6px; }
 .toast svg { flex: none; }
-.toast-success svg { color: var(--live); }
-.toast-error svg { color: #f38b7f; }
 .toast.leaving { animation: toast-out 220ms var(--ease-out) both; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(-10px) scale(.96); } }
@@ -107,6 +115,20 @@
 }
 
 /* ---- Dialog and menu choreography ----------------------------------------------------------------- */
+.sheet[open] { animation: sheet-in var(--dur) var(--ease-out); }
+.sheet[open]::backdrop { animation: scrim-in var(--dur) var(--ease-out); }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes scrim-in { from { opacity: 0; } }
+/* A line appears under the title, or above the buttons, only while something is scrolled beneath it. */
+@supports (animation-timeline: scroll()) {
+  .sheet-head::after, .sheet-foot::before {
+    content: ''; position: absolute; inset-inline: 0; height: 1px; background: var(--hairline-strong); opacity: 0;
+    animation: sheet-edge linear both; animation-timeline: scroll(nearest); animation-range: 0 16px;
+  }
+  .sheet-head::after { bottom: 0; }
+  .sheet-foot::before { top: 0; animation-direction: reverse; animation-range: calc(100% - 16px) 100%; }
+}
+@keyframes sheet-edge { to { opacity: 1; } }
 .sheet[open] .sheet-content > * { animation: rise-in 205ms var(--ease-out) both; }
 .sheet[open] .sheet-content > :nth-child(2) { animation-delay: 40ms; }
 .sheet[open] .sheet-content > :nth-child(3) { animation-delay: 80ms; }

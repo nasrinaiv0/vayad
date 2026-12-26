@@ -54,7 +54,10 @@ Add the whole file to the `app-stores` environment as `APPLE_CERTIFICATE_KEY`, a
 - It makes a fresh store profile for each part of the app, named `Vayad GitHub com.nasrinai.vayad…`, and replaces only those.
 - It never revokes a certificate. Apple can reject builds that wait for review once theirs is revoked.
 
-Apple allows a team only a few of these certificates. If it refuses a new one, the build shows Apple's reason. Every app in the team can share one, so check what uses the old ones before you revoke any.
+Apple allows a team only a few of these certificates. If the team has reached that number, the build stops with `You already have a current Distribution certificate`. Then choose one:
+
+- **Let Apple sign.** Delete `APPLE_CERTIFICATE_KEY` from the `app-stores` environment and run the build again. The certificate Apple keeps is a separate kind.
+- **Free a place.** At developer.apple.com, open **Certificates** and look at the **Distribution** rows. Revoke one only when no app or build service still signs with it. Apps already on the App Store aren't affected, but Apple can reject builds that wait for review.
 
 ### 3. Android
 
@@ -85,6 +88,8 @@ Build numbers are 100 plus the number of the run, so each one is higher than the
 - GitHub is short of Macs. If it has none, **Mac retry** asks again for the newest TestFlight build. It never repeats a build that reached a Mac.
 - Pull requests that change the Apple app build the same release archive without a key, so a mistake shows before the merge.
 
-## Not tried yet
+## State on 25 December 2026
 
-On 25 December the first iPhone run accepted the owner's key and built the app. Apple then refused to sign, because the key had no access to the store certificate. Apple refused although App Store Connect showed Admin access for the owner's key, so a build can now also use Vayad's own certificate. That was only practised with a made-up one. A successful signing, the upload to TestFlight and the signed AAB are still to be seen.
+- **Android.** The first signed bundle, `Vayad-android-103.aab`, was built with the owner's key. It hasn't been uploaded to Google Play or installed yet.
+- **iPhone.** App Store Connect accepts the owner's key and the app builds, but no build has been signed for the store or uploaded yet. Apple first refused to share its certificate, then refused to make a new one because the team already has one.
+- Signing with Vayad's own certificate was only practised on a Mac with a made-up one.

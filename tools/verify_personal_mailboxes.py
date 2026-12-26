@@ -20,6 +20,7 @@ from services.api.auth import VerifiedPrincipal, checked_identity
 from services.api.client_mail import Reading
 from services.api.client_reply import ClientEmail
 from services.api.designs import BUILT_IN
+from services.api.google_revocation import GOOGLE_REVOKE_URL
 from services.api.mail import GMAIL_SCOPES
 from services.api.mailbox_vault import PasswordAccess
 from services.api.tests.test_design_pdf import body as invoice
@@ -35,9 +36,13 @@ connect = psycopg.connect
 
 class Google:
     renewals = 0
+    withdrawn = 0
 
     def post(self, url: str, *, headers: dict[str, str], body: bytes) -> tuple[int, dict[str, str], bytes]:
         form = parse_qs(body.decode())
+        if url == GOOGLE_REVOKE_URL:
+            Google.withdrawn += form["token"] == ["refresh"]
+            return 200, {}, b"{}"
         answer: dict[str, Any] = {"access_token": "first", "expires_in": 1, "token_type": "Bearer", "scope": " ".join(GMAIL_SCOPES)}
         if form["grant_type"] == ["refresh_token"]:
             Google.renewals += 1
@@ -188,6 +193,7 @@ def main_check() -> None:
         for box in (google, yahoo):
             left = call(f"{root}/{box['id']}/disconnect", {})
         assert left["items"] == []
+        assert Google.withdrawn == 1, "Google kept the permission after a disconnect"
         email(google["id"], 404)
 
         follow_up(call)

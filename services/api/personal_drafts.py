@@ -116,6 +116,8 @@ def save(draft_id: UUID, content: DraftContent, actor: PersonalOwner) -> Complet
     # Premium designs are unlocked only by a plan; the browser gate is presentation only.
     if content.presentation is not None and content.presentation.design is not None and not actor.premium:
         raise HTTPException(403, "Active premium subscription required for the selected design")
+    if content.payment_methods and not actor.premium:
+        raise HTTPException(403, "Active premium subscription required for payment methods")
     with storage() as db:
         snapshot = save_personal_draft(db, principal=actor, draft_id=draft_id, content=content)
     return CompleteDraft(snapshot=snapshot)

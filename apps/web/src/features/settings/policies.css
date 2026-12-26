@@ -10,10 +10,7 @@
 .sheet:has(.policy-reader) :is(.sheet-head,.sheet-content) {
   background: transparent; color: var(--reader-ink); border: 0;
 }
-.full-screen .settings:has(.reader) .settings-back { color: var(--reader-ink); }
+.full-screen .settings:has(.reader) .back-button { color: var(--reader-ink); }
 .sheet:has(.policy-reader) { background: var(--reader-bg); }
 .sheet:has(.policy-reader) .sheet-body { grid-template-rows: auto minmax(0,1fr); max-height: min(88dvh,900px); }
 .sheet:has(.policy-reader) .sheet-content { overflow-y: auto; overscroll-behavior: contain; padding: 4px; margin: -4px; }
-.help .reader .search-field { background: var(--reader-paper); color: var(--reader-muted); }
-.help .reader .search-field input { color: var(--reader-ink); }
-.help .reader .search-field input::placeholder { color: var(--reader-muted); }

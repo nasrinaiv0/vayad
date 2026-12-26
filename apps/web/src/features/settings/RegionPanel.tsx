@@ -1,6 +1,6 @@
 import {formatDate, formatMinor} from '../../lib/format';
 import {usePreferences, type DateFormat} from '../../lib/preferences';
-import {Block, Choice} from './SettingsParts';
+import {Block, Choice, ScopeNote} from './SettingsParts';
 import {MarketPreferences} from './MarketPreferences';
 import {Markets} from './Policies';
 
@@ -12,16 +12,17 @@ const DATE_OPTIONS: ReadonlyArray<{value: DateFormat; label: string}> = [
 export function RegionPanel() {
   const [prefs] = usePreferences();
   return <div className="panel-stack">
-    <section className="card panel-card appearance-preview" aria-label="Format preview">
-      <div className="choice-head"><h2 className="choice-title">Format preview</h2></div>
+    <ScopeNote scope="device"/>
+    <section className="card panel-card" aria-label="Format preview">
+      <h2 className="choice-title">How it looks</h2>
       <dl className="facts">
         <div><dt>Amount</dt><dd>{formatMinor(prefs.homeCurrency, 123456789, {cents: true})}</dd></div>
         <div><dt>Date</dt><dd>{formatDate('2026-12-31')}</dd></div>
       </dl>
     </section>
-    <Block anchor="language" title="Language" scope="device"><MarketPreferences field="language"/></Block>
-    <Block anchor="region" title="Country or region" scope="device"><MarketPreferences field="country"/><Markets/></Block>
-    <Block anchor="currency" title="Home currency" scope="device"><MarketPreferences field="homeCurrency"/></Block>
+    <Block anchor="language" title="Language"><MarketPreferences field="language"/></Block>
+    <Block anchor="region" title="Country or region"><MarketPreferences field="country"/>{prefs.country === 'PH' && <Markets/>}</Block>
+    <Block anchor="currency" title="Home currency"><MarketPreferences field="homeCurrency"/></Block>
     <Block anchor="dates" title="Dates">
       <DateChoice/>
     </Block>

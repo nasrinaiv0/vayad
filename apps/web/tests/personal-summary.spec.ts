@@ -48,7 +48,7 @@ async function personalHome(page: Page, reply: (route: Route, period: string) =>
 test('personal Home keeps currencies exact and legacy counts separate, then clears on logout', async ({page}) => {
   await page.setViewportSize({width: 320, height: 680});
   await personalHome(page, (route, period) => route.fulfill({json: period === '30d' ? summary : {...summary, currencies: []}}));
-  const panel = page.getByRole('region', {name: 'Provisional draft totals'});
+  const panel = page.getByRole('region', {name: 'Draft totals'});
   await expect(panel).toContainText('KWD 9,007,199,254,740,993.021');
   await expect(panel).toContainText('¥1,400');
   await expect(panel).toContainText('2 older drafts');

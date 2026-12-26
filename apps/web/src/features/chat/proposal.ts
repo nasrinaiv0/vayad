@@ -11,11 +11,12 @@ export interface DraftProposal {
 }
 
 export type NavigateTarget = 'invoices' | 'clients' | 'templates' | 'automation';
-export type Proposal = DraftProposal | {kind: 'design'; description: string} | {kind: 'navigate'; target: NavigateTarget; label: string} | {kind: 'answer'; text: string} | {kind: 'unknown'};
+export type Proposal = DraftProposal | {kind: 'design'; description: string} | {kind: 'navigate'; target: NavigateTarget} | {kind: 'unknown'};
 
 export const NAVIGATE_LABEL: Record<NavigateTarget, string> = {
-  invoices: 'Show invoices', clients: 'Show clients', templates: 'Browse templates', automation: 'Open automated reminders',
+  invoices: 'Show invoices', clients: 'Show clients', templates: 'Browse templates', automation: 'Open Automation',
 };
+export const isNavigateTarget = (value: unknown): value is NavigateTarget => typeof value === 'string' && Object.hasOwn(NAVIGATE_LABEL, value);
 
 /** "Design a sage template" asks for a look. A price or quantity still means an invoice. */
 const WANTS_DESIGN = /^\s*(?:please\s+)?(?:re)?design\b|\b(?:create|make|build|generate|draw|paint|new|want|need)\b[^.]*\b(?:templates?|backgrounds?|letterhead)\b/i;
@@ -48,9 +49,9 @@ export function parseRequest(input: string, knownClients: readonly string[]): Pr
       unitPrice: /^\d{1,9}(\.\d{1,2})?$/.test(price) ? price : '0',
     };
   }
-  if (/\b(remind|reminder|automat|follow[- ]?up|schedule)\b/i.test(lower)) return {kind: 'navigate', target: 'automation', label: NAVIGATE_LABEL.automation};
-  if (/\b(overdue|unpaid|outstanding|invoices?)\b/i.test(lower)) return {kind: 'navigate', target: 'invoices', label: NAVIGATE_LABEL.invoices};
-  if (/\b(client|customer)s?\b/i.test(lower)) return {kind: 'navigate', target: 'clients', label: NAVIGATE_LABEL.clients};
-  if (/\btemplates?\b/i.test(lower)) return {kind: 'navigate', target: 'templates', label: NAVIGATE_LABEL.templates};
+  if (/\b(remind|reminder|automat|follow[- ]?up|schedule)\b/i.test(lower)) return {kind: 'navigate', target: 'automation'};
+  if (/\b(overdue|unpaid|outstanding|invoices?)\b/i.test(lower)) return {kind: 'navigate', target: 'invoices'};
+  if (/\b(client|customer)s?\b/i.test(lower)) return {kind: 'navigate', target: 'clients'};
+  if (/\btemplates?\b/i.test(lower)) return {kind: 'navigate', target: 'templates'};
   return {kind: 'unknown'};
 }

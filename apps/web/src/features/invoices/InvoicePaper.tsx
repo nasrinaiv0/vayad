@@ -45,6 +45,7 @@ export function PaperFields({fields, notes, terms}: {fields: SnapshotFields | un
     {extras.map(([label, text]) => <p key={label}><strong>{label}</strong> {text}</p>)}
     {notes && <p>{notes}</p>}
     {terms && <p>{terms}</p>}
+    {fields?.policies && <div><h3>Terms &amp; policies</h3><p>{fields.policies}</p></div>}
     {fields?.payment_instructions && <div><h3>Payment instructions</h3><p>{fields.payment_instructions}</p></div>}
   </>;
 }
@@ -83,7 +84,7 @@ export function InvoicePaper(props: PaperProps) {
       {props.tax !== null && !/^0(?:\.0+)?$/.test(props.tax) && <div><dt>{props.beforeTax != null ? 'Tax (included where marked)' : 'Tax'}</dt><dd>{money(props.tax)}</dd></div>}
       <div className="paper-grand"><dt>TOTAL</dt><dd>{props.total === null ? '—' : props.currency + ' ' + groupDecimal(props.total)}</dd></div>
     </dl>
-    {(props.fields?.reference || props.fields?.payment_instructions || Object.keys(props.fields?.custom_fields ?? {}).length > 0 || props.notes || props.terms) &&
+    {(props.fields?.reference || props.fields?.payment_instructions || props.fields?.policies || Object.keys(props.fields?.custom_fields ?? {}).length > 0 || props.notes || props.terms) &&
       <section className="paper-extra"><PaperFields fields={props.fields} {...(props.notes ? {notes: props.notes} : {})} {...(props.terms ? {terms: props.terms} : {})}/></section>}
     <p className="paper-foot">{props.draft ? 'Draft estimate · not a tax invoice · no payment obligation' : props.status}</p>
   </article>;

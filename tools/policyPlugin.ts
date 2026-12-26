@@ -2,20 +2,15 @@ import {createHash} from 'node:crypto';
 import type {Plugin} from 'vite';
 
 /**
- * Lets two packages run under Vayad's security policy without loosening it.
- *
- * three's SVG renderer colours each shape with a style attribute, which the policy refuses, so the paper
- * plane was drawn black. Setting the same style from script is allowed.
+ * Lets the liquid-glass package run under Vayad's security policy without loosening it.
  *
  * As published, @moerat/liquid-glass starts its worker from a blob: or data: URL, adds a <style> element, and copies icons with style
  * attributes through data: images. The policy refuses all of those. Here the same worker source becomes a
  * file of our own, the styles a constructed style sheet, and icons use plain attributes and blob: images.
- * security-policy.spec.ts proves both. A package that changes stops the build instead of losing its drawing.
+ * security-policy.spec.ts proves it. A package that changes stops the build instead of losing its drawing.
  */
 const CHUNKS = /@moerat\/liquid-glass\/dist\/chunks\/(client|styles|capture)-[\w-]+\.js/;
 const WORKER = /var t = ("(?:[^"\\]|\\.)*"), n = typeof self[^\n]*\n(function r\(e\) \{\n[\s\S]*?\n\})\n\/\/ src\/render\/client\.ts/;
-
-const PLANE = /three\/examples\/jsm\/renderers\/SVGRenderer\.js/;
 
 type Swap = readonly [from: string, to: string];
 const STYLES: readonly Swap[] = [[
@@ -34,8 +29,6 @@ const ICONS: readonly Swap[] = [
   ['r.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(e)}`;\n\ttry {\n\t\tawait r.decode();\n\t} catch {\n\t\treturn null;\n\t}',
     'r.src = URL.createObjectURL(new Blob([e], {type: "image/svg+xml"}));\n\ttry {\n\t\tawait r.decode();\n\t} catch {\n\t\treturn null;\n\t} finally { URL.revokeObjectURL(r.src); }'],
 ];
-
-const SHAPES: readonly Swap[] = [["_svgNode.setAttribute( 'style', _currentStyle );", '_svgNode.style.cssText = _currentStyle;']];
 
 function swap(code: string, swaps: readonly Swap[]): string {
   return swaps.reduce((text, [from, to]) => {
@@ -59,7 +52,6 @@ export function underSecurityPolicy(): Plugin {
     name: 'vayad-security-policy',
     config: () => ({optimizeDeps: {exclude: ['@moerat/liquid-glass']}}),  // so development runs the same code
     transform(code, id) {
-      if (PLANE.test(id)) return {code: swap(code, SHAPES), map: null};
       const kind = CHUNKS.exec(id)?.[1];
       if (kind === 'styles') return {code: swap(code, STYLES), map: null};
       if (kind === 'capture') return {code: swap(code, ICONS), map: null};

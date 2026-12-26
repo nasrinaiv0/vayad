@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Photograph the real iPhone or iPad app with a made-up business. Needs a Mac with Xcode.
+# Usage: store/apple/capture.sh iPhone|iPad
+set -euo pipefail
+family=${1:?Say iPhone or iPad}
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+case "$family" in
+  iPhone) model='^iPhone 17 Pro Max$' size='1320 2868' ;;
+  iPad) model='^iPad Pro 13-inch \(M4\)$' size='2064 2752' ;;
+  *) echo "Say iPhone or iPad" >&2; exit 2 ;;
+esac
+out="$root/store/build/$family"
+rm -rf "$out" && mkdir -p "$out"
+python3 "$root/store/world.py" > "$out/world.json"
+cp "$root/store/apple/StoreScreensTests.swift" "$root/apps/apple/VayadTests/"
+trap 'rm -f "$root/apps/apple/VayadTests/StoreScreensTests.swift"' EXIT
+bash "$root/apps/apple/scripts/generate_project.sh"
+
+sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+read -r type runtime < <(xcrun simctl list runtimes available --json | python3 "$root/store/apple/device.py" "$model" "$sdk")
+udid=$(xcrun simctl create "Vayad store $family" "$type" "$runtime")
+echo "$family: $type on $runtime"
+python3 "$root/apps/apple/scripts/boot_simulator.py" "$udid"
+xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 \
+  --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+xcrun simctl ui "$udid" appearance light
+
+# The test says when a screen is ready and waits until its picture is taken.
+photographer() {
+  local ready name
+  while sleep 0.3; do
+    for ready in "$out"/*.ready; do
+      [[ -e "$ready" ]] || continue
+      name=$(basename "$ready" .ready)
+      [[ -e "$out/$name.taken" ]] && continue
+      xcrun simctl io "$udid" screenshot --type=png "$out/$name.png" && touch "$out/$name.taken"
+    done
+  done
+}
+photographer & camera=$!
+
+tested=0
+# Every request is answered inside the test. The key is a made-up public one.
+TEST_RUNNER_STORE_FOLDER="$out" xcodebuild test -project "$root/apps/apple/Vayad.xcodeproj" -scheme VayadSimulator \
+  -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO -derivedDataPath "$root/store/build/derived-$family" \
+  -only-testing:VayadTests/StoreScreensTests CODE_SIGNING_ALLOWED=NO \
+  VAYAD_API_BASE_URL=https://vayad.nasrinai.com VAYAD_AUTH_KEY=sb_publishable_store_pictures || tested=$?
+kill "$camera"
+xcrun simctl shutdown "$udid"
+[[ $tested -eq 0 ]] || exit "$tested"
+for picture in "$out"/*.png; do
+  read -r width height < <(sips -g pixelWidth -g pixelHeight "$picture" | awk '/pixel/{print $2}' | xargs)
+  [[ "$width $height" == "$size" ]] || { echo "$picture is $width x $height, not $size" >&2; exit 1; }
+done
+ls -l "$out"/*.png

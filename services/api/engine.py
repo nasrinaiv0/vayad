@@ -373,10 +373,21 @@ class Engine:
         reason = reminder_block(f, rule.policy)
         if reason:
             return f"email connection {conn.status}" if reason == "email connection unavailable" else reason
+        # Only email is written below. Another app's step waits until that app has its own sender,
+        # and must never turn into an email.
+        channel = rule.steps[job.step_index].channel
+        if channel != "email":
+            return f"{channel} sending not enabled"
         if conn.provider not in self.live_providers:
             return f"{conn.provider} sending not enabled"
-        if a.last_sent_at and now - a.last_sent_at < timedelta(hours=rule.policy.min_spacing_hours):
+        spacing = timedelta(hours=rule.policy.min_spacing_hours)
+        if a.last_sent_at and now - a.last_sent_at < spacing:
             return "minimum spacing not reached"
+        if any(other.last_sent_at and now - other.last_sent_at < spacing
+               for other in s.assignments.values()
+               if other.id != a.id and other.workspace_id == a.workspace_id
+               and s.invoices[other.invoice_id].client_id == inv.client_id):
+            return "another reminder went to this client recently"
         return ""
 
     @staticmethod

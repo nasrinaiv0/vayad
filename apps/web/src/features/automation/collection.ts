@@ -20,6 +20,8 @@ export type TimedMatch = Candidate & {forecast:Schema['MatchForecast'] & Forecas
 export type Checkpoint = Schema['CollectionActivity'];
 export type Choice = {id: string; name: string};
 export type Membership = Choice & {manage:boolean; owner:string};
+/** Whose clients and folders to read: a business, or with no ID the person's own account. */
+export type Place = Pick<Membership,'manage'|'owner'> & {id:string|null};
 export const collectionPath = '/api/v1/automation/group-collection';
 export const workflows = collectionPath + '/workflows';
 export const emptyScope: Scope = {all_folders:false, all_clients:false};
@@ -31,8 +33,11 @@ const page = (v:unknown, item:(r:unknown) => boolean) => isObject(v) && Array.is
 const isDate=(v:unknown):v is string=>typeof v==='string' && /^\d{4}-\d\d-\d\d$/.test(v) &&
   Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
 
+/** How long before the due date an invoice joins the plan: three days, or as early as its first step. */
+export const leadDays=(rule:Rule)=>Math.max(3,...rule.steps.map(s=>-s.schedule.offset_days));
+
 export function candidatePage(rule:Rule,scope:Scope,asOf:string):Guard<Schema['CollectionScopePage']> {
-  const due=addDays(asOf,3);
+  const due=addDays(asOf,leadDays(rule));
   return (v):v is Schema['CollectionScopePage']=>page(v,row=>{
     if(!isObject(row) || !isUuid(row.invoice_id) || !isUuid(row.client_id) || typeof row.invoice_number!=='string' ||
       !isDate(row.due_date) || typeof row.currency!=='string' || !isDraftCurrency(row.currency) ||
@@ -140,8 +145,10 @@ const choiceTables={
 } as const;
 export type ChoiceKind = keyof typeof choiceTables;
 type Page = {items:Choice[];next:number|null};
-export type Options = Record<ChoiceKind,Choice[]> & {next:Partial<Record<ChoiceKind,number>>};
+export type Options = Record<ChoiceKind,Choice[]> & {next:Partial<Record<ChoiceKind,number>>;waiting?:true};
 export const emptyOptions:Options = {folders:[],groups:[],clients:[],connections:[],next:{}};
+/** Nothing is known yet, which is not the same as nothing being there. */
+export const waitingOptions:Options = {...emptyOptions,waiting:true};
 export const missingChoices = (choices:Choice[], ids:string[]=[]) =>
   ids.filter(id=>!choices.some(choice=>choice.id===id));
 
@@ -170,13 +177,16 @@ export function clientLabels(rows:Choice[],known:Choice[]=[]):Choice[] {
 const pageSize=100;
 // One stable ordering for the editor, activity and approval sheets. A name
 // is never a cursor or part of the request. Exact lookups use the same scope.
-async function readChoices(member:Membership,token:string,kind:ChoiceKind,signal:AbortSignal,
+async function readChoices(member:Place,token:string,kind:ChoiceKind,signal:AbortSignal,
   selection:number|string[]):Promise<Page> {
   if (!workspace) throw new ApiError('Unavailable',503);
   const mail=kind==='connections';
   if(mail && !member.manage)throw new ApiError('Unavailable',403);
-  const query=workspace.from(choiceTables[kind]).select(mail?'id,name:sender':'id,name').eq('workspace_id',member.id)
-    .setHeader('Authorization','Bearer '+token);
+  // Folders, groups and shared senders belong to a business. A person's own account has clients only.
+  if(member.id===null && kind!=='clients')return {items:[],next:null};
+  const query=workspace.from(choiceTables[kind]).select(mail?'id,name:sender':'id,name').setHeader('Authorization','Bearer '+token);
+  if(member.id===null)query.is('workspace_id',null);
+  else query.eq('workspace_id',member.id);
   if(mail)query.eq('provider','fake').eq('status','connected');
   if(typeof selection==='number')query.range(selection,selection+pageSize);
   else query.in('id',selection);
@@ -188,7 +198,7 @@ async function readChoices(member:Membership,token:string,kind:ChoiceKind,signal
   return {items,next:typeof selection==='number' && data.length>pageSize?selection+pageSize:null};
 }
 
-export async function choicePage(member:Membership,kind:ChoiceKind,offset:number,signal:AbortSignal) {
+export async function choicePage(member:Place,kind:ChoiceKind,offset:number,signal:AbortSignal) {
   const token=await assertPersonalSession(member.owner,signal);
   const page=await readChoices(member,token,kind,signal,offset);
   await assertPersonalSession(member.owner,signal);
@@ -210,7 +220,7 @@ export function appendChoices(options:Options,kind:ChoiceKind,page:Page):Options
   return {...options,[kind]:mergeChoices(options[kind],page.items),next};
 }
 
-export async function loadOptions(member:Membership,signal:AbortSignal,sandbox:boolean,selected:Scope,
+export async function loadOptions(member:Place,signal:AbortSignal,sandbox:boolean,selected:Scope,
   sender:string|null,mode:'editor'|'selected'='editor'):Promise<Options> {
   const token=await assertPersonalSession(member.owner,signal);
   const next:Options['next']={};
@@ -243,7 +253,9 @@ export function message(error:unknown):string {
       case 403: return 'This workspace or action is unavailable. Check your role and workspace clearance.';
       case 404: return 'This workflow is no longer available.';
       case 409: return 'Another change was saved. Your edits are still here. Review the latest version before saving.';
-      case 422: return 'Check the schedule, time zone and selected clients and folders.';
+      // The service names the step and says what to change.
+      case 422: return /^(Step \d+ |Keep a check |Leave at least )/.test(error.message)?error.message:
+        'Check the schedule, time zone and selected clients and folders.';
       case 503: return 'Collection storage is unavailable. Try again later.';
     }
   }

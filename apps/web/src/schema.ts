@@ -11,10 +11,31 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Start Apple Deletion */
+        get: operations["startAppleDeletion"];
         put?: never;
         /** Confirm Apple Deletion */
         post: operations["confirmAppleDeletion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat
+         * @description Answer the last message. Nothing is created, sent or stored by this call.
+         */
+        post: operations["askAries"];
         delete?: never;
         options?: never;
         head?: never;
@@ -35,6 +56,43 @@ export interface paths {
          * @description Propose one reviewable action. Nothing is created, sent or recorded by this call.
          */
         post: operations["proposeAssistantAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report */
+        post: operations["reportAiAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Terms
+         * @description Up to three general texts to choose from. The person edits the one they use.
+         */
+        post: operations["writeTerms"];
         delete?: never;
         options?: never;
         head?: never;
@@ -628,7 +686,7 @@ export interface paths {
         put?: never;
         /**
          * Disconnect
-         * @description Delete the stored access. Doing it twice is fine.
+         * @description Delete the stored access, then withdraw it at the provider if that can be done from here. Doing it twice is fine.
          */
         post: operations["disconnectMailbox"];
         delete?: never;
@@ -894,6 +952,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/personal/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read */
+        get: operations["listMessagePlans"];
+        put?: never;
+        /**
+         * Start
+         * @description Asking twice with the same ID is safe.
+         */
+        post: operations["startMessagePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/messages/{plan_id}/steps/{position}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Settle
+         * @description The person says what they did with a message. Older ones that were never sent are closed with it.
+         */
+        post: operations["settleMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/personal/messages/{plan_id}/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change */
+        post: operations["changeMessagePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/personal/receivables": {
         parameters: {
             query?: never;
@@ -1134,6 +1250,29 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AiReport */
+        AiReport: {
+            /**
+             * Answer
+             * @description What Aries wrote, as the person sees it
+             */
+            answer: string;
+            /**
+             * Feature
+             * @enum {string}
+             */
+            feature: "chat" | "terms" | "design" | "background";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "offensive" | "unsafe" | "wrong" | "other";
+        };
         /**
          * AiSetup
          * @description What the server is set up to run, before the owner's own switches.
@@ -1183,6 +1322,12 @@ export interface components {
         };
         /** AppleConfirmation */
         AppleConfirmation: {
+            /**
+             * Client
+             * @default app
+             * @enum {string}
+             */
+            client: "app" | "web";
             /** Code */
             code: string;
             /**
@@ -1199,6 +1344,14 @@ export interface components {
              * @constant
              */
             status: "confirmed";
+        };
+        /**
+         * AppleStart
+         * @description Apple's page for this person. The browser adds its own state before it goes there.
+         */
+        AppleStart: {
+            /** Url */
+            url: string;
         };
         /** ApprovedRevision */
         ApprovedRevision: {
@@ -1393,6 +1546,48 @@ export interface components {
             mode: "draft-only";
             /** Templates */
             templates: components["schemas"]["Selection"][];
+        };
+        /** ChannelState */
+        ChannelState: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
+            /** Ready */
+            ready: boolean;
+        };
+        /** ChatAnswer */
+        ChatAnswer: {
+            /** Card */
+            card: (components["schemas"]["DraftIdea"] | components["schemas"]["TermsCard"] | components["schemas"]["DesignCard"] | components["schemas"]["RemindersCard"] | components["schemas"]["PageCard"]) | null;
+            /** Nothing Done */
+            nothing_done: boolean;
+            /**
+             * Source
+             * @default model
+             * @constant
+             */
+            source: "model";
+            /** Text */
+            text: string;
+        };
+        /**
+         * ChatQuestion
+         * @description The end of one chat and three facts that shape the answer. Never a client list, an invoice or a bank detail.
+         */
+        ChatQuestion: {
+            /** Can */
+            can: ("design" | "reminders")[];
+            /** Currency */
+            currency: string;
+            /** Messages */
+            messages: components["schemas"]["Turn"][];
+            /**
+             * Today
+             * Format: date
+             */
+            today: string;
         };
         /** Clause */
         "Clause-Input": {
@@ -1951,6 +2146,19 @@ export interface components {
              */
             use_ai: boolean;
         };
+        /**
+         * DesignCard
+         * @description A look the person can send to the design service. Nothing goes there before they press the button.
+         */
+        DesignCard: {
+            /** Description */
+            description: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "design";
+        };
         /** DesignCollection */
         DesignCollection: {
             /** Designs */
@@ -1967,6 +2175,18 @@ export interface components {
              * @enum {string}
              */
             source: "openrouter" | "built_in";
+        };
+        /** Disconnected */
+        Disconnected: {
+            /** Items */
+            items: components["schemas"]["MailboxView"][];
+            /** Providers */
+            providers: components["schemas"]["MailboxOption"][];
+            /**
+             * Withdrawn
+             * @description True when the provider confirmed that Vayad's access ended. Otherwise the person removes Vayad, or the app password, there.
+             */
+            withdrawn: boolean;
         };
         /**
          * DraftCatalogTemplate
@@ -1996,10 +2216,20 @@ export interface components {
             /** Payment Instructions */
             payment_instructions?: string | null;
             /**
+             * Payment Methods
+             * @description Up to three ways to pay, printed with their QR codes on premium designs.
+             */
+            payment_methods?: components["schemas"]["PaymentMethod"][] | null;
+            /**
              * Payment Terms Days
              * @enum {integer}
              */
             payment_terms_days: 0 | 7 | 14 | 30 | 60;
+            /**
+             * Policies
+             * @description The owner's own terms and policies, such as late payment, changes or refunds.
+             */
+            policies?: string | null;
             presentation?: components["schemas"]["DraftPresentation"] | null;
             /**
              * Previous Draft Id
@@ -2607,6 +2837,18 @@ export interface components {
             fact: "overdue" | "disputed" | "extension_requested" | "payment_pending" | "proof_pending" | "recipient_valid" | "connection_healthy" | "reply_observed" | "invoice_issued";
         };
         JsonValue: unknown;
+        /** LaterExportRecord */
+        LaterExportRecord: {
+            /** Record */
+            record: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            section: "account" | "ai_reports" | "archived_drafts" | "client_designs" | "client_details" | "follow_ups" | "mailboxes" | "message_plans" | "recorded_payments" | "terms_accepted";
+        };
         /** LegacyDraft */
         LegacyDraft: {
             /**
@@ -2841,6 +3083,58 @@ export interface components {
             /** Simulation */
             simulation?: components["schemas"]["SimulatedStep"][] | null;
         };
+        /** MessagePlan */
+        MessagePlan: {
+            /** Balance */
+            balance: string;
+            client: components["schemas"]["Reach"] | null;
+            /** Currency */
+            currency: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /**
+             * Estimate Id
+             * Format: uuid
+             */
+            estimate_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string | null;
+            /**
+             * Ready
+             * @description The position of the message that is ready to send now.
+             */
+            ready: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "paused" | "finished" | "paid" | "archived" | "opted_out";
+            /** Steps */
+            steps: components["schemas"]["PlannedMessage"][];
+        };
+        /**
+         * MessageText
+         * @description The words a sending action uses, with its placeholders such as {{client_name}}.
+         */
+        MessageText: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "send_invoice" | "send_reminder" | "send_due_notice" | "send_final_notice" | "notify_owner" | "request_review" | "record_activity" | "stop";
+            /** Subject */
+            subject: string;
+            /** Text */
+            text: string;
+        };
         /** MonthPoint */
         MonthPoint: {
             /** Collected Minor */
@@ -2889,6 +3183,41 @@ export interface components {
             /** @description The email that was just sent, unchanged. It is recognized, not stored. */
             email: components["schemas"]["EmailRequest"];
             plan: components["schemas"]["FollowUpPlan"];
+        };
+        /** NewMessage */
+        NewMessage: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
+            /**
+             * Send On
+             * Format: date
+             */
+            send_on: string;
+            /**
+             * Words
+             * @description What the person writes. The amount, due date and payment details are added when it is sent.
+             */
+            words: string;
+        };
+        /** NewMessagePlan */
+        NewMessagePlan: {
+            /**
+             * Estimate Id
+             * Format: uuid
+             */
+            estimate_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Steps */
+            steps: components["schemas"]["NewMessage"][];
+            /** Time Zone */
+            time_zone: string;
         };
         /** NewPayment */
         NewPayment: {
@@ -3000,6 +3329,19 @@ export interface components {
             /** Overdue */
             overdue: string;
         };
+        /** PageCard */
+        PageCard: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "page";
+            /**
+             * Page
+             * @enum {string}
+             */
+            page: "invoices" | "clients" | "templates" | "automation";
+        };
         /** Palette */
         Palette: {
             /** Ink */
@@ -3080,6 +3422,24 @@ export interface components {
             /** Token */
             token: string;
         };
+        /**
+         * PaymentMethod
+         * @description One way to pay, such as a wallet or a bank account.
+         */
+        PaymentMethod: {
+            /**
+             * Code
+             * @description The text inside the owner's payment QR code.
+             */
+            code?: string | null;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+            /** Name */
+            name: string;
+        };
         /** PersonalCurrencySummary */
         PersonalCurrencySummary: {
             /** Complete Count */
@@ -3096,12 +3456,12 @@ export interface components {
             /** Next After */
             next_after: string | null;
             /** Records */
-            records: (components["schemas"]["DraftExportRecord"] | components["schemas"]["ClientExportRecord"] | components["schemas"]["RecurringDraftExportRecord"] | components["schemas"]["RecurringRunExportRecord"] | components["schemas"]["PrivacyRequestExportRecord"] | components["schemas"]["BusinessProfileExportRecord"])[];
+            records: (components["schemas"]["DraftExportRecord"] | components["schemas"]["ClientExportRecord"] | components["schemas"]["RecurringDraftExportRecord"] | components["schemas"]["RecurringRunExportRecord"] | components["schemas"]["PrivacyRequestExportRecord"] | components["schemas"]["BusinessProfileExportRecord"] | components["schemas"]["LaterExportRecord"])[];
             /**
              * Section
              * @enum {string}
              */
-            section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile";
+            section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "ai_reports" | "terms_accepted" | "account";
             /**
              * Version
              * @default 2
@@ -3125,6 +3485,52 @@ export interface components {
              * Format: date-time
              */
             starts_at: string;
+        };
+        /**
+         * PlanCheck
+         * @description What the builder shows beside the dates.
+         */
+        PlanCheck: {
+            /** Channels */
+            channels: components["schemas"]["ChannelState"][];
+            /** Messages */
+            messages: components["schemas"]["MessageText"][];
+            /** Problems */
+            problems: components["schemas"]["PlanProblem"][];
+        };
+        /**
+         * PlanProblem
+         * @description Something to change before the plan can be saved. Without an index it concerns the whole plan.
+         */
+        PlanProblem: {
+            /** Message */
+            message: string;
+            /** Step Index */
+            step_index: number | null;
+        };
+        /** PlannedMessage */
+        PlannedMessage: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
+            /** Position */
+            position: number;
+            /**
+             * Send On
+             * Format: date
+             */
+            send_on: string;
+            /** Settled At */
+            settled_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "sent" | "skipped";
+            /** Words */
+            words: string;
         };
         /** PlannedReminder */
         PlannedReminder: {
@@ -3199,10 +3605,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-24.1
+             * @default 2026-12-26.1
              * @constant
              */
-            version: "2026-12-24.1";
+            version: "2026-12-26.1";
         };
         /** PolicySection */
         PolicySection: {
@@ -3304,6 +3710,33 @@ export interface components {
             /** Subtotal */
             subtotal: string;
         };
+        /**
+         * Reach
+         * @description How this client can be reached. Empty means unknown.
+         */
+        Reach: {
+            /** Channel */
+            channel: ("email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms") | "";
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Instagram */
+            instagram: string;
+            /** Messenger */
+            messenger: string;
+            /** Name */
+            name: string;
+            /** Opted Out */
+            opted_out: boolean;
+            /** Phone */
+            phone: string;
+            /** Telegram */
+            telegram: string;
+        };
         /** ReadingAcceptance */
         ReadingAcceptance: {
             /**
@@ -3384,6 +3817,37 @@ export interface components {
             section: "recurring_runs";
             /** Timezone */
             timezone: string;
+        };
+        /** ReminderStep */
+        ReminderStep: {
+            /** Days */
+            days: number;
+            /**
+             * When
+             * @enum {string}
+             */
+            when: "before" | "on" | "after";
+        };
+        /**
+         * RemindersCard
+         * @description A suggestion to look at. Automation opens, and nothing is scheduled from here.
+         */
+        RemindersCard: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "reminders";
+            /** Steps */
+            steps: components["schemas"]["ReminderStep"][];
+        };
+        /** ReportSaved */
+        ReportSaved: {
+            /**
+             * Saved
+             * @constant
+             */
+            saved: true;
         };
         /** RuleDefinition */
         "RuleDefinition-Input": {
@@ -3502,6 +3966,7 @@ export interface components {
         };
         /** SchedulePreview */
         SchedulePreview: {
+            check?: components["schemas"]["PlanCheck"] | null;
             /** Digest */
             digest: string;
             /** Occurrences */
@@ -3590,6 +4055,19 @@ export interface components {
             /** Providers */
             providers: components["schemas"]["SettingsProvider"][];
         };
+        /** SettledMessage */
+        SettledMessage: {
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
+            /**
+             * Sent
+             * @description True when the person says they sent it, false when they skip it.
+             */
+            sent: boolean;
+        };
         /**
          * Shape
          * @description One vector path inside a fixed page zone, coloured by palette reference only.
@@ -3665,6 +4143,12 @@ export interface components {
         };
         /** Step */
         "Step-Input": {
+            /**
+             * Channel
+             * @description Left out for email.
+             * @enum {string}
+             */
+            channel?: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
             /** Clauses */
             clauses?: components["schemas"]["Clause-Input"][];
             /** Name */
@@ -3681,6 +4165,12 @@ export interface components {
         };
         /** Step */
         "Step-Output": {
+            /**
+             * Channel
+             * @description Left out for email.
+             * @enum {string}
+             */
+            channel?: "email" | "whatsapp" | "messenger" | "instagram" | "viber" | "telegram" | "line" | "sms";
             /** Clauses */
             clauses?: components["schemas"]["Clause-Output"][];
             /** Name */
@@ -3697,6 +4187,8 @@ export interface components {
         };
         /** TemplateSpec */
         TemplateSpec: {
+            /** Backdrop */
+            backdrop?: ("none" | "soft") | null;
             /**
              * Closing
              * @enum {string}
@@ -3744,6 +4236,69 @@ export interface components {
              * @constant
              */
             version: 1;
+        };
+        /** TermsAnswer */
+        TermsAnswer: {
+            /** Options */
+            options: components["schemas"]["TermsOption"][];
+            /**
+             * Source
+             * @default model
+             * @constant
+             */
+            source: "model";
+        };
+        /**
+         * TermsBrief
+         * @description Choices only. There is no field for free text, so nothing private can be in it.
+         */
+        TermsBrief: {
+            /**
+             * Business
+             * @enum {string}
+             */
+            business: "consulting" | "creative" | "hospitality" | "wellness" | "legal" | "retail" | "interiors" | "food" | "construction" | "health" | "technology" | "education" | "events" | "logistics" | "personal" | "other";
+            /** Country */
+            country: string;
+            /**
+             * Deposit
+             * @enum {string}
+             */
+            deposit: "none" | "quarter" | "half" | "full";
+            /** Subjects */
+            subjects: ("late_payment" | "changes" | "refunds" | "delivery" | "ownership")[];
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "friendly" | "plain" | "formal";
+        };
+        /** TermsCard */
+        TermsCard: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "terms";
+            /** Options */
+            options: components["schemas"]["TermsOption"][];
+        };
+        /** TermsOption */
+        TermsOption: {
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
+        };
+        /** Turn */
+        Turn: {
+            /**
+             * By
+             * @enum {string}
+             */
+            by: "person" | "aries";
+            /** Text */
+            text: string;
         };
         /** Typography */
         Typography: {
@@ -3806,6 +4361,53 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    startAppleDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppleStart"];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal owner session with required MFA is required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Disconnecting Apple is not set up on this deployment */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
     confirmAppleDeletion: {
         parameters: {
             query?: never;
@@ -3884,6 +4486,58 @@ export interface operations {
             };
         };
     };
+    askAries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAnswer"];
+                };
+            };
+            /** @description A verified signed-in session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, or a message holds a private detail */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The AI service has reached its limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Aries AI is unavailable. What works on the device still does */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     proposeAssistantAction: {
         parameters: {
             query?: never;
@@ -3930,6 +4584,112 @@ export interface operations {
                 content?: never;
             };
             /** @description The assistant is unavailable; use the on-device suggestions */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reportAiAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSaved"];
+                };
+            };
+            /** @description A verified signed-in session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many reports in one day */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The report was not saved */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    writeTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TermsBrief"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TermsAnswer"];
+                };
+            };
+            /** @description A verified signed-in session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid, or a message holds a private detail */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The AI service has reached its limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Aries AI is unavailable. What works on the device still does */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -4796,7 +5556,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The email service has reached its limit; nothing was sent */
+            /** @description The account's limit for one day, or the email service's limit, is reached; nothing was sent */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -5846,7 +6606,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Mailboxes"];
+                    "application/json": components["schemas"]["Disconnected"];
                 };
             };
             /** @description Verified session required */
@@ -6883,6 +7643,328 @@ export interface operations {
             };
         };
     };
+    listMessagePlans: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePlan"][];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The plan or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The estimate already has a plan, or nothing is left to pay */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    startMessagePlan: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMessagePlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePlan"][];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The plan or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The estimate already has a plan, or nothing is left to pay */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    settleMessage: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path: {
+                plan_id: string;
+                position: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettledMessage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePlan"][];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The plan or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The estimate already has a plan, or nothing is left to pay */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
+    changeMessagePlan: {
+        parameters: {
+            query: {
+                /** @description The person's own calendar day */
+                today: string;
+            };
+            header?: never;
+            path: {
+                plan_id: string;
+                action: "pause" | "continue" | "remove";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePlan"][];
+                };
+            };
+            /** @description A verified bearer session is required */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description An active personal plan and required MFA are required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The plan or estimate is not in the active account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description The estimate already has a plan, or nothing is left to pay */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Complete draft storage is unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorDetail"];
+                };
+            };
+        };
+    };
     readReceivables: {
         parameters: {
             query: {
@@ -7008,7 +8090,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile";
+                section: "drafts" | "clients" | "recurring_drafts" | "recurring_runs" | "privacy_requests" | "business_profile" | "recorded_payments" | "client_designs" | "client_details" | "archived_drafts" | "mailboxes" | "follow_ups" | "message_plans" | "ai_reports" | "terms_accepted" | "account";
             };
             cookie?: never;
         };

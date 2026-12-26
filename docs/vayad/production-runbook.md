@@ -6,7 +6,7 @@ The web app serves the approved draft-only build. Consult the current [Codex rel
 
 | Gate | Evidence | Owner |
 |---|---|---|
-| Exact-head CI green (`verify`, `draft-isolation` incl. DB isolation + race) | GitHub Actions run for the release SHA | Engineering |
+| Exact-head CI green (`verify`, `browser (1)` to `browser (4)`, `draft-isolation` incl. DB isolation + race) | GitHub Actions run for the release SHA | Engineering |
 | Known findings resolved. No second reviewer needed | Exact release PR record for each affected domain | Engineering |
 | Apple `apple-verify` green on Codemagic | Codemagic build log | ★ Owner starts the run |
 | Visual approval of new automation UI and native app | Screenshots in PR | ★ Owner |
@@ -62,18 +62,9 @@ database. This is not permission to change hosted SQL. See the
 | 5 | [20261214043848_cx13_collection_enrollment.sql](../../supabase/migrations/20261214043848_cx13_collection_enrollment.sql) |
 | 6 | [20261214043850_cx13_group_collection_discovery.sql](../../supabase/migrations/20261214043850_cx13_group_collection_discovery.sql) |
 
-The full disposable CI restore rehearses the remaining proposals separately:
-
-| Order | Unpromoted proposal |
-| --- | --- |
-| 1 | [settings-session-assurance](../../supabase/proposals/settings-session-assurance.sql) |
-| 2 | [personal-records-privacy](../../supabase/proposals/personal-records-privacy.sql) |
-| 3 | [personal-summary](../../supabase/proposals/personal-summary.sql) |
-| 4 | [mail-oauth-state](../../supabase/proposals/mail-oauth-state.sql) |
-| 5 | [mail-credential-vault](../../supabase/proposals/mail-credential-vault.sql) |
-| 6 | [payment-portal](../../supabase/proposals/payment-portal.sql) |
-| 7 | [group-collection-sandbox-settlement](../../supabase/proposals/group-collection-sandbox-settlement.sql) |
-| 8 | [mail-connections](../../supabase/proposals/mail-connections.sql) |
+The full disposable CI restore rehearses the remaining proposals separately. Their
+order, what each needs, how to check it and how to go back are in
+[the list of proposals](../../supabase/proposals/README.md).
 
 The mail credentials proposal SHA-256 is
 `f25a1579db8bdd95ddf132f4974b33bd0475cdf1cbf94ef5dd8db85955c7bc1c`.
@@ -109,7 +100,7 @@ hosting require separate acceptance.
 | `VAYAD_JWKS_JSON`, `VAYAD_JWT_ISSUER`, `VAYAD_JWT_AUDIENCE`, `VAYAD_SUPABASE_PUBLISHABLE_KEY` | API (Vercel env) | Public JWKS and publishable key for the same Supabase project |
 | `VAYAD_COLLECTION_DATABASE_URL`, `VAYAD_DESIGN_QUOTA_DATABASE_URL` | Worker or API server | Separate scoped logins and verified TLS |
 | `VAYAD_COMPLETE_DRAFTS_ENABLED`, `VAYAD_DRAFT_DATABASE_URL` | API server | Default off. Enable after schema and staged identity checks. The dedicated `vayad_draft_login` assumes only the `vayad_draft_api` role over verified TLS. From Vercel use Supabase's transaction pooler, with the user name `vayad_draft_login.<project reference>`. |
-| `VAYAD_MAILBOXES_ENABLED=1`, `VAYAD_MAILBOX_DATABASE_URL` | API server | A person's own mailboxes. Default off. The dedicated `vayad_mailbox_login` assumes only the `vayad_mailbox_api` role over verified TLS. |
+| `VAYAD_MAILBOXES_ENABLED=1`, `VAYAD_MAILBOX_DATABASE_URL` | API server | A person's own mailboxes. Default off. The dedicated `vayad_mailbox_login` assumes only the `vayad_mailbox_api` role over verified TLS. Emails from Vayad's own address need this database login too: every email is claimed and counted there before it is sent. |
 | `VAYAD_MAIL_CREDENTIAL_KEYS`, `VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY`, `VAYAD_MAIL_STATE_KEY` | API server | Encrypt mailbox access and sign the OAuth state. Losing a credential key means that everyone connects again. Keep old keys in the list while rotating. |
 | `VAYAD_GMAIL_CLIENT_ID`, `VAYAD_GMAIL_CLIENT_SECRET`, `VAYAD_OUTLOOK_CLIENT_ID`, `VAYAD_OUTLOOK_CLIENT_SECRET` | API server | Optional. Without them Gmail and Outlook show “Not available yet”. Redirect: `VAYAD_PUBLIC_ORIGIN` + `/api/v1/mail/oauth/{gmail or outlook}/callback` |
 | `VAYAD_FOLLOW_UPS_ENABLED=1`, `VAYAD_FOLLOW_UP_DATABASE_URL` | API server | Automatic follow-ups. Default off. Needs the mailbox variables. The dedicated `vayad_follow_up_login` is `noinherit` and may only set the role `vayad_follow_up_runner`. |
@@ -144,29 +135,51 @@ recovery. Retain deleted-identifier records with the account to prevent stale
 replays. An authorized backup restoration must preserve subsequent deletions
 by reconciling deleted identifiers against the restoration snapshot before use.
 
-With the approved privacy reviewer role, move an account deletion request to
-`in_review` and call `vayad_private.account_deletion_preflight(request_id)`.
-Verify the requester, retention and legal holds with the assigned operator.
-Resolve workspaces that would lose their owner and route retained financial
-approvals to qualified review. After authorizing the individual request,
-revoke sessions and verify the preflight reports zero active sessions.
-Before removing the Auth identity, disconnect Sign in with Apple:
-`uv run --locked python -m tools.disconnect_apple REQUEST_ID`. It uses the
-privacy reviewer role, asks Apple to revoke access and then erases the stored
-token. Run it again after any failure. If nothing is stored, the person removes
-Vayad in their Apple Account settings.
-Perform the reviewed Auth operation separately. The request can become
-`completed` only after its Auth identity has been removed. Confirm retained
-records, Auth, provider revocations and the approved communication channel.
+### Delete an account
+
+[20261225110000_privacy_cases.sql](../../supabase/migrations/20261225110000_privacy_cases.sql)
+must be applied first. One request is carried out like this:
+
+1. In the console, open the request and start the review. Compare the account with
+   the person who asked. Hold the request, with a reason and a date, if anything is open.
+2. Look: `uv run --locked python -m tools.delete_account REQUEST_ID --live`. It changes
+   nothing. It lists what goes, what stays and why, and what stops the deletion.
+3. Delete: the same command with `--carry-out`, then type the words it shows. It
+   withdraws Apple's and Google's access first. Everything in the database, with the
+   sign-in account, goes in one transaction: all of it, or nothing.
+4. If it stops or fails, fix what it names and run it again. A second run after it
+   worked changes nothing.
+5. In the console, write to the person, say what is left for them to do (the command
+   lists it), and choose **Mark as told**. That removes their address. It is removed
+   after 90 days in any case.
+
+A business with other members needs another owner before the deletion. A business with
+issued invoices and no other member stops it too: `--keep-business-records` keeps that
+business without the person. Ask for tax advice before you choose.
+
+The command needs `VAYAD_PRIVACY_DATABASE_URL`, for a login that can assume only
+`vayad_privacy_reviewer`, and the server's `VAYAD_APPLE_*` and `VAYAD_MAIL_CREDENTIAL_*`
+settings when that access is stored. Keep that login off the web server. Create it once,
+with the owner's approval: `create role vayad_privacy_login login noinherit`, set its
+password with `\password`, then
+`grant vayad_privacy_reviewer to vayad_privacy_login with inherit false, set true`.
+Rehearse with a test account before the first real request.
+
+After restoring a backup, run the command again for every deletion completed since that
+backup. The request numbers and dates stay for this. Note them before you restore.
 
 Apple disconnection stays off until all of these are in place: the reviewed
 [grant SQL](../../supabase/proposals/apple-deletion-grant.sql), the draft
 connection above, and the server secrets `VAYAD_APPLE_TEAM_ID`,
 `VAYAD_APPLE_KEY_ID`, `VAYAD_APPLE_PRIVATE_KEY` (the Sign in with Apple key) and
-`VAYAD_APPLE_GRANT_KEY` (32 random bytes, base64url). The disconnect command also
-needs `VAYAD_PRIVACY_DATABASE_URL`, for a login that can assume only
-`vayad_privacy_reviewer`. Keep it off the web server. Losing the grant key makes
+`VAYAD_APPLE_GRANT_KEY` (32 random bytes, base64url). Losing the grant key makes
 stored tokens unreadable, so finish open deletions before replacing it.
+People who sign in with Apple in a browser confirm on the deletion page. That also
+needs `VAYAD_PUBLIC_ORIGIN` and one more return URL on the Services ID
+`com.nasrinai.vayad.web` in the Apple developer account:
+`https://vayad.nasrinai.com/api/v1/account/deletion/apple/callback`. Vayad keeps with
+each token whether the app or the browser asked for it, because Apple revokes a token
+only for the one that asked.
 
 ### Personal Home summary ★
 

@@ -45,10 +45,13 @@ import XCTest
 
     func testPhoneScreens() async throws {
         try await picture("owed", NavigationStack {
-            List { OwedSection(state: .ready(report), retry: {}) }.navigationTitle("Home")
+            MainPage("Home") { OwedSection(state: .ready(self.report), retry: {}) }
         })
         try await picture("client", NavigationStack {
-            List { ClientRecords(profile: profile) }.navigationTitle(profile.name)
+            MainPage("Clients") {
+                ClientMoney(profile: self.profile)
+                ClientRecords(profile: self.profile)
+            }
         })
         let suite = "vayad-pictures." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -80,7 +83,7 @@ import XCTest
         /// Built again for each picture, so the badge follows what has been seen.
         func home() -> some View {
             NavigationStack {
-                List { OwedSection(state: .ready(report), retry: {}) }.navigationTitle("Home").toolbar {
+                MainPage("Home") { OwedSection(state: .ready(self.report), retry: {}) }.toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
                         NoticesButton(news: notices.news) {}
                         Button {} label: { Label("Settings", systemImage: "gearshape.fill").symbolRenderingMode(.hierarchical) }
@@ -103,6 +106,7 @@ import XCTest
                                             user: .init(id: UUID(), email: nil, factors: nil)), chats: ChatStore(reader: Reader()))
         defer { draft.cancel() }
         draft.chats.send("Invoice Maria 3 hours of design at 1,500, due in 14 days")
+        for _ in 0..<300 where draft.chats.reading { try await Task.sleep(for: .milliseconds(100)) }
         var reviewed: InvoiceIdea?
         try await picture("review", ChatSheet(onNewInvoice: {}, onTemplates: {}, onReview: { reviewed = $0 }).environment(draft))
         guard case .reviewInvoice(let idea) = draft.chats.current.messages.last?.action else { return XCTFail("No invoice to review") }

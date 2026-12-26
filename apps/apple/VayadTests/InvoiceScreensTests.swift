@@ -1,0 +1,204 @@
+#if os(iOS)
+import SwiftUI
+import LocalAuthentication
+import XCTest
+@testable import Vayad
+
+/// The invoice pages with made-up drafts. The answers come from this file, so nothing is requested.
+@MainActor final class InvoiceScreensTests: XCTestCase {
+    /// Holds a sign-in for this test only.
+    private final class Pocket: SessionVault, @unchecked Sendable {
+        private var saved: SavedSession?
+        init(_ person: UUID) { saved = SavedSession(refreshToken: "saved", person: person, appleIdentifier: nil) }
+        var holdsSession: Bool { saved != nil }
+        func save(_ session: SavedSession) -> Bool { saved = session; return true }
+        func open(_ context: LAContext?) async throws -> SavedSession? { saved }
+        func erase() { saved = nil }
+    }
+    nonisolated private static let ids = (0..<4).map { UUID(uuidString: "cd000000-0000-4000-8000-00000000010\($0)")! }
+
+    nonisolated private static func answer(_ seen: ServiceStub.Seen) -> ServiceStub.Answer {
+        let path = seen.request.url?.path ?? "", query = seen.request.url?.query(percentEncoded: false) ?? ""
+        switch path {
+        case "/api/v1/capabilities":
+            return .init(body: #"{"verified_identity":true,"premium_designs":true,"complete_drafts_configured":true,"draft_privacy_configured":true}"#)
+        case "/rest/v1/business_profiles":
+            return .init(body: #"""
+                [{"profile":{"use":"business","name":"NasrinAI Software Development","tagline":"Software for small teams","category":"technology",
+                 "email":"hello@nasrinai.example","bankName":"Harbor Bank","accountName":"NasrinAI Software Development","accountNumber":"0012 3456",
+                 "paymentMethods":[{"name":"GCash","details":"NasrinAI Software Development\n0900 000 0000","code":"https://pay.nasrinai.example/gcash"},
+                                   {"name":"Card","details":"Visa and Mastercard","code":"https://pay.nasrinai.example/card"}],
+                 "policies":"Payment is due within 30 days."}}]
+                """#)
+        case "/api/v1/draft/invoice-totals":
+            return .init(body: #"""
+                {"currency":"PHP","kind":"provisional","subtotal":"48000.00","discount_total":"0.00","taxable_total":"48000.00","tax_total":"5760.00","total":"53760.00",
+                 "lines":[{"gross":"36000.00","discount":"0.00","net":"36000.00","tax":"4320.00","total":"40320.00"},
+                          {"gross":"12000.00","discount":"0.00","net":"12000.00","tax":"1440.00","total":"13440.00"}]}
+                """#)
+        case "/rest/v1/invoice_draft_snapshots":
+            if query.hasPrefix("select=previous_draft_id") { return .init(body: "[]") }
+            if query.hasPrefix("select=draft_id&") { return .init(body: "[" + ids.dropLast().map { "{\"draft_id\":\"\($0)\"}" }.joined(separator: ",") + "]") }
+            return .init(body: """
+                [{"draft_id":"\(ids[0])","client":"Dirk","number":"INV-0042","total":"53760.00","due":"2027-01-24"},
+                 {"draft_id":"\(ids[1])","client":"River Lane Studio","number":"INV-0041","total":"6000.00","due":"2027-01-08"},
+                 {"draft_id":"\(ids[2])","client":"Harbor Café","number":null,"total":"18500.00","due":"2027-01-02"}]
+                """)
+        case "/rest/v1/invoice_drafts":
+            let rows = zip(ids, ["25", "22", "19", "02"]).map { id, day in
+                "{\"id\":\"\(id)\",\"currency\":\"PHP\",\"created_at\":\"2026-12-\(day)T08:00:00Z\",\"items\":[{\"quantity\":\"1\",\"unit_price\":\"5.00\"}],\"archive\":null}"
+            }
+            return .init(body: "[" + rows.joined(separator: ",") + "]")
+        case "/api/v1/templates/VAY-001/draft.pdf": return .init(body: paper, type: "application/pdf")
+        default: return .init(status: 404, body: "{}")
+        }
+    }
+
+    /// A small page in plain letters. It stands in for the service's PDF, so the review has something to show.
+    nonisolated private static let paper: String = {
+        let words = [(28, 48, 770, "ESTIMATE"), (13, 48, 735, "NasrinAI Software Development"), (13, 48, 700, "Bill to: Dirk"),
+                     (12, 48, 640, "Booking website"), (12, 440, 640, "PHP 40,320.00"), (12, 48, 615, "Care plan, 3 months"),
+                     (12, 440, 615, "PHP 13,440.00"), (20, 48, 560, "Total"), (20, 396, 560, "PHP 53,760.00")]
+        let drawing = words.map { "BT /F1 \($0.0) Tf \($0.1) \($0.2) Td (\($0.3)) Tj ET" }.joined(separator: "\n")
+        let parts = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+                     "<< /Length \(drawing.utf8.count) >>\nstream\n\(drawing)\nendstream", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+        var file = "%PDF-1.4\n", places = [String]()
+        for (index, part) in parts.enumerated() {
+            places.append(String(format: "%010d 00000 n ", file.utf8.count))
+            file += "\(index + 1) 0 obj\n\(part)\nendobj\n"
+        }
+        let table = file.utf8.count
+        return file + "xref\n0 6\n0000000000 65535 f \n" + places.map { $0 + "\n" }.joined() + "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n\(table)\n%%EOF\n"
+    }()
+
+    /// A signed-in person with a plan. Nothing is saved outside this test.
+    private func account(paid: Bool) async throws -> NativeAccount {
+        let person = UUID(), suite = "vayad-pictures." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        let grant = AccountService.Grant(access_token: "test", expiresAt: Date().addingTimeInterval(300),
+                                         user: .init(id: person, email: nil, factors: nil))
+        let account = NativeAccount(service: ServiceStub.service { Self.answer($0) }, vault: Pocket(person), slots: AccountSlots(defaults: defaults),
+                                    checks: .init(renew: { _, _ in grant }, validate: { _, grant in grant }, subscribed: { _, _ in paid }))
+        await account.resume()
+        return account
+    }
+
+    private func picture(_ name: String, dark: Bool = false, _ view: some View) async throws {
+        let window = try show(view)
+        if dark { window.overrideUserInterfaceStyle = .dark }
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .seconds(1.5))
+        save(window, "invoice-\(name)")
+    }
+
+    private func fill(_ draft: DraftStore) {
+        draft.currency = "PHP"
+        draft.clientName = "Dirk"
+        draft.lines = [DraftLine(description: "Booking website", quantity: "1", unit: "project", unitPrice: "36000.00", taxPercent: "12"),
+                       DraftLine(description: "Care plan, 3 months", quantity: "3", unit: "month", unitPrice: "4000.00", taxPercent: "12")]
+    }
+
+    func testTheListOfDrafts() async throws {
+        let paid = try await account(paid: true)
+        let draft = try XCTUnwrap(paid.draft)
+        defer { paid.logout() }
+        func list() -> some View { NavigationStack { InvoicesView {} }.environment(paid).environment(draft) }
+        try await picture("list", list())
+        fill(draft)
+        try await picture("list-dark", dark: true, list())
+
+        let free = try await account(paid: false)
+        let own = try XCTUnwrap(free.draft)
+        defer { free.logout() }
+        fill(own)
+        try await picture("list-free", NavigationStack { InvoicesView {} }.environment(free).environment(own))
+    }
+
+    func testTheEditorAndItsPages() async throws {
+        let paid = try await account(paid: true)
+        let draft = try XCTUnwrap(paid.draft)
+        defer { paid.logout() }
+        func shown(_ page: some View) -> some View { NavigationStack { page }.environment(paid).environment(draft) }
+        try await picture("editor-new", shown(EditorView()))
+        fill(draft)
+        try await picture("editor", shown(EditorView()))
+        try await picture("editor-dark", dark: true, shown(EditorView()))
+        try await picture("line", shown(LineEditor(draft.lines[0].id, fresh: false) { _ in }))
+        try await picture("client", shown(EditorClientPage { _ in }))
+        try await picture("sender", shown(SenderPage()))
+        try await picture("large-text", shown(EditorView()).dynamicTypeSize(.accessibility3))
+    }
+
+    func testTheReview() async throws {
+        let paid = try await account(paid: true)
+        let draft = try XCTUnwrap(paid.draft)
+        defer { paid.logout() }
+        fill(draft)
+        await draft.follow(premium: true, service: paid.service)
+        func review(_ account: NativeAccount, _ draft: DraftStore) -> some View {
+            NavigationStack { ReviewView() }.environment(account).environment(draft)
+        }
+        try await picture("review", review(paid, draft))
+        try await picture("review-dark", dark: true, review(paid, draft))
+
+        let free = try await account(paid: false)
+        let own = try XCTUnwrap(free.draft)
+        defer { free.logout() }
+        fill(own)
+        own.nameSender("Dirk")
+        try await picture("review-free", review(free, own))
+    }
+
+    func testThePaymentMethods() async throws {
+        let paid = try await account(paid: true)
+        defer { paid.logout() }
+        func screen(_ account: NativeAccount) -> some View { NavigationStack { PaymentMethodsScreen() }.environment(account) }
+        try await picture("payments", screen(paid))
+        try await picture("payments-dark", dark: true, screen(paid))
+        try await picture("payment-new", PaymentMethodForm(method: nil) { _ in nil })
+        let method = PaymentMethod(name: "GCash", details: "Dirk\n0900 000 0000", code: "https://pay.nasrinai.example/gcash")
+        try await picture("payment-edit", PaymentMethodForm(method: method) { _ in nil })
+        let free = try await account(paid: false)
+        defer { free.logout() }
+        try await picture("payments-free", screen(free))
+    }
+
+    func testTheTemplates() async throws {
+        let paid = try await account(paid: true)
+        let draft = try XCTUnwrap(paid.draft)
+        defer { paid.logout() }
+        fill(draft)
+        await draft.follow(premium: true, service: paid.service)
+        func shown(_ page: some View, _ account: NativeAccount, _ draft: DraftStore) -> some View {
+            NavigationStack { page }.environment(account).environment(draft)
+        }
+        try await picture("templates", shown(TemplatesView {}, paid, draft))
+        try await picture("templates-dark", dark: true, shown(TemplatesView {}, paid, draft))
+        try await picture("design", shown(DesignPicker(), paid, draft))
+        let designs = try PremiumCollection.bundled(), page = PaperContent.sample(seller: "NasrinAI Software Development")
+        func customise(_ part: CustomiseDesign.Part) -> some View {
+            CustomiseDesign(base: designs[0], start: nil, content: page, background: "", logoColours: [], part: part) { _ in nil } onClose: { _ in }
+        }
+        try await picture("customise", customise(.colours))
+        try await picture("customise-text", customise(.text))
+
+        let free = try await account(paid: false)
+        let own = try XCTUnwrap(free.draft)
+        defer { free.logout() }
+        let choices = DesignChoice.all(mine: [], collection: designs)
+        try await picture("templates-locked", GeometryReader { space in
+            NavigationStack {
+                ScrollView {
+                    DesignCarousel(choices: choices, used: choices[0].id, content: page, premium: false, room: space.size, around: 420,
+                                   shown: .constant(choices[1].id), use: { _ in })
+                }
+            }
+        }.environment(free).environment(own))
+        try await picture("templates-all", ScrollView {
+            DesignGrid(choices: choices, used: choices[0].id, content: page, background: "", premium: true) { _ in }.padding(16)
+        })
+    }
+}
+#endif

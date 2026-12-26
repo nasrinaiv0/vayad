@@ -148,12 +148,23 @@ export function useWorkspaceIdentity() {
 
 export const privateStorageConfigured = workspace !== null;
 
+/** What tells saved drafts apart in a list. */
+export interface DraftSummary {client: string; number: string; total: string}
+/** Reads only those three values. A page can hold 50 drafts, and each whole document can be large. */
+export const DRAFT_SUMMARY: string = 'draft_id,client:snapshot->content->>client_name,number:snapshot->content->>draft_number,total:snapshot->totals->>total';
+export function draftSummary(row: Record<string, unknown>): DraftSummary | undefined {
+  const {client, number, total} = row;
+  return typeof total === 'string' && /^(0|[1-9]\d{0,16})(\.\d{1,4})?$/.test(total)
+    ? {client: typeof client === 'string' ? client.trim() : '', number: typeof number === 'string' ? number.trim() : '', total} : undefined;
+}
+
 export interface SavedDraft {
   id: string;
   created_at: string;
   currency: string;
   complete?: boolean;
   earlier?: boolean;
+  summary?: DraftSummary;
   items: Array<{quantity: string; unit_price: string}>;
 }
 
@@ -219,20 +230,22 @@ export function useSavedDrafts(user: User | null, refresh = 0, includeComplete =
         }
         const ids = rows.map(row => row.id);
         const [owned, successors] = await Promise.all([
-          client.from('invoice_draft_snapshots').select('draft_id').eq('owner_id', owner)
+          client.from('invoice_draft_snapshots').select(folder ? DRAFT_SUMMARY : 'draft_id').eq('owner_id', owner)
             .in('draft_id', ids).abortSignal(signal),
           client.from('invoice_draft_snapshots').select('previous_draft_id').eq('owner_id', owner)
             .in('previous_draft_id', ids).abortSignal(signal),
         ]);
         signal.throwIfAborted();
         if (owned.error || successors.error) throw owned.error ?? successors.error;
-        const complete = new Set((owned.data ?? []).filter(isObject).map(row => row.draft_id));
+        const documents: unknown[] = owned.data ?? [];
+        const complete = new Map(documents.filter(isObject).map(row => [row.draft_id, draftSummary(row)]));
         const superseded = new Set((successors.data ?? []).filter(isObject).map(row => row.previous_draft_id));
         for (const row of rows) {
           const earlier = superseded.has(row.id);
           // Only the archive UI exposes earlier revisions. Automation and other
           // pickers must continue to offer current drafts exclusively.
-          if (!earlier || folder) drafts.set(row.id, {...row, complete: complete.has(row.id), earlier});
+          const summary = complete.get(row.id);
+          if (!earlier || folder) drafts.set(row.id, {...row, complete: complete.has(row.id), earlier, ...(summary && {summary})});
         }
       }
       if (!signal.aborted) setState({status: 'ready', rows: [...drafts.values()], hasMore});

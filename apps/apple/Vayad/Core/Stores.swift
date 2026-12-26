@@ -8,20 +8,6 @@ enum LoadState<Value> {
     case ready(Value)
 }
 
-struct DraftLine: Identifiable, Codable, Hashable {
-    var id = UUID()
-    var description = ""
-    var quantity = "1"
-    var unit = ""
-    var unitPrice = "0.00"
-    var discountPercent = "0"
-    var taxPercent = "0"
-
-    static func empty(currency: String) -> DraftLine {
-        DraftLine(unitPrice:Money.zero(currency:currency))
-    }
-}
-
 enum DraftDefaults {
     static let currencyKey = "vayad.homeCurrency"
     static let termsKey = "vayad.paymentTermsDays"
@@ -63,127 +49,270 @@ final class DraftExportPermit: @unchecked Sendable {
     }
 }
 
-/// The active draft belongs to the in-memory account. Totals always come from the API.
+/// The open draft of the signed-in person. It is saved on this device as they type, and the Vayad service calculates
+/// every total. `DraftSaving.swift` keeps it in the account with Premium.
 @MainActor @Observable
 final class DraftStore {
-    var currency: String {
-        didSet {
-            guard oldValue != currency else { return }
-            // A currency change never converts or rounds a non-zero price.
-            // Leave an unrepresentable amount intact for the API to explain.
-            lines = lines.map { original in
-                var line = original
-                line.unitPrice = Money.price(original.unitPrice, currency:currency)
-                return line
-            }
-        }
-    }
-    var senderName = "" { didSet { invalidateExport() } }
-    var logo: InvoiceLogo? { didSet { invalidateExport() } }
+    enum DeviceState { case idle, saving, saved, unavailable }
+
     /// Chats live and end with this account's draft.
     let chats: ChatStore
-    /// Every invoice carries a logo, or the business's or person's name when there is none.
-    var hasMark: Bool { logo != nil || !senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// What is typed. Every change is kept on this device and calculated again.
+    var form: DraftForm { didSet { if form != oldValue { edited(from: oldValue) } } }
+    /// Free prints this name and logo. Premium uses them until the business profile has its own.
+    var senderName = "" { didSet { if senderName != oldValue { looksChanged() } } }
+    var logo: InvoiceLogo? { didSet { if logo != oldValue { looksChanged() } } }
+    /// Days of payment that someone asked for and an invoice can't have, such as 10.
+    private(set) var askedDays: Int?
     private(set) var exportPermit: DraftExportPermit
-    private var ended = false
-    var clientName = "" { didSet { changed() } }
-    var issueDate = Date() { didSet { changed() } }
-    var termsDays: Int { didSet { changed() } }
-    var lines: [DraftLine] { didSet { changed() } }
     private(set) var totals: LoadState<InvoiceTotals> = .loading
-    private var task: Task<Void, Never>?
-    private var grant: AccountService.Grant
+    private(set) var deviceState = DeviceState.idle
+
+    // MARK: What the account allows and what is saved there. Only DraftSaving.swift changes these.
+    var premium = false { didSet { if premium != oldValue { looksChanged() } } }
+    var profile: LoadState<BusinessProfile?> = .loading { didSet { if business != oldValue.profile { looksChanged() } } }
+    var capabilities: Capabilities?
+    var cloud = CloudState.idle
+    var saved: SavedLink?
+    var pending: PendingDraft?
+    /// The revision this draft was opened from, with what this app doesn't know.
+    @ObservationIgnored var opened: DraftContent?
+    @ObservationIgnored var service: AccountService
+
+    private(set) var grant: AccountService.Grant
+    private(set) var ended = false
+    /// Changes whenever another draft takes the place of this one.
+    private(set) var identity = UUID()
+    @ObservationIgnored private let disk: DraftDisk
+    @ObservationIgnored private var calculating: Task<Void, Never>?
+    @ObservationIgnored private var writing: Task<Void, Never>?
     var owner: UUID { grant.user.id }
 
-    init(grant: AccountService.Grant, chats: ChatStore? = nil) {
+    init(grant: AccountService.Grant, chats: ChatStore? = nil, service: AccountService = AccountService(), disk: DraftDisk = .standard) {
         self.chats = chats ?? ChatStore()
-        let defaults = DraftDefaults.read()
-        currency = defaults.currency
-        termsDays = defaults.termsDays
-        lines = [.empty(currency:defaults.currency)]
         self.grant = grant
-        exportPermit = DraftExportPermit(expiresAt:grant.expiresAt)
-        changed()
+        self.service = service
+        self.disk = disk
+        disk.eraseAll(except: grant.user.id)
+        let kept = disk.read(grant.user.id), defaults = DraftDefaults.read()
+        form = kept?.form ?? DraftForm(currency: defaults.currency, days: defaults.termsDays)
+        opened = kept?.opened
+        saved = kept?.saved
+        pending = kept?.pending
+        senderName = kept?.name ?? ""
+        logo = kept?.logo.flatMap { InvoiceLogo($0) }
+        exportPermit = DraftExportPermit(expiresAt: grant.expiresAt)
+        calculate()
     }
 
-    var dueDate: Date { Calendar.current.date(byAdding: .day, value: termsDays, to: issueDate) ?? issueDate }
+    // MARK: What is typed
 
-    func reset() {
+    var currency: String {
+        get { form.currency }
+        set {
+            guard newValue != form.currency else { return }
+            var next = form
+            next.currency = newValue
+            // A currency change never converts or rounds a non-zero price.
+            // Leave an unrepresentable amount intact for the API to explain.
+            for index in next.lines.indices { next.lines[index].unitPrice = Money.price(next.lines[index].unitPrice, currency: newValue) }
+            form = next
+        }
+    }
+    var clientName: String {
+        get { form.client }
+        set { form.client = newValue }
+    }
+    var issueDate: Date {
+        get { Dates.local(form.issued) }
+        set { form.issued = Dates.today(newValue) }
+    }
+    var dueDate: Date { Dates.local(form.due) }
+    var termsDays: Int {
+        get { form.days }
+        set {
+            // An invoice knows five terms. Another number gives the client a little longer, and the editor says so.
+            let days = DraftContent.terms.first { $0 >= newValue } ?? 60
+            askedDays = days == newValue ? nil : newValue
+            guard days != form.days || form.terms != nil else { return }
+            var next = form
+            next.days = days
+            next.terms = nil
+            form = next
+        }
+    }
+    var notes: String {
+        get { form.notes }
+        set { form.notes = newValue }
+    }
+    var lines: [DraftLine] {
+        get { form.lines }
+        set { form.lines = newValue }
+    }
+
+    // MARK: Who it is from and how it looks
+
+    private var business: BusinessProfile? { profile.profile }
+
+    /// Everything this draft holds, also what the plan doesn't print now.
+    var fields: DraftFields {
+        get {
+            if let own = form.fields { return own }
+            let logo = business.flatMap { $0.logo.isEmpty ? nil : $0.logo } ?? logo?.dataURL
+            var fields = DraftFields(profile: premium ? business : nil, name: senderName, logo: logo, premium: premium)
+            if let client = form.chosen { fields.use(client) }
+            return fields
+        }
+        // An edit that changes nothing must not turn an untouched invoice into a started one.
+        set { if newValue != fields { form.fields = newValue } }
+    }
+    var printed: DraftFields { fields.printed(premium: premium) }
+    /// What the client gets, and what is saved.
+    var content: DraftContent { form.content(printed, over: opened) }
+    var hasMark: Bool { printed.hasMark }
+
+    /// Someone from the directory. Their own design and email address come along.
+    func choose(_ client: DraftClient) {
+        var next = form
+        // The last client's address must not print under this name.
+        if next.client != client.name { next.fields?.customer = .init() }
+        next.client = client.name
+        if next.fields == nil { next.chosen = client } else { next.fields?.use(client) }
+        form = next
+    }
+
+    // MARK: Starting
+
+    func startBlank() {
         let defaults = DraftDefaults.read()
-        currency = defaults.currency
-        clientName = ""
-        issueDate = Date()
-        termsDays = defaults.termsDays
-        lines = [.empty(currency:defaults.currency)]
+        replace(with: DraftForm(currency: defaults.currency, days: defaults.termsDays))
     }
 
-    var isBlank: Bool {
-        guard let first = lines.first, lines.count == 1 else { return false }
-        return clientName.isEmpty && first.description.isEmpty && first.unit.isEmpty &&
-            first.quantity == "1" && Money.decimal(string:first.unitPrice, digits:4) == 0 && first.discountPercent == "0" &&
-            first.taxPercent == "0" && Calendar.current.isDateInToday(issueDate)
+    /// A new draft for one client, with their usual design.
+    func fill(client: String, email: String = "", design: ClientDesign? = nil) {
+        startBlank()
+        choose(DraftClient(name: client, email: email, design: design))
     }
+
+    /// Puts another draft in the place of this one.
+    func replace(with next: DraftForm, opened: DraftContent? = nil) {
+        guard !ended else { return }
+        identity = UUID()
+        self.opened = opened
+        saved = nil
+        pending = nil
+        cloud = .idle
+        askedDays = nil
+        form = next
+        flush()
+    }
+
+    func reset() { startBlank() }
+
+    /// Nothing to lose here. A day that has passed since then doesn't count as typed.
+    var isBlank: Bool { form.isBlank && saved == nil && form.issued <= Dates.today() }
+
+    /// A draft that nobody has touched starts on the day it is opened.
+    func wake() { if isBlank, form.issued != Dates.today() { startBlank() } }
+
+    // MARK: The session
 
     /// The session locked. Nothing leaves this draft until the same person opens it again.
     func suspend() {
+        flush()
         exportPermit.revoke()
-        task?.cancel()
+        calculating?.cancel()
     }
 
     func renew(_ renewed: AccountService.Grant) {
         guard !ended, renewed.user.id == owner else { return }
         grant = renewed
-        if !exportPermit.extend(to:renewed.expiresAt) { changed() }
+        if !exportPermit.extend(to: renewed.expiresAt) {
+            newPermit()
+            calculate()
+        }
     }
 
+    /// The person signed out. Their draft leaves this device.
     func cancel() {
         ended = true
         exportPermit.revoke()
-        task?.cancel()
+        calculating?.cancel()
+        writing?.cancel()
+        try? disk.erase(owner)
     }
 
-    private func invalidateExport() {
-        guard !ended else { return }
-        exportPermit.revoke()
-        exportPermit = DraftExportPermit(expiresAt:grant.expiresAt)
-    }
+    // MARK: Totals
 
     var exceedsSavedPriceLimit: Bool {
-        input.items.contains { $0.unit_price.prefix(while: { $0 != "." }).count > 7 }
+        form.items.contains { $0.unit_price.prefix(while: { $0 != "." }).count > 7 }
     }
+    /// The calculated amounts, or nil while they are not there.
+    var amounts: InvoiceTotals? { if case .ready(let totals) = totals { totals } else { nil } }
 
-    var input: DraftInput {
-        DraftInput(currency: currency, items: lines.enumerated().map { index, line in
-            DraftLineInput(description: line.description.isEmpty ? "Item \(index + 1)" : line.description,
-                           quantity: line.quantity, unit: line.unit, unit_price: Money.price(line.unitPrice, currency:currency),
-                           discount_percent: line.discountPercent.isEmpty ? "0" : line.discountPercent,
-                           tax_percent: line.taxPercent.isEmpty ? "0" : line.taxPercent)
-        })
-    }
-
-    /// Debounced, cancellable recalculation by the Python service (stale results are discarded).
-    private func changed() {
+    func calculate() {
         guard !ended else { return }
-        invalidateExport()
-        task?.cancel()
+        calculating?.cancel()
         totals = .loading
-        let body = input
-        task = Task { [grant] in
+        let currency = form.currency, items = form.items
+        calculating = Task { [grant, service] in
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled else { return }
             do {
-                let data = try await AccountService.workspace("/api/v1/draft/invoice-totals", grant:grant,
-                                                               body:JSONEncoder().encode(body))
-                let decoder = JSONDecoder()
-                decoder.keyDecodingStrategy = .convertFromSnakeCase
-                let result = try decoder.decode(InvoiceTotals.self, from:data)
+                let result = try await service.totals(currency: currency, items: items, grant: grant)
                 guard !Task.isCancelled else { return }
-                guard result.matches(currency:body.currency, lineCount:body.items.count) else { throw APIError.decoding }
-                self.totals = .ready(result)
+                totals = .ready(result)
             } catch {
                 guard !Task.isCancelled else { return }
-                self.totals = .failed(error.localizedDescription)
+                totals = .failed(error.localizedDescription)
             }
         }
     }
+
+    // MARK: Changes
+
+    private func edited(from old: DraftForm) {
+        looksChanged()
+        if old.currency != form.currency || old.items != form.items { calculate() }
+    }
+
+    private func looksChanged() {
+        guard !ended else { return }
+        newPermit()
+        if case .saved = cloud { cloud = .idle }
+        deviceState = .saving
+        writing?.cancel()
+        writing = Task {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            flush()
+        }
+    }
+
+    private func newPermit() {
+        exportPermit.revoke()
+        exportPermit = DraftExportPermit(expiresAt: grant.expiresAt)
+    }
+
+    /// Writes what is typed to this device now. False when the device refuses.
+    @discardableResult func flush() -> Bool {
+        guard !ended else { return false }
+        writing?.cancel()
+        writing = nil
+        let keeps = !form.isBlank || saved != nil
+        let draft = DeviceDraft(form: keeps ? form : nil, opened: keeps ? opened : nil, saved: saved, pending: pending,
+                                name: senderName, logo: logo?.png)
+        do {
+            try disk.write(draft, owner: owner)
+            deviceState = keeps ? .saved : .idle
+            return true
+        } catch {
+            deviceState = .unavailable
+            return false
+        }
+    }
+}
+
+extension LoadState where Value == BusinessProfile? {
+    var profile: BusinessProfile? { if case .ready(let profile) = self { profile } else { nil } }
 }

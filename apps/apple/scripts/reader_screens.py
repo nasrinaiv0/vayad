@@ -15,7 +15,31 @@ SCREENS = {
     "PhoneScreensTests/testNotificationScreens": (
         "phone-bell-seen-dark", "phone-bell", "phone-notices-clear", "phone-notices"),
     "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview": ("phone-review", "phone-filled"),
-    "IntroScreensTests/testIntroductionScenes": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
+    "InvoiceScreensTests/testTheListOfDrafts": ("invoice-list-dark", "invoice-list-free", "invoice-list"),
+    "InvoiceScreensTests/testTheEditorAndItsPages": (
+        "invoice-editor-new", "invoice-editor-dark", "invoice-editor", "invoice-line", "invoice-client", "invoice-sender", "invoice-large-text"),
+    "InvoiceScreensTests/testTheReview": ("invoice-review-dark", "invoice-review-free", "invoice-review"),
+    "InvoiceScreensTests/testThePaymentMethods": (
+        "invoice-payments-dark", "invoice-payments-free", "invoice-payments", "invoice-payment-new", "invoice-payment-edit"),
+    "InvoiceScreensTests/testTheTemplates": (
+        "invoice-templates-dark", "invoice-templates-locked", "invoice-templates-all", "invoice-templates", "invoice-design",
+        "invoice-customise-text", "invoice-customise"),
+    "WorkScreensTests/testHomeScreens": (
+        "work-home-dark", "work-home-large", "work-home-new", "work-home-free-dark", "work-home", "work-owed"),
+    "WorkScreensTests/testClientScreens": (
+        "work-clients-dark", "work-clients-new", "work-clients", "work-client-dark", "work-client-large", "work-client-settings",
+        "work-client-design", "work-client", "work-payment-dark"),
+    "WorkScreensTests/testAutomationScreens": (
+        "work-automation-dark", "work-automation-large", "work-automation-wide", "work-automation-free", "work-automation",
+        "work-plan-step", "work-plan-checks-dark", "work-plan-add", "work-plan-flows-dark", "work-plan-details",
+        "work-plan-schedule", "work-plan-test-dark"),
+    "WorkScreensTests/testMessageScreens": (
+        "work-messages-dark", "work-messages-large", "work-messages", "work-message-plan",
+        "work-reminder-form-dark", "work-reminder-form", "work-reminder-line"),
+    "WorkScreensTests/testRoutineScreens": (
+        "work-recurring-dark", "work-recurring", "work-history-new-dark", "work-history",
+        "work-follow-ups-dark", "work-follow-ups", "work-follow-up"),
+    "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }
 
 

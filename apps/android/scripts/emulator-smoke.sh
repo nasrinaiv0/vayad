@@ -34,6 +34,13 @@ adb shell am start -W -n com.nasrinai.vayad.debug/com.nasrinai.vayad.MainActivit
 # Exercise the offline public path without ever sending an authentication request.
 source apps/android/scripts/screens.sh
 
+# The first start opens the introduction, which waits for a tap. Whatever is on screen is kept, also when a check fails.
+trap 'adb exec-out screencap -p > artifacts/android/android-last.png || true; kill "$pid" 2>/dev/null || true' EXIT
+skip=$(wait_for_screen film)
+adb exec-out screencap -p > artifacts/android/android-introduction.png
+test -s artifacts/android/android-introduction.png
+read -r x y <<<"$skip"
+adb shell input tap "$x" "$y"
 browse=$(wait_for_screen welcome)
 adb exec-out screencap -p > artifacts/android/android-welcome.png
 test -s artifacts/android/android-welcome.png
@@ -51,4 +58,10 @@ wait_for_screen signin >/dev/null || gate=$?
 adb exec-out screencap -p > artifacts/android/android-signin.png
 test -s artifacts/android/android-signin.png
 if ((gate)); then exit "$gate"; fi
-echo "$ANDROID_EMULATOR_PACKAGE emulator, offline welcome to read-only templates to sign-in passed" >> artifacts/android/toolchain.txt
+# The phone's Back returns to the welcome page. Pressed again, it puts Vayad in the background, still running.
+adb shell input keyevent KEYCODE_BACK
+wait_for_screen welcome >/dev/null
+adb shell input keyevent KEYCODE_BACK
+timeout 30s bash -c 'until adb shell dumpsys activity activities | grep -F topResumedActivity= | grep -qvF com.nasrinai.vayad; do sleep 1; done'
+adb shell pidof com.nasrinai.vayad.debug >/dev/null
+echo "$ANDROID_EMULATOR_PACKAGE emulator, offline welcome to read-only templates to sign-in and Back passed" >> artifacts/android/toolchain.txt

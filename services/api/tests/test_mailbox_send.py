@@ -89,7 +89,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> Iterator[World]:
     state = World()
     for name, value in ENV.items():
         monkeypatch.setenv(name, value)
-    for name in RESEND:
+    for name in RESEND.keys() - ENV.keys():
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(psycopg, "connect", state.tables.connect)
     monkeypatch.setattr(mailbox_send, "post", state.provider)
@@ -158,6 +158,14 @@ def test_one_email_is_sent_once(world: World) -> None:
     first = world.send(box)
     assert world.send(box) == first and len(world.smtp) == 1
     assert world.send(box, message="Changed")[0] == 200 and len(world.smtp) == 2
+
+
+def test_a_days_limit_stops_the_email_before_the_mailbox_is_opened(world: World) -> None:
+    box = world.connect("yahoo")
+    world.tables.over = "emails"
+    status, reply = world.send(box)
+    assert status == 429 and "200 emails" in reply["detail"] and "Nothing was sent" in reply["detail"]
+    assert world.smtp == [] and world.tables.claims == {}
 
 
 def test_an_unknown_result_is_never_repeated(world: World) -> None:
@@ -235,7 +243,8 @@ def test_without_a_mailbox_vayad_sends_only_when_it_is_set_up(world: World, monk
     for name, value in RESEND.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(invoice_email, "transport", lambda body, headers: (200, b"{}"))
-    assert world.send(None)[0] == 200 and world.tables.calls == []
+    assert world.send(None)[0] == 200
+    assert world.tables.calls == ["claim_mailbox_send", "finish_mailbox_send"]  # counted, and no mailbox was read
     assert world.send(None, PREVIEW_PATH)[1]["address"] == RESEND["VAYAD_INVOICE_EMAIL_FROM"]
 
 
@@ -244,6 +253,10 @@ def test_a_settling_failure_never_hides_an_accepted_email(world: World, monkeypa
         raise psycopg.OperationalError("lost")
     monkeypatch.setattr(world.tables, "finish_mailbox_send", fail)
     assert world.send(world.connect("yahoo"))[0] == 200
+    for name, value in RESEND.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(invoice_email, "transport", lambda body, headers: (200, b"{}"))
+    assert world.send(None)[0] == 200
 
 
 def test_nothing_private_is_logged(world: World, caplog: pytest.LogCaptureFixture) -> None:

@@ -13,6 +13,8 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""            # set by Codemagic signing or locally in Xcode
     ENABLE_USER_SCRIPT_SANDBOXING: YES
+    # Look and VayadIcon name every colour and icon already.
+    ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: NO
 targets:
   Vayad:
     type: application
@@ -32,6 +34,19 @@ targets:
         buildPhase: resources
       - path: ../../contracts/markets/LICENSE-UNICODE.txt
         buildPhase: resources
+      - path: ../../contracts/templates/premium-collection.json
+        buildPhase: resources
+      - path: ../../contracts/templates/premium-art.json
+        buildPhase: resources
+      # The headings of the invoice designs, the same files as in the PDF.
+      - path: ../../contracts/templates/fonts/VayadCapitals-SemiBold.ttf
+        buildPhase: resources
+      - path: ../../contracts/templates/fonts/VayadDisplay-Bold.ttf
+        buildPhase: resources
+      - path: ../../contracts/templates/fonts/OFL-VayadPdf.txt
+        buildPhase: resources
+      - path: Licences
+        buildPhase: resources
     info:
       path: Vayad/Info.plist
       properties:
@@ -41,13 +56,17 @@ targets:
         VayadAuthKey: $(VAYAD_AUTH_KEY)
         VayadAPIBaseURL: $(VAYAD_API_BASE_URL)
         UILaunchScreen: {}
+        UIAppFonts: [Nunito-Regular.ttf, Nunito-Medium.ttf, Nunito-SemiBold.ttf, Nunito-Bold.ttf]
+        ATSApplicationFontsPath: .      # the same files on a Mac
         UIApplicationSceneManifest:
-          UIApplicationSupportsMultipleScenes: true
+          # One window. Every window would share one sign-in, one lock and one place for links to open.
+          UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true   # loopback API during development only
         NSFaceIDUsageDescription: Use Face ID to open your saved sign-in and to unlock Vayad when App Lock is on.
+        NSCameraUsageDescription: Use the camera to read the QR code you show your clients. The photo stays on this device.
         ITSAppUsesNonExemptEncryption: false
         # Keep Apple's system glass (Liquid Glass, iOS 26 and later): the native TabView tab bar and its
         # selected-tab refraction come from iOS itself, never a custom imitation. YES would opt out.
@@ -64,7 +83,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.nasrinai.vayad
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: Tint
         SUPPORTS_MACCATALYST: NO
         "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": SignIn-iOS.entitlements
       configs:
@@ -100,6 +119,8 @@ targets:
     supportedDestinations: [iOS, macOS]
     sources:
       - path: VayadTests
+      - path: ../../contracts/templates/invoice-cases.json
+        buildPhase: resources
     dependencies:
       - target: Vayad
     settings:
