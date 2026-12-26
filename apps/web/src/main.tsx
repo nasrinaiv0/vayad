@@ -13,6 +13,7 @@ import './styles/shell.css';
 import './styles/components.css';
 import './styles/views.css';
 import './styles/motion.css';
+import './styles/contrast.css';
 import {App} from './app/App';
 import {ToastProvider} from './components/ui/Toast';
 import {android, useVaultBlocked} from './utils/android';
