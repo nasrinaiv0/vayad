@@ -188,7 +188,7 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
         </select></label>
         <label className="field"><span className="field-label">First run date</span><input type="date" value={date} required onChange={event => setDate(event.target.value)}/></label>
         <label className="field"><span className="field-label">Time zone</span><input value={zone} required maxLength={64} onChange={event => setZone(event.target.value)}/></label>
-        <p className="fine-print">Each copy is made just after midnight in this time zone. After an outage, Vayad makes one copy to catch up.</p>
+        <p className="fine-print">Each copy is made during its day in this time zone. After an outage, Vayad makes one copy to catch up.</p>
         <div><button type="submit" className="button primary" disabled={busy || !selected}>Save schedule</button></div>
       </form> : !sourceHint && <p>{drafts.status === 'loading' ? 'Loading your invoices…' : drafts.status === 'error'
         ? 'Your invoices couldn’t be loaded.' : 'Save an invoice that has no schedule yet. Then you can repeat it here.'}</p>}
