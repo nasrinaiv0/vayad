@@ -1,0 +1,33 @@
+/* The choices a row offers open under that row and push the next rows down, so they never lie behind the bottom bar. */
+.invoices .row-item { flex-wrap: wrap; }
+.invoices .row-item > .icon-button { flex: none; background: transparent; color: var(--text-2); }
+.invoices .row-item > .icon-button:hover, .invoices .row-item > .icon-button[aria-expanded=true] { color: var(--text); background: var(--surface-2); }
+.invoices .small-menu.row-actions {
+  --round: var(--radius-md); --glide: var(--surface); position: relative; inset: auto; flex: 1 0 100%; min-width: 0; margin: 4px 0 10px; padding: 4px;
+  display: flex; flex-wrap: wrap; background: var(--surface-2); box-shadow: none;
+}
+.invoices .small-menu.row-actions button { flex: 1 0 auto; justify-content: center; min-height: 44px; border-radius: var(--radius-sm); font-size: .875rem; }
+
+/* Saved drafts */
+.draft-tools { display: grid; gap: 10px; margin: 8px 0 12px; }
+.draft-folders .draft-tools > .segmented { margin: 0; }
+.draft-list { outline: none; border-radius: var(--radius-md); }
+.draft-list:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.draft-folders > .button-row { margin-top: 12px; }
+/* The Undo message stays above the bottom bar, and has a place of its own at the end of a short list. */
+.draft-folders > .undo-note { position: sticky; bottom: 12px; z-index: 2; height: auto; display: flex; justify-content: center; }
+.draft-folders > .undo-note > .toast { margin-top: 12px; }
+/* One button to begin with, not the same one twice. On a short screen it stays at the top, where it is in sight. */
+@media (min-height: 701px) { .invoices:has(.first-draft) .page-action { display: none; } }
+@media (max-height: 700px) { .first-draft { display: none; } }
+@media (min-width: 640px) {
+  .draft-tools { grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); align-items: center; }
+}
+
+/* The placeholders take the room of the rows that replace them. */
+.invoices .skel-row { min-height: 65px; }
+@media (max-width: 479px) {
+  .invoices .skel-row > .bone { display: none; }
+  .invoices .row-item > .icon-button { margin-inline-end: -8px; }
+  .invoices .small-menu.row-actions button { padding-inline: 8px; gap: 6px; }
+}

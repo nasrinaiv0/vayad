@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {expect, test, type Page} from '@playwright/test';
-import {completeEmailSignIn, continueSteps, editLine} from './helpers';
+import {completeEmailSignIn, continueSteps, editLine, backToEditor, reviewPage} from './helpers';
 
 // Owner direction (24 December): every invoice carries a logo, or the business's or person's name when there is none.
 const uid = '11111111-1111-4111-8111-111111111111';
@@ -48,17 +48,16 @@ test('an invoice without a logo or name asks for one before the review, and prin
   await page.goto('/#invoices/new');
   await editLine(page, 1, {description: 'Consulting', unit_price: '100'});
   await expect(page.getByTestId('quote-total')).toHaveText(/100\.00/);
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   const ask = page.getByRole('dialog', {name: 'Who is this invoice from?'});
   await expect(ask).toBeVisible();
   await ask.getByRole('button', {name: 'Continue'}).click();
   await expect(ask).toBeVisible(); // an empty name is not a mark
   await ask.getByLabel('Business name or your name').fill('River Lane');
   await ask.getByRole('button', {name: 'Continue'}).click();
-  const review = page.getByRole('dialog').filter({has: page.locator('.paper')});
-  await expect(review.locator('.paper-wordmark')).toHaveText('River Lane');
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await expect(reviewPage(page).locator('.paper-wordmark')).toHaveText('River Lane');
+  await backToEditor(page);
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await expect(ask).toHaveCount(0); // asked once
 });
 

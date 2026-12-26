@@ -1,5 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
-import {completeEmailSignIn, editLine, setDetails} from './helpers';
+import {completeEmailSignIn, editLine, setDetails, backToEditor, fromReviewMenu, reviewPage} from './helpers';
 import type {components} from '../src/schema';
 
 type Complete = components['schemas']['CompleteDraft'];
@@ -88,10 +88,11 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await page.goto('/#invoices/new');
   await setDetails(page, {client: 'Example Client', currency: 'KWD'});
   await editLine(page, 1, {description: 'Studio session', quantity: '2', unit_price: '50.125'});
-  await page.getByRole('button', {name: /^Invoice details/}).click();
-  const details = page.getByRole('dialog', {name: 'Invoice details'});
-  await details.getByLabel('Notes').fill('The complete note.');
-  await details.getByText('Sender, contacts and references', {exact: true}).click();
+  await page.getByRole('button', {name: 'Notes and terms'}).click();
+  await page.getByRole('textbox', {name: 'Notes'}).fill('The complete note.');
+  await page.getByRole('button', {name: 'Done'}).click();
+  await page.getByRole('button', {name: 'Sender and references'}).click();
+  const details = page.getByRole('dialog', {name: 'Sender and references'});
   await details.getByLabel('Sender name').fill('Example Studio');
   await details.getByRole('group', {name: 'Sender'}).getByLabel('Address').fill('First line\nSecond line');
   await details.getByLabel('Reference', {exact: true}).fill('PO-1');
@@ -108,7 +109,7 @@ test('a complete draft survives a lost response, reload, conflicting revision an
     document.documentElement.dataset.rejectPendingSave = 'true';
   });
   await save(page);
-  const saveButton = page.getByRole('dialog', {name: 'Review draft'}).getByRole('button', {name: 'Save private draft'});
+  const saveButton = reviewPage(page).getByRole('button', {name: 'Save draft'});
   const deviceError = page.getByText('Device storage is unavailable. A cloud save cannot safely be retried.', {exact: true});
   await expect(deviceError).toBeVisible();
   await saveButton.click();
@@ -118,7 +119,10 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await page.evaluate(() => delete document.documentElement.dataset.rejectPendingSave);
   await saveButton.click();
   await expect(page.getByText('Cloud drafts are unavailable right now.', {exact: false})).toBeVisible();
+  // The review has its own address: a reload stays there, and Back still leads to the editor.
   await page.reload();
+  await expect(reviewPage(page)).toBeVisible();
+  await backToEditor(page);
   await editLine(page, 1, {quantity: '3', unit_price: '77.000'});
   await setDetails(page, {currency: 'JPY'});
   await save(page);
@@ -136,7 +140,6 @@ test('a complete draft survives a lost response, reload, conflicting revision an
     invoice: {notes: 'The complete note.', currency: 'KWD', items: [{description: 'Studio session'}]},
   });
 
-  await page.keyboard.press('Escape');
   // Search finds the newest copy by its client and opens it like the list does.
   await page.goto('/#home');
   await page.getByRole('banner').getByRole('button', {name: 'Search', exact: true}).click();
@@ -161,11 +164,12 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   latest.next_draft_id = nextId;
   await editLine(page, 1, {description: 'Unsaved edit'});
   await save(page);
-  const review = page.getByRole('dialog', {name: 'Review draft'});
+  const review = reviewPage(page);
   await expect(review.getByText('Another revision is available.', {exact: false})).toBeVisible();
   await expect(review.getByText('Unsaved edit', {exact: true})).toBeVisible();
   const loadLatest = review.getByRole('button', {name: 'Review latest revision'});
-  const restore = review.getByRole('button', {name: 'Restore my edits'});
+  const choice = page.getByRole('dialog', {name: 'Latest revision'});
+  const restore = choice.getByRole('button', {name: 'Restore my edits'});
   const local = () => page.evaluate(owner => JSON.parse(localStorage.getItem('vayad.draft.' + owner) ?? 'null'), uid);
   const failedSave = saves.at(-1);
   // A malformed revision cannot overwrite the local draft, even on HTTP 200.
@@ -180,15 +184,15 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await page.route('**/api/v1/personal/drafts/' + nextId, route => route.fulfill({status: 503}), {times: 1});
   await loadLatest.click();
   await expect(review.getByText('Cloud drafts are unavailable right now.', {exact: false})).toBeVisible();
-  await expect(saveButton).toBeDisabled();
-  await loadLatest.click();
-  await expect(review.getByText('Reference PO-2')).toBeVisible();
-  await expect(restore).toBeVisible();
   await expect(saveButton).toHaveCount(0);
+  await loadLatest.click();
+  await expect(choice.getByText('Reference PO-2')).toBeVisible();
+  await expect(restore).toBeVisible();
   expect(await local()).toMatchObject({pendingSave: {id: failedSave}, lines: [{description: 'Unsaved edit'}]});
   await restore.click();
-  await expect(review.getByRole('status')).toContainText('Edits restored on this device.');
-  await expect(review.getByRole('status')).toBeFocused();
+  const notice = review.getByRole('status').first();
+  await expect(notice).toContainText('Edits restored on this device.');
+  await expect(notice).toBeFocused();
   await expect(review.getByText('Reference PO-1')).toBeVisible();
   await expect(review.getByText('Unsaved edit', {exact: true})).toBeVisible();
   expect(await local()).toMatchObject({cloud: {id: nextId}, lines: [{description: 'Unsaved edit'}]});
@@ -196,7 +200,7 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   expect(saves).toHaveLength(4);
   expect(next.next_draft_id).toBeNull();
   await saveButton.click();
-  await expect(review.getByRole('status')).toContainText('Draft saved to your workspace');
+  await expect(review.getByRole('status')).toContainText(['Draft saved to your workspace']);
   expect(saves).toHaveLength(5);
   const restoredId = saves[4]!;
   expect(restoredId).not.toBe(failedSave);
@@ -207,7 +211,7 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   expect(next.snapshot.content.reference).toBe('PO-2');
 
   // A later conflict can still be resolved by explicitly choosing the saved copy.
-  await page.keyboard.press('Escape');
+  await backToEditor(page);
   const finalId = '93333333-3333-4333-8333-333333333333';
   const final = structuredClone(restored);
   final.snapshot.content = {...final.snapshot.content, reference: 'PO-3', previous_draft_id: restoredId};
@@ -216,20 +220,21 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await editLine(page, 1, {description: 'Discarded edit'});
   await save(page);
   await loadLatest.click();
-  await review.getByRole('button', {name: 'Replace with latest revision'}).click();
-  await expect(review.getByRole('status')).toBeFocused();
+  await choice.getByRole('button', {name: 'Replace with latest revision'}).click();
+  await expect(notice).toBeFocused();
   await expect(review.getByText('Reference PO-3')).toBeVisible();
   await expect(review.getByText('Discarded edit')).toHaveCount(0);
   await expect(restore).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  await backToEditor(page);
   await editLine(page, 1, {unit_price: 'invalid'});
   await page.getByRole('button', {name: 'Manage saved draft'}).click();
-  await expect(review.getByRole('button', {name: 'Share estimate'})).toBeDisabled();
-  await review.getByRole('button', {name: 'Delete cloud draft'}).click();
-  await expect(review.getByRole('button', {name: 'Keep current draft'})).toBeFocused();
+  await expect(review.getByRole('button', {name: 'Send'})).toBeDisabled();
+  await fromReviewMenu(page, 'Delete saved draft');
+  const confirm = page.getByRole('dialog', {name: 'Delete this draft?'});
+  await expect(confirm.getByRole('button', {name: 'Keep draft'})).toBeFocused();
   expect(deleted).toHaveLength(0);
-  await review.getByRole('button', {name: 'Confirm deletion'}).click();
-  await expect(page.getByRole('status').filter({hasText: 'Cloud draft deleted'})).toBeVisible();
+  await confirm.getByRole('button', {name: 'Delete draft'}).click();
+  await expect(page.getByRole('status').filter({hasText: 'Saved draft deleted'})).toBeVisible();
   expect(deleted).toEqual([finalId]);
   expect(await page.evaluate(owner => localStorage.getItem('vayad.draft.' + owner), uid)).toBeNull();
   await page.reload();
@@ -285,7 +290,7 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await accounts.getByRole('button', {name: /Horizon/}).click();
   await page.goto('/#invoices/new');
   const editor = page.getByRole('region', {name: 'Invoice draft'});
-  await expect(editor.getByRole('status').filter({hasText: /^Draft · /})).toBeVisible();
+  await expect(editor.getByRole('status').filter({hasText: /on this device/})).toBeVisible();
   await expect(page.getByRole('button', {name: /Private device edit/})).toHaveCount(0);
   expect(await page.evaluate(owner => localStorage.getItem('vayad.draft.' + owner), uid)).toContain('Private device edit');
   await page.goto('/#invoices');
@@ -294,6 +299,6 @@ test('a complete draft survives a lost response, reload, conflicting revision an
 });
 
 async function save(page: Page) {
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
-  await page.getByRole('dialog', {name: 'Review draft'}).getByRole('button', {name: 'Save private draft'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
+  await reviewPage(page).getByRole('button', {name: 'Save draft'}).click();
 }

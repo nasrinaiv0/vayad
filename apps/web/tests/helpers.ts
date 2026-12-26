@@ -13,11 +13,32 @@ export async function editLine(page: Page, n: number, values: {description?: str
 }
 
 export async function setDetails(page: Page, values: {client?: string; currency?: string}) {
-  await page.getByRole('button', {name: /^Invoice details/}).click();
-  const dialog = page.getByRole('dialog', {name: 'Invoice details'});
-  if (values.client !== undefined) await dialog.getByLabel('Bill to', {exact: true}).fill(values.client);
-  if (values.currency !== undefined) await dialog.getByLabel('Currency').selectOption(values.currency);
+  if (values.client !== undefined) await setClient(page, values.client);
+  if (values.currency === undefined) return;
+  await page.getByRole('button', {name: 'Dates and currency'}).click();
+  const dialog = page.getByRole('dialog', {name: 'Dates and currency'});
+  await dialog.getByRole('button', {name: /^Currency/}).click();
+  const list = page.getByRole('dialog', {name: 'Currency', exact: true});
+  await list.getByRole('searchbox').fill(values.currency);
+  await list.getByRole('button', {name: new RegExp('^' + values.currency + '\\b')}).click();
   await dialog.getByRole('button', {name: 'Done'}).click();
+  await expect(dialog).toBeHidden();
+}
+
+/** Opens the client sheet and names the client: one from the list, a new name, or an earlier one changed in place. */
+export async function setClient(page: Page, name: string) {
+  await page.locator('.bill-to').click();
+  const dialog = page.getByRole('dialog', {name: 'Bill to'}), current = dialog.getByLabel('Client name');
+  const search = dialog.getByRole('searchbox', {name: 'Find or add a client'});
+  await expect(search.or(current)).toBeVisible();
+  if (await current.isVisible()) await current.fill(name);
+  else {
+    await search.fill(name);
+    await search.press('Enter');
+    await expect(search).toBeHidden();
+  }
+  // A client from the list needs nothing more, so the sheet is closed already.
+  if (await dialog.isVisible()) await dialog.getByRole('button', {name: 'Done'}).click();
   await expect(dialog).toBeHidden();
 }
 
@@ -54,6 +75,17 @@ export async function answerSender(page: Page, name = 'River Lane') {
   await ask.getByLabel('Business name or your name').fill(name);
   await ask.getByRole('button', {name: 'Continue'}).click();
   await expect(ask).toBeHidden();
+}
+
+/** The page that shows the invoice as the client gets it, and what waits in its menu. */
+export const reviewPage = (page: Page) => page.getByRole('region', {name: 'Review', exact: true});
+export async function fromReviewMenu(page: Page, name: string) {
+  await page.getByRole('button', {name: 'More for this invoice'}).click();
+  await page.getByRole('menuitem', {name, exact: true}).click();
+}
+export async function backToEditor(page: Page) {
+  await page.getByRole('banner').getByRole('button', {name: 'Back to your invoice'}).click();
+  await expect(reviewPage(page)).toHaveCount(0);
 }
 
 /** The pill that slides between the buttons of a group (components/ui/Glide.tsx). */

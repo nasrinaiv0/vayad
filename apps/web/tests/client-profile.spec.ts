@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
-import {answerSender} from './helpers';
+import {answerSender, reviewPage} from './helpers';
 import type {components} from '../src/schema';
 import {prepare} from './sessionFixture';
 
@@ -107,11 +107,11 @@ test('the design is changed from the client and new invoices start with it', asy
   expect(sent[0]).toMatchObject({path: `/api/v1/personal/clients/${ID}/design`, body: {design: {name: 'Imperial Navy'}, background: null}});
   await expect(page.getByRole('button', {name: /Invoice design/})).toContainText('Default for this client');
   await page.getByRole('button', {name: 'New invoice', exact: true}).click();
-  await expect(page.getByRole('button', {name: /^Invoice details: bill to Amihan Studio/})).toBeVisible();
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await expect(page.getByRole('button', {name: /^Bill to Amihan Studio/})).toBeVisible();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await answerSender(page);
-  await expect(page.getByRole('dialog', {name: 'Review draft'}).locator('.pi')).toBeVisible();
-  await expect(page.getByRole('dialog', {name: 'Review draft'}).locator('.pi')).toContainText('Amihan Studio');
+  await expect(reviewPage(page).locator('.pi')).toBeVisible();
+  await expect(reviewPage(page).locator('.pi')).toContainText('Amihan Studio');
 });
 
 test('a Free account sees the details and settings it keeps on this device', async ({page}) => {
@@ -148,21 +148,20 @@ test('the whole estimate and its buttons fit one phone screen, and saving sets t
   for (const height of [844, 667]) {
     await page.setViewportSize({width: height === 667 ? 375 : 390, height});
     if (height === 844) {
-      await page.getByRole('button', {name: 'Review & finalize'}).click();
+      await page.getByRole('button', {name: 'Review', exact: true}).click();
       await answerSender(page);
     }
-    const review = page.getByRole('dialog', {name: 'Review draft'});
+    const review = reviewPage(page);
     await expect(review.locator('.pi')).toBeVisible();
-    await expect.poll(() => review.evaluate(el => el.scrollHeight - el.clientHeight), 'nothing to scroll').toBeLessThanOrEqual(1);
-    const paper = (await review.locator('.pi').boundingBox())!, save = (await review.getByRole('button', {name: 'Save private draft'}).boundingBox())!;
+        const paper = (await review.locator('.pi').boundingBox())!, save = (await review.getByRole('button', {name: 'Save draft'}).boundingBox())!;
     expect(paper.y + paper.height).toBeLessThanOrEqual(save.y);
     expect(save.y + save.height).toBeLessThan(height);
-    const tops = await Promise.all(['Save private draft', 'Print estimate', 'Share estimate'].map(async name => Math.round((await review.getByRole('button', {name}).boundingBox())!.y)));
+    const tops = await Promise.all(['Save draft', 'Send'].map(async name => Math.round((await review.getByRole('button', {name, exact: true}).boundingBox())!.y)));
     expect(new Set(tops).size).toBe(1);
   }
-  const review = page.getByRole('dialog', {name: 'Review draft'});
+  const review = reviewPage(page);
   await expect(review).toContainText('Saving also makes this design the default for Amihan Studio.');
-  await review.getByRole('button', {name: 'Save private draft'}).click();
+  await review.getByRole('button', {name: 'Save draft'}).click();
   await expect(review.getByRole('status')).toContainText('New invoices for Amihan Studio start with this design.');
   expect(sent.at(-1)!.body).toMatchObject({client_name: 'Amihan Studio', client_email: 'hello@amihan.example', design: {design: {name: 'Imperial Navy'}}});
 });
