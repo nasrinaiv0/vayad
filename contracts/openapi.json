@@ -6291,8 +6291,8 @@
             "type": "string"
           },
           "version": {
-            "const": "2026-12-26.1",
-            "default": "2026-12-26.1",
+            "const": "2026-12-26.2",
+            "default": "2026-12-26.2",
             "title": "Version",
             "type": "string"
           }

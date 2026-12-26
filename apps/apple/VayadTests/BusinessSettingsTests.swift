@@ -121,12 +121,12 @@ import XCTest
         let states = Turns(["503", "204"])
         let service = ServiceStub.service { seen in
             XCTAssertEqual(seen.request.url?.path, "/rest/v1/rpc/accept_terms")
-            XCTAssertEqual(seen.json as? [String: String], ["p_version": "2026-12-26.1", "p_platform": "ios"])
+            XCTAssertEqual(seen.json as? [String: String], ["p_version": "2026-12-26.2", "p_platform": "ios"])
             return .init(status: Int(states.next()) ?? 500)
         }
         await TermsAcceptance.record(service, grant, from: defaults)
         XCTAssertEqual(ServiceStub.requests.count, 0, "Nobody saw the sentence")
-        TermsAcceptance.wereShown(version: "2026-12-26.1", in: defaults)
+        TermsAcceptance.wereShown(version: "2026-12-26.2", in: defaults)
         await TermsAcceptance.record(service, grant, from: defaults)
         XCTAssertNotNil(defaults.string(forKey: TermsAcceptance.key), "It wasn't stored, so the next opening tries again")
         await TermsAcceptance.record(service, grant, from: defaults)

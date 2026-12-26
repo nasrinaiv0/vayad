@@ -261,7 +261,7 @@ class NativeReleaseTests(unittest.TestCase):
     def test_help_requires_sign_in_and_explains_clearing_older_device_records(self):
         documents = json.loads((APPS.parent / "contracts/policies/documents.json").read_text())
         help_topics = {item["heading"]: item["body"] for item in documents["support"]["sections"]}
-        for heading in ["Where is my draft?", "How can I export or remove data?", "How do I schedule a reminder?"]:
+        for heading in ["Where is my invoice?", "How can I export or remove data?", "How do I schedule a reminder?"]:
             self.assertIn("Apple", help_topics[heading])
         self.assertIn("Sign in", help_topics["Where do I start?"])
         self.assertIn("sign in", help_topics["How do I use a template?"])

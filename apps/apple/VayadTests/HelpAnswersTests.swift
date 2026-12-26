@@ -26,7 +26,7 @@ final class HelpAnswersTests: XCTestCase {
     }
 
     func testTheDateComesFromTheVersion() {
-        XCTAssertEqual(ReadingText.updated("2026-12-26.1", locale: Locale(identifier: "en_GB")), "Updated 26 December 2026")
+        XCTAssertEqual(ReadingText.updated("2026-12-26.2", locale: Locale(identifier: "en_GB")), "Updated 26 December 2026")
         XCTAssertNil(ReadingText.updated("soon"))
         for (name, page) in ReaderPage.bundled ?? [:] where name != "support" {
             XCTAssertNotNil(page.version.flatMap { ReadingText.updated($0) }, name)

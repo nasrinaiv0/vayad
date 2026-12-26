@@ -39,7 +39,7 @@ def test_market_review_and_policy_drafts_do_not_enable_regulated_actions() -> No
         response = client.get(f"/api/v1/settings/policies/{key}")
         assert response.status_code == 200
         policy = response.json()
-        assert policy["status"] == "published" and policy["version"] == "2026-12-26.1"
+        assert policy["status"] == "published" and policy["version"] == "2026-12-26.2"
         assert all(section["body"] for section in policy["sections"])
     assert client.get("/api/v1/settings/policies/unsupported").status_code == 422
 
@@ -82,18 +82,21 @@ def test_review_policies_disclose_actual_draft_and_provider_boundaries() -> None
     assert "not a person" in ai and "not a person" in terms["Suggestions and AI"]
     assert "You check it, choose the person and send it yourself" in terms["Messages in other apps"]
     assert "does not send on these apps by itself" in privacy["Messages in other apps"]
-    assert "read on your device and is not sent to us" in privacy["Drafts, client records and profiles"]
+    assert "read on your device and is not sent to us" in privacy["Invoices, client records and profiles"]
     assert "Browser print" in privacy["PDF export and sharing"]
-    assert "provisional" in privacy["Personal dashboard"]
+    assert "They do not come from a bank, a payment company or a tax authority" in privacy["Personal dashboard"]
     assert "no payment is collected" in terms["Plans and charges"]
-    assert "does not delete the account immediately" in retention["Recurring drafts and request history"]
+    assert "does not delete the account immediately" in retention["Recurring invoices and request history"]
     assert "Create with AI" in privacy["Optional design generation"]
-    assert "bank name, account name and account number" in privacy["Drafts, client records and profiles"]
+    assert "bank name, account name and account number" in privacy["Invoices, client records and profiles"]
     assert "United States" in privacy["Hosting and identity providers"]
     assert "Sydney, Australia" in privacy["Hosting and identity providers"]
     assert "cookie" in privacy["Storage and sign-in protection"]
     assert "at least 18" in terms["Who can use Vayad"]
-    assert "does not issue official invoices" in terms["Drafts and calculations"]
+    # The page itself carries no disclaimer (owner's decision, 26 December 2026), so the terms must say what an invoice is.
+    assert "does not register or certify invoices with a tax authority" in terms["Your invoices"]
+    assert "does not collect payments" in terms["Your invoices"]
+    assert "not an official receipt or proof that a payment was made" in terms["Your invoices"]
     assert "[OWNER" not in str([privacy, terms, retention]) and "[LEGAL" not in str([privacy, terms, retention])
     assert "no promise of immediate backup erasure" in retention["Backups and signed-out devices"]
 
@@ -139,7 +142,7 @@ def test_public_operator_and_privacy_channels_are_present_in_every_policy() -> N
     client = TestClient(app, base_url="http://localhost")
     for document in ("terms-of-service", "privacy-policy", "retention"):
         notice = client.get(f"/api/v1/settings/policies/{document}").json()
-        assert notice["version"] == "2026-12-26.1" and notice["status"] == "published"
+        assert notice["version"] == "2026-12-26.2" and notice["status"] == "published"
         text = "\n".join(section["body"] for section in notice["sections"])
         for contact in ("NasrinAI", "support@nasrinai.com", "Nasrin Abubakar", "dpo@nasrinai.com"):
             assert contact in text

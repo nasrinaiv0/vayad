@@ -1,7 +1,7 @@
 {
     "terms-of-service": {
         "title": "Terms of Service",
-        "version": "2026-12-26.1",
+        "version": "2026-12-26.2",
         "status": "published",
         "sections": [
             {
@@ -14,19 +14,19 @@
             },
             {
                 "heading": "Using your workspace",
-                "body": "Vayad helps you prepare invoice drafts, calculate estimates and organize customer records. Use only accounts and workspaces you are authorized to access. Keep your sign-in details secure and tell support if you suspect that someone else has used your account.\n\nThe owner of a workspace decides who can join it and what they can do."
+                "body": "Vayad helps you make invoices, work out their totals, remind your clients and keep your client records in order. Use only accounts and workspaces you are authorized to access. Keep your sign-in details secure and tell support if you suspect that someone else has used your account.\n\nThe owner of a workspace decides who can join it and what they can do."
             },
             {
                 "heading": "When to sign in",
-                "body": "You can browse templates and read the public help and policies before signing in. To create or edit a draft, sign in and complete any required verification. Save a copy of your work before you sign out."
+                "body": "You can browse templates and read the public help and policies before signing in. To make or change an invoice, sign in and complete any required verification. Save a copy of your work before you sign out."
             },
             {
-                "heading": "Drafts and calculations",
-                "body": "Review the customer, currency, amounts, rates and due date before sharing a draft. Drafts and sample PDFs are for review. They are not tax invoices, official receipts or proof that a payment was made.\n\nWhere Email to client is available, Vayad sends a draft only after you check it, choose the recipient and confirm. Follow-ups, described below, are the one exception. Email only people who expect to hear from your business. We can tell you that an email service accepted a message, not that it was delivered or read.\n\nYou can connect your own mailbox and send from it. Connect only an address you may use for your business. Your mail provider’s terms and sending limits apply to those emails, and your provider may keep a copy in your Sent folder.\n\nVayad does not issue official invoices or collect payments from your clients. If one of these features opens later, we will say so in the app and update these terms first. Your country and currency settings do not show that you may issue tax invoices or accept payments."
+                "heading": "Your invoices",
+                "body": "An invoice is your own document. You choose its title, its number and what it says. Check the client, currency, amounts, rates and due date before you send it. Vayad fills in the next number, and a new invoice cannot take a number that is already used in your account. Whether that numbering meets your local rules is for you to check.\n\nVayad does not register or certify invoices with a tax authority, such as the Bureau of Internal Revenue in the Philippines. A title such as “Tax invoice” does not change that. An invoice made in Vayad is not an official receipt or proof that a payment was made.\n\nWhere Email to client is available, Vayad sends an invoice only after you check it, choose the recipient and confirm. Follow-ups, described below, are the one exception. Email only people who expect to hear from your business. We can tell you that an email service accepted a message, not that it was delivered or read.\n\nYou can connect your own mailbox and send from it. Connect only an address you may use for your business. Your mail provider’s terms and sending limits apply to those emails, and your provider may keep a copy in your Sent folder.\n\nVayad does not collect payments from your clients. Due, Overdue and Paid come from the dates and payments you enter. If registering invoices or collecting payments opens later, we will say so in the app and update these terms first. Your country and currency settings do not show that you may issue tax invoices or accept payments."
             },
             {
                 "heading": "Messages in other apps",
-                "body": "Vayad can prepare a message for WhatsApp, Messenger, Viber, Telegram, SMS and similar apps. It opens that app with your text, or copies the text for you to paste. You check it, choose the person and send it yourself.\n\nVayad cannot see whether you sent it, or whether it was delivered or read. It does not send on these apps for you. Their own terms and prices apply."
+                "body": "Vayad can prepare a message for WhatsApp, Messenger, Viber, Telegram, SMS and similar apps. It opens that app with your text, or copies the text for you to paste. You check it, choose the person and send it yourself.\n\nYou can also plan reminders for an unpaid invoice. On each day you chose, Vayad shows the reminder as ready, and you send it. The plan stops when you record the invoice as paid in full, archive it or remove the plan.\n\nVayad cannot see whether you sent it, or whether it was delivered or read. It does not send on these apps for you. Their own terms and prices apply."
             },
             {
                 "heading": "Payment methods and QR codes",
@@ -34,23 +34,23 @@
             },
             {
                 "heading": "Suggestions and AI",
-                "body": "Aries is an AI assistant, not a person. What it writes or designs can be wrong, incomplete or out of date, and other people may get something similar. Check it before you use it.\n\nAries only suggests. Nothing is sent, issued, paid or deleted unless you do it yourself.\n\nTerms and policies written by Aries, and the ready-made ones in the app, are general wording. They are not legal, tax or accounting advice, and we do not promise that they fit your business or the law where you work. Once you print them on an invoice, they are your terms.\n\nDo not use Aries for anything unlawful, hateful, sexual or misleading. Leave passwords, card numbers and other people’s private details out of a chat. If an answer or a picture is wrong or offensive, report it from the chat or email support@nasrinai.com. A person at NasrinAI looks at each report."
+                "body": "Aries is an AI assistant, not a person. What it writes or designs can be wrong, incomplete or out of date, and other people may get something similar. Check it before you use it.\n\nAries only suggests. Nothing is sent, paid or deleted unless you do it yourself.\n\nTerms and policies written by Aries, and the ready-made ones in the app, are general wording. They are not legal, tax or accounting advice, and we do not promise that they fit your business or the law where you work. Once you print them on an invoice, they are your terms.\n\nDo not use Aries for anything unlawful, hateful, sexual or misleading. Leave passwords, card numbers and other people’s private details out of a chat. If an answer or a picture is wrong or offensive, report it from the chat or email support@nasrinai.com. A person at NasrinAI looks at each report."
             },
             {
                 "heading": "Tax and professional advice",
-                "body": "You remain responsible for your records and for local requirements such as registration, invoice contents and numbering, tax treatment, electronic invoicing, electronic reporting and retention.\n\nA draft made in Vayad does not replace the registered invoice that you may have to give your customer. Ask an accountant or the tax authority about your situation."
+                "body": "You remain responsible for your records and for local requirements such as registration, invoice contents and numbering, tax treatment, electronic invoicing, electronic reporting and retention.\n\nAn invoice made in Vayad does not replace the registered invoice that you may have to give your customer. Ask an accountant or the tax authority about your situation."
             },
             {
                 "heading": "Customer information",
                 "body": "You decide which customer details to put in Vayad and why. Enter only information you are authorized to use and need for invoicing. Your business is responsible for telling its customers how their information is used and for answering their requests. We handle that information to provide the service to you.\n\nWorkspace permissions govern who can see shared records. Check the destination before sharing or downloading any document with customer or business details."
             },
             {
-                "heading": "Recurring drafts and connections",
-                "body": "When available, a schedule prepares a copy for your review. Pausing or cancelling a schedule stops future copies. Existing drafts and run history remain available. Creating a draft does not send it, issue it, or collect payment. A reminder preview does not send a message. Any connected service requires its own authorization and may have separate terms.\n\nWhere automatic follow-ups are available, you can turn them on for an email you sent. You approve the dates and the wording once. Vayad then sends those reminders from your mailbox without asking again, until you pause or remove the follow-up or it ends. Before each reminder, Vayad looks for new emails from that client and may pause, or change the dates, because of what they say.\n\nYou are responsible for the reminders sent in your name. Turn on follow-ups only for people who owe you a reply, keep the wording fair and follow the rules on contacting people about payment where they live. Vayad can misread an email, does not know whether you were paid and cannot promise that a reminder arrives. Check your follow-ups, and turn one off as soon as you are paid or the client disagrees.\n\nA reminder has a link where your client can choose a date to pay. That choice only changes when Vayad reminds them. It does not change the due date, your agreement or any right you have."
+                "heading": "Recurring invoices and connections",
+                "body": "When available, a schedule makes a copy of a saved invoice with new dates and the next number, for you to check. Pausing or cancelling a schedule stops future copies. Invoices already made and the history stay available. Making a copy does not send it or collect payment. A test of your reminders does not send a message. Any connected service requires its own authorization and may have separate terms.\n\nWhere automatic follow-ups are available, you can turn them on for an email you sent. You approve the dates and the wording once. Vayad then sends those reminders from your mailbox without asking again, until you pause or remove the follow-up or it ends. Before each reminder, Vayad looks for new emails from that client and may pause, or change the dates, because of what they say.\n\nYou are responsible for the reminders sent in your name. Turn on follow-ups only for people who owe you a reply, keep the wording fair and follow the rules on contacting people about payment where they live. Vayad can misread an email, does not know whether you were paid and cannot promise that a reminder arrives. Check your follow-ups, and turn one off as soon as you are paid or the client disagrees.\n\nA reminder has a link where your client can choose a date to pay. That choice only changes when Vayad reminds them. It does not change the due date, your agreement or any right you have."
             },
             {
                 "heading": "Responsible use",
-                "body": "Use Vayad only for real and lawful business records. Do not impersonate another person or business, misstate a balance, due date or payment, present a draft as a tax invoice or receipt, or bypass access controls or plan limits.\n\nYou are responsible for who you remind and what you say. Contact people only about a real amount that is due and where you are allowed to. Do not threaten, insult, shame or mislead anyone, and use reasonable hours. Stop if the person asks you to, disputes the amount or has paid, except where the law allows a formal notice."
+                "body": "Use Vayad only for real and lawful business records. Do not impersonate another person or business, misstate a balance, due date or payment, present an invoice as a receipt or as registered with a tax authority when it is not, or bypass access controls or plan limits.\n\nYou are responsible for who you remind and what you say. Contact people only about a real amount that is due and where you are allowed to. Do not threaten, insult, shame or mislead anyone, and use reasonable hours. Stop if the person asks you to, disputes the amount or has paid, except where the law allows a formal notice."
             },
             {
                 "heading": "Plans and charges",
@@ -74,7 +74,7 @@
             },
             {
                 "heading": "Our responsibility to you",
-                "body": "We will provide Vayad with reasonable care and skill. You are responsible for checking a document before you use it. As far as the law allows, we are not responsible for losses caused by information you entered, by a draft used without being checked or by services we do not control.\n\nThis does not limit responsibility for fraud, deliberate wrongdoing, gross negligence, our data privacy duties or anything else the law does not let us limit. If you are a consumer, you keep all your rights under consumer law."
+                "body": "We will provide Vayad with reasonable care and skill. You are responsible for checking a document before you use it. As far as the law allows, we are not responsible for losses caused by information you entered, by an invoice used without being checked or by services we do not control.\n\nThis does not limit responsibility for fraud, deliberate wrongdoing, gross negligence, our data privacy duties or anything else the law does not let us limit. If you are a consumer, you keep all your rights under consumer law."
             },
             {
                 "heading": "Closing your account",
@@ -96,7 +96,7 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-26.1",
+        "version": "2026-12-26.2",
         "status": "published",
         "sections": [
             {
@@ -109,15 +109,15 @@
             },
             {
                 "heading": "Before and after you sign in",
-                "body": "You can browse public templates and documents without an account. Loading them can reveal your IP address to the host. To work on drafts or contacts, sign in.\n\nOn the web and Android, your working records can be saved on this device until you sign out. The Apple app also keeps your open draft on this device until you sign out. It keeps local contacts in memory only, so they are lost when you sign out or the app closes. Save a copy first.\n\nOlder versions on the web and Android could store records without sign-in. We keep those records separate from accounts. Signing in will not import them. Use Clear local data on the account deletion page in the same browser or app to remove them."
+                "body": "You can browse public templates and documents without an account. Loading them can reveal your IP address to the host. To work on invoices or contacts, sign in.\n\nOn the web and Android, your working records can be saved on this device until you sign out. The Apple app also keeps your open invoice on this device until you sign out. It keeps local contacts in memory only, so they are lost when you sign out or the app closes. Save a copy first.\n\nOlder versions on the web and Android could store records without sign-in. We keep those records separate from accounts. Signing in will not import them. Use Clear local data on the account deletion page in the same browser or app to remove them."
             },
             {
                 "heading": "Account and workspace information",
-                "body": "We use your email, optional display name, sign-in provider identifiers, session and workspace role to verify access and keep records separate. Where enabled, two-factor authentication adds a second sign-in step. On supported Apple devices, App Lock relies on system authentication. Vayad does not receive your fingerprint or face data.\n\nIf you accept a version of our terms in the app, we store which version, when and in which app.\n\nA few authorized people at NasrinAI can see your email address, when you joined and last signed in, your plan and your privacy requests, so they can help you and run the service. They sign in with two-factor authentication, and changes they make are recorded. This view does not show your drafts, clients, amounts or bank details."
+                "body": "We use your email, optional display name, sign-in provider identifiers, session and workspace role to verify access and keep records separate. Where enabled, two-factor authentication adds a second sign-in step. On supported Apple devices, App Lock relies on system authentication. Vayad does not receive your fingerprint or face data.\n\nIf you accept a version of our terms in the app, we store which version, when and in which app.\n\nA few authorized people at NasrinAI can see your email address, when you joined and last signed in, your plan and your privacy requests, so they can help you and run the service. They sign in with two-factor authentication, and changes they make are recorded. This view does not show your invoices, clients, amounts or bank details."
             },
             {
                 "heading": "Why we use this information",
-                "body": "We use it to create and secure your account, prepare and save your work, protect the service, answer support requests and meet legal duties. Where the law asks for a legal reason, these are ours.\n\nOur agreement with you: your account, drafts, clients, PDFs, support and any plan.\n\nOur legitimate interest in a safe, working service: security records, limits against misuse and fixing faults.\n\nYour permission, which you can take back: weather location, AI answers and designs, connecting a mailbox and follow-ups. You can stop without losing basic drafting.\n\nA legal duty: answering privacy requests and keeping records the law requires.\n\nYou need an email address to have an account. Everything else is your choice, but a draft needs its own details. We get most data from you. Apple or Google gives us your email address if you sign in with them. If you are a client of a Vayad user, that user gave us your details."
+                "body": "We use it to create and secure your account, prepare and save your work, protect the service, answer support requests and meet legal duties. Where the law asks for a legal reason, these are ours.\n\nOur agreement with you: your account, invoices, clients, PDFs, support and any plan.\n\nOur legitimate interest in a safe, working service: security records, limits against misuse and fixing faults.\n\nYour permission, which you can take back: weather location, AI answers and designs, connecting a mailbox and follow-ups. You can stop without losing the rest of Vayad.\n\nA legal duty: answering privacy requests and keeping records the law requires.\n\nYou need an email address to have an account. Everything else is your choice, but an invoice needs its own details. We get most data from you. Apple or Google gives us your email address if you sign in with them. If you are a client of a Vayad user, that user gave us your details."
             },
             {
                 "heading": "Hosting and identity providers",
@@ -129,15 +129,15 @@
             },
             {
                 "heading": "Storage and sign-in protection",
-                "body": "On the web, a cookie keeps you signed in. It can last up to 400 days, or until you sign out. Android stores your sign-in encrypted in the app. On iPhone and iPad, the system keeps it encrypted on that device, and it opens only with Face ID, Touch ID or your passcode. Vayad never receives your face or fingerprint data. Without a device passcode, and on a Mac, Vayad keeps the sign-in in memory only. Signing out removes it.\n\nOn the web and Android, storage on your device also holds your open draft, contacts, logo, business and bank details, your chats with Aries, your preferences, and marks that say you have seen the introduction or a notification. Signing out removes the draft, contacts, logo, business details and chats. Your preferences and the introduction mark stay. On iPhone and iPad, chats stay in memory only.\n\nAll of this is needed for Vayad to work. We do not use advertising or analytics cookies. Watching the introduction, with or without its narrator, collects nothing about you.\n\nOn iPhone and iPad, Vayad’s widgets and Siri read a small protected file on that device. It holds how many estimates are due and overdue and when that was checked. It holds amounts only if you turn on Show amounts, and never client names or your sign-in. Signing out removes it. If you ask Siri about Vayad, Apple handles your request under its own privacy policy.\n\nVayad can store a salted account identifier to enforce device limits, including after sign-out. Authentication and hosting services may process IP addresses, timestamps, browser details and security events to prevent abuse. Never give a one-time sign-in code to support."
+                "body": "On the web, a cookie keeps you signed in. It can last up to 400 days, or until you sign out. Android stores your sign-in encrypted in the app. On iPhone and iPad, the system keeps it encrypted on that device, and it opens only with Face ID, Touch ID or your passcode. Vayad never receives your face or fingerprint data. Without a device passcode, and on a Mac, Vayad keeps the sign-in in memory only. Signing out removes it.\n\nOn the web and Android, storage on your device also holds your open invoice, contacts, logo, business and bank details, your chats with Aries, the reminder plan you are working on, your preferences, and marks that say you have seen the introduction or a notification. Signing out removes the invoice, contacts, logo, business details, chats and reminder plan. Your preferences and the introduction mark stay. On iPhone and iPad, your chats are kept on that device too. They are encrypted while it is locked, left out of backups and removed when you sign out.\n\nAll of this is needed for Vayad to work. We do not use advertising or analytics cookies. Watching the introduction, with or without its narrator, collects nothing about you.\n\nOn iPhone and iPad, Vayad’s widgets and Siri read a small protected file on that device. It holds how many invoices are due and overdue and when that was checked. It holds amounts only if you turn on Show amounts, and never client names or your sign-in. Signing out removes it. If you ask Siri about Vayad, Apple handles your request under its own privacy policy.\n\nVayad can store a salted account identifier to enforce device limits, including after sign-out. Authentication and hosting services may process IP addresses, timestamps, browser details and security events to prevent abuse. Never give a one-time sign-in code to support."
             },
             {
                 "heading": "Optional weather background",
-                "body": "Local weather is a web feature and is off until you turn it on. If you grant location permission, your browser rounds your coordinates to one tenth of a degree before requesting a forecast straight from MET Norway, a public weather service. That provider also receives your IP address. Vayad does not receive or store your location.\n\nIf permission remains available, the forecast can refresh hourly while the app is open. Turn off weather in Appearance or reload the page to stop it. You can also revoke location access in your device settings. No location is needed to prepare a draft."
+                "body": "Local weather is a web feature and is off until you turn it on. If you grant location permission, your browser rounds your coordinates to one tenth of a degree before requesting a forecast straight from MET Norway, a public weather service. That provider also receives your IP address. Vayad does not receive or store your location.\n\nIf permission remains available, the forecast can refresh hourly while the app is open. Turn off weather in Appearance or reload the page to stop it. You can also revoke location access in your device settings. No location is needed to make an invoice."
             },
             {
                 "heading": "Scheduled work and providers",
-                "body": "If you save a recurring schedule, the service uses the selected draft, timing, owner and run history to prepare copies. Business workspaces may link clients, groups, sender addresses, invoice status and payment or reply events. A mail connection can require provider identifiers and protected authorization tokens. A simulation does not deliver a message.\n\nThe next section covers a mailbox you connect yourself."
+                "body": "If you save a recurring schedule, the service uses the selected invoice, timing, owner and run history to prepare copies. Business workspaces may link clients, groups, sender addresses, invoice status and payment or reply events. A mail connection can require provider identifiers and protected authorization tokens. A simulation does not deliver a message.\n\nThe next section covers a mailbox you connect yourself."
             },
             {
                 "heading": "Your own mailbox",
@@ -145,35 +145,35 @@
             },
             {
                 "heading": "Automatic follow-ups",
-                "body": "Follow-ups are optional and off until you accept a page that explains them. We record which version you accepted and when.\n\nJust before a reminder is due, Vayad searches your mailbox for new emails from that one client’s address and reads them. Mail providers do not offer a permission for one sender only, so the access you give covers the mailbox, and Vayad sets this limit itself. Fixed rules on our server decide whether to send, wait or pause. No AI model reads the emails, no person at Vayad reads them, and they are not used for advertising.\n\nWe do not store the subject or text of your client’s emails. We keep the result, such as “asked for more time”, and the time of the check. For each follow-up we also store your address, your client’s address, your business name, the estimate’s label, amount and due date, the subject of the email you sent, the reminder dates and the wording you approved.\n\nEach reminder has a private link. Whoever has it can see your business name, the label, the amount and the due date, and can choose a date to pay. The page needs no account and takes no payment. We keep the chosen date and show it to you.\n\nIf you received a reminder, the business that sent it decides how your details are used. Reply to ask it to stop, which pauses the reminders, or email dpo@nasrinai.com. Emails you send to that business from the same address may be read as described here."
+                "body": "Follow-ups are optional and off until you accept a page that explains them. We record which version you accepted and when.\n\nJust before a reminder is due, Vayad searches your mailbox for new emails from that one client’s address and reads them. Mail providers do not offer a permission for one sender only, so the access you give covers the mailbox, and Vayad sets this limit itself. Fixed rules on our server decide whether to send, wait or pause. No AI model reads the emails, no person at Vayad reads them, and they are not used for advertising.\n\nWe do not store the subject or text of your client’s emails. We keep the result, such as “asked for more time”, and the time of the check. For each follow-up we also store your address, your client’s address, your business name, the invoice’s label, amount and due date, the subject of the email you sent, the reminder dates and the wording you approved.\n\nEach reminder has a private link. Whoever has it can see your business name, the label, the amount and the due date, and can choose a date to pay. The page needs no account and takes no payment. We keep the chosen date and show it to you.\n\nIf you received a reminder, the business that sent it decides how your details are used. Reply to ask it to stop, which pauses the reminders, or email dpo@nasrinai.com. Emails you send to that business from the same address may be read as described here."
             },
             {
                 "heading": "Messages in other apps",
                 "body": "When you send a message through WhatsApp, Messenger, Viber, Telegram, SMS or another app, Vayad opens that app with your text, or copies the text for you to paste. That app then handles your message under its own privacy policy. Vayad does not connect to your account there, read your messages or open the contacts on your phone.\n\nIf you add a client’s number or username for one of these apps, we store it with that client. If you save a plan for these reminders, we store the dates, the app, your wording and whether you told us you sent each one.\n\nVayad does not send on these apps by itself. If that changes, we will update this policy first, and nothing will go out without your permission."
             },
             {
-                "heading": "Drafts, client records and profiles",
-                "body": "Signed-in calculations send descriptions, quantities, prices, discounts and tax inputs to the Vayad service. Opening or saving cloud records can involve client and business contacts, addresses, logos, tax identification numbers, bank name, account name and account number, due dates, notes, payment instructions and invoice revisions.\n\nIf you record a payment, we store its amount and date with that estimate. You type these in. They do not come from a bank or payment company. We also store the design you choose for a client.\n\nIf you add a payment method, we store its name, its details and what its QR code says, and we print them on your invoices. The picture you choose or take is read on your device and is not sent to us. We also store the terms you print and the colours, headings, artwork, closing line and background you choose.\n\nA personal tax identification number can be sensitive information under Philippine law. Add one only if the invoice needs it. Do not enter card numbers, passwords or access codes. An archive keeps the record. It does not erase it."
+                "heading": "Invoices, client records and profiles",
+                "body": "Signed-in calculations send descriptions, quantities, prices, discounts and tax inputs to the Vayad service. Opening or saving cloud records can involve client and business contacts, addresses, logos, tax identification numbers, bank name, account name and account number, due dates, notes, payment instructions, the title and number you choose, and earlier versions of an invoice.\n\nIf you record a payment, we store its amount and date with that invoice. You type these in. They do not come from a bank or payment company. We also store the design you choose for a client.\n\nIf you add a payment method, we store its name, its details and what its QR code says, and we print them on your invoices. The picture you choose or take is read on your device and is not sent to us. We also store the terms you print and the colours, headings, artwork, closing line and background you choose.\n\nA personal tax identification number can be sensitive information under Philippine law. Add one only if the invoice needs it. Do not enter card numbers, passwords or access codes. An archive keeps the record. It does not erase it."
             },
             {
                 "heading": "PDF export and sharing",
-                "body": "If you request a Vayad-generated PDF, Vayad processes the draft fields and any prepared logo needed to render that file. Browser print is also available on supported clients. Downloaded and shared copies can contain customer and payment instructions. Review what you share and keep any copies in a location you are authorized to use. If you share to another app, that app’s privacy policy applies."
+                "body": "If you request a Vayad-generated PDF, Vayad processes the invoice’s details and any prepared logo needed to render that file. Browser print is also available on supported clients. Downloaded and shared copies can contain customer and payment instructions. Review what you share and keep any copies in a location you are authorized to use. If you share to another app, that app’s privacy policy applies."
             },
             {
                 "heading": "Personal dashboard",
-                "body": "When available, your personal dashboard reads your current private draft revisions and counts records. It groups provisional amounts by currency and counts older incomplete drafts separately. These figures do not represent amounts collected, issued tax invoices or balances payable by clients."
+                "body": "When available, your personal dashboard reads the latest version of your saved invoices and the payments you recorded. It adds up what is due, overdue and invoiced for each currency. These figures come from what you entered. They do not come from a bank, a payment company or a tax authority."
             },
             {
                 "heading": "Assistant and AI providers",
-                "body": "Aries is an AI assistant, not a person. Some of its help works on your device and sends nothing.\n\nAI answers are off until you allow them. If you do, Vayad sends the end of the open chat with each question: up to 12 messages, yours and the answers. It adds your currency, today’s date and which Vayad features you can use. If you ask Aries to write terms, it sends your kind of business, your country and the choices you made.\n\nThis goes to OpenRouter, which passes it to an AI model provider. We request routing that keeps no copy, and our own servers do not keep your chats.\n\nVayad does not add your name, email address, client list, saved invoices, payments, bank details or logo. It stops a message that seems to hold a password, an email address, or a card, bank, tax or phone number, but it cannot recognize every private detail. What you type yourself, such as a client’s name, is sent. Leave out what Aries does not need.\n\nYou can turn AI answers off at any time in Settings, under Automation & AI. Aries cannot issue an invoice, send an email, delete a record or collect a payment.\n\nOn iPhones and iPads with Apple Intelligence, Apple’s model on your device can read what you type to Aries and suggest invoice details for you to check. That reading happens on the device, and Vayad does not send your message to an AI provider for it. When you open the invoice, its lines go to the Vayad service to work out the totals, as with any draft.\n\nIf you report an AI answer, a design or a picture, we keep what you reported, your reason, your note, your account and the time, so that a person at NasrinAI can look into it. We delete a report after 180 days, or with your account if that is sooner.\n\nTo count use and spot misuse, we keep a scrambled form of your account identifier and the time of each request."
+                "body": "Aries is an AI assistant, not a person. Some of its help works on your device and sends nothing.\n\nAI answers are off until you allow them. If you do, Vayad sends the end of the open chat with each question: up to 12 messages, yours and the answers. It adds your currency, today’s date and which Vayad features you can use. If you ask Aries to write terms, it sends your kind of business, your country and the choices you made.\n\nThis goes to OpenRouter, which passes it to an AI model provider. We request routing that keeps no copy, and our own servers do not keep your chats.\n\nVayad does not add your name, email address, client list, saved invoices, payments, bank details or logo. It stops a message that seems to hold a password, an email address, or a card, bank, tax or phone number, but it cannot recognize every private detail. What you type yourself, such as a client’s name, is sent. Leave out what Aries does not need.\n\nYou can turn AI answers off at any time in Settings, under Automation & AI. Aries cannot send an invoice or an email, delete a record or collect a payment.\n\nOn iPhones and iPads with Apple Intelligence, Apple’s model on your device can read what you type to Aries and suggest invoice details for you to check. That reading happens on the device, and Vayad does not send your message to an AI provider for it. When you open the invoice, its lines go to the Vayad service to work out the totals, as with any invoice.\n\nIf you report an AI answer, a design or a picture, we keep what you reported, your reason, your note, your account and the time, so that a person at NasrinAI can look into it. We delete a report after 180 days, or with your account if that is sooner.\n\nTo count use and spot misuse, we keep a scrambled form of your account identifier and the time of each request."
             },
             {
                 "heading": "Optional design generation",
-                "body": "Aries can design an invoice template and a page background for you. This runs only when you choose Create with AI, See designs or Add a background. Vayad then sends the look you describe, the use type, business category, style and design colours to OpenRouter, which passes them to an AI model provider. Colours can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. An AI model checks that the description is about an invoice before a background is made. Each account can make 10 AI backgrounds in a calendar month. To count them, we keep a scrambled form of your account identifier and the time of each one, and remove it after the month ends. If you use a background, Vayad stores it with your business profile and with drafts that use it."
+                "body": "Aries can design an invoice template and a page background for you. This runs only when you choose Create with AI, See designs or Add a background. Vayad then sends the look you describe, the use type, business category, style and design colours to OpenRouter, which passes them to an AI model provider. Colours can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. An AI model checks that the description is about an invoice before a background is made. Each account can make 10 AI backgrounds in a calendar month. To count them, we keep a scrambled form of your account identifier and the time of each one, and remove it after the month ends. If you use a background, Vayad stores it with your business profile and with invoices that use it."
             },
             {
                 "heading": "Download and privacy requests",
-                "body": "On the web and Android, open Settings, then Data & storage, to export the records on your device or download your saved records. On iPhone and iPad, open Settings, then Privacy & security, and ask to access your data, or sign in at vayad.nasrinai.com to download them.\n\nThe download of your account holds your saved drafts, client contacts, recorded payments, client designs, connected mailboxes, follow-ups, reminder plans, recurring rules and history, privacy requests, business profile, plan dates, AI reports and the terms you accepted. It leaves out the records of a shared business workspace.\n\nDirect downloads have a size limit. Where paging is available, each section reflects the records when it was retrieved. If a download is incomplete, ask for a copy through Privacy & security. Protect exported files, because they may contain client information.\n\nThe download also leaves out your sign-in details, the stored access to a mailbox, the count of AI requests and markers for deleted drafts. Ask us if you want to know more about those, or if something is missing."
+                "body": "On the web and Android, open Settings, then Data & storage, to export the records on your device or download your saved records. On iPhone and iPad, open Settings, then Data & storage, to download your saved records.\n\nThe download of your account holds your saved invoices, client contacts, recorded payments, client designs, connected mailboxes, follow-ups, reminder plans, recurring rules and history, privacy requests, business profile, plan dates, AI reports and the terms you accepted. It leaves out the records of a shared business workspace.\n\nDirect downloads have a size limit. Where paging is available, each section reflects the records when it was retrieved. If a download is incomplete, ask for a copy through Privacy & security. Protect exported files, because they may contain client information.\n\nThe download also leaves out your sign-in details, the stored access to a mailbox, the count of AI requests and markers for deleted invoices. Ask us if you want to know more about those, or if something is missing."
             },
             {
                 "heading": "Rights and choices",
@@ -219,7 +219,7 @@
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-26.1",
+        "version": "2026-12-26.2",
         "status": "published",
         "sections": [
             {
@@ -227,20 +227,20 @@
                 "body": "NasrinAI operates Vayad. For help with retention, deletion or a request status, contact us. Please omit client records and sign-in codes from your first message.\n\nOur Privacy and Data Protection Officer is Nasrin Abubakar. Email dpo@nasrinai.com.\n\nSupport · support@nasrinai.com"
             },
             {
-                "heading": "Drafts on this device",
-                "body": "Save what you need before signing out. Web and Android versions remove the current account’s working draft, contacts, business details and chats from this device on sign-out. A cloud copy, if you saved one, has its own retention period.\n\nOlder drafts and contacts created without an account can remain in that browser or Android app until storage is cleared. The account deletion page offers a separate option to clear those records. The Apple app keeps an open draft on your device and removes it when you sign out. On iPhone and iPad, your saved sign-in, the figures for widgets and the list of notifications you have seen are removed when you sign out."
+                "heading": "Invoices on this device",
+                "body": "Save what you need before signing out. Web and Android versions remove the current account’s open invoice, contacts, business details and chats from this device on sign-out. A cloud copy, if you saved one, has its own retention period.\n\nOlder invoices and contacts created without an account can remain in that browser or Android app until storage is cleared. The account deletion page offers a separate option to clear those records. The Apple app keeps your open invoice and your chats on your device and removes them when you sign out. On iPhone and iPad, your saved sign-in, the figures for widgets and the list of notifications you have seen are removed when you sign out."
             },
             {
                 "heading": "Browser and downloaded records",
-                "body": "Clear records removes the open draft, contacts, business details and chats from this browser and resets device preferences. You stay signed in, and a scrambled account marker used for the device limit remains. Clearing does not erase account records held by the service. Downloaded files remain where you saved or shared them."
+                "body": "Clear records removes the open invoice, contacts, business details and chats from this browser and resets device preferences. You stay signed in, and a scrambled account marker used for the device limit remains. Clearing does not erase account records held by the service. Downloaded files remain where you saved or shared them."
             },
             {
-                "heading": "Recurring drafts and request history",
-                "body": "Cancelling a recurring schedule stops future draft copies. Previously created drafts and run history remain in the account. Where privacy intake is available, an account deletion request starts a review. Submitting the request does not delete the account immediately. Until it is done or you cancel it, reminders and repeating drafts pause."
+                "heading": "Recurring invoices and request history",
+                "body": "Cancelling a recurring schedule stops future copies. Invoices already made and the history remain in the account. Where privacy intake is available, an account deletion request starts a review. Submitting the request does not delete the account immediately. Until it is done or you cancel it, reminders and recurring invoices pause."
             },
             {
-                "heading": "Deleting a complete cloud draft",
-                "body": "Where draft deletion is available, deleting the latest saved revision removes that draft and its earlier revisions from active storage and cancels schedules that use them. Independently saved copies remain. Vayad retains record identifiers while the account exists to prevent a delayed save from restoring deleted draft content. Copies in backups and files you download follow their own retention."
+                "heading": "Deleting a saved invoice",
+                "body": "Where deletion is available, deleting a saved invoice removes it and its earlier versions from active storage and cancels schedules that use it. Independently saved copies remain. Vayad retains record identifiers while the account exists to prevent a delayed save from restoring a deleted invoice. Copies in backups and files you download follow their own retention."
             },
             {
                 "heading": "Backups and signed-out devices",
@@ -252,15 +252,15 @@
             },
             {
                 "heading": "Account, profile and contacts",
-                "body": "We keep your account, business profile, saved drafts and contacts while your account is open. Archiving a draft hides it. It does not delete it. If your plan ends, we do not delete saved records for that reason. You can still download them or ask us to erase them."
+                "body": "We keep your account, business profile, saved invoices and contacts while your account is open. Archiving an invoice hides it. It does not delete it. If your plan ends, we do not delete saved records for that reason. You can still download them or ask us to erase them."
             },
             {
                 "heading": "Payment methods, terms and reminder plans",
-                "body": "Payment methods, terms and design changes stay in your business profile until you remove them or your account is deleted. A saved draft keeps what it showed when you saved it.\n\nA plan for reminders in another app belongs to its draft. It goes when that draft is deleted."
+                "body": "Payment methods, terms and design changes stay in your business profile until you remove them or your account is deleted. A saved invoice keeps what it showed when you saved it.\n\nA plan for reminders in another app belongs to its invoice. It goes when that invoice is deleted."
             },
             {
                 "heading": "Chats, AI requests and reports",
-                "body": "On the web and Android, your chats with Aries stay on your device until you delete them, clear your records or sign out. On iPhone and iPad they stay in memory only. Our service keeps no copy.\n\nWe clear the count of AI requests once a day and the count of AI backgrounds after the month ends. If you report an AI result, we delete the report after 180 days, or with your account if that is sooner."
+                "body": "Your chats with Aries stay on your device until you delete them, clear your records or sign out. Our service keeps no copy.\n\nWe clear the count of AI requests once a day and the count of AI backgrounds after the month ends. If you report an AI result, we delete the report after 180 days, or with your account if that is sooner."
             },
             {
                 "heading": "Connected mailboxes",
@@ -282,7 +282,7 @@
     },
     "delete-account": {
         "title": "Delete your Vayad account",
-        "version": "2026-12-26.1",
+        "version": "2026-12-26.2",
         "status": "published",
         "sections": [
             {
@@ -291,11 +291,11 @@
             },
             {
                 "heading": "What happens next",
-                "body": "A person reviews each request, so your account is not deleted at once. It keeps working until then, but reminders and repeating drafts pause. Check the status in Privacy & security and cancel the request while it is marked Received. If you own a shared workspace, we will ask you who should take it over.\n\nWe aim to finish within 30 days and will email you when it is done. If we need longer, we will tell you why. If requests are closed or you cannot sign in, email dpo@nasrinai.com or support@nasrinai.com with the subject Vayad account deletion. Leave out passwords, codes, bank details and invoices."
+                "body": "A person reviews each request, so your account is not deleted at once. It keeps working until then, but reminders and recurring invoices pause. Check the status in Privacy & security and cancel the request while it is marked Received. If you own a shared workspace, we will ask you who should take it over.\n\nWe aim to finish within 30 days and will email you when it is done. If we need longer, we will tell you why. If requests are closed or you cannot sign in, email dpo@nasrinai.com or support@nasrinai.com with the subject Vayad account deletion. Leave out passwords, codes, bank details and invoices."
             },
             {
                 "heading": "Which data is affected",
-                "body": "The request covers the account and associated personal data, including personal drafts, contacts, recorded payments, business details, payment methods, connected mailboxes and follow-ups. Some shared business records, security evidence and legally required records may have to be retained. We have not yet set record-specific periods or backup expiry. A request is not confirmation that information has been erased."
+                "body": "The request covers the account and associated personal data, including personal invoices, contacts, recorded payments, business details, payment methods, connected mailboxes and follow-ups. Some shared business records, security evidence and legally required records may have to be retained. We have not yet set record-specific periods or backup expiry. A request is not confirmation that information has been erased."
             },
             {
                 "heading": "Delete only some data",
@@ -303,7 +303,7 @@
             },
             {
                 "heading": "Previous local data and downloads",
-                "body": "If you previously used Vayad without an account on the web or Android, open this page in the same browser or app. Save any open account draft before signing out. Choose Clear local data below, then Clear previous local data and confirm. This removes the older drafts, contacts and sender details on this device. It does not delete your account.\n\nDelete downloaded files separately. Signing out or uninstalling the app does not delete cloud records."
+                "body": "If you previously used Vayad without an account on the web or Android, open this page in the same browser or app. Save your account’s open invoice before signing out. Choose Clear local data below, then Clear previous local data and confirm. This removes the older invoices, contacts and sender details on this device. It does not delete your account.\n\nDelete downloaded files separately. Signing out or uninstalling the app does not delete cloud records."
             },
             {
                 "heading": "Apple, Google and Microsoft access",
@@ -325,7 +325,7 @@
             {
                 "topic": "Start",
                 "heading": "Where do I start?",
-                "body": "Sign in, open Invoices and start a draft. Add your client, an item, the quantity and the price. Check the due date, currency and total before you download the PDF.\n\nNot sure what to write? Ask Aries, or open Templates and pick a design first."
+                "body": "Sign in, open Invoices and choose New invoice. Add your client, an item, the quantity and the price. Check the due date, currency and total before you send it.\n\nNot sure what to write? Ask Aries, or open Templates and pick a design first."
             },
             {
                 "topic": "Start",
@@ -335,27 +335,27 @@
             {
                 "topic": "Start",
                 "heading": "What do Free and Premium include?",
-                "body": "Free covers one account on a device, drafts with the Standard design and PDF downloads. Your drafts and contacts stay on that device.\n\nPremium adds the other designs, payment methods with QR codes, your own colours and background, records saved in your account, automation and Aries AI. Premium is not on sale yet."
+                "body": "Free covers one account on a device, invoices with the Standard design and PDF downloads. Your invoices and contacts stay on that device.\n\nPremium adds the other designs, payment methods with QR codes, your own colours and background, records saved in your account, automation and Aries AI. Premium is not on sale yet."
             },
             {
                 "topic": "Start",
                 "heading": "How do widgets and Siri work on iPhone?",
-                "body": "Touch and hold the Home Screen, add a widget and choose Vayad. Owed to you shows how many estimates are due and overdue. Amounts stay hidden until you open Settings, then Widgets & Siri, and turn on Show amounts. The figures update when you open Vayad.\n\nYou can also say “New invoice in Vayad”, “Who owes me in Vayad?” or “Open a client in Vayad”. The owed figures need Premium."
+                "body": "Touch and hold the Home Screen, add a widget and choose Vayad. Owed to you shows how many invoices are due and overdue. Amounts stay hidden until you open Settings, then Widgets & Siri, and turn on Show amounts. The figures update when you open Vayad.\n\nYou can also say “New invoice in Vayad”, “Who owes me in Vayad?” or “Open a client in Vayad”. The owed figures need Premium."
             },
             {
                 "topic": "Invoices",
                 "heading": "How do I send an invoice?",
-                "body": "Open the draft, check it and download the PDF. You can attach that file to any message or email.\n\nWith Premium, choose Share. WhatsApp, Telegram or another app opens with a short text in place, and you press send there. Vayad cannot see whether you sent it. Where Email to client is available, Vayad sends the invoice as a picture and a PDF."
+                "body": "Open the invoice, choose Review, check it and download the PDF. You can attach that file to any message or email.\n\nWith Premium, choose Send. WhatsApp, Telegram or another app opens with a short text in place, and you press send there. Vayad cannot see whether you sent it. Where Email to client is available, Vayad sends the invoice as a picture and a PDF."
             },
             {
                 "topic": "Invoices",
                 "heading": "How are totals calculated?",
-                "body": "Vayad calculates your estimate after you sign in. Review quantities, prices, discounts and taxes for each item. Amounts are rounded half up to the currency’s precision."
+                "body": "Vayad calculates your invoice after you sign in. Review quantities, prices, discounts and taxes for each item. Amounts are rounded half up to the currency’s precision."
             },
             {
                 "topic": "Invoices",
-                "heading": "Where is my draft?",
-                "body": "Sign in with the same account and check Invoices. Look in the archive if your plan includes it. Save a copy before signing out.\n\nOlder drafts created without signing in cannot be opened in an account. The web and Android apps keep those records separate until cleared. Older Apple versions discarded temporary drafts when you left the workspace."
+                "heading": "Where is my invoice?",
+                "body": "Sign in with the same account and check Invoices. Saved invoices are listed by Due, Overdue, Paid and Archived. Save a copy before signing out.\n\nOlder invoices created without signing in cannot be opened in an account. The web and Android apps keep those records separate until cleared. Older Apple versions discarded an open invoice when you left the workspace."
             },
             {
                 "topic": "Invoices",
@@ -364,8 +364,13 @@
             },
             {
                 "topic": "Payments",
-                "heading": "Can I issue an invoice or collect a payment?",
-                "body": "Not in Vayad yet. Vayad prepares estimates, and drafts have no official invoice number. Your clients pay you directly, the way your invoice says. A PDF, payment instruction or preview is not evidence of payment."
+                "heading": "Can I change the title or the number?",
+                "body": "Yes. A new invoice is called “Invoice”. You can choose another title, such as “Billing statement” or “Tax invoice”, or write your own. The next invoice starts with the same title.\n\nVayad counts on from your last number, so INV-0103 is followed by INV-0104. You can write a number your own way. A number belongs to one saved invoice, so a second one with it is refused."
+            },
+            {
+                "topic": "Payments",
+                "heading": "Does Vayad register my invoices?",
+                "body": "No. An invoice from Vayad is your own document, with your title and your number. Vayad doesn’t register invoices with a tax authority, such as the BIR in the Philippines. Check what your country asks an invoice to show, or ask an accountant.\n\nYour clients pay you directly, the way your invoice says. Vayad doesn’t collect payments, and an invoice is not proof that one was made."
             },
             {
                 "topic": "Payments",
@@ -375,7 +380,7 @@
             {
                 "topic": "Payments",
                 "heading": "How do I note that a client paid me?",
-                "body": "On the web and Android with Premium, open the client, find the estimate and choose to record a payment. Enter the amount and the date you received it.\n\nThis is for your own records. Vayad does not check your bank or wallet."
+                "body": "With Premium, open the client, find the invoice and choose Record payment. Enter the amount and the date you received it. The invoice then shows as partly paid or paid, and its reminders stop once it is paid in full.\n\nThis is for your own records. Vayad does not check your bank or wallet."
             },
             {
                 "topic": "Templates",
@@ -390,12 +395,12 @@
             {
                 "topic": "Automation",
                 "heading": "How do I schedule a reminder?",
-                "body": "On the web and Android, open Automation with Premium. Choose a plan, then tap a step to change its day, its words or the app it uses. Tap a plus to add a step. In the native Apple app, open Settings and choose Reminder preview.\n\nThis is a preview. It never sends anything."
+                "body": "On the web and Android, open Automation with Premium. Tap a step to change its day, its words or the app it uses. Tap a plus to add a step. Then choose Start reminders and pick the invoices. In the Apple app, open the client and plan reminders for an unpaid invoice.\n\nOn each day, the reminder is waiting under Ready to send. You check it and send it. The reminders stop when you record the invoice as paid."
             },
             {
                 "topic": "Automation",
                 "heading": "Can Vayad remind clients on WhatsApp or Viber?",
-                "body": "Not by itself. You can plan a step for WhatsApp, Messenger, Instagram, Viber, Telegram, LINE or SMS in Automation and see how it would work.\n\nTo remind someone today, open the invoice and choose Share. The app you pick opens with your text, and you press send there."
+                "body": "Yes, and you press send. When a reminder is due, Vayad prepares the text and opens WhatsApp, Messenger, Instagram, Viber, Telegram, LINE or SMS. Vayad can’t send on these apps by itself, and it can’t see whether you sent the message.\n\nTo remind someone today, open the invoice and choose Send."
             },
             {
                 "topic": "Automation",
@@ -405,12 +410,12 @@
             {
                 "topic": "Automation",
                 "heading": "How do I repeat an invoice?",
-                "body": "On the web and Android with Premium, open Settings, then Automation & AI, and choose Recurring invoices. Pick a saved draft and how often it repeats.\n\nVayad makes a new draft each time for you to check. It does not send the draft. Pause the schedule to stop future drafts."
+                "body": "With Premium, open Settings, then Automation & AI, and choose Recurring invoices. Pick a saved invoice and how often it repeats.\n\nVayad makes a new invoice each time, with the next number, for you to check. It does not send it. Pause the schedule to stop future ones."
             },
             {
                 "topic": "Aries",
                 "heading": "What can Aries help with?",
-                "body": "Aries is an AI assistant. It can start an invoice, plan reminders, design a template, write terms or think something through with you. What it can do depends on your device and plan.\n\nYou decide what to use. Aries never sends, issues, pays or deletes anything. It can be wrong, so check what it writes."
+                "body": "Aries is an AI assistant. It can start an invoice, plan reminders, design a template, write terms or think something through with you. What it can do depends on your device and plan.\n\nYou decide what to use. Aries never sends, pays or deletes anything. It can be wrong, so check what it writes."
             },
             {
                 "topic": "Aries",
@@ -430,7 +435,7 @@
             {
                 "topic": "Account & privacy",
                 "heading": "How can I export or remove data?",
-                "body": "On the web and Android, open Settings, then Data & storage. In the native Apple app, use Data on this device to clear the open draft. Delete saved files separately.\n\nTo ask for a copy, a correction or deletion, open Privacy & security. If you cannot sign in, email dpo@nasrinai.com."
+                "body": "On the web and Android, open Settings, then Data & storage. In the Apple app, the same page downloads your saved records and clears the open invoice. Delete saved files separately.\n\nTo ask for a copy, a correction or deletion, open Privacy & security. If you cannot sign in, email dpo@nasrinai.com."
             },
             {
                 "topic": "Account & privacy",

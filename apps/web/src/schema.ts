@@ -3724,10 +3724,10 @@ export interface components {
             title: string;
             /**
              * Version
-             * @default 2026-12-26.1
+             * @default 2026-12-26.2
              * @constant
              */
-            version: "2026-12-26.1";
+            version: "2026-12-26.2";
         };
         /** PolicySection */
         PolicySection: {
