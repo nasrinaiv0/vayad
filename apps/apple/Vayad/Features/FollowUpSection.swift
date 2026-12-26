@@ -57,6 +57,7 @@ struct FollowUpSection: View {
             Text(title).vayadFont(.body, .medium)
             Text(text).vayadFont(.subheadline).foregroundStyle(Look.muted)
         }
+        .frame(maxWidth: 560, alignment: .leading)
     }
 
     private func load() async {

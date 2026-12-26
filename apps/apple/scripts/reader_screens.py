@@ -16,7 +16,7 @@ SCREENS = {
         "phone-bell-seen-dark", "phone-bell", "phone-notices-clear", "phone-notices"),
     "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview": ("phone-review", "phone-filled"),
     "InvoiceScreensTests/testTheListOfInvoices": (
-        "invoice-list-dark", "invoice-list-large", "invoice-list-free-new", "invoice-list-free-dark", "invoice-list-free", "invoice-list"),
+        "invoice-list-dark", "invoice-list-large", "invoice-list-small", "invoice-list-free-new", "invoice-list-free-dark", "invoice-list-free", "invoice-list"),
     "InvoiceScreensTests/testTheEditorAndItsPages": (
         "invoice-editor-new", "invoice-editor-dark", "invoice-editor", "invoice-line", "invoice-client", "invoice-sender",
         "invoice-number-used-dark", "invoice-number", "invoice-title-dark", "invoice-title", "invoice-large-text"),
@@ -33,7 +33,8 @@ SCREENS = {
         "work-home-dark", "work-home-large", "work-home-new", "work-home-free-dark", "work-home", "work-owed"),
     "WorkScreensTests/testLongContentOnASmallPhone": ("work-long-home-large", "work-long-home", "work-long-notices", "work-long-owed-large"),
     "WorkScreensTests/testSheetsOnASmallPhone": (
-        "work-small-start-side", "work-small-start", "work-small-step", "work-small-client", "work-small-payment-side", "work-small-message"),
+        "work-small-start-side", "work-small-start", "work-small-step", "work-small-client", "work-small-payment-side", "work-small-codes",
+        "work-small-zones", "work-small-message"),
     "WorkScreensTests/testClientScreens": (
         "work-clients-dark", "work-clients-new", "work-clients", "work-client-dark", "work-client-large", "work-client-settings",
         "work-client-design", "work-client", "work-payment-dark"),

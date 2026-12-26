@@ -31,6 +31,7 @@ struct EditorView: View {
             EditorOptions { page = $0 }
         }
         .scrollContentBackground(.hidden)
+        .readingWidth()
         .background(Look.canvas)
         .safeAreaInset(edge: .bottom) { bottom }
         .navigationTitle(draft.saved == nil ? "New invoice" : "Saved invoice")

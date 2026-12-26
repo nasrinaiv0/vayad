@@ -118,6 +118,7 @@ import XCTest
         try await picture("list", list())
         fill(draft)
         try await picture("list-dark", dark: true, list())
+        try await picture("list-small", on: .narrow, list())
         try await picture("list-large", list().dynamicTypeSize(.accessibility2))
 
         let free = try await account(paid: false)

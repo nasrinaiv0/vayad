@@ -88,8 +88,8 @@ struct PlanOutcomes: View {
             VStack(spacing: 6) {
                 FillCircle(icon: icon, tone: tone, side: 36, full: now)
                 Text(name).vayadFont(.footnote, .semibold)
-                Text(verbatim: hint).vayadFont(.caption2, .semibold).foregroundStyle(now ? Look.surface : Look.muted)
-                    .padding(.horizontal, 10).padding(.vertical, 2).background(now ? tone : Look.raised, in: Capsule())
+                Text(verbatim: hint).vayadFont(.caption, .semibold).lineLimit(1).minimumScaleFactor(0.9).foregroundStyle(now ? Look.surface : Look.muted)
+                    .padding(.horizontal, 8).padding(.vertical, 2).background(now ? tone : Look.raised, in: Capsule())
                 if let app { Text(verbatim: app).vayadFont(.caption).foregroundStyle(Look.muted) }
             }
             .padding(.horizontal, 6).padding(.vertical, 12).frame(maxWidth: .infinity, maxHeight: .infinity)

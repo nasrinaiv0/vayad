@@ -173,22 +173,29 @@ struct CallingCodeList: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        List(matches, id: \.self) { code in
-            Button {
-                region = code
-                dismiss()
-            } label: {
-                HStack {
-                    Text(verbatim: name(code)).foregroundStyle(Look.ink)
-                    Spacer(minLength: 8)
-                    Text(verbatim: PhoneNumber.code(of: code)).foregroundStyle(Look.muted)
-                    if code == region { VayadIcon(.check, size: 18).foregroundStyle(Look.link) }
+        List {
+            ForEach(matches, id: \.self) { code in
+                Button {
+                    region = code
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text(verbatim: name(code)).foregroundStyle(Look.ink)
+                        Spacer(minLength: 8)
+                        Text(verbatim: PhoneNumber.code(of: code)).foregroundStyle(Look.muted)
+                        if code == region { VayadIcon(.check, size: 18).foregroundStyle(Look.link) }
+                    }
+                    .vayadFont(.body).frame(minHeight: Look.control).contentShape(Rectangle())
                 }
-                .vayadFont(.body).frame(minHeight: Look.control).contentShape(Rectangle())
+                .accessibilityAddTraits(code == region ? .isSelected : [])
             }
-            .accessibilityAddTraits(code == region ? .isSelected : [])
+            .listRowBackground(Look.surface)
+            if matches.isEmpty {
+                EmptyState("No country matches “\(query)”", text: "Try the start of its name, or its number.", button: "Clear search") { query = "" }
+                    .listRowBackground(Color.clear)
+            }
         }
-        .searchable(text: $query, prompt: Text("Search countries"))
+        .searchPage($query, "Search countries")
         .innerPage("Country code", backTo: place)
     }
 

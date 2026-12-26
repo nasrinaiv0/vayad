@@ -146,11 +146,12 @@ private struct ClientHeader: View {
     let canEdit: Bool
     let edit: () -> Void
     let invoice: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 6) {
             ClientAvatar(name: card.name, side: 64)
-            Text(verbatim: card.name).vayadFont(.title).accessibilityAddTraits(.isHeader).padding(.top, 4)
+            Text(verbatim: card.name).vayadFont(.title2, .bold).lineLimit(typeSize.isAccessibilitySize ? nil : 4).accessibilityAddTraits(.isHeader).padding(.top, 4)
             if !card.email.isEmpty { Text(verbatim: card.email).vayadFont(.subheadline).foregroundStyle(Look.muted).textSelection(.enabled) }
             if card.opted_out { StatusChip("Wants no reminders") }
             if card.ways.isEmpty {

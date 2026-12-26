@@ -60,6 +60,8 @@ import XCTest
                                           total: WorkWorld.longAmount, balance: WorkWorld.longAmount, state: .due)
         try await picture("small-payment-side", on: .landscape, work.sheet(PaymentSheet(form: PaymentForm(open), client: UUID()) { _, _ in }))
         let ready = try XCTUnwrap(desk.ready.first)
+        try await picture("small-codes", on: .narrow, work.screen(CallingCodeList(region: .constant("PH"))))
+        try await picture("small-zones", on: .narrow, work.screen(ZoneChooser(zone: .constant("Asia/Manila"))))
         try await picture("small-message", on: .narrow, work.sheet(MessagePlanSheet(id: ready.id, desk: desk)))
     }
 

@@ -36,6 +36,7 @@ struct PaymentMethodForm: View {
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
+            .readingWidth()
             .background(Look.canvas)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(method.map { Text("Edit \($0.name)") } ?? Text("Add a payment method"))

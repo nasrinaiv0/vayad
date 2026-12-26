@@ -68,7 +68,7 @@ private struct InvoicedAmount: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             if let total = amount.provisional_total {
-                Text(verbatim: Money.format(string: total, currency: amount.currency)).vayadFont(.title3)
+                Text(verbatim: Money.format(string: total, currency: amount.currency)).vayadFont(.title3).lineLimit(1).minimumScaleFactor(0.5)
                 Text(amount.complete_count == 1 ? "1 invoice" : "\(amount.complete_count) invoices").vayadFont(.footnote).foregroundStyle(Look.muted)
             }
             if amount.legacy_count > 0 {
@@ -153,7 +153,7 @@ private struct OwedAmounts: View {
                 Text(title).vayadFont(.subheadline, .medium).foregroundStyle(tone)
                 if opens { VayadIcon(.forward, size: 16).foregroundStyle(Look.muted) }
             }
-            Text(Money.format(string: value, currency: amount.currency)).vayadFont(.title2).fixedSize()
+            Text(Money.format(string: value, currency: amount.currency)).vayadFont(.title2).lineLimit(1).minimumScaleFactor(0.5)
                 .contentTransition(.numericText())
             Text(count == 1 ? "1 invoice" : "\(count) invoices").vayadFont(.footnote).foregroundStyle(Look.muted)
         }

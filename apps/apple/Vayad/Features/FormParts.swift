@@ -106,6 +106,7 @@ extension View {
     func editorPage(_ title: LocalizedStringKey) -> some View {
         formStyle(.grouped)
             .scrollContentBackground(.hidden)
+            .readingWidth()
             .background(Look.canvas)
             .scrollDismissesKeyboard(.interactively)
             .innerPage(title)

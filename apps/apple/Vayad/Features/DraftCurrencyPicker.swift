@@ -61,6 +61,7 @@ private struct CurrencyList: View {
             .listRowBackground(Look.surface)
         }
         .scrollContentBackground(.hidden)
+        .readingWidth()
         .background(Look.canvas)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Currency")

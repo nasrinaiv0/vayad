@@ -8,6 +8,7 @@ struct SettingsForm<Content: View>: View {
         Form { content() }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
+            .readingWidth()
             // Behind the keyboard too, so a sheet with a search field has one colour.
             .background { Look.canvas.ignoresSafeArea() }
             .scrollDismissesKeyboard(.interactively)

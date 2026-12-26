@@ -62,6 +62,18 @@ struct DateField: View {
     }
 }
 
+extension View {
+    /// A long list to choose one thing from: the page's own colour, and a search field that stays.
+    func searchPage(_ words: Binding<String>, _ prompt: LocalizedStringKey) -> some View {
+        #if os(iOS)
+        let place = SearchFieldPlacement.navigationBarDrawer(displayMode: .always)
+        #else
+        let place = SearchFieldPlacement.automatic
+        #endif
+        return scrollContentBackground(.hidden).readingWidth().background(Look.canvas).searchable(text: words, placement: place, prompt: Text(prompt))
+    }
+}
+
 /// The search of the list under it. It says what it searches, so it needs no name above it.
 struct SearchBox: View {
     private let prompt: LocalizedStringKey
