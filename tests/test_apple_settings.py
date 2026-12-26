@@ -39,6 +39,18 @@ class AppleSettingsTests(unittest.TestCase):
             for word in ("systemImage", "systemName", "crown", "sparkle", "Gradient(", ".yellow"):
                 self.assertNotIn(word, source, name)
 
+    def test_the_lock_keeps_what_was_open(self):
+        lock = (SWIFT / "Core/DeviceAppLock.swift").read_text()
+        # Coming back from another app, the question "Did you send it?" and a form that is half done are still there.
+        self.assertIn("if lock.locked && !isCovered {", lock)
+        self.assertIn("window.show(isCovered ? lock : nil)", lock)
+        # Below the lock nothing renews, asks for Face ID or opens the place a widget asked for.
+        self.assertIn(".environment(\\.scenePhase, lock.locked && scenePhase == .active ? .inactive : scenePhase)", lock)
+        self.assertIn("appLock.locked ? nil : router.pending", (SWIFT / "RootView.swift").read_text())
+        window = (SWIFT / "Features/LockWindow.swift").read_text()
+        self.assertIn("windowLevel = .alert + 1", window)
+        self.assertIn("accessibilityElementsHidden = true", window)
+
     def test_signing_in_says_that_the_terms_apply(self):
         line = (WEB / "TermsLine.tsx").read_text().split("signin-fine\">")[1].split("</p>")[0]
         sentence = re.sub(r"\s+", " ", line).strip()

@@ -163,6 +163,28 @@ import XCTest
         try await picture("widgets-dark", dark: true, shown(WidgetSettingsView(owed: paid.owed, premium: false), paid))
     }
 
+    func testTheLockKeepsWhatWasOpen() async throws {
+        let suite = "vayad-pictures." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "vayad.deviceAppLock")
+        let lock = DeviceAppLock(defaults: defaults, startsLocked: false)
+        var isGone = false
+        let window = try show(ProtectedAppScene { Text(verbatim: "Half a form").onDisappear { isGone = true } }
+            .environment(lock).environment(\.scenePhase, .active))
+        defer { close(window) }
+        try await Task.sleep(for: .seconds(0.5))
+        lock.protectInBackground()
+        try await Task.sleep(for: .seconds(0.5))
+        let front = try XCTUnwrap(window.windowScene?.keyWindow)
+        defer { front.isHidden = true }
+        XCTAssertTrue(lock.locked)
+        XCTAssertFalse(isGone, "It waits under the lock")
+        XCTAssertFalse(front === window)
+        XCTAssertGreaterThan(front.windowLevel.rawValue, UIWindow.Level.alert.rawValue, "Also above a question that was open")
+        XCTAssertTrue(window.accessibilityElementsHidden, "VoiceOver finds only the lock")
+    }
+
     func testHelpAndPolicies() async throws {
         let paid = try await account(paid: true)
         defer { paid.logout() }

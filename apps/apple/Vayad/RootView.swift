@@ -71,6 +71,7 @@ struct RootView: View {
     private let router = AppRouter.shared
     @Environment(DraftStore.self) private var draft
     @Environment(NativeAccount.self) private var account
+    @Environment(DeviceAppLock.self) private var appLock
 
     var body: some View {
         TabView(selection: $tab) {
@@ -101,7 +102,7 @@ struct RootView: View {
                 if !routed, let person = account.grant?.user.id, !SetupRecord().isDone(person) { sheet = .setup }
             }
         }
-        .onChange(of: router.pending) { go() }
+        .onChange(of: appLock.locked ? nil : router.pending) { go() }
         .task(id: phase) { if phase == .active { await welcome.keepTime() } }
         .task { await greet() }
         // The business's logo stands in the header, and Aries has to know what the service can do.
