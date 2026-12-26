@@ -44,6 +44,12 @@ export async function setClient(page: Page, name: string) {
 
 export const noHorizontalOverflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
+/** Finite, time-based entrance animations (step turns, cards dealing in) blend colours mid-flight;
+ * wait them out. Infinite loops and scroll-driven animations never finish, so they are skipped. */
+export const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations()
+  .filter(a => a.timeline === document.timeline && a.effect?.getComputedTiming().iterations !== Infinity)
+  .map(a => a.finished.catch(() => undefined))));
+
 /** Passwordless email sign-in against mocked Supabase (/auth/v1/otp then /auth/v1/verify). */
 export async function completeEmailSignIn(page: Page, {onboarding = true}: {onboarding?: boolean} = {}) {
   const dialog = page.getByRole('dialog');

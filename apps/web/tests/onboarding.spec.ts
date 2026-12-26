@@ -1,6 +1,6 @@
 import {test, expect, type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import {continueSteps, noHorizontalOverflow} from './helpers';
+import {continueSteps, noHorizontalOverflow, settled} from './helpers';
 
 // Fictional identity and business; Supabase is mocked at the fixture URL used by the test server.
 const SUPABASE = 'https://vayad-fixture.supabase.co';
@@ -16,11 +16,6 @@ async function imagesAllowedByCsp(page: Page) {
     await expect.poll(() => img.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
 }
-/** Finite, time-based entrance animations (step turns, cards dealing in) blend colours mid-flight;
- * wait them out. Infinite loops and scroll-driven animations never finish, so they are skipped. */
-const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations()
-  .filter(a => a.timeline === document.timeline && a.effect?.getComputedTiming().iterations !== Infinity)
-  .map(a => a.finished.catch(() => undefined))));
 const axe = async (page: Page) => {
   await settled(page);
   return new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze();

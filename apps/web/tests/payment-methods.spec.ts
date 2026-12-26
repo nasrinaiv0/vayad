@@ -5,7 +5,7 @@ import cases from '../../../contracts/templates/invoice-cases.json' with {type: 
 import {bankMethod} from '../src/features/payments/bankMethod';
 import {presetsFor} from '../src/features/payments/presets';
 import {aboutCode, readLink, whyNot} from '../src/features/payments/readPicture';
-import {noHorizontalOverflow} from './helpers';
+import {noHorizontalOverflow, settled} from './helpers';
 import {prepare} from './sessionFixture';
 
 test.use({baseURL: 'http://127.0.0.1:4174'});
@@ -86,6 +86,7 @@ for (const viewport of [{width: 320, height: 640}, {width: 390, height: 844}, {w
       await form.getByLabel('Choose picture').setInputFiles(picture(MERCHANT));
       await expect(form.getByRole('img', {name: 'QR code for GCash'})).toBeVisible();
       await expect(form.getByText('Pays LUNA CO')).toBeVisible();
+      await settled(page);
       expect((await new AxeBuilder({page}).include('dialog[open]').analyze()).violations).toEqual([]);
       expect(await form.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth)).toBe(true);
     });
@@ -131,6 +132,7 @@ for (const viewport of [{width: 320, height: 640}, {width: 390, height: 844}, {w
     await form.getByRole('button', {name: 'Close'}).click();
     await expect(methods(page).first().getByText('Always asks for')).toHaveCount(0);
 
+    await settled(page);
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
     expect(await noHorizontalOverflow(page)).toBe(true);
     expect(outside, 'the pictures stay on the device').toEqual([]);

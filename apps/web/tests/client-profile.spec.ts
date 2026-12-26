@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
-import {answerSender, reviewPage} from './helpers';
+import {answerSender, reviewPage, settled} from './helpers';
 import type {components} from '../src/schema';
 import {prepare} from './sessionFixture';
 
@@ -65,6 +65,7 @@ test('a client opens to their details, money and history, with settings inside',
   const money = page.getByRole('region', {name: 'Money summary'});
   await expect(money.getByRole('term')).toHaveText(['Collected', 'Due', 'Overdue']);
   await expect(money.getByRole('definition')).toHaveText(['₱12,500.00', '₱4,000.00', '₱8,250.50']);
+  await settled(page);
   expect((await new AxeBuilder({page}).exclude('.design-frame').analyze()).violations).toEqual([]);
   await page.getByRole('radio', {name: 'Activity'}).click();
   await expect(page.getByText('EST-7 saved')).toBeVisible();

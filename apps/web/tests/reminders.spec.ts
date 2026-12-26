@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
-import {noHorizontalOverflow} from './helpers';
+import {noHorizontalOverflow, settled} from './helpers';
 import {DIRK, estimate, inDays, plan, step, world} from './planFixture';
 import {ANDROID, outside} from './sendFixture';
 
@@ -9,7 +9,10 @@ test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844},
 const ready = (page: Page) => page.getByRole('region', {name: 'Ready to send'});
 const asked = (page: Page) => page.getByRole('dialog', {name: 'Did you send it?'});
 const facts = `EST-1: PHP 4,000.00, due `;
-const clean = async (page: Page) => expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+const clean = async (page: Page) => {
+  await settled(page);
+  expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
+};
 
 test('a reminder that is ready goes out from Home with one tap, and only counts as sent when the person says so', async ({page}) => {
   const state = await world(page, {plans: [plan(1)]});
@@ -97,6 +100,7 @@ test('reminders are planned from a ready-made plan, changed by the day, and stop
   await expect(days.first()).toContainText('3 days before the due date · WhatsApp');
   await sheet.getByRole('radio', {name: 'Gentle'}).click();
   await expect(days).toHaveCount(3);
+  await settled(page);
   expect((await new AxeBuilder({page}).include('dialog[open]').analyze()).violations).toEqual([]);
   await days.nth(1).getByRole('button').click();
   const one = page.getByRole('dialog', {name: 'Change this reminder'});
@@ -107,6 +111,7 @@ test('reminders are planned from a ready-made plan, changed by the day, and stop
   await one.getByLabel('App').selectOption({label: 'Instagram'});
   await expect(one.getByText('Vayad asks how to reach Dirk there when this one is ready.')).toBeVisible();
   await one.getByLabel('Message').fill('Hi Dirk, how are you?');
+  await settled(page);
   expect((await new AxeBuilder({page}).include('dialog[open]').analyze()).violations).toEqual([]);
   await one.getByRole('button', {name: 'Done'}).click();
   await days.nth(2).getByRole('button').click();

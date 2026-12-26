@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test} from '@playwright/test';
-import {noHorizontalOverflow} from './helpers';
+import {noHorizontalOverflow, settled} from './helpers';
 import {ANDROID, card, draftKey, estimate, openSend, outside} from './sendFixture';
 
 /* Sending an estimate through any app. The review page opens the sheet; every case records what would leave Vayad. */
@@ -14,6 +14,7 @@ test('the list starts with the app the client likes, and the message says exactl
   expect(titles(await sheet.getByRole('listitem').allInnerTexts())).toEqual(['WhatsApp', 'Telegram', 'Text message', 'Viber', 'LINE', 'Email', 'Messenger', 'Instagram', 'Another app']);
   await expect(sheet.getByRole('button', {name: /^WhatsApp/})).toContainText('+63 900 000 0001');
   await expect(sheet.getByRole('button', {name: /^WhatsApp/})).toContainText('Preferred');
+  await settled(page);
   expect((await new AxeBuilder({page}).include('dialog[open]').analyze()).violations).toEqual([]);
 
   await sheet.getByRole('button', {name: /^WhatsApp/}).click();
@@ -21,6 +22,7 @@ test('the list starts with the app the client likes, and the message says exactl
   await expect(letter.getByRole('group', {name: 'Added by Vayad'})).toContainText('EST-7: PHP 27.75, due Dec 31, 2026');
   await letter.getByLabel('Your message').fill('Hi Dirk, here it is.');
   expect(await outside(page)).toEqual({opened: [], copied: [], shared: []});
+  await settled(page);
   expect((await new AxeBuilder({page}).include('dialog[open]').analyze()).violations).toEqual([]);
   await letter.getByRole('button', {name: 'Open WhatsApp'}).click();
   await expect(asked).toContainText('Opened in WhatsApp. Vayad can’t see what happens there.');

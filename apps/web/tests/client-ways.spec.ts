@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
-import {noHorizontalOverflow} from './helpers';
+import {noHorizontalOverflow, settled} from './helpers';
 import {identity, prepare} from './sessionFixture';
 
 /* How to reach a client: asked in one short form, kept in one place, and one tap away on the client's page. */
@@ -33,6 +33,7 @@ test('a client is reached with one tap, the app they like best first', async ({p
   expect(await ways.evaluateAll(links => links.map(link => link.getAttribute('href')))).toEqual(['https://wa.me/639000000001', 'mailto:dirk@example.test', 'https://m.me/dirk.example']);
   await expect(page.getByText('+63 900 000 0001')).toBeVisible();
   expect(await noHorizontalOverflow(page)).toBe(true);
+  await settled(page);
   expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
 });
 
@@ -55,6 +56,7 @@ test('the form checks the number and reads usernames from pasted links', async (
   await form.getByRole('button', {name: 'Save client'}).click();
   await expect(form.getByRole('alert')).toHaveText('Paste their profile link or type their username.');
   expect(saved).toEqual([]);
+  await settled(page);
   expect((await new AxeBuilder({page}).include('dialog[open]').analyze()).violations).toEqual([]);
   await form.getByLabel('Messenger username').fill('m.me/amihan.example');
   await form.getByRole('button', {name: 'Save client'}).click();

@@ -1,4 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
+import {settled} from './helpers';
 import AxeBuilder from '@axe-core/playwright';
 import {identity, prepare} from './sessionFixture';
 
@@ -60,6 +61,7 @@ test('Google is opened for reading only after the page is accepted', async ({pag
   await expect(sheet).toContainText('Google will describe this as access to read your mailbox');
   await expect(go).toBeDisabled();
   expect(world.calls).toEqual([]);
+  await settled(page);
   expect((await new AxeBuilder({page}).include('dialog[open]').analyze()).violations).toEqual([]);
   await sheet.getByRole('switch').click();
   await go.click();
@@ -106,6 +108,7 @@ test('each answer is explained, and pausing, continuing and removing work', asyn
   const {world, section} = await open(page, {boxes: [box(1, 'yahoo', 'studio@yahoo.com', {reads_version: VERSION})], items: [item(1), item(2, {status: 'paused', reason: 'question'}),
     item(3, {more_time_at: '2027-01-07T01:00:00+00:00', next_on: '2027-01-14'}), item(4, {pay_on: '2027-01-20', next_on: '2027-01-20'}), item(5, {status: 'ended', reason: 'finished', next_on: null})]});
   for (const text of ['Next reminder', 'They have a question. Paused', 'Asked for more time. Next', 'Will pay', 'All reminders sent']) await expect(section).toContainText(text);
+  await settled(page);
   expect((await new AxeBuilder({page}).include('.follow-ups').analyze()).violations).toEqual([]);
   await section.getByRole('button', {name: /client1@/}).click();
   await page.getByRole('dialog', {name: 'EST-1'}).getByRole('button', {name: 'Pause'}).click();
@@ -206,12 +209,14 @@ test('a client chooses a date without an account, and opening the page changes n
   await expect(page.getByRole('main')).toContainText('PHP 1,250.00');
   await expect(page.getByRole('main')).toContainText('takes no payment');
   expect(new Set(asked.map(call => call.path))).toEqual(new Set(['lookup']));
+  await settled(page);
   expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   await page.getByRole('radio', {name: /In 14 days/}).click();
   await page.getByRole('button', {name: /^Pay on/}).click();
   await expect(page.getByRole('status')).toContainText('You chose');
   await expect(page.getByRole('main')).toContainText('twice more');
   await page.waitForTimeout(500); // the card's entrance
+  await settled(page);
   expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   expect(asked.at(-1)).toEqual({path: 'choose', body: {token: TOKEN, date: '2027-01-21'}});
   expect(others).toEqual([]);
@@ -229,6 +234,7 @@ test('another date has to be inside the range', async ({page}) => {
 test('a closed link and a failed load say what to do', async ({page}) => {
   await visit(page, {status: 404, json: {detail: 'This link is no longer open.'}});
   await expect(page.getByRole('heading', {level: 1, name: 'This link is no longer open'})).toBeVisible();
+  await settled(page);
   expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   await page.unroute('**/api/v1/pay-date/*');
   await page.route('**/api/v1/pay-date/*', route => route.fulfill({status: 503, json: {detail: 'This page is unavailable right now.'}}));

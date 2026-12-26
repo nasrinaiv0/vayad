@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
+import {settled} from './helpers';
 import type {components} from '../src/schema';
 import {identity, prepare} from './sessionFixture';
 
@@ -115,6 +116,7 @@ test.describe('signed in', () => {
     const overdue = list(page).getByRole('region', {name: 'Overdue'}), soon = list(page).getByRole('region', {name: 'Due soon'});
     await expect(overdue.getByRole('listitem')).toHaveText(/New.*Amihan Studio.*EST-7.*Was due.*₱8,250\.50/);
     await expect(soon.getByRole('listitem')).toHaveText([/Estimate EST-8.*Due today.*\$70\.00/, /Amihan Studio.*EST-9.*Due/]);
+    await settled(page);
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
     await back(page).click();
     await expect(bell(page)).toHaveAccessibleName('Notifications');
