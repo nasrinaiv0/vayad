@@ -37,7 +37,7 @@ export function RunningCard({running, opening, canChange, onInvoice, onClient, o
   const [all, setAll] = useState(false);
   const [asking, setAsking] = useState<MessagePlan>();
   const list = plans.status !== 'ready' ? [] : plans.plans.filter(isActive).sort((a, b) => orderOf(a).localeCompare(orderOf(b)));
-  const undo = <UndoNote note={note} onUndo={bringBack} close={closeNote}/>;
+  const undo = <UndoNote note={note} onUndo={() => void bringBack()} close={closeNote}/>;
   if (plans.status === 'off' || (plans.status === 'ready' && !list.length)) return undo;
   return <section className="card list-card running-card" aria-labelledby="own-running">
     <SectionHeader id="own-running" title="Running reminders"/>

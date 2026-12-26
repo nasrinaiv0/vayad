@@ -43,7 +43,10 @@ export function ClientReminders({owner, client, profile, onOpen, onSettings}: {
     setBusy(plan.id);
     try { await action(); return true; } catch { toast(failure, 'error'); return false; } finally { setBusy(''); }
   }
-  const switchTo = (plan: MessagePlan, action: 'pause' | 'continue') => void run(plan, () => change((account, signal) => changePlan(account, plan.id, action, signal)), 'Vayad couldn’t change these reminders. Try again.');
+  async function switchTo(plan: MessagePlan, action: 'pause' | 'continue') {
+    const done = await run(plan, () => change((account, signal) => changePlan(account, plan.id, action, signal)), 'Vayad couldn’t change these reminders. Try again.');
+    if (done) toast(action === 'pause' ? 'Reminders paused' : 'Reminders are on again');
+  }
   async function remove(plan: MessagePlan) {
     const done = await run(plan, () => change((account, signal) => changePlan(account, plan.id, 'remove', signal)), 'Vayad couldn’t remove these reminders. Try again.');
     setAsking(null);
@@ -51,13 +54,15 @@ export function ClientReminders({owner, client, profile, onOpen, onSettings}: {
     else if (done) toast('Reminders removed');
   }
   /** The service has deleted it, so the same days start again as a new plan. */
-  const bringBack = (plan: MessagePlan) => run(plan, async () => {
-    closeNote();
-    const id = crypto.randomUUID();
-    await change((account, signal) => startPlan(account, {id, estimate_id: plan.estimate_id, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      steps: plan.steps.map(({send_on, channel, words}) => ({send_on, channel, words}))}, signal));
-    if (plan.state === 'paused') await change((account, signal) => changePlan(account, id, 'pause', signal));
-  }, 'Vayad couldn’t bring these reminders back. Plan them again.');
+  async function bringBack(plan: MessagePlan) {
+    if (await run(plan, async () => {
+      closeNote();
+      const id = crypto.randomUUID();
+      await change((account, signal) => startPlan(account, {id, estimate_id: plan.estimate_id, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        steps: plan.steps.map(({send_on, channel, words}) => ({send_on, channel, words}))}, signal));
+      if (plan.state === 'paused') await change((account, signal) => changePlan(account, id, 'pause', signal));
+    }, 'Vayad couldn’t bring these reminders back. Plan them again.')) toast('Reminders are back');
+  }
 
   const ready = readyMessages(list, localToday());
   const nothing = !first && !list.length;
@@ -73,7 +78,7 @@ export function ClientReminders({owner, client, profile, onOpen, onSettings}: {
           <button type="button" className="button secondary" onClick={onSettings}>Client settings</button></div>
         : !list.length ? <div className="plan-start"><p>Choose the days. Vayad gets each message ready, and you send it yourself.</p>
           <button type="button" className="button secondary" onClick={() => setPlanning(true)}>Plan reminders</button></div> : null}
-      {list.map(plan => <PlanCard key={plan.id} plan={plan} busy={busy === plan.id} onPause={() => switchTo(plan, 'pause')} onContinue={() => switchTo(plan, 'continue')}
+      {list.map(plan => <PlanCard key={plan.id} plan={plan} busy={busy === plan.id} onPause={() => void switchTo(plan, 'pause')} onContinue={() => void switchTo(plan, 'continue')}
         onRemove={() => canReturn(plan) ? void remove(plan) : setAsking(plan)}>
         {sends && <SendForMe owner={owner} plan={plan} onChanged={() => void reload().catch(() => { /* the card says so */ })}/>}</PlanCard>)}
     </section>}
