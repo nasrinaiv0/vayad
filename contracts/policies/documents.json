@@ -355,7 +355,7 @@
             {
                 "topic": "Invoices",
                 "heading": "Where is my invoice?",
-                "body": "Sign in with the same account and check Invoices. Saved invoices are listed by Due, Overdue, Paid and Archived. Save a copy before signing out.\n\nOlder invoices created without signing in cannot be opened in an account. The web and Android apps keep those records separate until cleared. Older Apple versions discarded an open invoice when you left the workspace."
+                "body": "Sign in with the same account and check Invoices. Saved invoices are listed by Due, Overdue, Paid and Archive. Save a copy before signing out.\n\nOlder invoices created without signing in cannot be opened in an account. The web and Android apps keep those records separate until cleared. Older Apple versions discarded an open invoice when you left the workspace."
             },
             {
                 "topic": "Invoices",

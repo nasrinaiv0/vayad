@@ -112,8 +112,8 @@ test('private schedules can be created, paused and cancelled, and personal recor
   await expect(page.getByText('Paused', {exact: true})).toBeVisible();
   await page.getByRole('button', {name: 'Resume', exact: true}).click();
   await expect(page.getByRole('button', {name: 'Pause', exact: true})).toBeVisible();
-  await page.getByRole('button', {name: 'Cancel schedule', exact: true}).click();
-  await page.getByRole('dialog').getByRole('button', {name: 'Cancel schedule', exact: true}).click();
+  await page.getByRole('button', {name: 'Remove', exact: true}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Remove', exact: true}).click();
   await expect(page.getByText('No saved schedules yet')).toBeVisible();
 
   await page.goto('/#settings/automation-history');

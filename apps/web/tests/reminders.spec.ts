@@ -163,8 +163,8 @@ test('reminders are planned from a ready-made plan, changed by the day, and stop
   const state = await world(page, {estimates: [estimate(1)]});
   await page.goto('/#clients/' + DIRK.id);
   const card = page.getByRole('region', {name: 'Reminders', exact: true});
-  await card.getByRole('button', {name: 'Plan reminders'}).click();
-  const sheet = page.getByRole('dialog', {name: 'Plan reminders'});
+  await card.getByRole('button', {name: 'Start reminders'}).click();
+  const sheet = page.getByRole('dialog', {name: 'Start reminders'});
   const days = sheet.getByRole('list', {name: 'Reminders in order'}).getByRole('listitem');
   await expect(days).toHaveCount(4);
   await expect(days.first()).toContainText('3 days before the due date · WhatsApp');
@@ -242,7 +242,7 @@ test('a client who doesn’t want reminders gets none', async ({page}) => {
   await page.goto('/#clients/' + DIRK.id);
   const card = page.getByRole('region', {name: 'Reminders', exact: true});
   await expect(card).toContainText('Dirk doesn’t want reminders, so Vayad prepares none.');
-  await expect(card.getByRole('button', {name: 'Plan reminders'})).toHaveCount(0);
+  await expect(card.getByRole('button', {name: 'Start reminders'})).toHaveCount(0);
 });
 
 test('reminders that couldn’t be checked are never shown as none', async ({page}) => {

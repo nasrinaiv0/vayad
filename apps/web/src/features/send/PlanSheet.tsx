@@ -77,7 +77,7 @@ export function PlanSheet({owner, estimates, client, to, preferred, onClose}: {
       <PlanDayFields key={index} day={day} today={today} to={to} client={client} device={device} onChange={changed => { setEditing({index, day: changed}); setError(''); }}/>
     </Dialog>;
   }
-  return <Dialog open size="sm" title="Plan reminders" onClose={onClose} busy={busy}
+  return <Dialog open size="sm" title="Start reminders" onClose={onClose} busy={busy}
     description={`${nameOf(estimate)} · ${formatDecimal(estimate.currency, estimate.balance)} · due ${formatDate(estimate.due_date)}`}
     footer={<><p role="alert" className="inline-error">{error}</p>
       <button type="button" className="button primary block" disabled={busy} onClick={() => void begin()}>{busy ? 'Starting…' : 'Start reminders'}</button></>}>

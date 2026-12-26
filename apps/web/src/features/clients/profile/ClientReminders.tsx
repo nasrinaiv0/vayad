@@ -57,7 +57,7 @@ export function ClientReminders({owner, client, profile, onOpen, onSettings}: {
     await change((account, signal) => startPlan(account, {id, estimate_id: plan.estimate_id, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       steps: plan.steps.map(({send_on, channel, words}) => ({send_on, channel, words}))}, signal));
     if (plan.state === 'paused') await change((account, signal) => changePlan(account, id, 'pause', signal));
-  }, 'Vayad couldn’t bring these reminders back. Plan them again.');
+  }, 'Vayad couldn’t bring these reminders back. Start them again.');
 
   const ready = readyMessages(list, localToday());
   const nothing = !first && !list.length;
@@ -66,13 +66,13 @@ export function ClientReminders({owner, client, profile, onOpen, onSettings}: {
       <ReadyList owner={owner} ready={ready} onOpen={onOpen} named={false}/></section>}
     {!nothing && <section className="card list-card" aria-labelledby="client-plans">
       <SectionHeader id="client-plans" title="Reminders" action={plans.status === 'ready' && first && !client.opted_out && list.length > 0 &&
-        <button type="button" className="link-button" onClick={() => setPlanning(true)}>Plan reminders</button>}/>
+        <button type="button" className="link-button" onClick={() => setPlanning(true)}>Start reminders</button>}/>
       {plans.status === 'loading' ? <LoadingRegion label="Loading reminders"><RowsSkeleton rows={1} end={false}/></LoadingRegion>
         : plans.status === 'error' ? <ErrorState message="The reminders could not be loaded." onRetry={() => void reload().catch(() => { /* the card says so */ })}/>
         : client.opted_out ? <div className="plan-start"><p>{`${client.name} doesn’t want reminders, so Vayad prepares none.`}</p>
           <button type="button" className="button secondary" onClick={onSettings}>Client settings</button></div>
         : !list.length ? <div className="plan-start"><p>Choose the days. Vayad gets each message ready, and you send it yourself.</p>
-          <button type="button" className="button secondary" onClick={() => setPlanning(true)}>Plan reminders</button></div> : null}
+          <button type="button" className="button secondary" onClick={() => setPlanning(true)}>Start reminders</button></div> : null}
       {list.map(plan => <PlanCard key={plan.id} plan={plan} busy={busy === plan.id} onPause={() => switchTo(plan, 'pause')} onContinue={() => switchTo(plan, 'continue')}
         onRemove={() => canReturn(plan) ? void remove(plan) : setAsking(plan)}>
         {sends && <SendForMe owner={owner} plan={plan} onChanged={() => void reload().catch(() => { /* the card says so */ })}/>}</PlanCard>)}

@@ -100,7 +100,7 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [cancelRule, setCancelRule] = useState<Rule | null>(null);
+  const [removeRule, setRemoveRule] = useState<Rule | null>(null);
   const owner = user?.id;
   const today = instantParts(new Date().toISOString(), zone).date;
   const saved = drafts.status === 'ready' ? drafts.rows : [];
@@ -150,19 +150,19 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
     finally { setBusy(false); }
   }
 
-  async function mutate(rule: Rule, cancel = false) {
-    if (!workspace || busy || (!cancel && !rule.enabled && !completeEnabled)) return;
+  async function mutate(rule: Rule, remove = false) {
+    if (!workspace || busy || (!remove && !rule.enabled && !completeEnabled)) return;
     setBusy(true);
     setMessage('');
     try {
-      const change = cancel ? workspace.from('recurring_draft_rules').delete()
+      const change = remove ? workspace.from('recurring_draft_rules').delete()
         : workspace.from('recurring_draft_rules').update({enabled: !rule.enabled});
       const {data, error} = await change.eq('id', rule.id).eq('enabled', rule.enabled).select('id').maybeSingle();
       setMessage(error || !data ? 'The schedule could not be changed. Check its current status.'
-        : cancel ? 'Schedule cancelled.' : rule.enabled ? 'Schedule paused.' : 'Schedule resumed.');
+        : remove ? 'Schedule removed.' : rule.enabled ? 'Schedule paused.' : 'Schedule resumed.');
       setAttempt(n => n + 1);
     } catch { setMessage('Could not reach the service. Check your schedules before retrying.'); }
-    finally { setBusy(false); setCancelRule(null); }
+    finally { setBusy(false); setRemoveRule(null); }
   }
 
   if (!user || !workspace) return <SignInPrompt title="Sign in to repeat an invoice" onSignIn={onSignIn} available={workspace !== null}>
@@ -185,7 +185,7 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
       <p>Vayad copies a saved invoice with new dates. You check it and send it yourself.</p>
       <p className="fine-print">{state.active ? 'Schedules are running.' : 'Schedules are waiting. They run as soon as the service is back.'}</p>
       {sourceHint && <p role="status">{sourceHint}</p>}
-      {!completeEnabled ? <p>New schedules aren’t available right now. You can pause or cancel the ones you have.</p>
+      {!completeEnabled ? <p>New schedules aren’t available right now. You can pause or remove the ones you have.</p>
         : eligible.length ? <form className="panel-card" onSubmit={event => void create(event)}>
         <label className="field"><span className="field-label">Invoice to repeat</span><select required value={selected} disabled={busy} onChange={event => setChoice(event.target.value)}>
           <option value="">Choose a saved invoice</option>
@@ -210,14 +210,14 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
           <small>{!rule.enabled ? 'Paused' : `${state.active ? 'Next run' : 'Due'} ${formatRunDate(rule.next_run_at, rule.timezone)} · ${rule.timezone}`}</small></p>
         {rule.last_generated_at && <p className="fine-print">Last copy made {formatRunDate(rule.last_generated_at, rule.timezone)}.</p>}
         <div className="button-row"><button type="button" className="button secondary" disabled={busy || (!rule.enabled && !completeEnabled)} onClick={() => void mutate(rule)}>{rule.enabled ? 'Pause' : 'Resume'}</button>
-          <button type="button" className="button secondary" disabled={busy} onClick={() => setCancelRule(rule)}>Cancel schedule</button></div>
+          <button type="button" className="button secondary" disabled={busy} onClick={() => setRemoveRule(rule)}>Remove</button></div>
       </li>)}</ul> : <EmptyState small title="No saved schedules yet"/>}
       <p role="status" className="field-hint">{message}</p>
     </section>
-    <Dialog open={cancelRule !== null} onClose={() => setCancelRule(null)} busy={busy} title="Cancel this schedule?" size="sm"
+    <Dialog open={removeRule !== null} onClose={() => setRemoveRule(null)} busy={busy} title="Remove this schedule?" size="sm"
       description="This stops future copies. Invoices already made stay in Invoices.">
-      <div className="button-row stretch"><button type="button" className="button secondary" disabled={busy} onClick={() => setCancelRule(null)}>Keep schedule</button>
-        <button type="button" className="button danger" disabled={busy} onClick={() => { if (cancelRule) void mutate(cancelRule, true); }}>Cancel schedule</button></div>
+      <div className="button-row stretch"><button type="button" className="button secondary" disabled={busy} onClick={() => setRemoveRule(null)}>Keep schedule</button>
+        <button type="button" className="button danger" disabled={busy} onClick={() => { if (removeRule) void mutate(removeRule, true); }}>Remove</button></div>
     </Dialog>
   </>;
 }
