@@ -75,7 +75,8 @@ test.describe('on a device in Tokyo', () => {
     await page.keyboard.press('End');
     await expect(last).toBeFocused();
     await expect(last).toBeInViewport({ratio: .9});
-    expect((await last.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    // The laid-out height: a box measured on the screen can come back as 43.99994.
+    expect(await last.evaluate(row => parseFloat(getComputedStyle(row).height))).toBeGreaterThanOrEqual(44);
     await last.click();
     // The next time the earlier choice is on top as well.
     await page.getByRole('button', {name: /^Country or region/}).click();
