@@ -47,7 +47,7 @@ Both stores publish these answers next to the listing, so they have to match the
 
 ### Apple: App Privacy
 
-Apple counts data as collected when it leaves the device and we, or a company we use, can read it for longer than it takes to answer the request ([Apple's definitions](https://developer.apple.com/app-store/app-privacy-details/)). These are the answers for the iPhone and iPad app that saves invoices, clients and business details in the account. An older build saved less. **`apps/apple/Vayad/PrivacyInfo.xcprivacy` still carries only the five types of the older app.** Add Name, Phone Number, Physical Address, Payment Info, Other Financial Info and Photos or Videos there before a build goes to review.
+Apple counts data as collected when it leaves the device and we, or a company we use, can read it for longer than it takes to answer the request ([Apple's definitions](https://developer.apple.com/app-store/app-privacy-details/)). These are the answers for the iPhone and iPad app that saves invoices, clients and business details in the account. An older build saved less. `apps/apple/Vayad/PrivacyInfo.xcprivacy` lists the same types.
 
 - **Do you or your partners collect data?** Yes.
 - **Is any of it used for tracking?** No. There is no advertising or analytics code in `apps/apple/project.yml`, and `NSPrivacyTracking` is false.
