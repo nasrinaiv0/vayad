@@ -302,6 +302,7 @@ class NativeReleaseTests(unittest.TestCase):
             for test, names in {
                 "testTheListOfDrafts": ("list", "list-dark", "list-free"),
                 "testTheEditorAndItsPages": ("editor-new", "editor", "editor-dark", "line", "client", "sender", "large-text"),
+                "testTheReview": ("review", "review-dark", "review-free"),
             }.items():
                 shown = []
                 for name in names:

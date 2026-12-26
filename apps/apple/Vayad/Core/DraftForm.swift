@@ -107,6 +107,7 @@ struct DraftFields: Codable, Hashable, Sendable {
         fields.methods = []
         fields.look.design = nil
         fields.look.background = nil
+        if fields.look.catalog_template?.id != DraftContent.standard { fields.look.catalog_template = nil }
         return fields
     }
 
@@ -232,6 +233,11 @@ struct DraftForm: Codable, Hashable, Sendable {
         content.custom_fields = fields.custom.isEmpty ? nil : fields.custom
         return content
     }
+}
+
+extension DraftContent {
+    /// Vayad's own paper, which every plan prints.
+    static let standard = "VAY-001"
 }
 
 extension Dates {

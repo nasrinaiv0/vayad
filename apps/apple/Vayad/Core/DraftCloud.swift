@@ -98,4 +98,30 @@ extension AccountService {
         else { throw APIError.decoding }
         return totals
     }
+
+    /// The page the client gets. The service draws it, so it is the same on every device.
+    func draftPDF(_ content: DraftContent, grant: Grant) async throws -> Data {
+        // An old draft can still name a design of the first collection.
+        let old = content.presentation?.catalog_template, name = old?.id ?? DraftContent.standard
+        guard name.wholeMatch(of: #/VAY-[0-9]{3}/#) != nil else { throw APIError.server(422) }
+        let path = "/api/v1/templates/\(name)/draft.pdf?orientation=\((old?.orientation ?? .portrait).rawValue)", body = try Self.json(content)
+        let reply = try await send(grant) { try Self.vayadRequest(.post, path, token: $0.access_token, body: body, accept: "application/pdf", wait: 30) }
+        let end = String(decoding: reply.data.suffix(64), as: UTF8.self).trimmed
+        guard reply.status == 200, reply.type == "application/pdf", reply.data.count <= 12 * 1024 * 1024,
+              reply.data.starts(with: Data("%PDF-".utf8)), end.hasSuffix("%%EOF") else { throw APIError.decoding }
+        return reply.data
+    }
+}
+
+extension APIError {
+    /// What to do when there is no PDF.
+    static func pdfWords(_ error: any Error) -> String {
+        switch (error as? APIError)?.status {
+        case 401: "Sign in again to see your PDF."
+        case 403: "Your account can’t use this design. Choose the standard design and try again."
+        case 413: "This draft is too large for a PDF. Use fewer items or a smaller logo."
+        case 422: "The PDF couldn’t be made with this text. Check what you typed and try again."
+        default: "The PDF couldn’t be made. Check your connection and try again."
+        }
+    }
 }

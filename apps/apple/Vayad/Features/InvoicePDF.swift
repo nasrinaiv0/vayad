@@ -1,10 +1,10 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// An in-memory PDF is passed directly to the system file exporter. No temporary shared URL.
+/// A PDF stays in memory until the person saves, prints or sends it. No temporary shared URL.
 struct InvoicePDF: FileDocument {
     static let readableContentTypes: [UTType] = [.pdf]
-    private let bytes: Data
+    let bytes: Data
     let permit: DraftExportPermit
 
     init(_ bytes: Data, permit: DraftExportPermit) {

@@ -73,7 +73,7 @@ private struct DraftSwitch: ViewModifier {
     }
 
     private func prepare(_ next: DraftStart) async {
-        if !draft.isSafeToReplace, next != .copyOpen { await draft.autosave() }
+        if !draft.isSafeToReplace { await draft.autosave() }
         if draft.isSafeToReplace || next == .copyOpen { await start(next) } else { question = next }
     }
 
