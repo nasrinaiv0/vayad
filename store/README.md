@@ -60,12 +60,14 @@ Apple counts data as collected when it leaves the device and we, or a company we
 | Name | Yes | The names of the person, the business and clients | `Core/AccountProfile.swift`, `Core/BusinessProfile.swift`, `Core/Clients.swift` |
 | Phone Number | Yes | The number of the business and of clients | `Core/BusinessProfile.swift`, `Core/Clients.swift` |
 | Physical Address | Yes | The address of the business and of clients, when the person types one | `Core/BusinessProfile.swift`, `Core/DraftForm.swift` |
+| Other User Contact Info | Yes | A client's Messenger, Instagram and Telegram names, and the business's website | `Core/ClientCard.swift`, `Core/BusinessProfile.swift` |
 | Payment Info | Yes | The bank name, account name and number, and what a payment QR code says | `Core/BusinessProfile.swift`, `Core/PaymentMethods.swift` |
 | Other Financial Info | Yes | Amounts on invoices and the payments the person records | `Core/DraftCloud.swift`, `Core/ClientPages.swift` |
 | Photos or Videos | Yes | The logo and a page background. A picture of a QR code is read on the device and never sent | `Core/BusinessProfile.swift`, `Core/InvoiceLogo.swift` |
 | Other User Content | Yes | Items, notes, terms, reminder wording and messages to Aries AI | `Core/DraftCloud.swift`, `Core/MessagePlans.swift`, `Core/AriesRequest.swift` |
 | Customer Support | Yes | Requests for a copy, a correction or deletion, reports of an AI answer, and emails to support | `Features/PrivacyCenter.swift`, `Features/ReportSheet.swift` |
 | Other Diagnostic Data | Yes, to be careful | Request number, operation, result and time taken. Our own log line holds no account. The host's log can hold an IP address | `services/api/main.py` |
+| Other Data Types | Yes | The business's tax number, when the person types one | `Core/BusinessProfile.swift` |
 
 Answer **No** to the rest. The iPhone app asks for no location, contacts, photos library, microphone or advertising identifier. It asks for the camera only to read a payment QR code, and that picture stays on the device. Face ID stays with the system.
 

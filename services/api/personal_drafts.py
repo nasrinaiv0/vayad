@@ -9,6 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response
 from psycopg import Connection, Error
 from psycopg.errors import (
+    CheckViolation,
     ForeignKeyViolation,
     InsufficientPrivilege,
     ProgramLimitExceeded,
@@ -47,6 +48,8 @@ summary_router = APIRouter(prefix="/api/v1/personal", responses={
 })
 log = logging.getLogger(__name__)
 NUMBER_USED = "This invoice number is already used. Choose another one."
+# The apps show these words as they are.
+CURRENCY_PAID = "This invoice has recorded payments. Keep its currency, or remove the payments first."
 
 
 def configured_database_url() -> str:
@@ -96,6 +99,11 @@ def storage() -> Iterator[Connection[tuple[object, ...]]]:
             # The invoice has to be changed. After 409 the apps from before this rule would send the same number again.
             raise HTTPException(422, NUMBER_USED) from None
         raise HTTPException(409, "Draft identifier or revision conflict") from None
+    except CheckViolation as exc:
+        if exc.diag.constraint_name == "invoice_currency_paid":
+            raise HTTPException(422, CURRENCY_PAID) from None
+        log.warning("Complete draft storage failed (%s)", type(exc).__name__)
+        raise HTTPException(503, "Complete draft storage is unavailable") from None
     except ForeignKeyViolation:
         raise HTTPException(404, "Previous complete draft not found") from None
     except DraftInputError:

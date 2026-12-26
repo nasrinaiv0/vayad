@@ -24,7 +24,8 @@ struct FollowUpSheet: View {
                 }
                 Button("Remove") { removing = true }.buttonStyle(.vayadQuiet).disabled(desk.isBusy)
                 if item.status == .paused, item.reason != .person {
-                    Text("Read their email first. Continuing ignores everything they sent until now.")
+                    Text(item.reason == .stop ? "They don’t want reminders. Continue only if they told you they changed their mind."
+                        : "Read their email first. Continuing ignores everything they sent until now.")
                         .vayadFont(.footnote).foregroundStyle(Look.muted)
                 }
             }

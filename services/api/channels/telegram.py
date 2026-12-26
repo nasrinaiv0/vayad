@@ -10,8 +10,8 @@ from urllib.parse import quote
 from pydantic import Field
 
 from ..domain import StrictModel
-from .stop_words import says_stop
-from .wire import Account, Call, Notice, Refused, Sent, Wire, ask, deliver, field_of, text_of
+from .stop_words import meaning
+from .wire import Account, Call, Notice, Refused, Reply, Sent, Wire, ask, deliver, field_of, text_of
 
 BASE = "https://api.telegram.org/bot"
 SECRET_HEADER = "x-telegram-bot-api-secret-token"
@@ -43,16 +43,16 @@ def check(wire: Wire, access: TelegramAccess, ours: str) -> Account:
 
 
 def listen(wire: Wire, access: TelegramAccess, replies: str, secret: str) -> None:
-    """Asks Telegram to pass on what clients write to the bot, so that Start and STOP arrive."""
+    """Asks Telegram to pass on what clients write to the bot, so that Start and STOP arrive, also a STOP from before."""
     reply = ask(wire, _call(access, "setWebhook", {
         "url": replies, "secret_token": secret, "allowed_updates": ["message", "my_chat_member"], "max_connections": 5,
-        "drop_pending_updates": True}), "Telegram")
+        "drop_pending_updates": False}), "Telegram")
     if reply.status != 200 or field_of(reply.json(), "ok") is not True:
         raise Refused("Telegram didn’t connect this bot. Try again in a minute.")
 
 
-def leave(wire: Wire, access: TelegramAccess) -> None:
-    deliver(wire, _call(access, "deleteWebhook", {"drop_pending_updates": True}))
+def leave(wire: Wire, access: TelegramAccess) -> Reply | Sent:
+    return deliver(wire, _call(access, "deleteWebhook", {"drop_pending_updates": False}))
 
 
 def send(wire: Wire, access: TelegramAccess, to: str, text: str) -> Sent:
@@ -90,7 +90,7 @@ def notices(body: object) -> list[Notice]:
         return [Notice(event, "other")]
     if start := START.fullmatch(text.strip()):
         return [Notice(event, "start", chat, start[1])]
-    return [Notice(event, "stop" if says_stop(text) else "other", chat)]
+    return [Notice(event, meaning(text), chat)]
 
 
 def _chat(message: object) -> str:

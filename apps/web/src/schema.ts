@@ -1962,7 +1962,7 @@ export interface components {
         ClientWay: {
             /**
              * Link
-             * @description The client's own page. The same one for saying yes and for stopping.
+             * @description The client's own page. The same one for saying yes and for stopping. None once they stopped.
              */
             link: string | null;
             /**
@@ -4090,12 +4090,8 @@ export interface components {
             status: "published";
             /** Title */
             title: string;
-            /**
-             * Version
-             * @default 2026-12-26.2
-             * @constant
-             */
-            version: "2026-12-26.2";
+            /** Version */
+            version: string;
         };
         /** PolicySection */
         PolicySection: {

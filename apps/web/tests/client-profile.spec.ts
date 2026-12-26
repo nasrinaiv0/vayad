@@ -98,6 +98,28 @@ test('a payment is recorded once, updates the totals and can be removed', async 
   expect(sent[2]).toMatchObject({method: 'DELETE'});
 });
 
+test('a person who writes cents after a comma records 100,50 and not 10,050', async ({page}) => {
+  const {sent} = await signIn(page, true);
+  await page.addInitScript(() => localStorage.setItem('vayad.preferences', JSON.stringify({intro: false, country: 'DE', formatLanguage: 'de'})));
+  await page.goto('/#clients/' + ID);
+  await page.reload();
+  await page.getByRole('button', {name: /Record a payment for EST-7/}).click();
+  const dialog = page.getByRole('dialog', {name: 'Record a payment'}), amount = dialog.getByLabel(/Amount received/);
+  await expect(amount).toHaveValue('8250,50');
+  await amount.fill('1,234');
+  await expect(dialog.getByText(/^Vayad records/)).toHaveCount(0);
+  await dialog.getByRole('button', {name: 'Record payment'}).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Write the amount like 1.234,50.');
+  await expect(amount).toBeFocused();
+  expect(sent).toHaveLength(0);
+  await amount.fill('100,50');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(dialog.getByText('Vayad records ₱100,50.')).toBeVisible();
+  await dialog.getByRole('button', {name: 'Record payment'}).click();
+  await expect(dialog).toBeHidden();
+  expect(sent[0]!.body).toMatchObject({amount: '100.50'});
+});
+
 test('the design is changed from the client and new invoices start with it', async ({page}) => {
   const {sent} = await signIn(page, true);
   await page.goto('/#clients/' + ID);

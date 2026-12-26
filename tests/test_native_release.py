@@ -314,9 +314,13 @@ class NativeReleaseTests(unittest.TestCase):
         names = {item["NSPrivacyCollectedDataType"] for item in types}
         self.assertEqual(len(types), len(names))
         self.assertEqual(names, {"NSPrivacyCollectedDataType" + name for name in (
-            "UserID", "EmailAddress", "Name", "PhoneNumber", "PhysicalAddress", "PaymentInfo", "OtherFinancialInfo",
-            "PhotosorVideos", "OtherUserContent", "CustomerSupport", "OtherDiagnosticData",
+            "UserID", "EmailAddress", "Name", "PhoneNumber", "PhysicalAddress", "OtherUserContactInfo", "PaymentInfo", "OtherFinancialInfo",
+            "PhotosorVideos", "OtherUserContent", "CustomerSupport", "OtherDiagnosticData", "OtherDataTypes",
         )})
+        # The answers typed into App Store Connect come from this table, so both have to name the same types.
+        answers = (APPS.parent / "store/README.md").read_text().split("### Apple: App Privacy")[1].split("Answer **No**")[0]
+        told = re.findall(r"^\| ([A-Z][A-Za-z ]+) \| Yes", answers, re.M)
+        self.assertEqual({"NSPrivacyCollectedDataType" + name.replace(" ", "") for name in told}, names)
         for item in types:
             self.assertIs(item["NSPrivacyCollectedDataTypeTracking"], False)
             self.assertIs(item["NSPrivacyCollectedDataTypeLinked"], True)

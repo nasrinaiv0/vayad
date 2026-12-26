@@ -150,7 +150,7 @@ test('Back from an invoice returns to the same place in the list', async ({page}
 test('an invoice is archived from its menu, and Undo brings it back', async ({page}) => {
   const {writes} = await open(page, invoices());
   await choose(page, /^Amihan Studio/, 'Archive');
-  await expect(page.getByText('Invoice archived. Its schedules stay unchanged.')).toBeVisible();
+  await expect(page.getByText('Invoice archived. Any planned reminders stop, and a repeating schedule goes on.')).toBeVisible();
   await expect(row(page, /^Amihan Studio/)).toHaveCount(0);
   await expect(row(page, /^Haven Coffee/)).toBeVisible();
   await expect(page.getByRole('group', {name: 'All invoices'})).toBeFocused();

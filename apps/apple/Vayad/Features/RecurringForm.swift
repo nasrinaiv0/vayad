@@ -77,7 +77,7 @@ struct RecurringForm: View {
                 VayadRow(verbatim: String(localized: "Time zone"), detail: zone, icon: .globe, opens: true)
             }
             .buttonStyle(.plain)
-            Text("Each copy is made just after midnight in this time zone. After an outage, Vayad makes one copy to catch up.")
+            Text("Each copy is made during its day in this time zone. After an outage, Vayad makes one copy to catch up.")
                 .vayadFont(.footnote).foregroundStyle(Look.muted)
             Button("Save schedule", action: save).buttonStyle(.vayadPrimary).disabled(draft == nil || desk.isBusy)
         }

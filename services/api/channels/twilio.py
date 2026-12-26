@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 from pydantic import Field
 
 from ..domain import StrictModel
-from .stop_words import says_stop
+from .stop_words import meaning
 from .wire import Account, Call, Notice, Refused, Sent, Wire, ask, deliver, field_of, text_of
 
 BASE = "https://api.twilio.com/2010-04-01/Accounts/"
@@ -27,6 +27,11 @@ class TwilioAccess(StrictModel):
     account: str = Field(pattern=r"^AC[0-9a-f]{32}$")
     token: str = Field(repr=False, pattern=r"^[0-9a-f]{32}$")
     sender: str = Field(pattern=r"^(\+[1-9][0-9]{6,14}|MG[0-9a-f]{32}|[A-Za-z0-9 ]{2,11})$")
+
+
+def can_answer(sender: str) -> bool:
+    """Whether a client can reply. Not to a name, and a Messaging Service may only have names."""
+    return sender.startswith("+")
 
 
 def _basic(access: TwilioAccess) -> dict[str, str]:
@@ -77,4 +82,5 @@ def notices(form: Sequence[tuple[str, str]]) -> list[Notice]:
     number, sender = said.get("MessageSid", ""), said.get("From", "")
     if not number or not sender:
         return []
-    return [Notice(number, "stop" if said.get("OptOutType") == "STOP" or says_stop(said.get("Body", "")) else "other", sender)]
+    known: dict[str, Literal["stop", "again"]] = {"STOP": "stop", "START": "again"}  # Twilio's own list, also in other languages
+    return [Notice(number, known.get(said.get("OptOutType", "")) or meaning(said.get("Body")), sender)]

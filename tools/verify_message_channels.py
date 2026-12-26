@@ -78,7 +78,9 @@ def prepare() -> tuple[str, date]:
 def a_week_passes() -> None:
     """Time is moved by editing this disposable database. The days are part of what was approved, so that moves along."""
     with connect(ADMIN) as db:
-        db.execute("update vayad_private.message_steps set send_on = send_on - 7 where plan_id = %s", (PLAN,))
+        # In two steps, because two reminders of a plan never share a day, not even while they are moved one by one.
+        for days in (-1007, 1000):
+            db.execute("update vayad_private.message_steps set send_on = send_on + %s where plan_id = %s", (days, PLAN))
         db.execute("update vayad_private.message_sends set claimed_at = claimed_at - interval '7 days', settled_at = settled_at - interval '7 days' where plan_id = %s", (PLAN,))
         db.execute("update vayad_private.message_approvals set digest = vayad_private.message_fingerprint(plan_id, wording) where plan_id = %s", (PLAN,))
 
@@ -95,17 +97,17 @@ def check() -> None:
     def run() -> Any:
         return call("automation/internal/messages", authorization=f"Bearer {SECRET}")
 
-    def says(number: int, text: str) -> Any:
+    def says(number: int, text: str, chat: int = 42) -> Any:
         account = urlsplit(telegram.hook["url"]).path.removeprefix("/api/v1/")
-        return call(account, {"update_id": number, "message": {"chat": {"id": 42, "type": "private"}, "text": text}}, **{SECRET_HEADER: telegram.hook["secret_token"]})
+        return call(account, {"update_id": number, "message": {"chat": {"id": chat, "type": "private"}, "text": text}}, **{SECRET_HEADER: telegram.hook["secret_token"]})
 
     def plan() -> Any:
         [found] = call(f"personal/messages?today={today}")
         return found
 
-    def token() -> str:
-        link: str = call(f"message-apps/clients/{CLIENT}")["ways"][0]["link"]
-        return urlsplit(link).fragment.removeprefix("reminders/")
+    def approve(positions: list[int]) -> None:
+        shown = call(f"message-apps/plans/{PLAN}")
+        call(f"message-apps/plans/{PLAN}", {"seen": shown["seen"], "positions": positions})
 
     with patch.object(wire, "https", telegram):
         assert call("capabilities")["message_apps"] == [] or main.app.state.jwt_config is not None
@@ -114,13 +116,14 @@ def check() -> None:
             {"send_on": str(date.fromordinal(today.toordinal() + days)), "channel": "telegram", "words": f"Reminder {n}"} for n, days in enumerate((0, 7, 14, 21), 1)]})
         assert plan()["ready"] == 1 and call(f"message-apps/plans/{PLAN}")["messages"][0]["why"] == "ask"
 
-        assert call(f"message-apps/clients/{CLIENT}/telegram", {})["ways"][0]["state"] == "asked"
-        page = call("reminders/lookup", {"token": token()})
+        [asked] = [way for way in call(f"message-apps/clients/{CLIENT}/telegram", {})["ways"] if way["state"] == "asked"]
+        token = urlsplit(asked["link"]).fragment.removeprefix("reminders/")
+        page = call("reminders/lookup", {"token": token})
         assert (page["business"], page["state"], page["open"]) == ("NasrinAI Software Development", "asked", True)
-        answer = call("reminders/agree", {"token": token(), "time_zone": zone})
+        answer = call("reminders/agree", {"token": token, "time_zone": zone})
         [code] = parse_qs(urlsplit(answer["link"]).query)["start"]
         assert answer["state"] == "waiting" and says(1, f"/start {code}")["text"].startswith("You’ll get your reminders from NasrinAI")
-        assert call("reminders/lookup", {"token": token()})["state"] == "agreed" and says(1, f"/start {code}") == {}
+        assert call("reminders/lookup", {"token": token})["state"] == "agreed" and says(1, f"/start {code}") == {}
 
         assert run() == {"handled": 0, "sent": 0}, "A reminder went out before the person turned it on"
         shown = call(f"message-apps/plans/{PLAN}")
@@ -141,13 +144,17 @@ def check() -> None:
 
         a_week_passes()
         assert says(2, "STOP")["text"].startswith("Done.") and run() == {"handled": 0, "sent": 0} and len(telegram.sent) == 2
-        assert call(f"message-apps/clients/{CLIENT}")["ways"][0]["state"] == "stopped" and plan()["state"] == "opted_out"
+        way = call(f"message-apps/clients/{CLIENT}")["ways"][0]
+        assert (way["state"], way["link"]) == ("stopped", None) and plan()["state"] == "opted_out"
         call(f"message-apps/clients/{CLIENT}/telegram", {}, 409)
 
-        [code] = parse_qs(urlsplit(call("reminders/agree", {"token": token(), "time_zone": zone})["link"]).query)["start"]
-        assert says(3, f"/start {code}")["text"].startswith("You’ll get") and run() == {"handled": 1, "sent": 1}, "Their own new yes did not count"
+        [code] = parse_qs(urlsplit(call("reminders/agree", {"token": token, "time_zone": zone})["link"]).query)["start"]
+        assert says(3, f"/start {code}", chat=43)["text"].startswith("You stopped these reminders from another chat"), "Another chat took back their stop"
+        assert says(4, "START")["text"].startswith("You’ll get") and run() == {"handled": 0, "sent": 0}, "An approval from before the stop still counted"
+        approve([3, 4])
+        assert run() == {"handled": 1, "sent": 1}, "Their own new yes did not count"
         a_week_passes()
-        assert call("reminders/stop", {"token": token()})["state"] == "stopped" and run() == {"handled": 0, "sent": 0}
+        assert call("reminders/stop", {"token": token})["state"] == "stopped" and run() == {"handled": 0, "sent": 0}
 
         assert call("message-apps/telegram/disconnect", {})["ways"][0]["account"] is None and telegram.hook == {}
         with connect(ADMIN) as db:

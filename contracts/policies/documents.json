@@ -96,7 +96,7 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-26.2",
+        "version": "2026-12-26.3",
         "status": "published",
         "sections": [
             {
@@ -219,7 +219,7 @@
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-26.2",
+        "version": "2026-12-26.3",
         "status": "published",
         "sections": [
             {
@@ -282,7 +282,7 @@
     },
     "delete-account": {
         "title": "Delete your Vayad account",
-        "version": "2026-12-26.2",
+        "version": "2026-12-26.3",
         "status": "published",
         "sections": [
             {
@@ -380,7 +380,7 @@
             {
                 "topic": "Payments",
                 "heading": "How do I note that a client paid me?",
-                "body": "With Premium, open the client, find the invoice and choose Record payment. Enter the amount and the date you received it. The invoice then shows as partly paid or paid, and its reminders stop once it is paid in full.\n\nThis is for your own records. Vayad does not check your bank or wallet."
+                "body": "With Premium, open the client, find the invoice and choose Record payment. Enter the amount and the date you received it. The invoice then shows as partly paid or paid, and its planned reminders stop once it is paid in full. An automatic follow-up by email goes on until you remove it.\n\nThis is for your own records. Vayad does not check your bank or wallet."
             },
             {
                 "topic": "Templates",

@@ -10,7 +10,7 @@ from urllib.parse import urlencode
 from pydantic import Field
 
 from ..domain import StrictModel
-from .stop_words import says_stop
+from .stop_words import meaning
 from .wire import Account, Call, Notice, Refused, Sent, Wire, ask, deliver, field_of, text_of
 
 BASE = "https://graph.facebook.com/v27.0/"
@@ -59,8 +59,9 @@ def send(wire: Wire, access: WhatsAppAccess, to: str, values: tuple[str, ...]) -
         return reply
     answer = reply.json()
     if reply.status == 200:
-        number = field_of(answer, "messages", 0, "id")
-        return Sent("accepted", number[:200]) if isinstance(number, str) and number else Sent("unknown")
+        number, client = field_of(answer, "messages", 0, "id"), field_of(answer, "contacts", 0, "wa_id")
+        known_as = "+" + client if isinstance(client, str) and client.isdecimal() and len(client) <= 20 else None
+        return Sent("accepted", number[:200], known_as=known_as) if isinstance(number, str) and number else Sent("unknown", known_as=known_as)
     code = field_of(answer, "error", "code")
     if reply.status == 401 or code in RECONNECT or (isinstance(code, int) and 200 <= code <= 299):
         return Sent("reconnect")
@@ -87,7 +88,7 @@ def notices(body: object, phone_id: str) -> list[Notice]:
                 number, sender = field_of(message, "id"), field_of(message, "from")
                 if isinstance(number, str) and isinstance(sender, str):
                     said = field_of(message, "text", "body") or field_of(message, "button", "text") or field_of(message, "interactive", "button_reply", "title")
-                    found.append(Notice(number, "stop" if isinstance(said, str) and says_stop(said) else "other", "+" + sender.removeprefix("+")))
+                    found.append(Notice(number, meaning(said), "+" + sender.removeprefix("+")))
             for status in _list(field_of(value, "statuses")):
                 number, state = field_of(status, "id"), field_of(status, "status")
                 if isinstance(number, str) and state == "failed":

@@ -50,7 +50,11 @@ extension AccountService {
 extension APIError {
     /// What to say when a saved invoice could not be opened, saved or deleted.
     static func draftWords(_ error: any Error) -> String {
-        switch (error as? APIError)?.status {
+        // The service's own words when payments were recorded for an invoice and its currency changed.
+        if case .server(422, "This invoice has recorded payments. Keep its currency, or remove the payments first."?)? = error as? APIError {
+            return String(localized: "This invoice has recorded payments. Keep its currency, or remove the payments first.")
+        }
+        return switch (error as? APIError)?.status {
         case 401: String(localized: "Sign in again to open your invoices.")
         case 404: String(localized: "This invoice is no longer available.")
         case 409: String(localized: "There is a newer version of this invoice. Your changes are still on this device.")

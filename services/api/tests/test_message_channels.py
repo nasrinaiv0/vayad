@@ -94,6 +94,8 @@ def test_the_link_opens_the_clients_own_page(db: Database, tables: Answers) -> N
     assert base == "https://vayad.example" and len(token) == 43 and way["state"] == "asked" and way["since"].startswith("2026-12-20")
     client, asked, new, digest = tables.called("ask_message_client")[0]
     assert (str(client), asked, len(digest)) == (CLIENT, "telegram", 32) and token.encode() not in digest and str(new) != agreement("telegram")["id"]
+    tables.client["ways"] = [agreement("telegram", "stopped")]
+    assert (ways(db)["telegram"]["state"], ways(db)["telegram"]["link"]) == ("stopped", None)  # it could only be used to say yes for them
 
 
 @pytest.mark.parametrize(("answer", "status"), [("missing", 404), ("account", 409), ("business", 409), ("phone", 409), ("country", 409), ("stopped", 409)])

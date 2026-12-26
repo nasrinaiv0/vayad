@@ -27,7 +27,7 @@ from services.api.channels.semaphore import SemaphoreAccess
 from services.api.channels.telegram import SECRET_HEADER, START
 from services.api.channels.words import WORDING
 from services.api.main import app
-from services.api.message_choice import CLOSED, OFF, REASONS
+from services.api.message_choice import CLOSED, OFF, REASONS, _code
 from services.api.tests.message_fixtures import ACCOUNT_IDS, MESSAGE_ENV, Job
 from services.api.tests.test_message_services import BOT, LINE, SEM, TW, WA
 
@@ -78,6 +78,8 @@ def test_a_yes_in_telegram_and_line_still_needs_the_chat(job: Job) -> None:
     page = post("agree", time_zone="Asia/Manila").json()
     assert page["link"] == "https://line.me/R/ti/p/%40123abcde" and CODE.fullmatch(page["code"]) and job.called("agree_messages")[1][3] == sha256(page["code"].encode()).digest()
     assert post("lookup").json()["code"] is None  # only the tap itself shows it
+    # A word that a client writes is never taken for a code.
+    assert all(any(c.isdigit() for c in _code("line")) for _ in range(200)) and not CODE.fullmatch("STANDARD")
 
 
 def test_a_yes_on_a_phone_number_is_complete(job: Job) -> None:
@@ -86,11 +88,19 @@ def test_a_yes_on_a_phone_number_is_complete(job: Job) -> None:
     assert (page["state"], page["link"], page["code"]) == ("agreed", None, None)
 
 
-@pytest.mark.parametrize("answer", ["missing", "closed", "zone", "country"])
+@pytest.mark.parametrize("answer", ["missing", "closed", "zone", "country", "elsewhere"])
 def test_why_a_yes_is_not_possible(job: Job, answer: str) -> None:
     job.answers |= {"read_message_agreement": shown(), "agree_messages": (answer,)}
     reply = post("agree", time_zone="Asia/Manila")
     assert (reply.status_code, reply.json()["detail"]) == REASONS[answer]
+
+
+@pytest.mark.parametrize(("way", "found", "number"), [
+    ("sms", {"address": "+15005550006"}, "+15005550006"), ("whatsapp", {"address": "100200300400", "details": {"number": "+63 900 000 0009"}}, "+63 900 000 0009")])
+def test_a_stop_from_a_phone_number_is_taken_back_from_that_number(job: Job, way: str, found: dict[str, Any], number: str) -> None:
+    job.answers |= {"read_message_agreement": shown(channel=way, state="stopped", **found), "agree_messages": ("reply",)}
+    reply = post("agree", time_zone="Asia/Manila")
+    assert (reply.status_code, reply.json()["detail"]) == (409, f"Send START to {number} from your own phone to get these reminders again.")
 
 
 def test_stopping_works_without_any_switch(job: Job, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -153,10 +163,16 @@ def test_stop_ends_it_and_a_repeat_says_nothing(job: Job, caplog: pytest.LogCapt
     caplog.set_level(logging.DEBUG)
     connected(job, BOT)
     job.answers["hear_message"] = ({"answer": "stopped"},)
-    assert send(telegram_says("Stop!"), by_telegram()).json()["text"] == "Done. You won’t get reminders here any more."
+    assert send(telegram_says("Stop!"), by_telegram()).json()["text"] == "Done. You won’t get reminders here any more. Send START to get them again."
     assert job.called("hear_message")[0][2:4] == ("stop", "42")
     job.answers["hear_message"] = ({"answer": "repeated"},)
     assert send(telegram_says("Stop!"), by_telegram()).json() == {}
+    job.answers["hear_message"] = ({"answer": "agreed", "business": "NasrinAI Software Development"},)
+    assert send(telegram_says("Start"), by_telegram()).json()["text"].startswith("You’ll get your reminders from NasrinAI")
+    job.answers["hear_message"] = ({"answer": "elsewhere"},)
+    assert send(telegram_says("/start " + "c" * 32), by_telegram()).json()["text"] == "You stopped these reminders from another chat. Send START there to get them again."
+    job.answers["hear_message"] = ({"answer": "unknown"},)
+    assert send(telegram_says("/start"), by_telegram()).json() == {}  # someone who found the bot by themselves
     job.answers["hear_message"] = ({"answer": "heard"},)
     assert send(telegram_says("My secret is banana"), by_telegram()).json() == {} and "banana" not in caplog.text + repr(job.calls)
 

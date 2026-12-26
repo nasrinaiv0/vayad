@@ -45,7 +45,10 @@ def test_an_sms_starts_with_who_it_is_from_and_has_no_payment_details() -> None:
     text = words.text_for("semaphore", "A friendly reminder.", mine, Decimal(1200))
     assert text == ("NasrinAI Software Development\n\nA friendly reminder.\n\nInvoice INV-0103: PHP 1,200.00, due Jan 5, 2027\n\n"
         "To stop, tell NasrinAI Software Development or use your reminder page.")
-    assert words.text_for("twilio", "Hi.", mine, Decimal(1)).endswith("Reply STOP to stop.")
+    # Nobody can reply to a name, and Vayad doesn't know whether a Messaging Service has a number.
+    for sender, ending in (("+15005550006", "Reply STOP to stop."), ("LUNA", "or use your reminder page."), ("MG" + "2" * 32, "or use your reminder page.")):
+        with_sender = facts(accounts={"sms": {"provider": "twilio", "name": "Luna", "address": sender, "details": {}}})
+        assert words.text_for("twilio", "Hi.", with_sender, Decimal(1)).endswith(ending)
     assert words.text_for("telegram", "Hi.", mine, Decimal(1)) == words.text_for("line", "Hi.", mine, Decimal(1))
     assert words.sms_parts("a" * 160) == 1 and words.sms_parts("a" * 161) == 2 and words.sms_parts("€" * 80) == 1 and words.sms_parts("€" * 81) == 2
     assert words.sms_parts("ñ" * 160) == 1 and words.sms_parts("’" * 70) == 1 and words.sms_parts("’" * 71) == 2

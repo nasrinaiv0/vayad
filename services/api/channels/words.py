@@ -19,8 +19,9 @@ from ..invoicing import money
 from ..market_data import MINOR_UNITS
 from ..payment_methods import MAX_METHODS, PaymentMethod, methods_text
 from . import Channel, Provider
+from .twilio import can_answer
 
-WORDING = "2026-12-26"
+WORDING = "2026-12-26.2"
 """The version of everything below. Change it with the text, and every person is asked to approve again."""
 TEMPLATE_NAME = "vayad_invoice_reminder"
 TEMPLATE = ("Hello {{1}}, this is a reminder from {{2}}. {{3}} for {{4}}, due {{5}}, is still open. "
@@ -143,7 +144,7 @@ def text_for(provider: Provider, words: str, facts: Facts, balance: Decimal) -> 
     texts: dict[Provider, Callable[[], str]] = {
         "telegram": lambda: chat_text(words, facts, balance), "line": lambda: chat_text(words, facts, balance),
         "whatsapp": lambda: template_text(facts, balance), "semaphore": lambda: sms_text(words, facts, balance, answers=False),
-        "twilio": lambda: sms_text(words, facts, balance, answers=True),
+        "twilio": lambda: sms_text(words, facts, balance, answers="sms" in facts.accounts and can_answer(facts.accounts["sms"].address)),
     }
     return texts[provider]()
 

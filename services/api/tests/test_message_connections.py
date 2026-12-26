@@ -75,7 +75,7 @@ def test_a_telegram_bot_is_checked_sealed_and_shown_without_its_token(db: Databa
     assert setup is not None and (way, provider, waiting) == ("telegram", "telegram", False)
     assert unseal(setup.keys, Binding(owner(db), new, "telegram"), sealed) == BOT and BOT.token.encode() not in sealed
     hook = json.loads(fake.calls[-1].body or b"")
-    assert hook["url"] == f"https://vayad.example/api/v1/message-apps/in/{new}" and hook["secret_token"] == setup.secret(new) and hook["drop_pending_updates"]
+    assert hook["url"] == f"https://vayad.example/api/v1/message-apps/in/{new}" and hook["secret_token"] == setup.secret(new) and hook["drop_pending_updates"] is False
     assert BOT.token not in reply.text + caplog.text and tables.called("begin_message_check") == [()]
 
 
@@ -114,6 +114,7 @@ def test_another_bot_replaces_the_first_and_the_same_one_keeps_its_place(db: Dat
     assert connect(db).status_code == 200
     assert str(tables.called("save_message_account")[1][0]) != ACCOUNT_IDS["telegram"]
     assert fake.calls[-1].url.endswith(old.token + "/deleteWebhook")
+    assert json.loads(fake.calls[-1].body or b"") == {"drop_pending_updates": False}  # a STOP that waits there is read when the bot comes back
 
 
 def test_whatsapp_and_line_wait_until_an_answer_arrived(db: Database, tables: Answers, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -123,6 +124,15 @@ def test_whatsapp_and_line_wait_until_an_answer_arrived(db: Database, tables: An
     assert saved["state"] == "waiting" and saved["replies_url"].startswith("https://vayad.example/api/v1/message-apps/in/") and len(saved["verify_code"]) == 43
     assert json.loads(tables.called("save_message_account")[0][5]) == {"number": "+63 900 000 0009", "template": "vayad_invoice_reminder", "language": "en"}
     assert reply.json()["template_text"].startswith("Hello {{1}}, this is a reminder from {{2}}.")
+
+
+@pytest.mark.parametrize(("sender", "state"), [("+15005550006", "waiting"), ("LUNA", "ready"), ("MG" + "2" * 32, "ready")])
+def test_a_twilio_number_waits_until_a_reply_reaches_vayad(db: Database, tables: Answers, monkeypatch: pytest.MonkeyPatch, sender: str, state: str) -> None:
+    sid = "AC" + "0" * 32
+    service(monkeypatch, (200, {"sid": sid, "status": "active", "friendly_name": "Luna"}))
+    reply = connect(db, "twilio", account=sid, token="1" * 32, sender=sender)
+    [saved] = [way["account"] for way in reply.json()["ways"] if way["account"]]
+    assert (saved["state"], saved["address"]) == (state, sender)
 
 
 @pytest.mark.parametrize("on", [True, False])

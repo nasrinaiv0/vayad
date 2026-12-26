@@ -1,6 +1,7 @@
 """A stand-in for the message tables. supabase/tests/message-channels.sql checks the real functions."""
 from __future__ import annotations
 
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -67,22 +68,27 @@ class Job:
     def __init__(self, monkeypatch: Any) -> None:
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
         self.answers: dict[str, Any] = {}
-        self.open = 0
+        self.here = threading.local()
         self.failure: Exception | None = None
         monkeypatch.setattr(records, "psycopg", Mock(connect=self.connect))
         monkeypatch.setattr(records, "verify_worker_login", Mock())
         monkeypatch.setattr(records, "set_worker_role", Mock())
+
+    @property
+    def open(self) -> int:
+        """The connections of this thread. Another run may well have one open while a service answers this one."""
+        return getattr(self.here, "open", 0)
 
     @contextmanager
     def connect(self, *_: object, **options: object) -> Iterator[Job]:
         assert options["sslmode"] == "verify-full"
         if self.failure:
             raise self.failure
-        self.open += 1
+        self.here.open = self.open + 1
         try:
             yield self
         finally:
-            self.open -= 1
+            self.here.open = self.open - 1
 
     def execute(self, sql: str, params: tuple[Any, ...] = ()) -> Any:
         if "vayad_private." not in sql:

@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Literal, get_args
 
 from fastapi import APIRouter
+from pydantic import Field
 
 from .domain import IsoDate, StrictModel
 from .market_data import CATALOG
@@ -18,7 +19,8 @@ class PolicySection(StrictModel):
 
 class PolicyDraft(StrictModel):
     title: str
-    version: Literal["2026-12-26.2"] = "2026-12-26.2"
+    # Each document has its own version, which changes only with its text.
+    version: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}(\.\d{1,3})?$")
     status: Literal["published"] = "published"
     sections: list[PolicySection]
 

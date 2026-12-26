@@ -49,7 +49,7 @@ class ClientWay(StrictModel):
     way: Way
     state: Standing
     since: AwareDatetime | None = Field(description="When the client agreed, stopped or was asked.")
-    link: str | None = Field(description="The client's own page. The same one for saying yes and for stopping.")
+    link: str | None = Field(description="The client's own page. The same one for saying yes and for stopping. None once they stopped.")
 
 
 class ClientWays(StrictModel):
@@ -159,9 +159,10 @@ def _client(db: Database, actor: VerifiedPrincipal, client_id: UUID, setup: Mess
         agreement = known.get(way)
         state = standing(way, accounts.get(way), agreement, setup=setup, phone=client.phone, opted_out=client.opted_out)
         shown = agreement if agreement is not None and agreement.current else None
+        page = shown if shown is not None and shown.state != "stopped" else None  # after a stop it could only be used to say yes for them
         ways.append(ClientWay(
             way=way, state=state, since=None if shown is None else {"agreed": shown.agreed_at, "stopped": shown.stopped_at}.get(shown.state, shown.asked_at),
-            link=f"{setup.origin}/#reminders/{setup.page_token(shown.id)}" if setup is not None and shown is not None else None))
+            link=f"{setup.origin}/#reminders/{setup.page_token(page.id)}" if setup is not None and page is not None else None))
     return ClientWays(client=client.client, business=client.business, ways=ways), client
 
 
@@ -178,7 +179,7 @@ NOT_ASKED: dict[str, tuple[int, str]] = {
     "phone": (409, "Add this client’s phone number first"),
     "country": (409, "Automatic reminders aren’t possible for this country. You can still send them yourself"),
     "abroad": (409, "Semaphore only reaches phone numbers in the Philippines"),
-    "stopped": (409, "This client stopped these reminders. They can start them again on their own page"),
+    "stopped": (409, "This client stopped these reminders. Only they can start them again"),
 }
 
 

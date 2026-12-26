@@ -29,6 +29,7 @@ real page again before switching anything on. This is a summary for builders, no
 - It names the business, the invoice, the amount and the due date. No offers, no threats, never Vayad as the collector.
 - Personal texts to Philippine numbers go without links, because at least one network blocks them.
 - Automatic reminders need the client's own agreement for that app, with its date and wording, and stop at once on STOP or its equivalents,
+  also the follow-ups by email to the same address,
   when the invoice is paid or archived, and when the owner pauses. They go out between 9:00 and 20:00 in the client's time, at most 3 messages in 7 days and 10 in 30 days
   for one client, over every app together.
 - The owner sees and approves every text and every client before automatic sending starts (Google Play spam policy, Apple 5.1.2).
@@ -51,7 +52,7 @@ service's own price page before you decide. Vayad pays nothing for the messages:
    `VAYAD_MAIL_STATE_KEY`, `VAYAD_PUBLIC_ORIGIN` and `CRON_SECRET`.
 5. Set `VAYAD_MESSAGES_ENABLED=1` together with the switch of the first way. Only the value `1` counts.
 6. Connect an account of your own, ask a client record that is really you, and let one reminder arrive. Then reply STOP and check that the page
-   says the reminders are off.
+   says the reminders are off. Send START and check that "Send for me" asks for your approval again.
 
 ### 1. Telegram, `VAYAD_TELEGRAM_ENABLED=1`
 
@@ -86,6 +87,8 @@ service's own price page before you decide. Vayad pays nothing for the messages:
 
 - **Needs:** the same check by a lawyer for each country. Each business has a Twilio account and a number or a registered sender name.
 - **Costs:** Twilio's price for each country and part. Read its price page.
+- **Good to know:** a number waits until Vayad has received one text message that was sent to it, so that no STOP gets lost. Nobody can reply to a sender
+  name, and Vayad can't see whether a Messaging Service has a number. Those texts name the business and the client's page instead of STOP.
 
 Messenger, Instagram and Viber stay "ready to send". India stays "ready to send" on every way.
 
@@ -106,8 +109,24 @@ still disconnect their account.
 A reminder is sent at most once. When the answer of a service is lost, the result is "unclear", nothing is sent again, and the person is asked to
 check. "Accepted" means that the service took the message. Nobody promises delivery.
 
-A link proves that someone who has the link said yes. For Telegram and LINE the chat itself proves who it is. For WhatsApp and SMS it doesn't, so
-the page asks the client to say yes only if the number is theirs.
+A link proves that someone who has the link said yes, and the business has it too. For Telegram and LINE the chat itself proves who it is. For
+WhatsApp and SMS it doesn't, so the page asks the client to say yes only if the number is theirs.
+
+After a stop the link isn't enough any more:
+
+- The business no longer gets the link of a client who stopped.
+- On WhatsApp, and for SMS from a Twilio number, a client starts again by sending START from the same number. In Telegram and LINE it has to be the
+  same chat.
+- A client who wrote STOP in one app can't be started again in another one, also not under another number, until they write START where they stopped.
+- Semaphore can't hear replies. There a client who stopped on the page can start again on the page. This is the one place where the link is enough.
+- A client who is saved twice with the same number is one person. The limits and a stop count for all of those records, also a new one.
+- A clear stop ends every way and the emails. A longer message with a word such as "stop" somewhere in it only ends the way it came by, and the
+  person sees that the client stopped there. The words are in `services/api/channels/stop_words.py`.
+- WhatsApp writes some numbers another way than people save them, for example in Mexico. Vayad keeps the form that WhatsApp names when it takes a
+  message, and recognises replies by both. Not yet seen in a real notice from Meta.
+- While an account is disconnected nobody hears a STOP. When it is connected again, its clients say yes again. Telegram keeps what was written
+  for a day and passes it on. Semaphore hears no replies, so there a yes stays.
+- The person approves the texts again after every new yes. An approval from before the stop doesn't count.
 
 ## Rehearse it
 

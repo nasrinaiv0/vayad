@@ -99,6 +99,19 @@ test('LINE shows the address that is still missing there', async ({page}) => {
   await expect(sheet.getByText('Ready', {exact: true})).toBeVisible();
 });
 
+test('a Twilio number waits for a first reply, and a sender name can’t get one', async ({page}) => {
+  const state = await open(page, {accounts: {sms: account('sms', {provider: 'twilio', address: '+15005550006', state: 'waiting', replies_url: 'https://vayad.example/api/v1/message-apps/in/4'})}});
+  await page.getByRole('button', {name: /^SMS/}).click();
+  const sheet = page.getByRole('dialog', {name: 'SMS'});
+  await expect(sheet.getByText('Then send your number any text message.')).toBeVisible();
+  await expect(sheet.getByLabel('Address')).toHaveText('https://vayad.example/api/v1/message-apps/in/4');
+  state.accounts = {sms: account('sms', {provider: 'twilio', address: 'LUNA', replies_url: 'https://vayad.example/api/v1/message-apps/in/4'})};
+  await sheet.getByRole('button', {name: 'Check again'}).click();
+  await expect(sheet.getByText('Ready', {exact: true})).toBeVisible();
+  await expect(sheet.getByLabel('Address')).toHaveCount(0);
+  await expect(sheet.getByText('your clients have to say yes again')).toBeVisible();
+});
+
 test('SMS offers two services, and one tap forgets an account', async ({page}) => {
   const state = await open(page, {accounts: {whatsapp: account('whatsapp', {state: 'reconnect', details: {number: '+63 900 000 0009'}})}});
   await page.getByRole('button', {name: /^SMS/}).click();
@@ -189,6 +202,8 @@ test('a client’s plan says who sends each reminder, and hands them over from t
     const answer = await route.fetch();
     await route.fulfill({response: answer, json: {...await answer.json() as object, verified_identity: true, premium_designs: true, complete_drafts_configured: true, personal_summary_configured: true, message_apps: ['telegram']}});
   });
+  // The sign-in has to be finished, or the reload would interrupt it.
+  await expect(page.getByRole('heading', {name: 'Sign in to Vayad'})).toHaveCount(0);
   await page.reload();
   await page.goto('/#clients/' + DIRK.id);
   const card = page.getByRole('article', {name: 'Reminders for INV-0103'});

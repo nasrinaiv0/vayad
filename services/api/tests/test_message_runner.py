@@ -35,6 +35,7 @@ class Queue(Job):
         self.waiting: list[tuple[Any, ...]] = []
         self.claims: dict[UUID, dict[str, Any]] = {}
         self.finished: list[tuple[Any, ...]] = []
+        self.known_as: str | None = None
         self.answers = {"take_message": self.take, "decide_message": self.decide, "finish_message": self.finish, "release_message": (None,)}
 
     def add(self, access: Access, words: str = "Hi Dirk, a friendly reminder.", to: str = "42", owner: UUID = OWNER, **facts: Any) -> UUID:
@@ -57,8 +58,9 @@ class Queue(Job):
         with self.lock:
             return (self.claims.pop(lease, None),)
 
-    def finish(self, send: UUID, result: str, reference: str | None, reason: str | None) -> tuple[None]:
+    def finish(self, send: UUID, result: str, reference: str | None, reason: str | None, known_as: str | None) -> tuple[None]:
         self.finished.append((send, result, reference, reason))
+        self.known_as = known_as
         return (None,)
 
 
@@ -100,12 +102,13 @@ def test_one_reminder_goes_out_once_with_what_is_still_owed(queue: Queue, monkey
 
 
 @pytest.mark.parametrize(("access", "answer", "to"), [
-    (WA, (200, {"messages": [{"id": "wamid.9", "message_status": "accepted"}]}), "+639000000001"), (LINE, (200, {"sentMessages": [{"id": "9"}]}), "U" + "a" * 32),
+    (WA, (200, {"contacts": [{"wa_id": "639000000001"}], "messages": [{"id": "wamid.9", "message_status": "accepted"}]}), "+639000000001"), (LINE, (200, {"sentMessages": [{"id": "9"}]}), "U" + "a" * 32),
     (SEM, (200, [{"message_id": 9, "status": "Queued"}]), "+639000000001"), (TW, (201, {"sid": "SM9", "status": "queued"}), "+639000000001")], ids=lambda value: getattr(value, "provider", ""))
 def test_every_service_gets_its_own_kind_of_message(queue: Queue, monkeypatch: pytest.MonkeyPatch, access: Access, answer: Any, to: str) -> None:
     fake, send = service(monkeypatch, queue, answer), queue.add(access, to=to)
     assert run().json() == {"handled": 1, "sent": 1} and len(fake.calls) == 1
     assert queue.finished[0][:2] == (send, "accepted") and queue.finished[0][2]
+    assert queue.known_as == (to if access is WA else None)  # only WhatsApp says how it writes the client's number
 
 
 @pytest.mark.parametrize(("answer", "result"), [

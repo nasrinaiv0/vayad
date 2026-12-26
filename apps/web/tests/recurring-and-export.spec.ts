@@ -92,6 +92,8 @@ test('private schedules can be created, paused and cancelled, and personal recor
   await page.getByLabel('Invoice to repeat').selectOption(source.id);
   await page.getByLabel('First run date').fill('2027-01-01');
   await page.getByLabel('Time zone').fill('Asia/Manila');
+  // The job runs once a day at one moment for the whole world, so the page names no hour.
+  await expect(page.getByText('Each copy is made during its day in this time zone.')).toBeVisible();
   await page.getByRole('button', {name: 'Save schedule'}).click();
   await expect(page.getByRole('button', {name: 'Pause', exact: true})).toBeVisible();
   await page.screenshot({path: test.info().outputPath('recurring-drafts.png')});

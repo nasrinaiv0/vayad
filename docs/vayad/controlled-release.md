@@ -16,7 +16,7 @@ If the build fails, the previous version stays live. If the new version is fault
 
 ## Releasing real invoices
 
-The release that calls an invoice an invoice has one database update of its own, `20261226010000_real_invoices.sql`. Every step waits for the owner's yes.
+The release that calls an invoice an invoice has one database update of its own, `20261226010000_real_invoices.sql`. Apply `20261226011000_daily_run_for_everyone.sql` right after it, before the daily job runs at 17:00 UTC: without it one account's number can stop the repeating invoices of everyone. `20261226012000_paid_and_archived_invoices.sql` can go with them: older versions of the apps answer its refusal with "Check the details, the prices and the items, then save again." So can `20261226013000_reminders_wait_while_leaving.sql`, which makes "Reminders and recurring invoices pause now" true for the reminders a person sends themselves. Every step waits for the owner's yes.
 
 1. Apply it before the merge, after the updates with lower numbers. The version that is live now keeps working. The only change people of that version can meet is that a number they used before is refused, with its general message.
 2. Merge, then check the deployment as above. Save two invoices with a test account: the second gets the next number by itself, and typing the first one's number again is refused with "This invoice number is already used. Choose another one."

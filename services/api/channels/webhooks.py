@@ -1,7 +1,7 @@
 """Where Telegram, WhatsApp, LINE and Twilio tell Vayad what a client wrote to a business.
 
-Vayad listens for three things: the client opened the chat, the client wants no more reminders, a message couldn't be
-delivered. Everything else a client writes is dropped and never stored or logged. A notice counts only when its signature
+Vayad listens for three things: the client opened the chat or wrote START, the client wants or may want no more
+reminders, a message couldn't be delivered. Everything else a client writes is dropped and never stored or logged. A notice counts only when its signature
 fits this one account, and only once. This works without the switches, so that a STOP is never lost.
 """
 from __future__ import annotations
@@ -40,7 +40,8 @@ log = logging.getLogger("vayad.messages")
 
 STARTED = "You’ll get your reminders from {business} here. Reply STOP at any time to stop them."
 NOT_STARTED = "This link is no longer open. Open your reminder page again and tap the button there."
-STOPPED = "Done. You won’t get reminders here any more."
+STOPPED = "Done. You won’t get reminders here any more. Send START to get them again."
+OTHER_CHAT = "You stopped these reminders from another chat. Send START there to get them again."
 
 
 async def _raw(request: Request) -> bytes:
@@ -96,9 +97,19 @@ def _told(access: Access, setup: MessageSetup, account: UUID, headers: dict[str,
 
 def _answer(access: Access, notice: Notice, heard: dict[str, str]) -> Response | None:
     """Telegram sends the answer to its own notice on to the client, so Vayad doesn't have to call it."""
-    if not isinstance(access, telegram.TelegramAccess) or not notice.sender or notice.kind not in ("start", "stop") or heard["answer"] == "repeated":
+    if not isinstance(access, telegram.TelegramAccess) or not notice.sender or heard["answer"] == "repeated":
         return None
-    said = STOPPED if notice.kind == "stop" else STARTED.format(business=heard.get("business") or "this business") if heard["answer"] == "agreed" else NOT_STARTED
+    match notice.kind, heard["answer"]:
+        case "stop", _:
+            said = STOPPED
+        case ("start" | "again"), "agreed":
+            said = STARTED.format(business=heard.get("business") or "this business")
+        case "start", "elsewhere":
+            said = OTHER_CHAT
+        case "start", _:
+            said = NOT_STARTED
+        case _:
+            return None
     return JSONResponse(telegram.answer(notice.sender, said))
 
 

@@ -1,6 +1,12 @@
 # Legal readiness
 
-Updated 26 December 2026 by Claude Code. The policies are published as version `2026-12-26.2`, dated 26 December 2026. The owner decided on 23 December 2026 to publish them without the "Draft for review" label. No lawyer or accountant has reviewed them, and the `published` status is not evidence of a legal review. The working papers are held by the owner, outside this public repository.
+Updated 26 December 2026 by Claude Code. The Terms of Service are published as version `2026-12-26.2`. The privacy policy, the retention policy and the deletion page are version `2026-12-26.3`. All are dated 26 December 2026. The owner decided on 23 December 2026 to publish them without the "Draft for review" label. No lawyer or accountant has reviewed them, and the `published` status is not evidence of a legal review. The working papers are held by the owner, outside this public repository.
+
+## Version 2026-12-26.3
+
+Only the privacy policy, the retention policy and the deletion page. On iPhone and iPad, an unfinished reminder plan stays on the device until sign-out, and a client can be deleted there. The terms didn't change, so nobody has to agree again.
+
+Each document has its own version now. `test_settings.py` keeps a fingerprint of every published text and fails when the words change without a new version.
 
 ## Version 2026-12-26.2
 
