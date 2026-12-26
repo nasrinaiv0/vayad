@@ -30,9 +30,11 @@ export const remindersOf = ({rule, keys, words}: Plan): Reminder[] => rule.steps
   ({key: keys[i]!, day: schedule.offset_days, app: channel ?? 'email', words: words?.[keys[i]!] ?? usualWords(schedule.offset_days)}));
 export const greeting = (client: string) => client.trim() ? `Hi ${client.trim()},` : 'Hello,';
 
-/** Why an invoice can't start now, or everything the service needs to start it. */
-export type Offer = {invoice: ListedInvoice; client: ClientCard | null} & (
-  | {status: 'ready'; steps: NewMessage[]; passed: number}
+/** What a row shows of an invoice. A running plan knows as much. */
+export type OfferInvoice = Pick<ListedInvoice, 'root_id' | 'number' | 'client_name' | 'currency' | 'balance' | 'due_date'>;
+/** Why an invoice can't start now, or everything the service needs to start it. `replaces` is the plan it takes over. */
+export type Offer = {invoice: OfferInvoice; client: ClientCard | null} & (
+  | {status: 'ready'; steps: NewMessage[]; passed: number; replaces?: string}
   | {status: 'started'} | {status: 'opted_out'} | {status: 'unknown'} | {status: 'passed'} | {status: 'far'}
   | {status: 'missing'; way: Missing; app: Channel}
 );
@@ -47,24 +49,52 @@ function missingWay(apps: readonly Channel[], client: ClientCard): {way: Missing
   return undefined;
 }
 
-export function stepsFor(reminders: readonly Reminder[], {due_date, client_name}: Pick<ListedInvoice, 'due_date' | 'client_name'>, today: string): NewMessage[] {
-  return reminders.map(({day, app, words}) => ({send_on: addDays(due_date, day), channel: app, words: greeting(client_name) + '\n\n' + words.trim()}))
-    .filter(({send_on}) => send_on >= today && send_on <= lastDay(today));
+/** Every reminder on its date for this invoice, also the dates that have passed. */
+const datedFor = (reminders: readonly Reminder[], {due_date, client_name}: Pick<OfferInvoice, 'due_date' | 'client_name'>): NewMessage[] =>
+  reminders.map(({day, app, words}) => ({send_on: addDays(due_date, day), channel: app, words: greeting(client_name) + '\n\n' + words.trim()}));
+const stillAhead = (steps: readonly NewMessage[], today: string) => steps.filter(({send_on}) => send_on >= today && send_on <= lastDay(today));
+
+/** One unpaid invoice against the map. The message greets the client as the client list does. The service checks the same rules again. */
+export function offerFor(invoice: OfferInvoice, client: ClientCard | null, reminders: readonly Reminder[], plans: readonly MessagePlan[], today: string): Offer {
+  const dated = datedFor(reminders, {...invoice, client_name: client?.name ?? invoice.client_name});
+  if (plans.some(plan => plan.estimate_id === invoice.root_id && plan.state !== 'finished')) return {invoice, client, status: 'started'};
+  return offerOf(invoice, client, stillAhead(dated, today), dated, today);
 }
 
-/** One unpaid invoice against the map. The service checks the same rules again. */
-export function offerFor(invoice: ListedInvoice, client: ClientCard | null, reminders: readonly Reminder[], plans: readonly MessagePlan[], today: string): Offer {
+function offerOf(invoice: OfferInvoice, client: ClientCard | null, steps: NewMessage[], dated: readonly NewMessage[], today: string): Offer {
   const about = {invoice, client};
-  if (plans.some(plan => plan.estimate_id === invoice.root_id && plan.state !== 'finished')) return {...about, status: 'started'};
   if (!client) return {...about, status: 'unknown'};
   if (client.opted_out) return {...about, status: 'opted_out'};
-  const steps = stepsFor(reminders, invoice, today);
-  if (!steps.length) return {...about, status: addDays(invoice.due_date, reminders.at(-1)?.day ?? 0) < today ? 'passed' : 'far'};
+  if (!steps.length) return {...about, status: (dated.at(-1)?.send_on ?? '') < today ? 'passed' : 'far'};
   const missing = missingWay(steps.map(({channel}) => channel), client);
   if (missing) return {...about, status: 'missing', ...missing};
-  return {...about, status: 'ready', steps, passed: reminders.filter(({day}) => addDays(invoice.due_date, day) < today).length};
+  return {...about, status: 'ready', steps, passed: dated.filter(({send_on}) => send_on < today).length};
+}
+
+const isActive = ({state}: MessagePlan) => state === 'running' || state === 'paused';
+const sameSteps = (a: readonly NewMessage[], b: readonly NewMessage[]) => {
+  const plain = (steps: readonly NewMessage[]) => JSON.stringify(steps.map(({send_on, channel, words}) => [send_on, channel, words]));
+  return plain(a) === plain(b);
+};
+/**
+ * What the map would change on the reminders that are running. A day after the last message they sent is the first
+ * one that counts, so a client never gets the same message twice. What is ready now stays ready, with the new words.
+ */
+export function changesFor(reminders: readonly Reminder[], plans: readonly MessagePlan[], today: string): Offer[] {
+  return plans.filter(isActive).flatMap(plan => {
+    const invoice: OfferInvoice = {root_id: plan.estimate_id, number: plan.number, client_name: plan.client?.name ?? '', currency: plan.currency, balance: plan.balance, due_date: plan.due_date};
+    const waiting = plan.steps.filter(({status}) => status === 'planned'), open = waiting.filter(({send_on}) => send_on <= today).at(-1);
+    const settled = plan.steps.filter(({status}) => status !== 'planned').at(-1)?.send_on ?? '';
+    const dated = datedFor(reminders, invoice).filter(({send_on}) => send_on > settled), late = open && dated.filter(({send_on}) => send_on < today).at(-1);
+    const ahead = stillAhead(dated, today), withLate = (steps: readonly NewMessage[], late: NewMessage | undefined) =>
+      late && steps[0]?.send_on !== today ? [{...late, send_on: today}, ...steps] : [...steps];
+    const steps = withLate(ahead, late);
+    if (sameSteps(steps, withLate(waiting.filter(({send_on}) => send_on >= today), open))) return [];
+    const offer = offerOf(invoice, plan.client, steps, dated, today);
+    return [offer.status === 'ready' ? {...offer, passed: 0, replaces: plan.id} : offer];
+  });
 }
 
 /** What has to change on the map before any invoice can start, or nothing. */
 export const mapProblem = (reminders: readonly Reminder[]): string =>
-  planProblem(stepsFor(reminders, {due_date: DUE, client_name: ''}, LONG_AGO), LONG_AGO);
+  planProblem(datedFor(reminders, {due_date: DUE, client_name: ''}), LONG_AGO);

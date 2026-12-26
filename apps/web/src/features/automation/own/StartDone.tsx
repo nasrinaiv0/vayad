@@ -5,16 +5,15 @@ import {formatDate} from '../../../lib/format';
 import {nameOf, numberOf} from './StartRow';
 import type {Failure, ReadyOffer} from './useStart';
 
-const onFor = (count: number) => count === 1 ? 'Reminders are on for 1 invoice' : `Reminders are on for ${count} invoices`;
 const leftOver = (count: number) => count === 1 ? '1 invoice didn’t start.' : `${count} invoices didn’t start.`;
 
 /** What really started, where to find it, and a way to try the rest again. */
-export function StartDone({started, failed, today, onClose, onRetry, onHome}: {
-  started: readonly ReadyOffer[]; failed: readonly Failure[]; today: string; onClose: () => void; onRetry: () => void; onHome: () => void;
+export function StartDone({title, started, failed, today, onClose, onRetry, onHome}: {
+  title: string; started: readonly ReadyOffer[]; failed: readonly Failure[]; today: string; onClose: () => void; onRetry: (offers: readonly ReadyOffer[]) => void; onHome: () => void;
 }) {
   const first = started.flatMap(({steps}) => steps.map(({send_on}) => send_on)).sort()[0], now = first === today;
-  return <Dialog open size="sm" title={started.length ? onFor(started.length) : 'Nothing started'} onClose={onClose} footer={<div className="button-row stretch">
-    {failed.length ? <><button type="button" className="button secondary" onClick={onClose}>Close</button><button type="button" className="button primary" autoFocus onClick={onRetry}>Try again</button></>
+  return <Dialog open size="sm" title={title} onClose={onClose} footer={<div className="button-row stretch">
+    {failed.length ? <><button type="button" className="button secondary" onClick={onClose}>Close</button><button type="button" className="button primary" autoFocus onClick={() => onRetry(failed.map(({offer}) => offer))}>Try again</button></>
       : <>{now && <button type="button" className="button secondary" onClick={onHome}>Open Home</button>}<button type="button" className="button primary" autoFocus onClick={onClose}>Done</button></>}
   </div>}>
     <div className="start-done">

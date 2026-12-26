@@ -1,10 +1,10 @@
-import {Building2} from 'lucide-react';
+import {Building2, ChevronDown} from 'lucide-react';
 import {Badge, Icon} from '../../components/ui/primitives';
 import type {Membership, Rule} from './collection';
 
 /** The name of the plan, or the business it belongs to when the account has one. */
-export function PlanTitle({rule, named, badge, tone = 'accent', businesses, member, busy, onBusiness}: {
-  rule: Rule; named: boolean; badge: string; tone?: 'accent' | 'positive' | 'warning' | 'neutral'; businesses: readonly Membership[]; member: Membership | undefined; busy: boolean; onBusiness: (id: string) => void;
+export function PlanTitle({rule, named, badge, tone = 'accent', onBadge, businesses, member, busy, onBusiness}: {
+  rule: Rule; named: boolean; badge: string; tone?: 'accent' | 'positive' | 'warning' | 'neutral'; onBadge?: (() => void) | undefined; businesses: readonly Membership[]; member: Membership | undefined; busy: boolean; onBusiness: (id: string) => void;
 }) {
   const many = businesses.length > 0;
   return <div className="flow-title">
@@ -16,6 +16,6 @@ export function PlanTitle({rule, named, badge, tone = 'accent', businesses, memb
       </select>
     </label>}
     <h2 className={!many ? undefined : named ? 'map-name' : 'visually-hidden'}>{rule.name.trim() || 'Untitled workflow'}</h2>
-    {badge && <Badge tone={tone}>{badge}</Badge>}
+    {badge && (onBadge ? <button type="button" className={`badge badge-${tone} plan-badge`} onClick={onBadge}>{badge}<Icon as={ChevronDown} size={13}/></button> : <Badge tone={tone}>{badge}</Badge>)}
   </div>;
 }

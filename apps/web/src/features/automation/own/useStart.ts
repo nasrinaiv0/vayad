@@ -8,7 +8,7 @@ import type {Offer} from './ownPlan';
 
 export type ReadyOffer = Extract<Offer, {status: 'ready'}>;
 export interface Failure {offer: ReadyOffer; reason: string}
-export type Work = {at: 'choose'} | {at: 'starting'; done: number; total: number} | {at: 'done'; started: readonly ReadyOffer[]; failed: readonly Failure[]};
+export type Work = {at: 'choose'} | {at: 'starting'; done: number; total: number; shown: readonly Offer[]} | {at: 'done'; started: readonly ReadyOffer[]; failed: readonly Failure[]};
 type Found = {status: 'loading' | 'error'} | {status: 'ready'; rows: readonly OpenInvoice[]};
 const LONGEST_MS = 20_000;
 
@@ -43,13 +43,14 @@ export function useStart(owner: string) {
     return known;
   };
 
-  async function start(offers: readonly ReadyOffer[], before: readonly ReadyOffer[] = []) {
+  /** `shown` is the list on screen. It stays as it is until everything has an answer. */
+  async function start(offers: readonly ReadyOffer[], shown: readonly Offer[], before: readonly ReadyOffer[] = []) {
     const started: ReadyOffer[] = [];
     let failed: Failure[] = [];
     const time_zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     for (const [i, offer] of offers.entries()) {
-      setWork({at: 'starting', done: i, total: offers.length});
-      const plan = {id: idOf(offer), estimate_id: offer.invoice.root_id, time_zone, steps: offer.steps};
+      setWork({at: 'starting', done: i, total: offers.length, shown});
+      const plan = {id: idOf(offer), estimate_id: offer.invoice.root_id, time_zone, steps: offer.steps, ...(offer.replaces ? {replaces: offer.replaces} : {})};
       try {
         await change((account, signal) => startPlan(account, plan, signal));
         started.push(offer);

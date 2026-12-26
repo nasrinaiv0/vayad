@@ -32,6 +32,15 @@ export async function ownMap(page: Page, {clients = [DIRK, LIA, NOAH], invoices 
     own.asked.push(new URL(route.request().url()).search);
     return route.fulfill({json: {invoices: own.invoices, next: null}});
   });
+  // A plan that takes over another one: the old one stays only when it has sent something.
+  await page.context().route(/\/api\/v1\/personal\/messages\?/, route => {
+    const body = route.request().method() === 'POST' ? route.request().postDataJSON() as {replaces?: string} : {};
+    const old = own.plans.find(({id: known}) => known === body.replaces);
+    const {plans: before} = own;
+    if (old && !own.failing) own.plans = before.flatMap(one => one !== old ? [one] : one.steps.some(({status}) => status !== 'planned')
+      ? [{...one, state: 'finished' as const, ready: null, steps: one.steps.map(each => each.status === 'planned' ? {...each, status: 'skipped' as const} : each)}] : []);
+    return route.fallback();
+  });
   await page.goto('/#automation');
   return own;
 }

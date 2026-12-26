@@ -355,7 +355,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&
         <Activity mode={route.view === 'automation' ? 'visible' : 'hidden'}>
           <div className="view"><LoadBoundary area="automation" kind="view"><Suspense fallback={<RouteSkeleton/>}>
-            <Automation owner={demoActive ? null : user?.id ?? null} onOpen={open}/>
+            <Automation owner={demoActive ? null : user?.id ?? null} onOpen={open} onOpenInvoice={startDraft}/>
           </Suspense></LoadBoundary></div>
         </Activity>}
       {(route.view !== 'automation' || !paid) && <div className="view" key={viewKey(route)}><LoadBoundary area={route.view} kind="view"><Suspense fallback={<RouteSkeleton/>}><ActionSlotProvider value={actionSlot}>{view}</ActionSlotProvider></Suspense></LoadBoundary></div>}

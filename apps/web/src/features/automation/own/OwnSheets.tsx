@@ -5,13 +5,16 @@ import type {ChoiceSource} from '../ScopePicker';
 import {ScopeSheet, type ScopeView} from '../ScopeSheet';
 import type {StepCommand} from '../StepMenu';
 import {StarterSheet} from '../StarterSheet';
+import {ChangeSheet} from './ChangeSheet';
 import {flowOf, OWN_FLOWS, withFlow} from './ownFlows';
 import {OwnInfo, type InfoPage} from './OwnInfo';
+import type {Offer} from './ownPlan';
 import {OwnStep} from './OwnStep';
 import {StartSheet} from './StartSheet';
 
 /** `then` says that the person wanted to start and still has to choose their clients. */
-export type OwnSheet = {kind: 'scope'; view: ScopeView; then?: 'start'} | {kind: 'step'; key: number} | {kind: 'info'; page: InfoPage} | {kind: 'flows'} | {kind: 'start'};
+export type OwnSheet = {kind: 'scope'; view: ScopeView; then?: 'start'} | {kind: 'step'; key: number} | {kind: 'info'; page: InfoPage} | {kind: 'flows'} | {kind: 'start'}
+  | {kind: 'change'; updates: readonly Offer[]};
 
 export function OwnSheets({owner, sheet, working, source, emailNote, show, save, apply, command, test, onOpen}: {
   owner: string; sheet: OwnSheet; working: Working; source: ChoiceSource; emailNote: string; show: (sheet?: OwnSheet) => void;
@@ -31,5 +34,6 @@ export function OwnSheets({owner, sheet, working, source, emailNote, show, save,
     case 'flows': return <StarterSheet starters={OWN_FLOWS} current={flowOf(plan)?.id} close={close}
       choose={flow => { close(); apply({plan: withFlow(plan, flow)}, `Changed to ${flow.label}.`); }}/>;
     case 'start': return <StartSheet owner={owner} plan={plan} scope={scope} onClose={close} onOpen={onOpen}/>;
+    case 'change': return <ChangeSheet owner={owner} changes={sheet.updates} onClose={close} onOpen={onOpen}/>;
   }
 }

@@ -1004,7 +1004,7 @@ export interface paths {
         put?: never;
         /**
          * Start
-         * @description Asking twice with the same ID is safe.
+         * @description Asking twice with the same ID is safe. Taking over another plan happens completely or not at all.
          */
         post: operations["startMessagePlan"];
         delete?: never;
@@ -3323,6 +3323,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Replaces
+             * @description A plan of the same invoice. The messages it hasn't sent yet are replaced by these.
+             */
+            replaces?: string | null;
             /** Steps */
             steps: components["schemas"]["NewMessage"][];
             /** Time Zone */

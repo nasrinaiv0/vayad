@@ -1,5 +1,10 @@
 /* The one main button of the map, with one line about what happens first. */
 .own-start { display: grid; justify-items: center; gap: 8px; width: min(100%, 420px); margin: 18px auto 0; }
+.own-start .own-button { width: 100%; }
+@media (min-width: 1024px) {
+  .own-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+  .own-head .flow-title { justify-content: start; gap: 8px 14px; }
+}
 .own-start p { margin: 0; padding: 2px 10px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2); font-size: .82rem; line-height: 1.4; text-align: center; text-wrap: balance; }
 .map-first { display: grid; justify-items: center; }
 .map-first .map-plus { position: static; margin: 0; }
@@ -32,3 +37,24 @@
 @media (max-width: 359px) { .start-stopped { grid-template-columns: minmax(0, 1fr); gap: 8px; } .start-stopped .button { justify-self: start; } }
 @media (prefers-contrast: more) { .start-list, .start-days li { outline: 1px solid var(--muted); } }
 @media (forced-colors: active) { .start-row input:checked + .start-box { background: Highlight; color: HighlightText; forced-color-adjust: none; } }
+
+/* The badge leads to the reminders it counts. It looks small and is as big as a thumb. */
+.plan-badge { position: relative; gap: 3px; border: 0; }
+.plan-badge::after { content: ''; position: absolute; inset: -12px -8px; }
+
+/* The reminders that are on. One row opens the invoice, and its menu pauses or removes them. */
+.running-card { gap: 4px; }
+.running-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.running-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; border-top: var(--line) solid var(--hairline-strong); }
+.running-row:first-child { border-top: 0; }
+.running-row[aria-busy=true] { opacity: .6; }
+.running-row:has(.small-menu) { z-index: 6; }
+.running-row > .icon-button { background: transparent; color: var(--text-2); }
+.running-row .ready-menu { inset-inline: auto 0; top: 50px; transform-origin: top right; }
+.running-open { min-height: 56px; padding: 10px 0; border: 0; background: transparent; color: var(--text); text-align: start; }
+.running-state { margin-top: 2px; font-weight: var(--weight-label); }
+.row-main .running-state[data-state=ready] { color: var(--positive); }
+.row-main .running-state[data-state=paused] { color: var(--warning); }
+.row-main .running-state[data-state=on] { color: var(--text-2); }
+.running-foot { display: grid; justify-items: start; gap: 10px; padding-top: 10px; border-top: var(--line) solid var(--hairline-strong); }
+.running-foot p { margin: 0; color: var(--muted); font-size: .84rem; }

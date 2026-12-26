@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {ErrorState} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
+import type {Draft} from '../../lib/draft';
 import {usePlanRequest} from '../../lib/planRequest';
 import type {Route} from '../../lib/router';
 import {useWorkspaceData} from '../../lib/workspace';
@@ -11,7 +12,7 @@ import {isCollectionRule} from './ruleValidation';
 import './automation.css';
 
 /** A person's own reminders, or the plan of a business this account may build one for. Without an account it is a sample. */
-export function GroupCollection({owner, onOpen}: {owner: string | null; onOpen: (route: Route) => void}) {
+export function GroupCollection({owner, onOpen, onOpenInvoice}: {owner: string | null; onOpen: (route: Route) => void; onOpenInvoice?: ((invoice: Draft) => void) | undefined}) {
   const request = usePlanRequest();
   const [template, setTemplate] = useState<Rule>();
   const [businesses, setBusinesses] = useState<Membership[]>([]);
@@ -32,7 +33,7 @@ export function GroupCollection({owner, onOpen}: {owner: string | null; onOpen: 
   }, [owner, attempt, request]);
   const member = businesses.find(b => b.id === business && b.owner === owner);
   const noAccess = access && <ErrorState message={access} onRetry={() => retry(attempt + 1)}/>;
-  if (owner && !member) return <>{noAccess}<OwnPlan key={owner} owner={owner} businesses={businesses} switchBusiness={setBusiness} onOpen={onOpen}/></>;
+  if (owner && !member) return <>{noAccess}<OwnPlan key={owner} owner={owner} businesses={businesses} switchBusiness={setBusiness} onOpen={onOpen} onOpenInvoice={onOpenInvoice}/></>;
   if (error) return <ErrorState message={error} onRetry={() => retry(attempt + 1)}/>;
   if (!template) return <PanelSkeleton rows={5} label="Loading collection schedule"/>;
   return <>

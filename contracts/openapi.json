@@ -5235,6 +5235,19 @@
             "title": "Id",
             "type": "string"
           },
+          "replaces": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A plan of the same invoice. The messages it hasn't sent yet are replaced by these.",
+            "title": "Replaces"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/NewMessage"
@@ -11314,7 +11327,7 @@
         "summary": "Read"
       },
       "post": {
-        "description": "Asking twice with the same ID is safe.",
+        "description": "Asking twice with the same ID is safe. Taking over another plan happens completely or not at all.",
         "operationId": "startMessagePlan",
         "parameters": [
           {
