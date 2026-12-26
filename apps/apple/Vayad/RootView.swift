@@ -49,13 +49,14 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     /// One sheet at a time. Changing it closes the open one and shows the next.
     private enum Sheet: String, Identifiable {
-        case setup, chat, search, client, settings, account, editor, notices
+        case setup, chat, search, client, settings, account, editor
         var id: Self { self }
     }
     /// A page that opens inside a main page, with Back.
     private enum Page: Hashable {
-        case client(UUID, name: String), settings(SettingsPage)
+        case client(UUID, name: String), settings(SettingsPage), notices
     }
+    private struct Watching: Equatable { let can: Capabilities?, isActive: Bool }
     @State private var sheet: Sheet?
     @State private var pages: [AppTab: Page] = [:]
     @State private var start: DraftStart?
@@ -106,6 +107,10 @@ struct RootView: View {
             await draft.follow(premium: account.premium, service: account.service)
             await draft.chats.meetClients(of: account)
         }
+        // The badge of the bell also counts reminders that are ready. It knows what to ask for once the account is read.
+        .task(id: Watching(can: draft.capabilities, isActive: phase == .active)) {
+            if phase == .active { await account.refreshMessages(draft.capabilities) }
+        }
         .onChange(of: sheet) { closed, next in
             // The name can have changed there.
             guard next == nil, closed == .account || closed == .settings else { return }
@@ -134,7 +139,6 @@ struct RootView: View {
         case .settings: NavigationStack { SettingsView() }
         case .account: AccountSheet()
         case .editor: NavigationStack { EditorView() }
-        case .notices: NavigationStack { NoticesView(notices: account.notices, retry: account.refreshNotices) }
         }
     }
 
@@ -193,6 +197,20 @@ struct RootView: View {
         switch page {
         case .client(let id, let name): ClientProfileView(id: id, name: name)
         case .settings(let page): SettingsDestination(page: page)
+        case .notices: NoticesView(notices: account.notices, retry: checkNotices, open: follow)
+        }
+    }
+
+    private func checkNotices() async {
+        async let payments: Void = account.refreshNotices()
+        async let messages: Void = account.refreshMessages(draft.capabilities)
+        _ = await (payments, messages)
+    }
+
+    private func follow(_ step: NoticeStep) {
+        switch step {
+        case .page(let item): show(item)
+        case .invoice: sheet = .editor
         }
     }
 
@@ -231,6 +249,9 @@ struct RootView: View {
         case .owed:
             sheet = nil
             show(.home)
+        case .notices:
+            sheet = nil
+            pages[tab] = .notices
         case .client(let name):
             sheet = nil
             show(.clients)
@@ -244,7 +265,7 @@ struct RootView: View {
         switch item {
         case .home:
             HomeView(onNewInvoice: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
-                     onOpenDraft: { begin(.saved($0)) }, onNotices: { sheet = .notices })
+                     onOpenDraft: { begin(.saved($0)) }, onNotices: { pages[tab] = .notices })
         case .invoices: InvoicesView(onNewInvoice: { sheet = .editor })
         case .templates: TemplatesView(onOpenDraft: { sheet = .editor })
         case .automation: ReminderPreviewView()
@@ -272,7 +293,7 @@ struct RootView: View {
         switch place {
         case .account: sheet = .account
         case .search: sheet = .search
-        case .notifications: sheet = .notices
+        case .notifications: pages[tab] = .notices
         case .settings: sheet = .settings
         }
     }

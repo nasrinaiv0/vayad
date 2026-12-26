@@ -204,6 +204,33 @@ import XCTest
         try await picture("chat-history", NavigationStack { ChatList(chats: chats, ask: { _ in }) {} })
     }
 
+    /// The bell opens a page inside the page it was pressed on, so Back and the tabs are still there.
+    func testTheNotifications() async throws {
+        let work = try await WorkWorld(answers: ["/api/v1/capabilities": RoutineWorld.capabilities(followUps: true)])
+        defer { work.close() }
+        let account = work.account, notices = account.notices
+        account.setupOffered = true
+        await work.draft.follow(premium: true, service: account.service)
+        func opened() throws -> some View {
+            AppRouter.shared.open(.notices)
+            return try app(account)
+        }
+        try await picture("notices", opened())
+        XCTAssertNil(AppRouter.shared.pending, "The app went to the page")
+        XCTAssertEqual(notices.reminders.count, 1)
+        XCTAssertEqual(notices.replies.count, 1)
+        XCTAssertEqual(notices.news, 0, "Everything on the page has been seen")
+        try await picture("notices-dark", dark: true, opened())
+        try await picture("notices-large", opened().environment(\.dynamicTypeSize, .accessibility2))
+        try await picture("notices-settings", work.screen(NotificationSettings(notices: notices) {}))
+        notices.change(.all, to: false)
+        try await picture("notices-off", work.screen(NoticesView(notices: notices, retry: {}) { _ in }))
+
+        let failing = NoticeStore(defaults: try XCTUnwrap(UserDefaults(suiteName: "vayad-pictures.none")), fetch: { _ in throw CancellationError() })
+        await failing.load(try XCTUnwrap(account.grant), premium: true)
+        try await picture("notices-failed", work.screen(NoticesView(notices: failing, retry: {}) { _ in }))
+    }
+
     func testTheTabs() async throws {
         XCTAssertEqual(AppTab.allCases.map(\.icon), [.home, .invoices, .templates, .automation, .clients])
         let paid = try await account(paid: true)

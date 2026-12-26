@@ -65,6 +65,8 @@ SCREENS = {
     "ShellScreensTests/testAries": (
         "shell-chat-start", "shell-chat-asks-large", "shell-chat-asks", "shell-chat-answer-dark", "shell-chat-answer-large", "shell-chat-answer",
         "shell-chat-terms", "shell-chat-looks", "shell-chat-designs-dark", "shell-chat-designs", "shell-chat-history"),
+    "ShellScreensTests/testTheNotifications": (
+        "shell-notices-dark", "shell-notices-large", "shell-notices-settings", "shell-notices-off", "shell-notices-failed", "shell-notices"),
     "ShellScreensTests/testTheTabs": ("shell-tabs-dark", "shell-tabs-free", "shell-tabs"),
     "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }

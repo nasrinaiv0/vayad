@@ -65,21 +65,10 @@ import XCTest
     }
 
     func testNotificationScreens() async throws {
-        let suite = "vayad-pictures." + UUID().uuidString
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let reply = Data(#"""
-        {"alerts":[{"estimate_id":"cd000000-0000-4000-8000-000000000001","kind":"overdue","client_id":"cc000000-0000-4000-8000-000000000001",
-                    "client_name":"River Lane Studio","number":"INV-0102","currency":"PHP","balance":"4500.00","due_date":"2026-12-10"},
-                   {"estimate_id":"cd000000-0000-4000-8000-000000000002","kind":"due_today","client_id":"cc000000-0000-4000-8000-000000000002",
-                    "client_name":"Maria Santos","number":"INV-0104","currency":"PHP","balance":"10000.00","due_date":"2026-12-24"},
-                   {"estimate_id":"cd000000-0000-4000-8000-000000000003","kind":"due_soon","client_id":null,
-                    "client_name":null,"number":"INV-0105","currency":"PHP","balance":"2500.00","due_date":"2026-12-26"}],"more":0}
-        """#.utf8)
-        let notices = NoticeStore(defaults: defaults, fetch: { _ in reply })
-        let grant = AccountService.Grant(access_token: "test", expiresAt: Date().addingTimeInterval(300),
-                                         user: .init(id: UUID(), email: nil, factors: nil))
-        await notices.load(grant, premium: true)
+        let work = try await WorkWorld(answers: ["/api/v1/capabilities": RoutineWorld.capabilities(followUps: true)])
+        defer { work.close() }
+        let grant = try XCTUnwrap(work.account.grant), notices = work.account.notices
+        await work.account.refreshMessages(try await work.account.service.capabilities(grant))
         /// Built again for each picture, so the badge follows what has been seen.
         func home() -> some View {
             NavigationStack {
@@ -91,14 +80,15 @@ import XCTest
                 }
             }
         }
-        XCTAssertEqual(notices.news, 3)
+        XCTAssertEqual(notices.news, 5, "One reminder, three payments and one question")
         try await picture("bell", home())
-        try await picture("notices", NavigationStack { NoticesView(notices: notices, retry: {}) })
-        XCTAssertEqual(notices.news, 0, "Opening the list clears the badge")
+        try await picture("notices", work.screen(NoticesView(notices: notices, retry: {}) { _ in }))
+        XCTAssertEqual(notices.news, 0, "Opening the page clears the badge")
         try await picture("bell-seen-dark", dark: true, home())
-        let clear = NoticeStore(defaults: defaults, fetch: { _ in Data(#"{"alerts":[],"more":0}"#.utf8) })
-        await clear.load(grant, premium: true)
-        try await picture("notices-clear", NavigationStack { NoticesView(notices: clear, retry: {}) })
+        let new = try await WorkWorld(new: true)
+        defer { new.close() }
+        XCTAssertTrue(new.account.notices.isClear)
+        try await picture("notices-clear", new.screen(NoticesView(notices: new.account.notices, retry: {}) { _ in }))
     }
 
     func testASentenceIsShownAsAnInvoiceToReview() async throws {

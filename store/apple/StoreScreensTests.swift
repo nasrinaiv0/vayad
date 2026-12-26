@@ -67,6 +67,8 @@ import XCTest
         AppRouter.shared.open(.newInvoice)
         let window = try show(ready(Unlocking { self.app }))
         try await shoot("invoice-after-unlock", window, needsSheet: true)
+        AppRouter.shared.open(.notices)
+        try await shoot("notices", window)
         AppRouter.shared.open(.client("River Lane Studio"))
         try await shoot("client", window, needs: "/api/v1/personal/clients/")
         AppRouter.shared.open(.newInvoice)
@@ -82,9 +84,6 @@ import XCTest
         try await photograph("automation", app.environment(\.scenePhase, .active), needs: "/api/v1/automation/preview") { window in
             try Self.select(tab: 3, in: window)
         }
-        try await photograph("notices", app.sheet(isPresented: .constant(true)) {
-            NavigationStack { NoticesView(notices: self.account.notices, retry: {}) }
-        })
         try await photograph("widget-settings", app.sheet(isPresented: .constant(true)) {
             NavigationStack { WidgetSettingsView(owed: self.account.owed, premium: true) }
         })
