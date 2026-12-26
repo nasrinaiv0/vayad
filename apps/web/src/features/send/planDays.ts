@@ -11,14 +11,14 @@ export const lastDay = (today: string) => addDays(today, LONGEST_PLAN_DAYS);
 
 /** The same three plans as on iPhone. Days are counted from the due date. */
 export const READY_MADE: ReadonlyArray<{value: ReadyMade; label: string; hint: string; days: readonly number[]}> = [
-  {value: 'gentle', label: 'Gentle', hint: 'Friendly, and none before the due date.', days: [0, 7, 30]},
-  {value: 'standard', label: 'Standard', hint: 'One before the due date, then three over a month.', days: [-3, 0, 7, 30]},
-  {value: 'firm', label: 'Firm', hint: 'Closer together, with a last reminder.', days: [-3, 0, 3, 7, 14, 30]},
+  {value: 'gentle', label: 'Gentle', hint: 'Friendly, and never before the due date.', days: [0, 7, 30]},
+  {value: 'standard', label: 'Standard', hint: 'Regular reminders for about a month.', days: [-3, 0, 7, 30]},
+  {value: 'firm', label: 'Firm', hint: 'The same month, with reminders closer together.', days: [-3, 0, 3, 7, 14, 30]},
 ];
 
-function wordsFor(day: number, kind: ReadyMade): string {
+function wordsFor(day: number, kind: ReadyMade, late: boolean): string {
   if (day < 0) return 'A quick note that this one is due soon. Let me know if you have any questions.';
-  if (day === 0) return 'A friendly reminder about this one.';
+  if (day === 0 && !late) return 'A friendly reminder about this one.';
   if (day === 30 && kind !== 'gentle') return 'This is my last reminder about this one. Please let me know when you can settle it.';
   return 'I’m following up on this one. If it’s already settled, just let me know.';
 }
@@ -26,15 +26,15 @@ const letter = (client: string, words: string) => (client ? `Hi ${client},` : 'H
 
 /** A plan nobody has to write. When the due date has passed, the days are counted from today instead. */
 export function readyMade(kind: ReadyMade, {dueDate, today, client, channel}: {dueDate: string; today: string; client: string; channel: Channel}): PlanDay[] {
-  const from = dueDate > today ? dueDate : today;
-  return READY_MADE.find(({value}) => value === kind)!.days.map(day => ({send_on: addDays(from, day), channel, words: letter(client, wordsFor(day, kind))}))
+  const late = dueDate < today, from = late ? today : dueDate;
+  return READY_MADE.find(({value}) => value === kind)!.days.map(day => ({send_on: addDays(from, day), channel, words: letter(client, wordsFor(day, kind, late))}))
     .filter(({send_on}) => send_on >= today);
 }
 
 /** One more message, a week after the last one. */
 export const oneMore = (days: readonly PlanDay[], {today, client, channel}: {today: string; client: string; channel: Channel}): PlanDay => {
   const last = days.at(-1);
-  return {send_on: last ? addDays(last.send_on, WEEK) : today, channel: last?.channel ?? channel, words: letter(client, wordsFor(1, 'gentle'))};
+  return {send_on: last ? addDays(last.send_on, WEEK) : today, channel: last?.channel ?? channel, words: letter(client, wordsFor(1, 'gentle', false))};
 };
 export const inOrder = (days: readonly PlanDay[]) => [...days].sort((a, b) => a.send_on.localeCompare(b.send_on));
 

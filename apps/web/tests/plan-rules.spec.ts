@@ -15,6 +15,7 @@ test('ready-made plans count from the due date, or from today once it has passed
   expect(days('standard', '2027-01-02')).toEqual(['2027-01-02', '2027-01-09', '2027-02-01']);
   for (const {value} of READY_MADE) for (const due of ['2026-06-01', '2026-12-31', '2027-01-01', '2027-01-03', '2027-05-31'])
     expect(planProblem(readyMade(value, {...start, dueDate: due}), start.today), `${value} ${due}`).toBe('');
+  expect(readyMade('gentle', {...start, dueDate: '2026-12-01'})[0]!.words).toContain('I’m following up on this one.');
   expect(readyMade('standard', start)[0]!.words).toBe('Hi Dirk,\n\nA quick note that this one is due soon. Let me know if you have any questions.');
 });
 
