@@ -3,7 +3,8 @@ import {useSyncExternalStore} from 'react';
 export type Tab = 'Home' | 'Invoices' | 'Templates' | 'Automation' | 'Clients';
 export const TABS: readonly Tab[] = ['Home', 'Invoices', 'Templates', 'Automation', 'Clients'];
 
-const INVOICE_FILTERS = ['issued', 'outstanding', 'overdue', 'draft', 'ready', 'sent', 'partially_paid', 'paid', 'void'] as const;
+/** The last two belong to a person's own invoices. The sample workspace knows the others. */
+const INVOICE_FILTERS = ['issued', 'outstanding', 'overdue', 'draft', 'ready', 'sent', 'partially_paid', 'paid', 'void', 'due', 'archived'] as const;
 export type InvoiceFilter = typeof INVOICE_FILTERS[number];
 
 export type Route =

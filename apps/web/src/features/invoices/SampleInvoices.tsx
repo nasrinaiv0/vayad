@@ -57,7 +57,9 @@ export function SampleInvoices({invoices, asOf, seller, onOpen, address, show, p
   const [sharing, setSharing] = useState<DemoInvoice | null>(null);
   const wide = useMediaQuery(WIDE);
   const toast = useToast();
-  const {status = 'all', range, sort} = address;
+  const {range, sort} = address;
+  // An address may name a choice that only a person's own list has.
+  const status = FILTERS.find(({value}) => value === address.status)?.value ?? 'all';
 
   const asOfDate = asOf.slice(0, 10);
   const visible = useMemo(() => {

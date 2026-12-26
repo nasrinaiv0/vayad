@@ -98,10 +98,14 @@ const logoKey = (owner: string) => 'vayad.draft-logo.' + owner;
 const limitCharacters = (text: string, maximum: number) => [...text].slice(0, maximum).join('');
 const cleanSender = (value: string) => value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80);
 
-function restore(owner: string): Draft | null {
+/** `settled` marks a saved invoice without a single edit since. There is nothing to continue in it. */
+const contentOf = (draft: Draft, settled: boolean) => JSON.stringify(settled ? {...draft, settled} : draft);
+function restore(owner: string): {draft: Draft; settled: boolean} | null {
   try {
     const raw = localStorage.getItem(storageKey(owner));
-    return raw ? parseDraft(JSON.parse(raw)) : null;
+    const value: unknown = raw ? JSON.parse(raw) : null;
+    const draft = parseDraft(value);
+    return draft && {draft, settled: Boolean(draft.cloud) && isObject(value) && value.settled === true};
   } catch {
     return null;
   }
@@ -192,6 +196,7 @@ type DraftDefaults = Pick<Preferences, 'homeCurrency' | 'paymentTermsDays'>;
 
 interface DraftContextValue {
   draft: Draft;
+  /** Something would be lost with this invoice. False for a blank one, and for a saved one that wasn't changed. */
   dirty: boolean;
   saveState: SaveState;
   assertDeviceSession: () => void;
@@ -207,6 +212,8 @@ interface DraftContextValue {
   restoreLine: (line: DraftLine, index: number) => void;
   replace: (next: Draft) => void;
   remember: (next: Draft) => boolean;
+  /** Remembers the invoice exactly as the account has it. */
+  settle: (next: Draft) => boolean;
   forgetCurrentDraft: () => boolean;
   reset: () => void;
   clearDeviceDraft: (defaults: DraftDefaults) => boolean;
@@ -221,7 +228,10 @@ const DraftContext = createContext<DraftContextValue | null>(null);
 export function DraftProvider({owner, children}: {owner: string; children: ReactNode}) {
   const [prefs] = usePreferences();
   const {assertCurrent:assertDeviceSession, invalidate} = useDeviceRecords();
-  const [draft, setDraft] = useState<Draft>(() => restore(owner) ?? blankDraft(prefs.homeCurrency, prefs.paymentTermsDays));
+  const [opened] = useState(() => restore(owner));
+  const [draft, setDraft] = useState<Draft>(() => opened?.draft ?? blankDraft(prefs.homeCurrency, prefs.paymentTermsDays));
+  // Every edit makes a new object, so the invoice that was opened or saved is recognised by itself.
+  const [settled, setSettled] = useState(opened?.settled ? opened.draft : null);
   const [readAtOpen] = useState(() => {
     try { return localStorage.getItem(storageKey(owner)); } catch { return null; }
   });
@@ -244,7 +254,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   // Persisting to device storage is a side effect on an external system, debounced. A write that
   // is still waiting is finished, never dropped, when the page hides or the provider unmounts, so
   // an edit made just before a reload, tab close or workspace switch is kept.
-  const pending = useRef<{owner: string; draft: Draft} | null>(null);
+  const pending = useRef<{owner: string; content: string} | null>(null);
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
     const write = pending.current;
@@ -252,9 +262,8 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     pending.current = null;
     try {
       assertDeviceSession();
-      const content = JSON.stringify(write.draft);
-      localStorage.setItem(storageKey(write.owner), content);
-      stored.current = content;
+      localStorage.setItem(storageKey(write.owner), write.content);
+      stored.current = write.content;
       setSaveState('saved');
     } catch {
       setSaveState('unavailable');
@@ -262,11 +271,11 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [assertDeviceSession]);
   useEffect(() => {
     if (draft === initial.current || draft === cleared.current) return undefined;
-    pending.current = {owner, draft};
+    pending.current = {owner, content: contentOf(draft, draft === settled)};
     setSaveState('saving');
     timer.current = window.setTimeout(flush, 400);
     return () => window.clearTimeout(timer.current);
-  }, [draft, owner, flush]);
+  }, [draft, settled, owner, flush]);
   useEffect(() => {
     const hidden = () => { if (document.visibilityState === 'hidden') flush(); };
     window.addEventListener('pagehide', flush);
@@ -297,15 +306,20 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   const removeLine = useCallback((id: number) => setDraft(old => old.lines.length <= 1 ? old : {...old, lines: old.lines.filter(line => line.id !== id)}), []);
   const restoreLine = useCallback((line: DraftLine, index: number) => setDraft(old => old.lines.length >= MAX_LINES || old.lines.some(({id}) => id === line.id)
     ? old : {...old, lines: [...old.lines.slice(0, index), line, ...old.lines.slice(index)]}), []);
-  const replace = useCallback((next: Draft) => setDraft({...next, lines: next.lines.map(line => ({...line, id: nextId.current++}))}), []);
+  const replace = useCallback((next: Draft) => {
+    const made = {...next, lines: next.lines.map(line => ({...line, id: nextId.current++}))};
+    setDraft(made);
+    setSettled(next.cloud && !next.pendingSave ? made : null);
+  }, []);
   const reset = useCallback(() => setDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), lines: [blankLine(nextId.current++, prefs.homeCurrency)]}), [prefs.homeCurrency, prefs.paymentTermsDays]);
-  const remember = useCallback((next: Draft) => {
+  const keep = useCallback((next: Draft, asSaved: boolean) => {
     window.clearTimeout(timer.current);
     pending.current = null;
     setDraft(next);
+    setSettled(asSaved ? next : null);
     try {
       assertDeviceSession();
-      const content = JSON.stringify(next);
+      const content = contentOf(next, asSaved);
       localStorage.setItem(storageKey(owner), content);
       stored.current = content;
       cleared.current = next;
@@ -316,6 +330,8 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       return false;
     }
   }, [assertDeviceSession, owner]);
+  const remember = useCallback((next: Draft) => keep(next, false), [keep]);
+  const settle = useCallback((next: Draft) => keep(next, true), [keep]);
   const forgetCurrentDraft = useCallback(() => {
     window.clearTimeout(timer.current);
     pending.current = null;
@@ -380,9 +396,9 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [assertDeviceSession, owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    draft, dirty: isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, forgetCurrentDraft, reset,
+    draft, dirty: draft !== settled && isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset,
     assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo,
-  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
+  }), [draft, settled, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 

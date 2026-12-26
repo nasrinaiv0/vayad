@@ -1,3 +1,4 @@
+import {invoices, keepBook} from './invoiceBook';
 import {prepare,identity} from './sessionFixture';
 import {expect, test} from '@playwright/test';
 import {answerSender, reviewPage} from './helpers';
@@ -91,62 +92,53 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   expect(requests).toEqual([]);
 });
 
-test('a paid archive moves a saved draft without changing or deleting the invoice', async ({page})=>{
+test('a paid archive moves an invoice without changing or deleting it', async ({page})=>{
   const {login}=await prepare(page,true);
-  const id='aa000000-0000-4000-8000-000000000001';
-  let archived=false;
-  let rejectOnce=true;
+  const {book,refuse}=await keepBook(page,invoices(1));
+  const [kept]=book;
   let finish!: () => void;
   const pending = new Promise<void>(done=>{finish=done;});
   const writes:string[]=[];
-  await page.route('**/rest/v1/invoice_drafts*',async r=>{
-    const params=new URL(r.request().url()).searchParams;
-    expect(r.request().method()).toBe('GET');
-    expect(params.get('owner_id')).toBe('eq.'+identity(1));
-    if (!params.has('archive')) return r.fulfill({json:[]});
-    expect(params.get('select')).toContain('archive:invoice_draft_archive(');
-    const listed=params.get('archive')===(archived?'not.is.null':'is.null');
-    return r.fulfill({json:listed?[{id,currency:'USD',created_at:'2026-12-14T01:00:00Z',items:[{quantity:'2',unit_price:'12.50'}]}]:[]});
-  });
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices');
+  const more=page.getByRole('button',{name:'More for invoice INV-0101'});
+  const archive=async()=>{await more.click();await page.getByRole('menuitem',{name:'Archive'}).click();};
+  await expect(more).toBeVisible();
+  refuse(true);
+  await archive();
+  await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
+  // The next move happens, but its answer is lost.
   await page.route('**/rest/v1/invoice_draft_archive*',async r=>{
     const req=r.request();
     expect(req.headers().authorization).toMatch(/^Bearer /);
     writes.push(req.method());
-    if (rejectOnce) {rejectOnce=false;return r.fulfill({status:403,json:{message:'Unavailable'}});}
     if (req.method()==='POST') {
-      expect(req.postDataJSON()).toEqual({draft_id:id});
-      archived=true;
+      expect(req.postDataJSON()).toEqual({draft_id:kept!.id});
+      kept!.archived=true;
       await pending;
       return r.abort();
-    } else {
-      const params=new URL(req.url()).searchParams;
-      expect(params.get('draft_id')).toBe('eq.'+id);
-      expect(params.get('owner_id')).toBe('eq.'+identity(1));
-      archived=false;
     }
-    return r.fulfill({json:[{draft_id:id}]});
+    const params=new URL(req.url()).searchParams;
+    expect(params.get('draft_id')).toBe('eq.'+kept!.id);
+    expect(params.get('owner_id')).toBe('eq.'+identity(1));
+    kept!.archived=false;
+    return r.fulfill({json:[{draft_id:kept!.id}]});
   });
-  await login();
-  await page.getByText('Skip for now').click();
-  await page.goto('/#invoices');
-  const more=page.getByRole('button',{name:/^More for USD draft · 1 item/});
-  const archive=async()=>{await more.click();await page.getByRole('menuitem',{name:'Archive'}).click();};
   await archive();
-  await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
-  await archive();
-  await expect(page.getByRole('radio',{name:'Archived'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:/^Haven Coffee/})).toBeDisabled();
   finish();
-  await expect(page.getByText('No drafts yet')).toBeVisible();
+  await expect(page.getByText('No invoices yet')).toBeVisible();
   await expect(page.getByText(/couldn’t confirm the move/i)).toBeVisible();
-  await page.getByRole('radio',{name:'Archived'}).click();
-  await expect(page.getByText('USD draft · 1 item')).toBeVisible();
+  await page.getByRole('radio',{name:'Archive'}).click();
+  await expect(page.getByRole('button',{name:/^Haven Coffee/})).toBeVisible();
   await more.click();
   await page.getByRole('menuitem',{name:'Restore'}).click();
-  await expect(page.getByText('No archived drafts')).toBeVisible();
-  await page.getByRole('radio',{name:'Active',exact:true}).click();
+  await expect(page.getByText('Nothing in the archive')).toBeVisible();
+  await page.getByRole('radio',{name:'All',exact:true}).click();
   await expect(more).toBeVisible();
-  expect(writes).toEqual(['POST','POST','DELETE']);
-  expect(archived).toBe(false);
+  expect(writes).toEqual(['POST','DELETE']);
+  expect(kept!.archived).toBe(false);
 });
 
 test('Free can import spreadsheet rows without an AI analysis action', async ({page})=>{

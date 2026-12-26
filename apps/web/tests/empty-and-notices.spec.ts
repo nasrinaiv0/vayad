@@ -47,7 +47,7 @@ test.describe('signed in', () => {
     await page.goto('/#clients');
     await hasMascot(page, 'No clients yet');
     await page.goto('/#invoices');
-    await hasMascot(page, 'No drafts yet');
+    await hasMascot(page, 'No invoices yet');
   });
 });
 

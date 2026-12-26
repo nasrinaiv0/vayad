@@ -21,7 +21,7 @@ export function useDraftSaving({owner, draft, fields, kind, designFor, onDeleted
   /** The client whose new invoices will start with this design, or nothing. */
   designFor: string; onDeleted: () => void;
 }) {
-  const {remember, replace, forgetCurrentDraft} = useDraft();
+  const {remember, settle, replace, forgetCurrentDraft} = useDraft();
   const toast = useToast();
   const [busy, setBusy] = useState('');
   const [said, setSaid] = useState<Said | null>(null);
@@ -82,13 +82,15 @@ export function useDraftSaving({owner, draft, fields, kind, designFor, onDeleted
         if (!keep({...working, pendingSave: pending})) throw new ApiError(NO_STORAGE, 507);
         const committed = await commitCompleteDraft(id, working, pending, signal);
         signal.throwIfAborted();
-        keep(committed);
+        working = shown = committed;
+        settle(committed);
       };
       working = {...draft, draftOrigin: draft.draftOrigin ?? crypto.randomUUID(), snapshot: fields};
       if (working.pendingSave) await commit(working.pendingSave);
       const pending = await planCompleteDraft(id, working, fields);
       signal.throwIfAborted();
       if (pending) await commit(pending);
+      else settle(shown);
       const text = await keepForClient(id, signal);
       signal.throwIfAborted();
       setSaid({about: shown, text: text || 'Draft saved to your workspace.', saved: true});

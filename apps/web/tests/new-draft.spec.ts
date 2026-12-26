@@ -18,7 +18,7 @@ test('new invoice confirms replacement while the editor resumes existing work', 
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(newInvoice).toBeFocused();
-  await page.getByRole('button', {name: /Continue your draft/}).click();
+  await page.getByRole('button', {name: /Continue your invoice/}).click();
   await expect(page.getByRole('button', {name: /^Edit line 1: Item 1\W+1 × €12\.50/})).toBeVisible();
   await expect(page.getByRole('button', {name: /^Edit line 2:/})).toBeVisible();
   await expect(page.getByRole('button', {name: /^Bill to Atlas Hotel/})).toBeVisible();

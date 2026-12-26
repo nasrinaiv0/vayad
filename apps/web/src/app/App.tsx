@@ -46,6 +46,7 @@ const Home = lazy(loadHome);
 const ClientDetail = lazy(() => import('../features/clients/ClientDetail').then(m => ({default: m.ClientDetail})));
 const ClientPage = lazy(() => import('../features/clients/profile/ClientPage').then(m => ({default: m.ClientPage})));
 const Clients = lazy(() => import('../features/clients/Clients').then(m => ({default: m.Clients})));
+const DeviceInvoices = lazy(() => import('../features/invoices/DeviceInvoices').then(m => ({default: m.DeviceInvoices})));
 const InvoiceDetail = lazy(() => import('../features/invoices/InvoiceDetail').then(m => ({default: m.InvoiceDetail})));
 const InvoiceEditor = lazy(() => import('../features/invoices/InvoiceEditor').then(m => ({default: m.InvoiceEditor})));
 const InvoiceList = lazy(() => import('../features/invoices/InvoiceList').then(m => ({default: m.InvoiceList})));
@@ -152,7 +153,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const [listVisit, setListVisit] = useState(0);
   const invoiceList = useRef<InvoiceListPosition | null>(null);
   useEffect(() => {
-    if (route.view !== 'invoice' && route.view !== 'invoices') invoiceList.current = null;
+    if (route.view !== 'invoice' && route.view !== 'invoices' && route.view !== 'invoice-editor') invoiceList.current = null;
   }, [route.view]);
   const lastTab = useRef<Tab>('Home');
   // Callback refs: the bars mount after the startup screen, so measuring must follow the elements themselves.
@@ -267,10 +268,9 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     const base = blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
     startDraft({...base, clientName: p.client, lines: [{id: 0, description: p.description, quantity: p.quantity, unit: p.unit, unit_price: p.unitPrice, discount_percent: '0', tax_percent: '0'}]});
   }
-  function fromSaved(saved: SavedDraft, complete: Draft | null) {
-    if (complete) { startDraft(complete); return; }
-    const base = blankDraft(saved.currency, prefs.paymentTermsDays);
-    startDraft({...base, legacy: true, lines: saved.items.map((item, id) => ({id, description: '', quantity: item.quantity, unit: '', unit_price: item.unit_price, discount_percent: '0', tax_percent: '0'}))});
+  function fromOlder(record: SavedDraft) {
+    const base = blankDraft(record.currency, prefs.paymentTermsDays);
+    startDraft({...base, legacy: true, lines: record.items.map((item, id) => ({id, description: '', quantity: item.quantity, unit: '', unit_price: item.unit_price, discount_percent: '0', tax_percent: '0'}))});
   }
 
   const profileName = typeof user?.user_metadata.display_name === 'string' ? user.user_metadata.display_name.trim() : '';
@@ -323,8 +323,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       break;
     case 'automation': if(!paid) view=locked('Automation'); break; // Retained below during a trip to history or recurring drafts.
     case 'home': view = !paid ? <DeviceWorkspace onNew={()=>startDraft('blank')} onOpen={open}/> : <Home user={demoActive ? null : user} notices={notices} demoActive={demoActive} onSignIn={() => setAccount('signin')} onNewInvoice={() => startDraft('blank')}
-      onOpen={open} onOpenSaved={fromSaved} onNotices={showNotices}/>; break;
-    case 'invoices': view = !paid ? <DeviceWorkspace invoices onNew={()=>startDraft('blank')} onOpen={open}/> : <InvoiceList key={listVisit} filter={route.filter} position={invoiceList} demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={fromSaved}/>; break;
+      onOpen={open} onOpenSaved={startDraft} onNotices={showNotices}/>; break;
+    case 'invoices': view = !paid ? <DeviceInvoices onNew={() => startDraft('blank')} onOpen={open}/> : <InvoiceList key={listVisit} filter={route.filter} position={invoiceList} demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={startDraft} onOpenOlder={fromOlder} onChanged={notices.reload}/>; break;
     case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={paid && !demoActive}
       onRecurring={id => { setRecurringSourceId(id); open({view:'settings', section:'recurring'}); }}/>; break;
     case 'invoice': view = !paid ? locked('Invoice archive') : <InvoiceDetail demoActive={demoActive} id={route.id} onOpen={open}/>; break;

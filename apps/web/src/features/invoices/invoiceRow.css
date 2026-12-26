@@ -1,0 +1,7 @@
+/* One invoice in a list: who and what on the left, the money and its state on the right. */
+.row.invoice-row { grid-template-columns: minmax(0, 1fr) auto; }
+.invoice-row .row-main small { display: flex; flex-wrap: wrap; column-gap: 8px; }
+.invoice-row .row-main small > span + span::before { content: '·'; margin-inline-end: 8px; }
+.invoice-row .row-main strong, .invoice-number { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.invoice-number { -webkit-line-clamp: 1; }
+.invoice-row .amount { font-variant-numeric: tabular-nums; }

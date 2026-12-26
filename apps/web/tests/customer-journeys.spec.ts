@@ -64,7 +64,7 @@ test('Home and search keep guest drafts accessible and protected', async ({page}
   await page.getByRole('button', {name: 'New invoice'}).click();
   await setDetails(page, {client: 'Current studio'});
   await page.getByRole('navigation').getByRole('button', {name: 'Home'}).click();
-  const resume = page.getByRole('button', {name: /Continue your draft.*Current studio/});
+  const resume = page.getByRole('button', {name: /Continue your invoice.*Current studio/});
   await expect(resume).toBeInViewport();
   await page.keyboard.press('Control+k');
   const box = page.getByRole('searchbox', {name: 'Search Vayad'});

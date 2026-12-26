@@ -1,102 +1,172 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
-import {noHorizontalOverflow} from './helpers';
+import {editLine, noHorizontalOverflow, setDetails} from './helpers';
+import {bookId, clientId, invoices, keepBook, type Kept} from './invoiceBook';
 import {identity, prepare} from './sessionFixture';
 
-const party = (name: string) => ({name, address: '', email: '', phone: '', tax_id: '', website: ''});
-const uuid = (n: number) => 'dd000000-0000-4000-8000-' + String(n).padStart(12, '0');
-const NAMES = ['Haven Coffee', 'Amihan Studio', 'Northline Supply', 'Haven Bakery'];
-interface Saved {id: string; client: string; number: string; total: string; archived: boolean; created: string}
-const samples = (count = NAMES.length): Saved[] => Array.from({length: count}, (_, i) => ({id: uuid(i + 1), client: NAMES[i % NAMES.length]!, number: 'EST-' + (i + 1),
-  total: String((i + 1) * 100) + '.00', archived: false, created: `2026-12-${String(20 - i).padStart(2, '0')}T01:00:00Z`}));
-
-/** A signed-in Premium account and its saved drafts, kept by a small stand-in for the database. */
-async function open(page: Page, drafts: Saved[], hash = '#invoices') {
+/** A signed-in Premium account and its saved invoices, on 26 December 2026. */
+async function open(page: Page, kept: Kept[], hash = '#invoices') {
+  await page.clock.setFixedTime(new Date('2026-12-26T09:30:00'));
   const session = await prepare(page, true, 'Dirk');
-  const writes: string[] = [];
-  let hold: Promise<void> | null = null;
-  let refuse = false;
-  await page.route('**/rest/v1/invoice_drafts*', async route => {
-    if (hold) await hold;
-    const params = new URL(route.request().url()).searchParams;
-    const archived = params.get('archive') === 'not.is.null';
-    return route.fulfill({json: params.has('archive') ? drafts.filter(draft => draft.archived === archived)
-      .map(({id, created}) => ({id, currency: 'PHP', created_at: created, items: [{quantity: '1', unit_price: '100.00'}]})) : []});
-  });
-  await page.route('**/rest/v1/invoice_draft_snapshots*', route => {
-    const ids = new URL(route.request().url()).searchParams.get('draft_id') ?? '';
-    return route.fulfill({json: drafts.filter(draft => ids.includes(draft.id)).map(({id, client, number, total}) => ({draft_id: id, client, number, total}))});
-  });
-  await page.route('**/rest/v1/invoice_draft_archive*', route => {
-    const request = route.request(), away = request.method() === 'POST';
-    const id = away ? request.postDataJSON().draft_id as string : new URL(request.url()).searchParams.get('draft_id')!.slice(3);
-    writes.push(request.method());
-    if (refuse) return route.fulfill({status: 403, json: {message: 'No'}});
-    drafts.find(draft => draft.id === id)!.archived = away;
-    return route.fulfill({json: [{draft_id: id}]});
-  });
-  await page.route('**/api/v1/personal/drafts/*', async route => {
-    const draft = drafts.find(({id}) => route.request().url().includes(id))!;
-    const invoice = {currency: 'PHP', issue_date: '2026-12-10', due_date: '2026-12-24', notes: '', terms: 'Net 14 days', items: [{description: 'Website', quantity: '1', unit: '', unit_price: draft.total, discount_percent: '0', tax_percent: '0', tax_inclusive: false}]};
-    const totals = await (await page.request.post('/api/v1/draft/invoice-totals', {data: invoice})).json();
-    return route.fulfill({json: {status: 'complete', next_draft_id: null, snapshot: {version: 1, totals, content: {invoice, client_name: draft.client,
-      payment_terms_days: 14, previous_draft_id: null, draft_number: draft.number, customer: party(draft.client)}}}});
-  });
+  const book = await keepBook(page, kept);
   await session.login();
   await page.getByText('Skip for now').click();
   await expect(page.getByRole('navigation', {name: 'Primary'})).toBeVisible();
   await page.goto('/' + hash);
-  return {...session, writes, refuse: (on: boolean) => { refuse = on; }, wait: (until: Promise<void> | null) => { hold = until; }};
+  return {...session, ...book};
 }
+const rows = (page: Page) => page.locator('.invoice-list .row-item');
 const row = (page: Page, name: RegExp) => page.getByRole('listitem').filter({has: page.getByRole('button', {name})});
 async function choose(page: Page, client: RegExp, action: string) {
   await row(page, client).getByRole('button', {name: /^More for/}).click();
   await page.getByRole('menuitem', {name: action}).click();
 }
+/** Paid, partly paid, late, due today and due tomorrow. */
+const mixed = () => invoices(6, n => [
+  {due: '2026-12-31'}, {due: '2026-12-23'}, {paid: '300.00'}, {due: '2027-01-20', paid: '150.00'}, {due: '2026-12-26'}, {due: '2026-12-25', number: null, client: 'Dirk', clientId: null},
+][n - 1]!);
 
 test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}});
 
-test('a row says who, how much, when and one status', async ({page}) => {
-  await open(page, samples(2));
-  const haven = row(page, /^Haven Coffee/);
-  for (const text of ['Haven Coffee', '₱100.00', 'EST-1 · Dec 20, 2026']) await expect(haven).toContainText(text);
-  await expect(haven.locator('.badge')).toHaveText('Draft');
+test('a row says who, which number, when it is due, what is open and one state in words', async ({page}) => {
+  await open(page, mixed());
+  const said: ReadonlyArray<readonly [RegExp, readonly string[], string]> = [
+    [/^Haven Coffee INV-0101/, ['Due in 5 days', '₱100.00'], 'Due'], [/^Amihan Studio INV-0102/, ['3 days late', '₱200.00'], 'Overdue'],
+    [/^Northline Supply INV-0103/, ['Dec 18, 2026', '₱300.00'], 'Paid'], [/^Haven Bakery INV-0104/, ['Due in 25 days', '₱250.00 left'], 'Partly paid'],
+    [/^Haven Coffee INV-0105/, ['Due today', '₱500.00'], 'Due'], [/^Dirk No number/, ['1 day late', '₱600.00'], 'Overdue'],
+  ];
+  for (const [name, words, state] of said) {
+    for (const text of words) await expect(row(page, name)).toContainText(text);
+    await expect(row(page, name).locator('.badge')).toHaveText(state);
+  }
+  await expect(page.locator('main')).not.toContainText(/draft|estimate/i);
 });
 
-test('typing finds a client, a number or an amount, and says when nothing matches', async ({page}) => {
-  await open(page, samples());
-  const search = page.getByRole('searchbox', {name: 'Search drafts'}), rows = page.locator('.draft-folders .row-item');
-  await expect(rows).toHaveCount(4);
-  await search.fill('haven');
-  await expect(rows).toHaveCount(2);
-  await search.fill('est-2');
-  await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText('Amihan Studio');
-  await search.fill('300.00');
-  await expect(rows).toContainText('Northline Supply');
+test('the choice above the list is kept in the address, and each one asks the service', async ({page}) => {
+  const {asked} = await open(page, mixed());
+  await expect(rows(page)).toHaveCount(6);
+  for (const [name, count, state] of [['Due', 5, 'open'], ['Overdue', 2, 'overdue'], ['Paid', 1, 'paid']] as const) {
+    await page.getByRole('radio', {name, exact: true}).click();
+    await expect(rows(page)).toHaveCount(count);
+    expect(asked.at(-1)!.get('state')).toBe(state);
+    expect(asked.at(-1)!.get('today')).toBe('2026-12-26');
+  }
+  await expect(page).toHaveURL(/#invoices\?status=paid$/);
+  await page.reload();
+  await expect(page.getByRole('radio', {name: 'Paid'})).toBeChecked();
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Clients'}).click();
+  await page.goBack();
+  await expect(page.getByRole('radio', {name: 'Paid'})).toBeChecked();
+  await page.getByRole('radio', {name: 'All'}).click();
+  await expect(page).toHaveURL(/#invoices$/);
+});
+
+test('a choice that was read before shows its rows at once', async ({page}) => {
+  const {wait} = await open(page, mixed());
+  await expect(rows(page)).toHaveCount(6);
+  await page.getByRole('radio', {name: 'Paid'}).click();
+  await expect(rows(page)).toHaveCount(1);
+  let release!: () => void;
+  wait(new Promise(resolve => { release = resolve; }));
+  await page.getByRole('radio', {name: 'All'}).click();
+  await expect(rows(page)).toHaveCount(6);
+  await expect(page.locator('.skel')).toHaveCount(0);
+  await page.getByRole('radio', {name: 'Overdue'}).click();
+  // Rows of one choice never stand under another one.
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.locator('.invoice-list .skel-row')).toHaveCount(5);
+  release();
+  await expect(rows(page)).toHaveCount(2);
+});
+
+test('typing asks the service once for a client or a number, and says when nothing matches', async ({page}) => {
+  const {asked} = await open(page, invoices());
+  const search = page.getByRole('searchbox', {name: 'Search invoices'});
+  await expect(rows(page)).toHaveCount(4);
+  const before = asked.length;
+  await search.pressSequentially('haven', {delay: 20});
+  await expect(rows(page)).toHaveCount(2);
+  expect(asked.slice(before).map(query => query.get('find'))).toEqual(['haven']);
+  await search.fill('inv-0102');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText('Amihan Studio');
   await search.fill('nobody');
-  await expect(page.getByText('No drafts match')).toBeVisible();
+  await expect(page.getByText('No invoices match')).toBeVisible();
   // Names of clients stay out of the browser's history, which outlives the session.
   expect(await page.evaluate(() => location.href + JSON.stringify(history.state))).not.toContain('nobody');
   await page.getByRole('button', {name: 'Clear search', exact: true}).click();
-  await expect(rows).toHaveCount(4);
+  await expect(rows(page)).toHaveCount(4);
 });
 
-test('a draft is archived from its menu, and Undo brings it back', async ({page}) => {
-  const {writes} = await open(page, samples());
+test('a slow answer to an earlier search never replaces a later one', async ({page}) => {
+  const {wait} = await open(page, invoices());
+  const search = page.getByRole('searchbox', {name: 'Search invoices'});
+  await expect(rows(page)).toHaveCount(4);
+  let release!: () => void;
+  wait(new Promise(resolve => { release = resolve; }));
+  await search.fill('haven');
+  await expect(page.getByRole('group', {name: 'All invoices'})).toHaveAttribute('aria-busy', 'true');
+  await page.waitForTimeout(400);
+  wait(null);
+  await search.fill('amihan');
+  await expect(rows(page)).toHaveCount(1);
+  release();
+  await page.waitForTimeout(200);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText('Amihan Studio');
+});
+
+test('50 at a time: Show more adds the next ones under the first', async ({page}) => {
+  const {asked, fail} = await open(page, invoices(120));
+  await expect(rows(page)).toHaveCount(50);
+  const more = page.getByRole('button', {name: 'Show more'});
+  await more.click();
+  await expect(rows(page)).toHaveCount(100);
+  expect(asked.at(-1)!.get('after')).toBe(bookId(50));
+  fail(true);
+  await more.click();
+  await expect(page.getByRole('alert')).toContainText('couldn’t be loaded');
+  await expect(rows(page)).toHaveCount(100);
+  fail(false);
+  await more.click();
+  await expect(rows(page)).toHaveCount(120);
+  await expect(more).toHaveCount(0);
+});
+
+test('Back from an invoice returns to the same place in the list', async ({page}) => {
+  await open(page, invoices(120));
+  await page.getByRole('button', {name: 'Show more'}).click();
+  await expect(rows(page)).toHaveCount(100);
+  const wanted = row(page, /INV-0190/);
+  await wanted.getByRole('button', {name: /INV-0190 /}).first().click();
+  await expect(page.locator('.bill-to')).toBeVisible();
+  await page.getByRole('banner').getByRole('button', {name: 'Back to invoices'}).click();
+  await expect(rows(page)).toHaveCount(100);
+  await expect(wanted.locator('.row')).toBeFocused();
+  await expect(wanted).toBeInViewport();
+});
+
+test('an invoice is archived from its menu, and Undo brings it back', async ({page}) => {
+  const {writes} = await open(page, invoices());
   await choose(page, /^Amihan Studio/, 'Archive');
-  await expect(page.getByText('Draft archived. Schedules stay unchanged.')).toBeVisible();
+  await expect(page.getByText('Invoice archived. Its schedules stay unchanged.')).toBeVisible();
   await expect(row(page, /^Amihan Studio/)).toHaveCount(0);
   await expect(row(page, /^Haven Coffee/)).toBeVisible();
-  await expect(page.getByRole('group', {name: 'Active drafts'})).toBeFocused();
+  await expect(page.getByRole('group', {name: 'All invoices'})).toBeFocused();
   await page.getByRole('button', {name: 'Undo'}).click();
   await expect(row(page, /^Amihan Studio/)).toBeVisible();
-  await expect(page.getByText('Draft restored.')).toBeVisible();
+  await expect(page.getByText('Invoice restored.')).toBeVisible();
   expect(writes).toEqual(['POST', 'DELETE']);
+  await choose(page, /^Amihan Studio/, 'Archive');
+  await page.getByRole('radio', {name: 'Archive'}).click();
+  await expect(row(page, /^Amihan Studio/).locator('.badge')).toHaveText('Archived');
+  await choose(page, /^Amihan Studio/, 'Restore');
+  await expect(page.getByText('Nothing in the archive')).toBeVisible();
 });
 
-test('the rows stay in place while the folder is read again', async ({page}) => {
-  const {wait} = await open(page, samples());
+test('the rows stay in place while the list is read again', async ({page}) => {
+  const {wait} = await open(page, invoices());
   await expect(row(page, /^Haven Coffee/)).toBeVisible();
   let release!: () => void;
   wait(new Promise(resolve => { release = resolve; }));
@@ -105,11 +175,11 @@ test('the rows stay in place while the folder is read again', async ({page}) => 
   await expect(row(page, /^Haven Coffee/)).toBeVisible();
   await expect(page.locator('.skel')).toHaveCount(0);
   release();
-  await expect(page.getByRole('group', {name: 'Active drafts'})).toHaveAttribute('aria-busy', 'false');
+  await expect(page.getByRole('group', {name: 'All invoices'})).not.toHaveAttribute('aria-busy');
 });
 
 test('a move the server refused leaves the row and says so', async ({page}) => {
-  const {refuse} = await open(page, samples());
+  const {refuse} = await open(page, invoices());
   await expect(row(page, /^Amihan Studio/)).toBeVisible();
   refuse(true);
   await choose(page, /^Amihan Studio/, 'Archive');
@@ -118,71 +188,174 @@ test('a move the server refused leaves the row and says so', async ({page}) => {
   await expect(page.getByRole('button', {name: 'Undo'})).toHaveCount(0);
 });
 
+test('Delete asks once and names the invoice', async ({page}) => {
+  const {writes} = await open(page, invoices());
+  // Deleting is offered only where the service can carry it out.
+  await row(page, /^Amihan Studio/).getByRole('button', {name: /^More for/}).click();
+  await expect(page.getByRole('menuitem', {name: 'Duplicate'})).toBeVisible();
+  await expect(page.getByRole('menuitem', {name: 'Delete'})).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.context().route('**/api/v1/capabilities', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...await response.json(), verified_identity: true, premium_designs: true, complete_drafts_configured: true, draft_privacy_configured: true}});
+  });
+  await page.reload();
+  await choose(page, /^Amihan Studio/, 'Delete');
+  const ask = page.getByRole('dialog', {name: 'Delete invoice INV-0102?'});
+  await ask.getByRole('button', {name: 'Keep invoice'}).click();
+  await expect(row(page, /^Amihan Studio/).getByRole('button', {name: /^More for/})).toBeFocused();
+  await choose(page, /^Amihan Studio/, 'Delete');
+  await ask.getByRole('button', {name: 'Delete'}).click();
+  await expect(page.getByText('Invoice deleted')).toBeVisible();
+  await expect(rows(page)).toHaveCount(3);
+  expect(writes).toEqual(['DELETE ' + bookId(2)]);
+});
+
+test('Record payment from the menu changes the state of the row', async ({page}) => {
+  const {book} = await open(page, invoices());
+  const paid: unknown[] = [];
+  await page.route('**/api/v1/personal/clients/*/payments?*', route => {
+    paid.push(route.request().postDataJSON());
+    book[1]!.paid = book[1]!.total;
+    return route.fulfill({json: {id: clientId(2), name: 'Amihan Studio', email: '', design: null, estimate_count: 0, money: [], estimates: [], activity: []}});
+  });
+  await choose(page, /^Amihan Studio/, 'Record payment');
+  await expect(page.getByLabel(/^Amount received/)).toHaveValue('200.00');
+  await page.getByRole('dialog').getByRole('button', {name: 'Record payment'}).click();
+  await expect(row(page, /^Amihan Studio/).locator('.badge')).toHaveText('Paid');
+  expect(paid).toMatchObject([{estimate_id: bookId(2), amount: '200.00', paid_on: '2026-12-26'}]);
+  // Nothing is left to pay, so the menu stops offering it.
+  await row(page, /^Amihan Studio/).getByRole('button', {name: /^More for/}).click();
+  await expect(page.getByRole('menuitem', {name: 'Record payment'})).toHaveCount(0);
+});
+
+test('Plan reminders opens with the client’s own apps, and an unknown client can be added first', async ({page}) => {
+  await page.route('https://vayad-fixture.supabase.co/rest/v1/workspace_clients*', route => route.fulfill({json: [
+    {id: clientId(1), name: 'Haven Coffee', email: 'hello@haven.example', phone: '', messenger: '', instagram: '', telegram: '', channel: 'email', opted_out: false}]}));
+  await open(page, mixed());
+  await choose(page, /^Haven Coffee INV-0101/, 'Plan reminders');
+  const sheet = page.getByRole('dialog', {name: 'Plan reminders'});
+  await expect(sheet).toContainText('INV-0101 · ₱100.00 · due Dec 31, 2026');
+  await page.keyboard.press('Escape');
+  await row(page, /^Dirk/).getByRole('button', {name: /^More for/}).click();
+  await expect(page.getByRole('menuitem', {name: 'Plan reminders'})).toHaveCount(0);
+  await page.getByRole('menuitem', {name: 'Add to clients'}).click();
+  await expect(page.getByRole('dialog', {name: 'Add client'}).getByLabel('Client name')).toHaveValue('Dirk');
+});
+
 test('Duplicate opens a new invoice with the same client and items, and no old number', async ({page}) => {
-  await open(page, samples());
+  await open(page, invoices());
   await choose(page, /^Amihan Studio/, 'Duplicate');
   await expect(page.locator('.bill-to')).toContainText('Amihan Studio');
   await expect(page.getByRole('button', {name: /^Edit line 1: Website/})).toBeVisible();
-  const today = await page.evaluate(() => new Date().toLocaleDateString('en-CA'));
   const draft = () => page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>, 'vayad.draft.' + identity(1));
-  await expect.poll(draft).toMatchObject({issueDate: today, snapshot: {draft_number: null}});
+  await expect.poll(draft).toMatchObject({issueDate: '2026-12-26', snapshot: {draft_number: null}});
   expect(await draft()).not.toHaveProperty('cloud');
 });
 
-test('the folder is part of the address: a reload and Back keep it', async ({page}) => {
-  const drafts = samples();
-  drafts[1]!.archived = true;
-  await open(page, drafts);
-  await page.getByRole('radio', {name: 'Archived'}).click();
-  await expect(page).toHaveURL(/#invoices\?folder=archived$/);
-  await expect(row(page, /^Amihan Studio/).locator('.badge')).toHaveText('Archived');
-  await page.reload();
-  await expect(row(page, /^Amihan Studio/)).toBeVisible();
-  await page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Clients'}).click();
-  await page.goBack();
-  await expect(page.getByRole('radio', {name: 'Archived'})).toBeChecked();
-  await choose(page, /^Amihan Studio/, 'Restore');
-  await expect(page.getByText('No archived drafts')).toBeVisible();
-});
-
-test('an account without drafts gets one clear way to begin', async ({page}) => {
+test('an account without invoices gets one clear way to begin', async ({page}) => {
   await open(page, []);
-  await expect(page.getByRole('heading', {name: 'No drafts yet'})).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'No invoices yet'})).toBeVisible();
   await expect(page.locator('.empty')).toHaveCount(1);
-  await expect(page.getByRole('searchbox', {name: 'Search drafts'})).toHaveCount(0);
+  await expect(page.getByRole('searchbox', {name: 'Search invoices'})).toHaveCount(0);
+  await page.getByRole('radio', {name: 'Overdue'}).click();
+  await expect(page.getByText('Nothing is late')).toBeVisible();
+  await page.getByRole('radio', {name: 'All'}).click();
   await page.locator('.invoices').getByRole('button', {name: 'New invoice'}).click();
   await expect(page.locator('.bill-to')).toBeVisible();
 });
 
+test('a list that could not be read says so and tries again', async ({page}) => {
+  const {fail} = await open(page, invoices(), '#clients');
+  fail(true);
+  await page.getByRole('navigation', {name: 'Primary'}).getByRole('button', {name: 'Invoices'}).click();
+  await expect(page.getByRole('alert')).toContainText('Your invoices couldn’t be loaded.');
+  fail(false);
+  await page.getByRole('button', {name: 'Try again'}).click();
+  await expect(rows(page)).toHaveCount(4);
+});
+
+test('another account never sees these invoices, not for a moment', async ({page}) => {
+  const {login, book, wait} = await open(page, invoices());
+  await expect(rows(page)).toHaveCount(4);
+  await page.getByRole('button', {name: /account/i}).first().click();
+  await page.getByRole('button', {name: 'Log out'}).click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  book.splice(0);
+  await login(2);
+  await page.getByText('Skip for now').click();
+  let release!: () => void;
+  wait(new Promise(resolve => { release = resolve; }));
+  await page.goto('/#invoices');
+  await expect(page.locator('.invoice-list .skel-row').first()).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Haven Coffee');
+  release();
+  await expect(page.getByRole('heading', {name: 'No invoices yet'})).toBeVisible();
+});
+
+test('records from before whole invoices were kept stay within reach', async ({page}) => {
+  const asked: string[] = [];
+  await page.route('https://vayad-fixture.supabase.co/rest/v1/invoice_drafts*', route => {
+    asked.push(new URL(route.request().url()).searchParams.get('document') ?? '');
+    return route.fulfill({json: [{id: bookId(900), created_at: '2026-12-01T08:00:00Z', currency: 'PHP', items: [{quantity: '2', unit_price: '750.00'}]}]});
+  });
+  await open(page, invoices());
+  await expect(page.getByRole('heading', {name: 'Older records'})).toBeVisible();
+  expect(asked.at(-1)).toBe('is.null');
+  await page.getByRole('button', {name: '1 item in PHP Saved Dec 1, 2026'}).click();
+  await expect(page.locator('.editor')).toContainText('₱1,500.00');
+});
+
+test('a Free account sees its one invoice in the same kind of list', async ({page}) => {
+  const {login} = await prepare(page, false);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices');
+  await expect(page.getByRole('heading', {name: 'Your first invoice'})).toBeVisible();
+  await page.locator('main').getByRole('button', {name: 'New invoice'}).click();
+  await setDetails(page, {client: 'Haven Coffee'});
+  await editLine(page, 1, {description: 'Website', unit_price: '1250.00'});
+  await page.getByRole('banner').getByRole('button', {name: 'Back to invoices'}).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText('Due in 30 days');
+  await expect(rows(page)).toContainText('₱1,250.00');
+  await expect(rows(page).locator('.badge')).toHaveText('Due');
+  await expect(page.locator('main')).not.toContainText(/draft|estimate/i);
+  await page.getByRole('button', {name: /^Haven Coffee/}).click();
+  await expect(page.getByRole('button', {name: /^Bill to Haven Coffee/})).toBeVisible();
+});
+
 test('the row menu works from the keyboard and returns to its button', async ({page}) => {
-  await open(page, samples());
-  const more = row(page, /^Haven Coffee/).getByRole('button', {name: /^More for Haven Coffee, saved/});
+  await open(page, invoices());
+  const more = row(page, /^Haven Coffee/).getByRole('button', {name: 'More for invoice INV-0101'});
   await more.press('Enter');
-  await expect(page.getByRole('menuitem', {name: 'Duplicate'})).toBeFocused();
+  await expect(page.getByRole('menuitem', {name: 'Record payment'})).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitem', {name: 'Archive'})).toBeFocused();
+  await expect(page.getByRole('menuitem', {name: 'Plan reminders'})).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(more).toBeFocused();
   await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
-for (const [width, height] of [[320, 640], [390, 844], [1440, 900]] as const) {
+for (const [width, height] of [[320, 640], [390, 844], [834, 1112], [1440, 900]] as const) {
   test(`placeholders are as tall as the rows, and everything fits at ${width}`, async ({page}) => {
     await page.setViewportSize({width, height});
     await page.emulateMedia({reducedMotion: 'reduce'});
-    const {wait} = await open(page, samples(), '#home');
+    const {wait} = await open(page, mixed(), '#clients');
     let release!: () => void;
     wait(new Promise(resolve => { release = resolve; }));
     await page.goto('/#invoices');
     const size = (selector: string) => page.locator(selector).first().evaluate(el => ({top: Math.round(el.getBoundingClientRect().top), height: Math.round(el.getBoundingClientRect().height)}));
-    await expect(page.locator('.draft-folders .skel-row')).toHaveCount(4);
-    const before = await size('.draft-folders .skel-row');
+    await expect(page.locator('.invoice-list .skel-row')).toHaveCount(5);
+    const before = await size('.invoice-list .skel-row');
     release();
-    await expect(page.locator('.draft-folders .row-item')).toHaveCount(4);
-    const after = await size('.draft-folders .row-item');
+    await expect(rows(page)).toHaveCount(6);
+    const after = await size('.invoice-list .row-item');
     expect(Math.abs(after.top - before.top)).toBeLessThanOrEqual(1);
     expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(2);
     expect(await noHorizontalOverflow(page)).toBe(true);
+    // Each word of the choice stays on one line and inside its own part.
+    expect(await page.locator('.invoice-tools [role=radio]').evaluateAll(all => all.every(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().height < 60))).toBe(true);
     await row(page, /^Haven Bakery/).getByRole('button', {name: /^More for/}).click();
     await expect(page.getByRole('menuitem', {name: 'Archive'})).toBeVisible();
     expect(await noHorizontalOverflow(page)).toBe(true);
