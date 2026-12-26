@@ -19,7 +19,7 @@ for (const width of [320, 390]) {
     const home = await geometry(page);
     expect(home.mainBottom).toBeLessThanOrEqual(home.dockTop);
     await page.getByRole('button', {name: 'New invoice'}).first().click();
-    const review = page.getByRole('button', {name: 'Review & finalize'});
+    const review = page.getByRole('button', {name: 'Review', exact: true});
     await review.evaluate(el => el.scrollIntoView({block: 'end'}));
     const bounds = await review.boundingBox();
     const editor = await geometry(page);
@@ -125,7 +125,7 @@ test('compact portrait keeps 44px targets, readable dock text and no motion unde
   await page.setViewportSize({width: 320, height: 844});
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto('/#invoices/new');
-  const action = page.getByRole('button', {name: 'Review & finalize'});
+  const action = page.getByRole('button', {name: 'Review', exact: true});
   await expect(action).toBeVisible();
   const layout = await action.evaluate(el => ({button: el.getBoundingClientRect().toJSON(), transition: getComputedStyle(el).transitionDuration}));
   expect(layout.button.height).toBeGreaterThanOrEqual(44);

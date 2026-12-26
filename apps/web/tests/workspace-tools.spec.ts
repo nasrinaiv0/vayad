@@ -8,7 +8,7 @@ test('search opens the editor, and the estimate can be reviewed and shared', asy
   await page.getByRole('button', {name: /Open invoice editor/}).click();
   await editLine(page, 1, {description: 'Design review', quantity: '3', unit_price: '9.25'});
   await expect(page.getByRole('button', {name: /^Edit line 1: Design review/})).toContainText('₱27.75');
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   const review = page.getByRole('dialog', {name: 'Review draft'});
   await expect(review.getByRole('article')).toContainText('₱27.75');
   await review.getByRole('button', {name: 'Share estimate'}).click();

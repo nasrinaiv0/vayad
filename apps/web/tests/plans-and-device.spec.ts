@@ -83,7 +83,7 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await page.getByRole('button',{name:'New invoice'}).click();
   await expect(page.getByText('Local contact').first()).toBeVisible();
   await expect(page.getByText(/Schedule an email|Schedule a follow-up/)).toHaveCount(0);
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
   const review=page.getByRole('dialog',{name:'Review draft'});
   await expect(review.getByRole('button',{name:'Download draft PDF'})).toBeVisible();
@@ -285,7 +285,7 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await page.getByRole('button',{name:'Finish setup'}).click();
   await expect(page.getByText(/current draft stays unchanged/)).toHaveCount(0);
   await page.getByRole('button',{name:'Start invoicing'}).click();
-  await expect(page.getByText(/JPY · Net 14/)).toBeVisible();
+  await expect(page.getByText(/Net 14 days · JPY/)).toBeVisible();
   const headers=(await totals).headers();
   expect(headers.authorization).toMatch(/^Bearer /);
   expect(headers['x-vayad-workspace']).toBe('personal');
@@ -298,7 +298,7 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await page.getByRole('button',{name:'Finish setup'}).click();
   await expect(page.getByText(/current draft stays unchanged/)).toBeVisible();
   await page.getByRole('button',{name:'Start invoicing'}).click();
-  await expect(page.getByText(/JPY · Net 14/)).toBeVisible();
+  await expect(page.getByText(/Net 14 days · JPY/)).toBeVisible();
   await expect(page.getByRole('button',{name:/Edit line 1: Design services/})).toBeVisible();
 });
 
@@ -345,7 +345,7 @@ test('a Free web download celebrates the handoff without claiming that the file 
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
   const review=page.getByRole('dialog',{name:'Review draft'});
   const download=page.waitForEvent('download');
@@ -376,7 +376,7 @@ test('a Free Android download requires an explicit file selection, including aft
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
   const download=page.getByRole('button',{name:'Download draft PDF'});
   await expect(download).toBeVisible();
@@ -405,7 +405,7 @@ test('logging out while the file picker is open cancels access to the previous d
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
   await page.getByRole('button',{name:'Download draft PDF'}).click();
   await page.waitForFunction(()=> 'selectFile' in window);
@@ -590,7 +590,7 @@ test('Free opens an older draft with Standard and keeps its original content for
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toContainText('Previous client');
   await expect(page.getByText(/Standard replaces the previous design/)).toBeVisible();
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   const review=page.getByRole('dialog',{name:'Review draft'});
   await expect(review.locator('.catalog-paper')).toHaveCount(0);
   const pdf=page.waitForRequest('**/templates/*/draft.pdf*');
@@ -610,7 +610,7 @@ test('declined totals keep review locked until the signed service succeeds',asyn
   const totals='**/api/v1/draft/invoice-totals';
   await page.route(totals,route=>route.fulfill({status:503,json:{detail:'Totals unavailable'}}));
   await page.goto('/#invoices/new');
-  const review=page.getByRole('button',{name:'Review & finalize'});
+  const review=page.getByRole('button',{name:'Review',exact:true});
   await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
   await expect(review).toBeDisabled();
   await expect(page.getByRole('button',{name:'Download draft PDF'})).toHaveCount(0);
@@ -678,7 +678,7 @@ test('inconsistent totals never reach review, even with a successful response',a
     await route.fulfill({response,json:{...value,total:'99.01'}});
   });
   await page.goto('/#invoices/new');
-  const review=page.getByRole('button',{name:'Review & finalize'});
+  const review=page.getByRole('button',{name:'Review',exact:true});
   await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
   await expect(review).toBeDisabled();
   await expect(page.getByRole('button',{name:'Download draft PDF'})).toHaveCount(0);
@@ -729,7 +729,7 @@ test('after Premium ends, a draft with payment methods still downloads, without 
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toContainText('Previous client');
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   const pdf = page.waitForRequest('**/templates/*/draft.pdf*');
   await page.getByRole('dialog', {name: 'Review draft'}).getByRole('button', {name: 'Download draft PDF'}).click();
   // The service refuses a draft with payment methods from an account without Premium.

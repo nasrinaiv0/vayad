@@ -88,10 +88,11 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await page.goto('/#invoices/new');
   await setDetails(page, {client: 'Example Client', currency: 'KWD'});
   await editLine(page, 1, {description: 'Studio session', quantity: '2', unit_price: '50.125'});
-  await page.getByRole('button', {name: /^Invoice details/}).click();
-  const details = page.getByRole('dialog', {name: 'Invoice details'});
-  await details.getByLabel('Notes').fill('The complete note.');
-  await details.getByText('Sender, contacts and references', {exact: true}).click();
+  await page.getByRole('button', {name: 'Notes and terms'}).click();
+  await page.getByRole('textbox', {name: 'Notes'}).fill('The complete note.');
+  await page.getByRole('button', {name: 'Done'}).click();
+  await page.getByRole('button', {name: 'Sender and references'}).click();
+  const details = page.getByRole('dialog', {name: 'Sender and references'});
   await details.getByLabel('Sender name').fill('Example Studio');
   await details.getByRole('group', {name: 'Sender'}).getByLabel('Address').fill('First line\nSecond line');
   await details.getByLabel('Reference', {exact: true}).fill('PO-1');
@@ -285,7 +286,7 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await accounts.getByRole('button', {name: /Horizon/}).click();
   await page.goto('/#invoices/new');
   const editor = page.getByRole('region', {name: 'Invoice draft'});
-  await expect(editor.getByRole('status').filter({hasText: /^Draft · /})).toBeVisible();
+  await expect(editor.getByRole('status').filter({hasText: /on this device/})).toBeVisible();
   await expect(page.getByRole('button', {name: /Private device edit/})).toHaveCount(0);
   expect(await page.evaluate(owner => localStorage.getItem('vayad.draft.' + owner), uid)).toContain('Private device edit');
   await page.goto('/#invoices');
@@ -294,6 +295,6 @@ test('a complete draft survives a lost response, reload, conflicting revision an
 });
 
 async function save(page: Page) {
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await page.getByRole('dialog', {name: 'Review draft'}).getByRole('button', {name: 'Save private draft'}).click();
 }

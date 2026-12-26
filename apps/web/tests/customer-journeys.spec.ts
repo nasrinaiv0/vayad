@@ -74,7 +74,7 @@ test('Home and search keep guest drafts accessible and protected', async ({page}
   await box.press('Enter');
   await page.getByRole('button', {name: 'Keep current draft'}).click();
   await resume.click();
-  await expect(page.getByRole('button', {name: /^Invoice details: bill to Current studio/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Bill to Current studio/})).toBeVisible();
 });
 
 test('search supports keyboard selection and single destinations for common tasks', async ({page}) => {

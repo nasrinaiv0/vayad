@@ -158,7 +158,7 @@ test('after an email went out, every date and message is approved before reminde
       customer: {name: 'Ana', address: '', email: 'accounts@example.test', phone: '', tax_id: '', website: ''}, draft_number: 'EST-7'}})]);
   await page.goto('/#invoices/new');
   await page.reload();
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await page.getByRole('button', {name: 'Share estimate'}).click();
   await page.getByRole('button', {name: 'Email to client'}).click();
   await page.getByRole('button', {name: 'Send email'}).click();

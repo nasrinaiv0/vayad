@@ -35,7 +35,7 @@ async function openShare(page: Page, layout: 'catalog' | 'custom' | 'standard' =
   await page.getByLabel('Email address').fill('studio@example.test');
   await completeEmailSignIn(page);
   await page.goto('/#invoices/new');
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await page.getByRole('button', {name: 'Share estimate'}).click();
   const panel = page.getByRole('dialog', {name: 'Share invoice'});
   await expect(panel.getByRole('button', {name: 'Save as PDF or print'})).toBeVisible();

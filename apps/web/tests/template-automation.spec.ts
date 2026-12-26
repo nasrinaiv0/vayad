@@ -95,7 +95,7 @@ test('any draft reaches the timing preview and the exact saved recurring source'
   await expect(schedule.getByText('No email is queued or sent.')).toBeVisible();
   expect(writes).toEqual([]);
 
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await answerSender(page);
   const review = page.getByRole('dialog', {name: 'Review draft'});
   await review.getByRole('button', {name: 'Save private draft'}).click();

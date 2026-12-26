@@ -107,8 +107,8 @@ test('the design is changed from the client and new invoices start with it', asy
   expect(sent[0]).toMatchObject({path: `/api/v1/personal/clients/${ID}/design`, body: {design: {name: 'Imperial Navy'}, background: null}});
   await expect(page.getByRole('button', {name: /Invoice design/})).toContainText('Default for this client');
   await page.getByRole('button', {name: 'New invoice', exact: true}).click();
-  await expect(page.getByRole('button', {name: /^Invoice details: bill to Amihan Studio/})).toBeVisible();
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await expect(page.getByRole('button', {name: /^Bill to Amihan Studio/})).toBeVisible();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await answerSender(page);
   await expect(page.getByRole('dialog', {name: 'Review draft'}).locator('.pi')).toBeVisible();
   await expect(page.getByRole('dialog', {name: 'Review draft'}).locator('.pi')).toContainText('Amihan Studio');
@@ -148,7 +148,7 @@ test('the whole estimate and its buttons fit one phone screen, and saving sets t
   for (const height of [844, 667]) {
     await page.setViewportSize({width: height === 667 ? 375 : 390, height});
     if (height === 844) {
-      await page.getByRole('button', {name: 'Review & finalize'}).click();
+      await page.getByRole('button', {name: 'Review', exact: true}).click();
       await answerSender(page);
     }
     const review = page.getByRole('dialog', {name: 'Review draft'});

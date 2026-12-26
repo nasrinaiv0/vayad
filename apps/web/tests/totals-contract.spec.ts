@@ -58,7 +58,7 @@ test('a four-place price and fixed discount reach the API intact and excess prec
   expect((await request).postDataJSON().items[0]).toMatchObject({unit_price:'123456789.1234',discount_amount:'100000000.0001'});
   await expect(line.locator('.line-total-row')).toContainText('23,456,789.1233');
   await line.getByRole('button',{name:'Done'}).click();
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
   await expect(page.getByText(/require unit prices below/)).toBeVisible();
   await expect(page.getByRole('button',{name:'Download draft PDF'})).toHaveCount(0);
@@ -68,13 +68,13 @@ test('a four-place price and fixed discount reach the API intact and excess prec
   await expect(price).toHaveValue('123456789.12345');
   await line.getByRole('button',{name:'Done'}).click();
   await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
-  await expect(page.getByRole('button',{name:'Review & finalize'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Review',exact:true})).toBeDisabled();
   await page.getByRole('button',{name:/^Edit line 1:/}).click();
   await price.fill('2000000.0000');
   await line.getByLabel('Quantity 1').fill('100');
   await expect(line.locator('.line-total-row')).toContainText('99,999,999.9999');
   await line.getByRole('button',{name:'Done'}).click();
-  await page.getByRole('button',{name:'Review & finalize'}).click();
+  await page.getByRole('button',{name:'Review',exact:true}).click();
   await expect(page.getByRole('button',{name:'Download draft PDF'})).toBeEnabled();
 });
 
@@ -114,7 +114,7 @@ test('shared line descriptions identify the discount, tax treatment and final li
   const text=await page.evaluate(async({items,totals,path})=>{
     const {estimateText}=await import(path);
     return estimateText({currency:'PHP',lines:items}, {status:'ready',totals});
-  },{items,totals,path:'/apps/web/src/features/invoices/InvoiceEditor.tsx'});
+  },{items,totals,path:'/apps/web/src/features/invoices/draftText.ts'});
   expect(text).toContain('Discount PHP 10.00');
   expect(text).toContain('Tax PHP 10.80');
   expect(text).toContain('Line total PHP 100.80');
@@ -144,7 +144,7 @@ test('pasted numbers never become a shorter valid amount',async({page})=>{
   await expect(line.getByText(/Number too long/)).toBeVisible();
   await line.getByRole('button',{name:'Done'}).click();
   await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
-  await expect(page.getByRole('button',{name:'Review & finalize'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Review',exact:true})).toBeDisabled();
 });
 
 test('the assistant refuses an inconsistent subtotal for a follow-up',async({page})=>{

@@ -1,0 +1,45 @@
+/* The invoice editor: closed rows that show what they hold, and the total with the one next step always in reach.
+   The page already keeps room for the message bar and the tabs, and the total stands just above that room. */
+.bill-to-text small { font-size: .75rem; letter-spacing: 0; font-weight: var(--weight-label); }
+.bill-to-text span { overflow-wrap: anywhere; }
+.editor-options > li + li { border-block-start: var(--line) solid var(--hairline); }
+.editor-options .grouped-row { min-height: 60px; }
+.editor-options .grouped-label { gap: 1px; line-height: 1.35; font-size: 1rem; }
+.editor-options .grouped-label small { overflow: hidden; font-size: .84375rem; text-overflow: ellipsis; white-space: nowrap; }
+.editor-options .grouped-icon { color: var(--text-2); }
+.sheet .editor-options { background: var(--surface-2); }
+
+.editor-bar {
+  position: sticky; z-index: 2; bottom: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
+  padding: 8px 8px 8px 18px; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-float);
+}
+.editor-bar > .inline-error { grid-column: 1 / -1; padding-block-start: 4px; }
+.editor-bar > .button { min-width: 124px; }
+.editor-total { display: grid; min-width: 0; }
+.editor-total span { color: var(--muted); font-size: .75rem; }
+.editor-total strong { font-size: 1.25rem; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+/* The last removal, with a way back. It stands on the bar, so nothing moves when it comes and goes. */
+.editor-bar > .undo-note { position: absolute; inset-inline: 0; bottom: 100%; display: flex; justify-content: center; padding-block-end: 8px; pointer-events: none; }
+.editor-bar .toast { max-width: 100%; margin: 0; padding-block: 0; padding-inline-end: 6px; min-height: 48px; border-radius: 24px; pointer-events: auto; }
+.editor-bar .toast span { min-width: 0; padding-block: 8px; overflow-wrap: anywhere; }
+.editor-bar .toast button { display: flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font-weight: 700; }
+/* On a low screen the bar would cover the page it belongs to. */
+@media (max-height: 520px) { :root .editor .editor-bar { position: relative; bottom: auto; } }
+@media (forced-colors: active) { .editor-bar { border: 1px solid ButtonText; } }
+
+.line-more > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; list-style: none; }
+.line-more > summary::-webkit-details-marker { display: none; }
+.line-more > summary svg { color: var(--muted); transition: transform var(--dur) var(--ease-out); }
+.line-more[open] > summary svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .line-more > summary svg { transition: none; } }
+.editor-fieldset { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.editor-fieldset legend { margin-block-end: 8px; font-weight: var(--weight-heading); }
+.client-choices { display: grid; gap: 8px; }
+.client-choices .rows { max-height: min(52dvh, 440px); margin-inline: -6px; padding-inline: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.client-choices .rows:empty { display: none; }
+/* Every choice is visible at once; a row that scrolls sideways would hide the last ones. */
+.terms-choices .chips { flex-wrap: wrap; overflow: visible; }
+.pay-locked { display: grid; gap: 10px; padding: 14px; border-radius: var(--radius-md); background: var(--surface-2); }
+.pay-locked p { display: flex; align-items: flex-start; gap: 8px; color: var(--text-2); font-size: .875rem; line-height: 1.4; }
+.pay-locked svg { flex: none; margin-top: 2px; }
+.pay-locked .button { background: var(--surface); }

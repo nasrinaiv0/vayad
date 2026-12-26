@@ -210,7 +210,7 @@ for (const kind of ['invoice PDF','personal records'] as const) {
       });
       await signIn(page,isPdf?'invoices/new':'settings/data');
       if(isPdf) {
-        await action(page,'Review & finalize').click();
+        await action(page,'Review').click();
         await answerSender(page);
       }
       await action(page,isPdf?'Download draft PDF':'Download personal records').click();
@@ -266,7 +266,7 @@ for (const [sheet, change] of [['review','reset'], ['share','logout'], ['review'
     await login();
     await page.getByText('Skip for now').click();
     await page.goto('/#invoices/new');
-    await action(page,'Review & finalize').click();
+    await action(page,'Review').click();
     await answerSender(page);
     if (sheet==='share') await action(page,'Share estimate').click();
     const print=action(page,sheet==='share'?'Save as PDF or print':'Print estimate');

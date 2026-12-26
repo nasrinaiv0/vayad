@@ -44,7 +44,7 @@ test('personal draft branding validates, prints and clears the browser-local log
   await page.reload();
   await expect(page.getByRole('img', {name: 'Draft logo preview'})).toBeVisible();
   await page.goto('/#invoices/new');
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   const logo = page.getByRole('dialog').locator('.paper .draft-brand-logo');
   await expect(logo).toBeVisible();
   await expect.poll(() => logo.evaluate(image => image instanceof HTMLImageElement && image.naturalWidth)).toBe(32);
@@ -241,5 +241,5 @@ test('catalog preferences persist and format drafts at their ISO currency precis
   await page.getByLabel('Unit price 1').fill('1234.567');
   await page.getByRole('button', {name: 'Done', exact: true}).click();
   await expect(page.getByTestId('quote-total')).toHaveText('KWD 1,234.567');
-  await expect(page.getByRole('button', {name: /^Invoice details/})).toContainText('月');
+  await expect(page.getByRole('button', {name: 'Dates and currency'})).toContainText('月');
 });

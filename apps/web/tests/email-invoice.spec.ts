@@ -43,7 +43,7 @@ async function open(page: Page, {configured = true, ready = {...envelope, pages:
   await fixture.login();
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await page.getByRole('button', {name: 'Share estimate'}).click();
   return {sent, previews, reply, share: page.getByRole('dialog', {name: 'Share invoice'}), sheet: page.getByRole('dialog', {name: 'Email to client'})};
 }
@@ -69,7 +69,7 @@ test('a reviewed draft is emailed once, after the person confirms it', async ({p
 
   // Done starts a new message; it is a separate, deliberate send.
   await done.getByRole('button', {name: 'Done'}).click();
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await page.getByRole('button', {name: 'Share estimate'}).click();
   await start(page);
   await send(page).click();
@@ -103,7 +103,7 @@ test('an unknown result can be retried safely, even after the sheet is closed', 
   await send(page).click();
   await expect(sheet.getByRole('alert')).toContainText('won’t be sent twice');
   await sheet.getByRole('button', {name: 'Close'}).click();
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await page.getByRole('button', {name: 'Share estimate'}).click();
   await start(page);
   await send(page).click();

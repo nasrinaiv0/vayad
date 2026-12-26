@@ -37,7 +37,7 @@ async function openShare(page: Page) {
   await fixture.login();
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await answerSender(page);
   await page.getByRole('button', {name: 'Share estimate'}).click();
   const sheet = page.getByRole('dialog', {name: 'Share invoice'});
@@ -104,7 +104,7 @@ for (const name of ['WhatsApp', 'Copy summary', 'More'] as const) {
     await choose(name);
     await expect(sheet).toBeHidden();
     await expect(page.locator('.bill-to')).toContainText(CLIENT);
-    await page.getByRole('button', {name: 'Review & finalize'}).click();
+    await page.getByRole('button', {name: 'Review', exact: true}).click();
     await expect(page.getByRole('button', {name: 'Share estimate'})).toHaveCount(0);
     expect(await sent(page)).toEqual([]);
   });
@@ -182,7 +182,7 @@ test('a slow older plan response cannot undo a downgrade found while sharing', a
   release();
   await settled;
   await page.waitForTimeout(300);
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await expect(page.getByRole('button', {name: 'Share estimate'})).toHaveCount(0);
   expect(await sent(page)).toEqual([]);
 });
@@ -194,7 +194,7 @@ for (const from of ['share sheet', 'review sheet'] as const) {
     if (from === 'share sheet') return {...opened, print: opened.sheet.getByRole('button', {name: 'Save as PDF or print'})};
     await page.keyboard.press('Escape');
     await expect(opened.sheet).toBeHidden();
-    await page.getByRole('button', {name: 'Review & finalize'}).click();
+    await page.getByRole('button', {name: 'Review', exact: true}).click();
     const sheet = page.getByRole('dialog', {name: 'Review draft'});
     return {...opened, sheet, print: sheet.getByRole('button', {name: 'Print estimate'})};
   };

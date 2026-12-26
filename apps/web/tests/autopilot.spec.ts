@@ -88,7 +88,7 @@ test('assistant proposal needs approval and fills the editor only after Use this
   await expect(page).toHaveURL(/\/$/); // still where the question was asked
   await dialog.getByRole('button', {name: 'Use this draft'}).click();
   await expect(page).toHaveURL(/#invoices\/new$/);
-  await expect(page.getByRole('button', {name: /^Invoice details: bill to Horizon Studio/})).toBeVisible();
+  await expect(page.getByRole('button', {name: /^Bill to Horizon Studio/})).toBeVisible();
   await expect(page.getByTestId('quote-total')).toHaveText('₱4,500.00');
 });
 
