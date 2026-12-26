@@ -36,9 +36,9 @@ test.describe('pointed at', () => {
     await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
     await expect(layer(capsule)).toHaveCSS('opacity', '0');
     await bell.tap();
-    const sheet = page.getByRole('dialog', {name: 'Notifications'});
-    await sheet.getByRole('button', {name: 'Close'}).tap();
-    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('region', {name: 'Notifications'})).toBeVisible();
+    await page.getByRole('button', {name: 'Back to Home'}).tap();
+    await expect(bell).toBeVisible();
     await expect(layer(capsule)).toHaveCSS('opacity', '0');
     await context.close();
   });

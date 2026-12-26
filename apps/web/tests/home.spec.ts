@@ -61,7 +61,7 @@ test('more than three payments lead to the whole list', async ({page}) => {
   await home(page, {alerts: [1, 2, 3, 4].map(n => alert(n, 'overdue', 'Client ' + n))});
   await expect(page.getByRole('region', {name: 'Needs attention'}).getByRole('listitem')).toHaveCount(3);
   await page.getByRole('button', {name: 'See all'}).click();
-  await expect(page.getByRole('dialog', {name: 'Notifications'}).getByRole('listitem')).toHaveCount(4);
+  await expect(page.getByRole('region', {name: 'Notifications'}).getByRole('listitem')).toHaveCount(4);
 });
 
 for (const paid of [true, false]) test(`a new ${paid ? 'subscriber' : 'free account'} gets one clear start`, async ({page}) => {
