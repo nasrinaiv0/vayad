@@ -5,7 +5,7 @@ import {formatDecimal, localToday} from '../../../lib/format';
 import {recordPayment, type ClientEstimate, type ClientProfile} from './clientProfile';
 
 function failure(error: unknown): string {
-  if (error instanceof ApiError && error.status === 409) return 'The balance changed. Close this, check the estimate and try again.';
+  if (error instanceof ApiError && error.status === 409) return 'The balance changed. Close this, check the invoice and try again.';
   if (error instanceof ApiError && error.status === 422) return 'Check the amount and the date.';
   return 'Could not record this payment. Your entries are still here.';
 }
@@ -40,7 +40,7 @@ export function PaymentDialog({owner, clientId, estimate, onClose, onSaved}: {
     }
   }
   return <Dialog open onClose={onClose} busy={busy} size="sm" title="Record a payment"
-    description={`${estimate.number || 'Estimate'} · ${formatDecimal(estimate.currency, estimate.balance)} left to pay`}>
+    description={`${estimate.number || 'Invoice'} · ${formatDecimal(estimate.currency, estimate.balance)} left to pay`}>
     <form className="form-stack" onSubmit={event => void save(event)}>
       <label className="field"><span className="field-label">Amount received ({estimate.currency})</span>
         <input name="amount" inputMode="decimal" autoComplete="off" required defaultValue={estimate.balance} data-autofocus/></label>

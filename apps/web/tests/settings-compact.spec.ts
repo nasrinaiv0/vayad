@@ -100,11 +100,11 @@ test.describe('verified account settings',()=>{
   test('a Free account can set a sender, read every policy and reach public help',async ({page})=>{
     await page.goto('/#settings');
     await page.getByRole('button',{name:/^Invoice defaults/}).click();
-    await page.getByLabel('Draft sender name').fill('Studio North');
+    await page.getByLabel('Sender name').fill('Studio North');
     await page.getByRole('button',{name:'Save sender name'}).click();
-    await expect(page.getByText('Draft sender name saved.')).toBeVisible();
+    await expect(page.getByText('Sender name saved.')).toBeVisible();
     await page.reload();
-    await expect(page.getByLabel('Draft sender name')).toHaveValue('Studio North');
+    await expect(page.getByLabel('Sender name')).toHaveValue('Studio North');
     await expect(page.getByText('Choose a PNG logo')).toHaveCount(0);
     await page.goto('/#settings/help-about');
     await expect(page.locator('a[href="mailto:support@nasrinai.com"]')).toHaveCount(1);

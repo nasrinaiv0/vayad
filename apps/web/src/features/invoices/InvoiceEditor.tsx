@@ -106,7 +106,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   }
   const undo: Note | undefined = removed ? {id: removed.line.id, undo: true, text: removed.line.description ? `Removed “${removed.line.description}”.` : 'Item removed.'} : undefined;
 
-  /** Kept for later invoices too. A draft that already has its own sender details gets the name there. */
+  /** Kept for later invoices too. An invoice that already has its own sender details gets the name there. */
   function nameSender(name: string) {
     saveDraftSender(name);
     if (draft.snapshot) edit(now => ({...now, sender: {...(now.sender ?? emptyParty), name},
@@ -147,13 +147,13 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     {/* The editor stays behind the review, so nothing chosen or typed in it is lost on the way there and back. */}
     <Activity mode={review ? 'hidden' : 'visible'}>
     <section className="editor" aria-labelledby="editor-title" tabIndex={-1}>
-    <PageHeader title={draft.cloud ? 'Saved draft' : 'New invoice'} subtitle={<SaveState state={saveState}/>}/>
-    <h2 id="editor-title" className="visually-hidden">Invoice draft</h2>
+    <PageHeader title={draft.cloud ? 'Saved invoice' : 'New invoice'} subtitle={<SaveState state={saveState}/>}/>
+    <h2 id="editor-title" className="visually-hidden">Your invoice</h2>
     {saveState === 'unavailable' && <p role="alert" className="card panel-card">This device can’t save your changes. Keep this page open until your invoice is sent or saved.</p>}
-    {draft.legacy && <p className="card panel-card">This older record contains only the currency, quantities and prices. Review and complete its missing details before saving a new draft.</p>}
+    {draft.legacy && <p className="card panel-card">This older invoice has only its currency, quantities and prices. Fill in what is missing, then save it.</p>}
     <div className="editor-grid">
       <div className="editor-form">
-        {locked && <p className="field-hint">Standard replaces the previous design for this Free download. Your original draft stays intact.</p>}
+        {locked && <p className="field-hint">Your download uses the Standard design. The design you chose stays with your invoice.</p>}
         <button type="button" className="card bill-to" onClick={() => setSheet('client')}>
           <span className="bill-to-text"><small>Bill to</small> <strong>{draft.clientName || 'Choose a client'}</strong>
             {(fields.customer?.email || !draft.clientName) && <span>{fields.customer?.email || 'Pick one from your list or type a new name'}</span>}</span>
@@ -163,12 +163,11 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
         <TotalParts currency={draft.currency} totals={totals} inclusive={inclusive}/>
         <EditorOptions draft={draft} fields={fields} due={due} onOpen={setSheet}
           designName={personalBranding || user ? template?.name ?? fields.presentation?.design?.name ?? 'Standard' : null}/>
-        {/* Follow-up scheduling works for every draft; the label names the design the invoice uses. */}
+        {/* Follow-up scheduling works for every invoice; the label names the design the invoice uses. */}
         {paid && <InvoiceSchedule draft={draft} due={due} templateName={template?.name ?? fields.presentation?.design?.name ?? 'Standard design'}
           {...(savedSource ? {onRecurring: () => onRecurring(savedSource)} : {})}/>}
         {paid && user && draft.cloud && capabilities?.draft_privacy_configured === true && !ready &&
-          <button type="button" className="button secondary block" onClick={openReview}>Manage saved draft</button>}
-        <p className="fine-print">Draft estimate only. Vayad calculates totals online.</p>
+          <button type="button" className="button secondary block" onClick={openReview}>Manage saved invoice</button>}
         <EditorBar currency={draft.currency} totals={totals} onRetry={retry} onReview={() => named ? openReview() : setNaming(true)}>
           <UndoNote note={undo} close={() => setRemoved(null)} onUndo={() => { if (removed) restoreLine(removed.line, removed.index); setRemoved(null); }}/>
         </EditorBar>

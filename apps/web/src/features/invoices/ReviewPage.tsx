@@ -60,7 +60,7 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
   const hasPdf = user !== null && !draft.legacy && canMakePdf(draft, fields);
   const assertDocument = () => { assertCurrent(); assertDraftCurrent(); };
 
-  /** Copying replaces the draft on this device, so the original is saved first. */
+  /** Copying replaces the invoice on this device, so the original is saved first. */
   async function duplicate() {
     const saved = await saving.save();
     if (saved.at !== 'saved') return;
@@ -99,38 +99,38 @@ export function ReviewPage({user, named, number, onName, onEdit, onDesign, onNum
     ...(kind === 'complete' && ready && !tooLarge && !saving.conflict ? [{label: 'Duplicate', icon: Copy, act: () => void duplicate()}] : []),
     {label: 'Change design', icon: LayoutTemplate, act: () => { saving.stop(); onDesign(); }},
     ...(user && draft.cloud && paid && capabilities?.draft_privacy_configured === true && !saving.conflict
-      ? [{label: 'Delete saved draft', icon: Trash, danger: true, act: () => setOpen('delete')}] : []),
+      ? [{label: 'Delete invoice', icon: Trash, danger: true, act: () => setOpen('delete')}] : []),
   ];
-  const note = !paid ? 'Draft only. Numbered invoice issuance is unavailable.'
+  const note = !paid ? 'Your invoice stays on this device. Download the PDF to keep a copy.'
     : kind === 'prices' ? 'This workspace saves only currency, quantities and prices. Your other details stay on this device.'
-    : user && !complete ? 'Complete cloud storage is unavailable. Keep working on this device or export a draft backup in Settings.'
+    : user && !complete ? 'Vayad can’t save invoices to your account right now. Yours stays on this device, and Settings can make a backup.'
     : kind && designFor && !saving.saved ? `Saving also makes this design the default for ${designFor}.`
-    : 'Draft estimate. Numbered invoice issuance is unavailable.';
+    : '';
 
   return <section className="editor review-page" aria-label="Review" tabIndex={-1}>
     <BarAction><MenuButton label="More for this invoice" icon={Ellipsis} items={items} className="review-menu"/></BarAction>
     <PageHeader title="Review" subtitle="This is the page your client gets."/>
     {saving.restored && <Restored text={saving.restored}/>}
-    {draft.legacy && <p className="card panel-card">This older record contains only the currency, quantities and prices. Review and complete its missing details before saving a new draft.</p>}
+    {draft.legacy && <p className="card panel-card">This older invoice has only its currency, quantities and prices. Fill in what is missing, then save it.</p>}
     <h2 className="visually-hidden">Invoice page</h2>
     <div className="editor-grid">
       <div className="editor-preview"><DraftPage {...page}/></div>
     </div>
-    {tooLarge && <p className="field-hint review-limit">Cloud saves and draft PDFs require unit prices below 10,000,000. Your estimate still shows the full amount.</p>}
+    {tooLarge && <p className="field-hint review-limit">An invoice with a price of 10,000,000 or more can’t be saved to your account or made into a PDF yet.</p>}
     <div className="editor-bar review-bar">
       <p role="status" className="review-status" data-saved={saving.saved || undefined}>{saving.busy || access.message || saving.message}</p>
-      {saving.conflict ? <button type="button" className="button secondary" disabled={saving.busy !== ''} onClick={() => void saving.openLatest()}>Review latest revision</button>
+      {saving.conflict ? <button type="button" className="button secondary" disabled={saving.busy !== ''} onClick={() => void saving.openLatest()}>See the latest version</button>
         : kind && <button type="button" className="button secondary" disabled={saving.busy !== '' || saving.saved || !ready || tooLarge} onClick={() => void saving.save()}>
-          <Icon as={saving.saved ? Check : CloudUpload} size={18}/>{saving.saved ? 'Saved' : 'Save draft'}</button>}
+          <Icon as={saving.saved ? Check : CloudUpload} size={18}/>{saving.saved ? 'Saved' : 'Save'}</button>}
       {paid ? <button type="button" className="button primary" disabled={!ready || saving.busy !== ''} aria-disabled={access.checking} onClick={send}><Icon as={Send} size={18}/>Send</button>
         : hasPdf && <button type="button" className="button primary" disabled={!ready} onClick={download}><Icon as={Download} size={18}/>Download PDF</button>}
     </div>
-    <p className="fine-print">{note}</p>
+    {note && <p className="fine-print">{note}</p>}
 
     {pdf.state.at !== 'idle' && <PdfSheet state={pdf.state} assertDocument={assertDocument} onMake={() => void pdf.make()} onSave={file => void pdf.save(file)} onClose={pdf.cancel}/>}
     {open === 'send' && paid && <SendSheet draft={draft} fields={fields} number={number} assertDocument={assertDocument} onClose={() => setOpen(null)} onSent={() => { setOpen(null); number.next(); }}/>}
     {open === 'delete' && <DeleteDraft onClose={() => setOpen(null)} onDelete={() => { setOpen(null); void saving.remove(); }}/>}
-    {saving.latest && <Dialog open size="lg" title="Latest revision" onClose={saving.closeLatest}><RevisionChoice latest={saving.latest} choose={saving.choose}/></Dialog>}
+    {saving.latest && <Dialog open size="lg" title="Latest version" onClose={saving.closeLatest}><RevisionChoice latest={saving.latest} choose={saving.choose}/></Dialog>}
   </section>;
 }
 
@@ -141,8 +141,8 @@ function Restored({text}: {text: string}) {
 }
 
 function DeleteDraft({onClose, onDelete}: {onClose: () => void; onDelete: () => void}) {
-  return <Dialog open size="sm" title="Delete this draft?" onClose={onClose}
-    description="This deletes the draft and its earlier revisions, and cancels their schedules. Separate copies stay available."
-    footer={<div className="button-row stretch"><button type="button" className="button secondary" data-autofocus onClick={onClose}>Keep draft</button>
-      <button type="button" className="button danger" onClick={onDelete}>Delete draft</button></div>}><></></Dialog>;
+  return <Dialog open size="sm" title="Delete this invoice?" onClose={onClose}
+    description="This deletes the invoice and its earlier versions, and cancels its schedules. Copies you made stay."
+    footer={<div className="button-row stretch"><button type="button" className="button secondary" data-autofocus onClick={onClose}>Keep invoice</button>
+      <button type="button" className="button danger" onClick={onDelete}>Delete invoice</button></div>}><></></Dialog>;
 }

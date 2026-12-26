@@ -10,8 +10,8 @@ export function RevisionChoice({latest, choose}: {latest: Draft; choose: (source
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
   return <>
-    <h3 ref={heading} tabIndex={-1}>Latest workspace revision</h3>
-    <p className="field-hint">Restore your edits to review them before saving a new revision. Replacing them discards your local changes.</p>
+    <h3 ref={heading} tabIndex={-1}>Latest saved version</h3>
+    <p className="field-hint">Restore your edits to check them before you save. The latest version replaces them for good.</p>
     <DesignedPaper source={latest} branded number="" status="" seller="Your business" client={latest.clientName}
       currency={latest.currency} issueDate={latest.issueDate} dueDate={addDays(latest.issueDate, latest.termsDays)}
       lines={draftPaperLines(latest, totals)} subtotal={ready?.subtotal ?? null} discount={ready?.discount_total ?? null}
@@ -22,7 +22,7 @@ export function RevisionChoice({latest, choose}: {latest: Draft; choose: (source
       {totals.status === 'error' && <button type="button" className="link-button" onClick={retry}>Retry</button>}</p>}
     <div className="button-row stretch">
       <button type="button" className="button primary" onClick={() => choose('local')}>Restore my edits</button>
-      <button type="button" className="button secondary" onClick={() => choose('latest')}>Replace with latest revision</button>
+      <button type="button" className="button secondary" onClick={() => choose('latest')}>Use the latest version</button>
     </div>
   </>;
 }

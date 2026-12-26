@@ -32,7 +32,7 @@ export function AccountSessions({user, onSignIn}: {user: User | null; onSignIn: 
     <div><button type="button" className="button secondary" onClick={() => setConfirm(true)}>Sign out other devices</button></div>
     <p role="status" className="field-hint">{message}</p>
     <Dialog open={confirm} onClose={() => setConfirm(false)} title="Sign out other devices?" busy={busy} size="sm"
-      description="Other devices are signed out within a short time. Drafts on them are removed the next time Vayad opens there.">
+      description="Other devices are signed out within a short time. What they keep is removed the next time Vayad opens there.">
       <div className="button-row stretch"><button type="button" className="button secondary" data-autofocus onClick={() => setConfirm(false)} disabled={busy}>Cancel</button>
         <button type="button" className="button primary" onClick={() => void revokeOtherSessions()} disabled={busy}>{busy ? 'Signing out…' : 'Sign out'}</button></div>
     </Dialog>

@@ -28,7 +28,7 @@ function matches(invoice: DemoInvoice, filter: Filter) {
 
 const FILTERS: ReadonlyArray<{value: Filter; label: string}> = [
   {value: 'all', label: 'All statuses'}, {value: 'overdue', label: 'Overdue'}, {value: 'outstanding', label: 'Outstanding'},
-  {value: 'draft', label: 'Drafts'}, {value: 'paid', label: 'Paid'}, {value: 'sent', label: 'Sent'},
+  {value: 'draft', label: 'Not sent'}, {value: 'paid', label: 'Paid'}, {value: 'sent', label: 'Sent'},
   {value: 'partially_paid', label: 'Partly paid'}, {value: 'ready', label: 'Ready'}, {value: 'issued', label: 'Issued'}, {value: 'void', label: 'Void'},
 ];
 const RANGES = [{value: 'all', label: 'All time'}, {value: '30', label: 'Last 30 days'}, {value: '90', label: 'Last 90 days'}] as const;

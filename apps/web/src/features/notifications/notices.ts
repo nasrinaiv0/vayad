@@ -5,6 +5,7 @@ import {isUuid, personalRequest} from '../../lib/personalRecords';
 import type {Route} from '../../lib/router';
 import type {DemoWorkspace} from '../../lib/workspace';
 import {summary, type FollowUp} from '../followUps/followUps';
+import {invoiceName} from '../../lib/invoiceName';
 import {labelOf} from '../send/reminderMessage';
 import type {Ready} from '../send/ready';
 
@@ -40,7 +41,7 @@ const joined = (...parts: Array<string | null>) => parts.filter(Boolean).join(' 
 export function fromAlert(alert: OwedAlert): Notice {
   return {
     id: [alert.estimate_id, alert.kind, alert.due_date].join(':'), group: alert.kind === 'overdue' ? 'Overdue' : 'Due soon',
-    title: alert.client_name ?? (alert.number ? `Estimate ${alert.number}` : 'Saved estimate'),
+    title: alert.client_name ?? invoiceName(alert.number ?? 'Invoice'),
     detail: joined(alert.client_name ? alert.number : null, dueText(alert.kind, alert.due_date)),
     amount: formatDecimal(alert.currency, alert.balance),
     route: alert.client_id ? {view: 'client', id: alert.client_id} : {view: 'invoices'},

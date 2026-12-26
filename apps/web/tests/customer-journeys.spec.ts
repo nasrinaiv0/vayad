@@ -73,7 +73,7 @@ test('Home and search keep guest drafts accessible and protected', async ({page}
   await expect(page.getByText(/No results/)).toBeVisible();
   await box.fill('new invoice');
   await box.press('Enter');
-  await page.getByRole('button', {name: 'Keep current draft'}).click();
+  await page.getByRole('button', {name: 'Keep editing'}).click();
   await resume.click();
   await expect(page.getByRole('button', {name: /^Bill to Current studio/})).toBeVisible();
 });

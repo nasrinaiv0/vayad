@@ -222,7 +222,7 @@ test('a design request in a normal chat waits for a yes, and Aries still drafts 
     await page.getByRole('button', {name: 'Send'}).click();
   };
   await ask('Create a logo design invoice for Rivermere 3 hours x 500');
-  await expect(aries(page)).toContainText('Here is a draft for you to check.');
+  await expect(aries(page)).toContainText('Here is your invoice. Check it before you use it.');
   await page.keyboard.press('Escape');
   await expect(aries(page)).toBeHidden();
   await ask('Design a botanical template in sage green');

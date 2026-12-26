@@ -37,9 +37,9 @@ export function Markets() {
   if (!state.data) return <PanelSkeleton label="Checking regional availability" rows={3}/>;
   return <div className="panel-stack">{state.data.map(market => <section key={market.region} className="card panel-card">
     <h2>{market.name}</h2><div><Badge>Under review</Badge></div>
-    <dl className="facts"><div><dt>Tax invoice issuance</dt><dd>Unavailable</dd></div>
-      <div><dt>Payment collection</dt><dd>Unavailable</dd></div></dl>
-  </section>)}<p className="fine-print">Drafts are available for review. Tax issuance and payment collection require market approval.</p></div>;
+    <dl className="facts"><div><dt>Registration with a tax authority</dt><dd>Not offered</dd></div>
+      <div><dt>Collecting payments</dt><dd>Not offered</dd></div></dl>
+  </section>)}<p className="fine-print">You can make and send invoices. Your clients pay you directly.</p></div>;
 }
 
 /** Use the same bundled copy as the public pages. Opening a policy never needs a session or an API. */

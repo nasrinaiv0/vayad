@@ -88,7 +88,7 @@ test('Free offers a personal walkthrough and blocks every paid workspace directl
   await answerSender(page);
   const review=reviewPage(page);
   await expect(review.getByRole('button',{name:'Download PDF'})).toBeVisible();
-  await expect(review.getByRole('button',{name:/Send|Save draft/})).toHaveCount(0);
+  await expect(review.getByRole('button',{name:/Send|^Save$/})).toHaveCount(0);
   expect(requests).toEqual([]);
 });
 
@@ -277,7 +277,7 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await page.getByRole('combobox',{name:'Currency',exact:true}).selectOption('JPY');
   await page.getByRole('button',{name:'14 days'}).click();
   await page.getByRole('button',{name:'Finish setup'}).click();
-  await expect(page.getByText(/current draft stays unchanged/)).toHaveCount(0);
+  await expect(page.getByText(/invoice you started stays as it is/)).toHaveCount(0);
   await page.getByRole('button',{name:'Start invoicing'}).click();
   await expect(page.getByText(/Net 14 days · JPY/)).toBeVisible();
   const headers=(await totals).headers();
@@ -290,7 +290,7 @@ test('Free setup applies currency and terms to a blank draft and keeps existing 
   await page.getByRole('button',{name:'Continue'}).click();
   await page.getByRole('combobox',{name:'Currency',exact:true}).selectOption('EUR');
   await page.getByRole('button',{name:'Finish setup'}).click();
-  await expect(page.getByText(/current draft stays unchanged/)).toBeVisible();
+  await expect(page.getByText(/invoice you started stays as it is/)).toBeVisible();
   await page.getByRole('button',{name:'Start invoicing'}).click();
   await expect(page.getByText(/Net 14 days · JPY/)).toBeVisible();
   await expect(page.getByRole('button',{name:/Edit line 1: Design services/})).toBeVisible();
@@ -344,7 +344,7 @@ test('a Free web download celebrates the handoff without claiming that the file 
   const review=reviewPage(page);
   const download=page.waitForEvent('download');
   await review.getByRole('button',{name:'Download PDF'}).click();
-  expect((await download).suggestedFilename()).toBe('draft-estimate.pdf');
+  expect((await download).suggestedFilename()).toBe('invoice-INV-0001.pdf');
   const sheet=page.getByRole('dialog',{name:'Your PDF'});
   await expect(sheet.getByRole('status').filter({hasText:'Download started.'})).toBeVisible();
   await expect(sheet.locator('.fox-chase[data-moment=success]')).toHaveCount(1);
@@ -498,7 +498,7 @@ test('a signed-in local clearing link cannot erase account records or expose loc
   });
   await page.goto('/#local/settings/data');
   await expect(page.getByRole('heading',{name:'Local data is separate'})).toBeVisible();
-  await expect(page.getByText(/Save your account draft/)).toBeVisible();
+  await expect(page.getByText(/Save your invoice and contacts/)).toBeVisible();
   await expect(page.getByRole('button',{name:'Clear data on this device'})).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('private guest text');
   expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBe('private guest text');
@@ -563,13 +563,13 @@ test('a cleared account session cannot download a stale draft backup',async({pag
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#settings/backup');
-  const backup=page.getByRole('button',{name:'Download draft backup',exact:true});
+  const backup=page.getByRole('button',{name:'Download backup',exact:true});
   await expect(backup).toBeVisible();
   const downloaded:string[]=[];
   page.on('download',d=>downloaded.push(d.suggestedFilename()));
   await page.context().clearCookies();
   await backup.click();
-  await expect(page.getByText('The draft wasn’t saved. Check that you are signed in, then try again.')).toBeVisible({timeout:3500});
+  await expect(page.getByText('The backup wasn’t saved. Check that you are signed in, then try again.')).toBeVisible({timeout:3500});
   expect(downloaded).toHaveLength(0);
 });
 
@@ -586,7 +586,7 @@ test('Free opens an older draft with Standard and keeps its original content for
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toContainText('Previous client');
-  await expect(page.getByText(/Standard replaces the previous design/)).toBeVisible();
+  await expect(page.getByText(/Your download uses the Standard design/)).toBeVisible();
   await page.getByRole('button',{name:'Review',exact:true}).click();
   const review=reviewPage(page);
   await expect(review.locator('.catalog-paper')).toHaveCount(0);

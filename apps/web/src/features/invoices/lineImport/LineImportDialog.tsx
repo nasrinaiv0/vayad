@@ -153,7 +153,7 @@ function Review({stage, currency, room, back, onClose, onImport, current, replac
       {paid && whole.lines.length > 0 && <button type="button" className="nasrin-card" onClick={() => setAnalyzing(true)}>
         <span className="nasrin-icon"><Icon as={FileSearch} size={18}/></span>
         <span className="nasrin-text"><strong>Analyze with NasrinAI</strong>
-          <small>Find the client, currency and dates, check the totals and draft the whole invoice.</small></span>
+          <small>Find the client, currency and dates, check the totals and write the whole invoice.</small></span>
       </button>}
       <p role="status" className="import-summary">
         <strong>{count} {count === 1 ? 'item' : 'items'} ready</strong>

@@ -56,7 +56,7 @@ export function InvoiceDetail({id, demoActive, onOpen}: {id: string; demoActive:
   const data = state.data;
   const delivery = invoice.delivery === 'provider_accepted' ? 'Accepted by email provider' : invoice.delivery === 'none' ? 'Not sent' : invoice.delivery === 'bounced' ? 'Bounced' : 'Unknown';
   return <section className="detail" aria-labelledby="detail-title">
-    <PageHeader title={invoice.number} subtitle={<>{invoice.client_name} · {invoice.lifecycle === 'draft' ? 'Draft' : 'Finalized'}</>} meta={<FictionalLabel/>}/>
+    <PageHeader title={invoice.number} subtitle={<>{invoice.client_name} · {invoice.lifecycle === 'draft' ? 'Not sent' : 'Finalized'}</>} meta={<FictionalLabel/>}/>
     <h2 id="detail-title" className="visually-hidden">Invoice {invoice.number}</h2>
     <div className="detail-grid">
       <div className="detail-paper">
@@ -101,7 +101,7 @@ export function InvoiceDetail({id, demoActive, onOpen}: {id: string; demoActive:
         </section>
       </div>
     </div>
-    <ShareDialog documentVersion={invoice} open={share} onClose={() => setShare(false)} fileName={invoice.number} subtitle={invoice.client_name + ' · ' + (invoice.lifecycle === 'draft' ? 'Draft' : 'Finalized invoice')}
+    <ShareDialog documentVersion={invoice} open={share} onClose={() => setShare(false)} fileName={invoice.number} subtitle={invoice.client_name + ' · ' + (invoice.lifecycle === 'draft' ? 'Not sent' : 'Finalized invoice')}
       subject={'Invoice ' + invoice.number} text={invoiceShareText(invoice, data.workspace_name)}/>
   </section>;
 }

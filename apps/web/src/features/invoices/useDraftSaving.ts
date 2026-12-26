@@ -62,9 +62,9 @@ export function useDraftSaving({owner, draft, fields, kind, designFor, onNumberU
     const {design = null, background = null} = fields.presentation ?? {};
     try {
       const {name} = await keepDesignFor(id, {client_name: designFor, client_email: fields.customer?.email ?? '', design: {design, background}}, signal);
-      return `Draft saved to your workspace. New invoices for ${name} start with this design.`;
+      return `Invoice saved. New invoices for ${name} start with this design.`;
     } catch {
-      return `Draft saved to your workspace. The design could not be set as the default for ${designFor}.`;
+      return `Invoice saved. New invoices for ${designFor} keep their earlier design.`;
     }
   }
 
@@ -77,7 +77,7 @@ export function useDraftSaving({owner, draft, fields, kind, designFor, onNumberU
         await saveDraft(id, pricesId.current, draft, signal);
         signal.throwIfAborted();
         pricesId.current = crypto.randomUUID();
-        setSaid({about: draft, text: 'Draft saved to your workspace.', saved: true});
+        setSaid({about: draft, text: 'Invoice saved.', saved: true});
         return draft;
       }
       const commit = async (pending: NonNullable<Draft['pendingSave']>) => {
@@ -99,7 +99,7 @@ export function useDraftSaving({owner, draft, fields, kind, designFor, onNumberU
       takeNumber(page.draft_number ?? '');
       const text = await keepForClient(id, signal);
       signal.throwIfAborted();
-      setSaid({about: shown, text: text || 'Draft saved to your workspace.', saved: true});
+      setSaid({about: shown, text: text || 'Invoice saved.', saved: true});
       return working;
     }, error => {
       const used = isNumberUsed(error);
@@ -123,15 +123,15 @@ export function useDraftSaving({owner, draft, fields, kind, designFor, onNumberU
     signal.throwIfAborted();
     const removed = forgetCurrentDraft();
     onDeleted();
-    toast(removed ? 'Saved draft deleted' : 'Saved draft deleted. This browser could not erase the device copy.', removed ? 'success' : 'error');
+    toast(removed ? 'Invoice deleted' : 'Invoice deleted. This browser could not erase the copy on this device.', removed ? 'success' : 'error');
   }, error => {
     setConflict(error instanceof ApiError && error.status === 409);
     setSaid({about: draft, text: draftFailure(error), saved: false});
   });
 
-  const openLatest = () => run('Opening latest revision…', async (signal, id) => {
+  const openLatest = () => run('Opening the latest version…', async (signal, id) => {
     const latest = draft.cloud ? await loadLatestDraft(id, draft.cloud.id, signal) : null;
-    if (!latest?.cloud) throw new ApiError('Draft unavailable.', 404);
+    if (!latest?.cloud) throw new ApiError('This invoice isn’t available.', 404);
     signal.throwIfAborted();
     setComparison({owner: id, original: draft, latest});
   }, error => setSaid({about: draft, text: draftFailure(error), saved: false}));

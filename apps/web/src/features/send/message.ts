@@ -4,7 +4,7 @@ import {methodsText, type PaymentMethod} from '../design/scan';
 export interface Reminder {
   words: string;
   business: string;
-  /** The estimate's number, or "Estimate". */
+  /** The invoice's number, or "Invoice". */
   label: string;
   currency: string;
   balance: string;

@@ -90,11 +90,11 @@ test('file choosers are styled buttons that still accept a keyboard focus and a 
   await page.emulateMedia({forcedColors:'none'});
   // A rejected file is never shown as chosen.
   await chooser.setInputFiles({name: 'not-a-backup.json', mimeType: 'application/json', buffer: Buffer.from('{}')});
-  await expect(page.getByText('Choose a valid Vayad draft backup under 512 KB.')).toBeVisible();
+  await expect(page.getByText('Choose a Vayad backup under 512 KB.')).toBeVisible();
   await expect(page.locator('.file-picker-name')).not.toHaveText('not-a-backup.json');
   // A real backup from this app is accepted and named.
   const download = page.waitForEvent('download');
-  await page.getByRole('button', {name: 'Download draft backup'}).click();
+  await page.getByRole('button', {name: 'Download backup'}).click();
   const file = await download;
   const {readFile} = await import('node:fs/promises');
   await chooser.setInputFiles({name: file.suggestedFilename(), mimeType: 'application/json', buffer: await readFile(await file.path())});

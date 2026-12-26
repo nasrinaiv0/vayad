@@ -149,7 +149,7 @@ for (const {width, height} of [{width: 320, height: 640}, {width: 390, height: 8
     await expect(page.getByTestId('quote-total')).toHaveText('₱90.00');
     await expect(review).toBeInViewport({ratio: 1});
     await expect(page.getByTestId('quote-total')).toBeInViewport({ratio: 1});
-    await page.locator('.fine-print').first().scrollIntoViewIfNeeded();
+    await row(page, 'Sender and references').scrollIntoViewIfNeeded();
     await expect(review).toBeInViewport({ratio: 1});
     expect(await noHorizontalOverflow(page)).toBe(true);
     const box = (await review.boundingBox())!, dock = (await page.locator('.bottom').boundingBox())!;

@@ -17,23 +17,23 @@ const EVENT: Record<ClientEvent['kind'], {label: string; icon: IconType}> = {
 const UNDO_MS = 15_000;
 
 function Estimates({profile, onPay}: {profile: ClientProfile; onPay: (estimate: ClientEstimate) => void}) {
-  if (!profile.estimates.length) return <EmptyState level={2} small art="happy" title="No estimates yet">Create one with New invoice and save it. It appears here with its balance.</EmptyState>;
+  if (!profile.estimates.length) return <EmptyState level={2} small art="happy" title="No invoices yet">Choose New invoice above and save it. It appears here with what is left to pay.</EmptyState>;
   return <><ul className="rows">{profile.estimates.map(estimate => {
     const {label, tone} = STATE[estimate.state];
     const open = ['due', 'partly_paid', 'overdue'].includes(estimate.state);
     const row = <>
-      <span className="row-main"><strong>{estimate.number || 'Estimate'}</strong><small>{formatDate(estimate.issue_date)} · Due {formatDate(estimate.due_date, 'short')}</small></span>
+      <span className="row-main"><strong>{estimate.number || 'Invoice'}</strong><small>{formatDate(estimate.issue_date)} · Due {formatDate(estimate.due_date, 'short')}</small></span>
       <span className="row-end"><strong className="amount">{formatDecimal(estimate.currency, open ? estimate.balance : estimate.total)}</strong><span className={'badge badge-' + tone}>{label}</span></span>
     </>;
     return <li key={estimate.id} className="row-item">{open
       ? <button type="button" className="row" aria-haspopup="dialog" onClick={() => onPay(estimate)}><span className="visually-hidden">Record a payment for </span>{row}</button>
       : <div className="row">{row}</div>}</li>;
   })}</ul>
-  <p className="fine-print">{profile.estimate_count > profile.estimates.length ? `The latest ${profile.estimates.length} of ${profile.estimate_count}. ` : ''}Tap an open estimate to record a payment.</p></>;
+  <p className="fine-print">{profile.estimate_count > profile.estimates.length ? `The latest ${profile.estimates.length} of ${profile.estimate_count}. ` : ''}Tap an open invoice to record a payment.</p></>;
 }
 
 function Activity({events, busy, onUndo}: {events: ClientEvent[]; busy: boolean; onUndo: (payment: string) => void}) {
-  if (!events.length) return <EmptyState level={2} small title="No activity yet">Saved estimates, payments and reminders are listed here.</EmptyState>;
+  if (!events.length) return <EmptyState level={2} small title="No activity yet">Saved invoices, payments and reminders are listed here.</EmptyState>;
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return <ol className="timeline">{events.map((event, index) => {
     const {label, icon} = EVENT[event.kind];
@@ -63,7 +63,7 @@ export function ClientRecords({owner, profile, onChange}: {owner: string; profil
     finally { setBusy(false); }
   }
   return <section className="client-records" aria-label="History">
-    <Segmented label="History" value={tab} onChange={setTab} options={[{value: 'estimates', label: 'Estimates'}, {value: 'activity', label: 'Activity'}]}/>
+    <Segmented label="History" value={tab} onChange={setTab} options={[{value: 'estimates', label: 'Invoices'}, {value: 'activity', label: 'Activity'}]}/>
     <div className="card list-card">{tab === 'estimates' ? <Estimates profile={profile} onPay={setPaying}/>
       : <Activity events={profile.activity} busy={busy} onUndo={payment => void undo(payment)}/>}</div>
     {paying && <PaymentDialog owner={owner} clientId={profile.id} estimate={paying} onClose={() => setPaying(null)}

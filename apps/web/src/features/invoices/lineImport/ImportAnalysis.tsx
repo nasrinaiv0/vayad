@@ -90,7 +90,7 @@ export function ImportAnalysis({rows, start, lines, skipped, unitPriceColumn, so
           <textarea rows={2} maxLength={1000} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Bank details, thank-you note or terms"/></label>
       </div>
       {totals.status === 'ready' && <p className="analysis-total" role="status">Invoice total <strong>{money(totals.totals.total)}</strong></p>}
-      {replacing && <p className="fine-print">Creating the invoice replaces the items and details in your current draft.</p>}
+      {replacing && <p className="fine-print">This replaces the items and details of the invoice you have open.</p>}
     </div>
   </Dialog>;
 }

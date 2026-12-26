@@ -35,8 +35,8 @@ export function InvoiceDefaults({demoActive, onOpen}: {demoActive: boolean; onOp
     </Block>
     <Block anchor="terms" title="Payment terms">
       <Choice<string> label="Payment is due after" value={String(prefs.paymentTermsDays)} onChange={v => setPref('paymentTermsDays', parseTerms(v))}
-        options={[{value: '7', label: '7 days'}, {value: '14', label: '14 days'}, {value: '30', label: '30 days'}, {value: '60', label: '60 days'}]} note="Sets the due date of new drafts."/>
-      <ul className="card grouped"><LinkRow icon={Globe} title="Home currency" sub={`New drafts start in ${prefs.homeCurrency}`} onClick={() => onOpen({view: 'settings', section: 'currency'})}/></ul>
+        options={[{value: '7', label: '7 days'}, {value: '14', label: '14 days'}, {value: '30', label: '30 days'}, {value: '60', label: '60 days'}]} note="Sets the due date of new invoices."/>
+      <ul className="card grouped"><LinkRow icon={Globe} title="Home currency" sub={`New invoices start in ${prefs.homeCurrency}`} onClick={() => onOpen({view: 'settings', section: 'currency'})}/></ul>
     </Block>
     {!paid && <Block anchor="sender" title="Sender"><DraftSender/></Block>}
     <Block anchor="branding" title="Sender and logo"><DraftSender/><DraftBranding/></Block>
@@ -47,9 +47,9 @@ export function InvoiceDefaults({demoActive, onOpen}: {demoActive: boolean; onOp
         options={[{value: 'all', label: 'All time'}, {value: '30', label: 'Last 30 days'}, {value: '90', label: 'Last 90 days'}]} note="Applied when you open Invoices."/>
     </Block>}
     <Block anchor="tax" title="Numbers and tax">
-      <Info rows={[['Draft number', 'You choose it. Vayad issues no official numbers.'], ['Discount', 'Per item, as an amount or a percentage'],
+      <Info rows={[['Invoice number', 'Vayad counts on from your last one, and you can change it'], ['Discount', 'Per item, as an amount or a percentage'],
         ['Tax', 'Per item, included or added'], ['Rounding', 'Half up on each line']]}
-        note="Check your local tax rules. Vayad doesn’t file or verify taxes, and it can’t issue tax invoices."/>
+        note="Vayad doesn’t register invoices with a tax authority. Check what your country asks an invoice to show."/>
     </Block>
   </div>;
 }

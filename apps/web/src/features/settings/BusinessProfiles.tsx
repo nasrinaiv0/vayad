@@ -114,7 +114,7 @@ function BusinessDefaults({row}: {row: Business}) {
     </fieldset>
     {canWrite ? <div><button type="submit" className="button primary" disabled={!changed || busy}>{busy ? 'Saving…' : 'Save defaults'}</button></div>
       : <p className="fine-print">Owners and admins can edit these defaults.</p>}
-    <p className="fine-print">Everyone in this workspace shares these. Your own drafts and preferences stay as they are.</p>
+    <p className="fine-print">Everyone in this workspace shares these. Your own invoices and preferences stay as they are.</p>
     <p className="field-hint" role="status">{message}</p>
   </form>;
 }

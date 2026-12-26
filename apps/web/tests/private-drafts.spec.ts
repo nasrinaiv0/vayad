@@ -63,8 +63,8 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   await page.clock.runFor(2000);
   await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  await page.getByRole('button',{name:'Save draft'}).click();
-  await expect(page.getByRole('status').filter({hasText:'Saved to your workspace'})).toBeVisible();
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'Invoice saved'})).toBeVisible();
   expect(stored).toBe(true);
   expect(refreshed).toBe(true);
   await backToEditor(page);

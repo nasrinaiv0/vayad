@@ -25,7 +25,7 @@ export async function deliver(action: () => void | Promise<void>, message: strin
 }
 
 function endedMessage(error: unknown, untouched: Untouched): string | null {
-  if (error instanceof DraftReplacedError) return 'This draft changed in another tab. Reload to use the latest version.';
+  if (error instanceof DraftReplacedError) return 'This invoice changed in another tab. Reload to use the latest version.';
   if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return 'Your access changed. ' + untouched;
   return null;
 }

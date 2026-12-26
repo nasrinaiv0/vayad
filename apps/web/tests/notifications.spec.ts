@@ -114,7 +114,7 @@ test.describe('signed in', () => {
     await bell(page).click();
     const overdue = list(page).getByRole('region', {name: 'Overdue'}), soon = list(page).getByRole('region', {name: 'Due soon'});
     await expect(overdue.getByRole('listitem')).toHaveText(/New.*Amihan Studio.*EST-7.*Was due.*₱8,250\.50/);
-    await expect(soon.getByRole('listitem')).toHaveText([/Estimate EST-8.*Due today.*\$70\.00/, /Amihan Studio.*EST-9.*Due/]);
+    await expect(soon.getByRole('listitem')).toHaveText([/Invoice EST-8.*Due today.*\$70\.00/, /Amihan Studio.*EST-9.*Due/]);
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
     await back(page).click();
     await expect(bell(page)).toHaveAccessibleName('Notifications');

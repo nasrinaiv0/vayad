@@ -96,7 +96,7 @@ export function pdfFailure(error: unknown): string {
   switch (error instanceof ApiError ? error.status : 0) {
     case 401: return 'Sign in again to get your PDF.';
     case 403: return 'Check your account’s access to this design or choose a free template.';
-    case 413: return 'This draft is too large for a PDF. Reduce the number of items and try again.';
+    case 413: return 'This invoice is too large for a PDF. Reduce the number of items and try again.';
     case 422: return 'The PDF could not be created with this text or layout. Check the fields and try again.';
     default: return 'PDF unavailable. Try again.';
   }

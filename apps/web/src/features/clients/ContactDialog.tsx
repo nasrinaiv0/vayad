@@ -71,7 +71,7 @@ export function ContactDialog({owner, paid, contact, waysKnown = true, isNew = c
         : <p className="field-hint">The phone number and other ways couldn’t be loaded. They stay as they are.</p>}
       {error && <p role="alert" className="inline-error">{error}</p>}
       {confirming ? <>
-        <p id="delete-client-note" className="fine-print">Delete this client? Your drafts keep the name. You can’t undo this.</p>
+        <p id="delete-client-note" className="fine-print">Delete this client? Your invoices keep the name. You can’t undo this.</p>
         <div className="button-row stretch">
           <button type="button" className="button secondary" autoFocus disabled={busy !== null} onClick={() => { setConfirming(false); setError(''); }}>Keep client</button>
           <button type="button" className="button danger" aria-describedby="delete-client-note" disabled={busy !== null} onClick={remove}>{busy === 'delete' ? 'Deleting…' : 'Delete client'}</button>

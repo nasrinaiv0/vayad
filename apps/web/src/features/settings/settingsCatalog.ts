@@ -38,7 +38,7 @@ export const SETTINGS: readonly SettingSection[] = [
       keywords: 'display name email address account premium free upgrade subscription billing price cost'},
     {id: 'business', nested: true, label: 'Shared business workspace', sub: 'Defaults for a business you share', icon: Users, kind: {type: 'panel', panel: 'business'},
       keywords: 'team members owner admin time zone'},
-    {id: 'log-out', label: 'Log out', sub: 'Drafts and contacts leave this device', icon: LogOut, kind: {type: 'log-out'},
+    {id: 'log-out', label: 'Log out', sub: 'Invoices and contacts leave this device', icon: LogOut, kind: {type: 'log-out'},
       keywords: 'sign out signout logout leave switch account'},
   ]},
   {title: 'Invoicing', rows: [
@@ -54,7 +54,7 @@ export const SETTINGS: readonly SettingSection[] = [
       keywords: 'email mailbox gmail outlook microsoft yahoo icloud smtp connect disconnect send invoices integrations permissions'},
     {id: 'routines', label: 'Automation & AI', sub: 'Schedules, reminders and Aries', icon: Workflow, kind: {type: 'panel', panel: 'routines'},
       keywords: 'automatic assistant chat consent data sharing privacy aries artificial intelligence'},
-    {id: 'recurring', nested: true, label: 'Recurring invoices', sub: 'Drafts that repeat on a schedule', icon: Repeat, kind: {type: 'panel', panel: 'recurring'},
+    {id: 'recurring', nested: true, label: 'Recurring invoices', sub: 'Invoices that repeat on a schedule', icon: Repeat, kind: {type: 'panel', panel: 'recurring'},
       keywords: 'repeat repeating monthly weekly daily subscription schedule'},
     {id: 'automation', nested: true, label: 'Automated reminders', sub: 'Plan a follow-up and see it first', icon: CalendarClock, kind: {type: 'link', to: 'automation'},
       keywords: 'schedule rules if else follow up due date late unpaid whatsapp sms viber telegram'},

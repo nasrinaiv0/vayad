@@ -241,7 +241,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   function switchWorkspace(next: WorkspaceChoice) {
     if (user && dirty && (next === 'demo') !== demoActive && !remember(draft)) {
-      toast('Could not save your draft on this device. Your workspace is still open.', 'error');
+      toast('Your invoice couldn’t be saved on this device, so nothing was switched.', 'error');
       return;
     }
     onSwitch(next);
@@ -277,7 +277,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const identity: Identity = demoActive
     ? {title: data?.workspace_name ?? 'Horizon', name: data?.workspace_name ?? 'Horizon', subtitle: 'Business workspace', brand: false, synced: false}
     : user ? {title: profileName || user.email || 'Personal', name: firstName(profileName, user.user_metadata.full_name, user.user_metadata.name), subtitle: paid ? 'Personal workspace' : 'Free · This device', brand: false, synced: paid}
-    : {title: 'Vayad', name: '', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'Draft workspace', brand: true, synced: false};
+    : {title: 'Vayad', name: '', subtitle: privateStorageConfigured ? 'Sign in to sync' : 'On this device', brand: true, synced: false};
 
   const canDesign = capabilities?.ai_designs_configured === true;
   function openChat(request: ChatRequest) {
@@ -350,7 +350,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     {!fullScreen && (parent
       ? <InnerHeader label={backLabel(parent)} onBack={leavePage} slot={setActionSlot} measure={setTopBar}/>
       : <Header {...identity} news={notices.news} today={notices.today} measure={setTopBar} onAccount={showAccount} onSearch={showSearch} onNotifications={showNotices} onSettings={showSettings}/>)}
-    {!online && <div className="offline" role="status" ref={setOfflineBar}><Icon as={WifiOff} size={16}/>You're offline. Drafts stay on this device.</div>}
+    {!online && <div className="offline" role="status" ref={setOfflineBar}><Icon as={WifiOff} size={16}/>You’re offline. Your invoice stays on this device.</div>}
     <main id="content" tabIndex={-1} className={'content' + (fullScreen ? ' full-screen' : '')} data-direction={direction > 0 ? 'forward' : direction < 0 ? 'back' : 'none'}>
       {paid && (route.view === 'automation' || (route.view === 'settings' && previousView() === 'automation')) &&
         <Activity mode={route.view === 'automation' ? 'visible' : 'hidden'}>
@@ -382,11 +382,11 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
         onNavigate: target => open(target === 'automation' ? {view: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates'])}}/>}
     </Suspense>
     </LoadBoundary>
-    <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open this saved draft?' : 'Start a new invoice?'} size="sm"
-      description={paid ? 'This replaces the current editor contents. Your saved workspace drafts stay available.' : 'This replaces the current draft on this device. Download a PDF first to keep a copy.'}>
+    <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open another invoice?' : 'Start a new invoice?'} size="sm"
+      description={paid ? 'This replaces the invoice you have open. Save it first to keep your changes.' : 'This replaces the invoice you have open. Download its PDF first to keep a copy.'}>
       <div className="button-row stretch">
-        <button type="button" className="button secondary" data-autofocus onClick={() => setPending(null)}>Keep current draft</button>
-        <button type="button" className="button primary" onClick={() => pending && applyDraft(pending)}>{pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open saved draft' : 'Start new invoice'}</button>
+        <button type="button" className="button secondary" data-autofocus onClick={() => setPending(null)}>Keep editing</button>
+        <button type="button" className="button primary" onClick={() => pending && applyDraft(pending)}>{pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open invoice' : 'Start new invoice'}</button>
       </div>
     </Dialog>
   </>;

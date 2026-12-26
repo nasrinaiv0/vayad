@@ -36,7 +36,7 @@ export function DeviceExport({owner}: {owner: string}) {
 
   return <section className="card panel-card" aria-labelledby="device-export-title">
     <h3 id="device-export-title">What is on this device</h3>
-    <p>Your open draft, contacts, chats, preferences and business details, with your bank details. It is for your records: Vayad can’t load this file back.</p>
+    <p>Your open invoice, contacts, chats, preferences and business details, with your bank details. It is for your records: Vayad can’t load this file back.</p>
     <div><button type="button" className="button secondary" disabled={saving} onClick={() => void save()}>Export device data</button></div>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{android ? 'Device data could not be read or saved. Check your session and destination.' : 'Device data could not be read.'}</p>}
@@ -108,7 +108,7 @@ export function PersonalExport({user, onSignIn, onOpen, inPrivacy = false}: {
 
   return <section className="card panel-card" aria-labelledby="personal-export-title">
     {inPrivacy ? <h2 id="personal-export-title">Get a copy of your data</h2> : <h3 id="personal-export-title">Personal records</h3>}
-    <p>Everything saved to your account: drafts, clients, recorded payments, business details, schedules and requests. Keep the file private.</p>
+    <p>Everything saved to your account: invoices, clients, recorded payments, business details, schedules and requests. Keep the file private.</p>
     <div className="button-row">{user ? <button type="button" className="button secondary" disabled={!workspace || busy} onClick={() => void download()}>
       {busy ? 'Preparing download…' : 'Download personal records'}</button> : workspace &&
       <button type="button" className="button secondary" onClick={onSignIn}>Sign in to download</button>}

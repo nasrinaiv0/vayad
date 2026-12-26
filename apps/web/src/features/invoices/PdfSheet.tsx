@@ -23,7 +23,7 @@ export function PdfSheet({state, assertDocument, onMake, onSave, onClose}: {
     <div className="pdf-sheet">
       <p role="status">Making your PDF…</p>
       <span className="pdf-progress" role="progressbar" aria-label="Making your PDF"/>
-      <p className="fine-print">Vayad processes your draft to create the PDF.</p>
+      <p className="fine-print">Vayad processes your invoice to make the PDF.</p>
     </div>
   </Dialog>;
 

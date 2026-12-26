@@ -86,9 +86,9 @@ test('private schedules can be created, paused and cancelled, and personal recor
   await page.getByRole('button', {name: 'Sign in', exact: true}).click();
   await page.getByLabel('Email address').fill('studio@example.test');
   await completeEmailSignIn(page);
-  await expect(page.getByText('Draft runner is offline', {exact: false})).toBeVisible();
-  await expect(page.getByLabel('Source draft').locator('option')).toHaveCount(2);
-  await page.getByLabel('Source draft').selectOption(source.id);
+  await expect(page.getByText('Schedules are waiting', {exact: false})).toBeVisible();
+  await expect(page.getByLabel('Invoice to repeat').locator('option')).toHaveCount(2);
+  await page.getByLabel('Invoice to repeat').selectOption(source.id);
   await page.getByLabel('First run date').fill('2027-01-01');
   await page.getByLabel('Time zone').fill('Asia/Manila');
   await page.getByRole('button', {name: 'Save schedule'}).click();
@@ -103,7 +103,7 @@ test('private schedules can be created, paused and cancelled, and personal recor
   await expect(page.getByText('No saved schedules yet')).toBeVisible();
 
   await page.goto('/#settings/automation-history');
-  await expect(page.getByText('Recurring draft created')).toBeVisible();
+  await expect(page.getByText('Invoice ready to check')).toBeVisible();
   await expect(page.getByText('Scheduled for 1 Jan 2027, 00:00')).toBeVisible();
   await page.screenshot({path: test.info().outputPath('automation-history.png')});
 

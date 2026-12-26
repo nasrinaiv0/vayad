@@ -72,7 +72,7 @@ function parseMessage(value: unknown): Message | null {
   switch (value.kind) {
     case 'person': return isText(value.text, MAX_ASK) ? {id, kind: 'person', text: value.text} : null;
     case 'text': return parseText(id, value);
-    case 'draft': return device('Here is a draft for you to check.', value);
+    case 'draft': return device('Here is your invoice. Check it before you use it.', value);
     case 'offer': return device('I can design that.', {kind: 'design', look: value.look});
     case 'designs': {
       if (!isText(value.look, MAX_LOOK) || !isDesignSet(value.set)) return null;
