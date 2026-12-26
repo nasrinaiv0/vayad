@@ -4,7 +4,7 @@ import {editLine, noHorizontalOverflow} from './helpers';
 
 test('draft totals are calculated by the API and invalidated on editing', async ({page}) => {
   await page.goto('/#invoices/new');
-  await expect(page.getByText('Draft · Changes saved locally')).toBeVisible();
+  await expect(page.getByText('Saves on this device as you type')).toBeVisible();
   await editLine(page, 1, {quantity: '3', unit_price: '0.10'});
   await expect(page.getByTestId('quote-total')).toHaveText('₱0.30');
   await page.getByRole('button', {name: /^Edit line 1:/}).click();
@@ -25,7 +25,7 @@ test('invalid amounts surface an accessible error instead of a total', async ({p
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Check quantities');
   await page.getByRole('button', {name: 'Done'}).click();
   await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
-  await expect(page.getByRole('button', {name: 'Review & finalize'})).toBeDisabled();
+  await expect(page.getByRole('button', {name: 'Review', exact: true})).toBeDisabled();
 });
 
 for (const width of [320, 390, 834, 1440]) {

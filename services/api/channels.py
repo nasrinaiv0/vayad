@@ -1,7 +1,7 @@
 """The apps a message can go through, and which of them an automation can send with.
 
-message_plans.Channel is the same list, for reminders a person sends themselves. It cannot be
-imported here: message_plans reaches the automation rules through the mailbox code.
+Reminders a person sends themselves use the same list. Nothing is imported here, because the
+automation rules and the mailbox code both read it.
 """
 from typing import Literal
 

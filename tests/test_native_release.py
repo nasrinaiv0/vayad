@@ -133,6 +133,13 @@ class NativeReleaseTests(unittest.TestCase):
         for way in ElementTree.parse(app / f"src/main/res/{rules}.xml").getroot():
             self.assertEqual({(rule.tag, rule.get("domain"), rule.get("path")) for rule in way},
                              {("exclude", domain, ".") for domain in ("root", "file", "database", "sharedpref", "external")}, way.tag)
+        # Another app gets one shared PDF, by a permission for that file. No other folder is offered.
+        android = "{http://schemas.android.com/apk/res/android}"
+        [provider] = application.findall("provider")
+        self.assertEqual((provider.get(android + "exported"), provider.get(android + "grantUriPermissions"),
+                          provider.get(android + "authorities")), ("false", "true", "${applicationId}.shared"))
+        paths = ElementTree.parse(app / "src/main/res/xml/shared_files.xml").getroot()
+        self.assertEqual([(path.tag, path.get("path")) for path in paths], [("cache-path", "shared/")])
 
     def test_apple_distribution(self):
         root = APPS / "apple"
@@ -303,6 +310,17 @@ class NativeReleaseTests(unittest.TestCase):
                 source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
                 captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
                                  "exportedFileName": source.name})
+            settings = []
+            for test, names in reader.SCREENS.items():
+                if not test.startswith("SettingsScreensTests/"):
+                    continue
+                shown = []
+                for name in names:
+                    source = folder / f"{name}.png"
+                    source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
+                    shown.append({"suggestedHumanReadableName": f"vayad-{name}_test.png", "exportedFileName": source.name})
+                settings.append({"testIdentifier": f"{test}()", "attachments": shown})
+            self.assertTrue(settings)
             manifest = [{"testIdentifier": "ReaderTests/testPublicDocumentsAndReturnToApp()",
                          "attachments": captures[:2] + captures[-1:]},
                         {"testIdentifier": "ChatScreensTests/testChatSheetScreens()", "attachments": captures[2:7] + captures[-1:]},

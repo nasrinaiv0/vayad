@@ -75,7 +75,7 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 | Shell | `RootView`, `VayadApp`, `AppRouter`, `ChatStore`, `Notices`, `AssistantComposer`, `ChatSheet`, `NoticesView`, search |
 | Invoices | `Stores`, `DraftDisk`, `DraftSaving`, `DraftCloud`, `Models`, `Money`, `InvoiceLogo`, `InvoicesView`, `EditorView`, `EstimateShare`, `InvoicePDF`, `TemplatesView`, `DecimalField`, `DraftCurrencyPicker`, `LogoPicker` |
 | Work | `Receivables`, `HomeFigures`, the `Plan…` files (map, list and steps of a plan), `MessagePlans`, `RecurringDesk`, `HomeView`, `OwedSection`, `ClientsView`, `ClientProfileView`, `ReminderPreviewView` |
-| Settings | `SettingsView`, `WidgetSettingsView`, `PlanView`, `SetupView`, `SignInView`, `WelcomeView`, `UnlockView`, `PolicyDraftView`, `PrivacyCenter`, `AppleDisconnectRow`, the `Intro…` files, `AccountSlots`, `DeviceAppLock`, `SessionVault`, `PrivacyRecord` |
+| Settings | `SettingsView`, `SettingsCatalog` and the pages it lists, `BusinessSettings`, `BusinessSetup`, `SetupFlow`, `TermsSheet`, `AiConsent`, `ReportSheet`, `HelpCenter`, `PrivacyDesk`, `LockPage`, `WidgetSettingsView`, `PlanView`, `SetupView`, `SignInView`, `WelcomeView`, `UnlockView`, `PolicyDraftView`, `PrivacyCenter`, `AppleDisconnectRow`, the `Intro…` files, `AccountSlots`, `DeviceAppLock`, `SessionVault`, `PrivacyRecord` |
 | Base | Both `Shared` folders and every other file in `Core`. Ask for a change here instead of making a second version. |
 
 ## Where the parts meet

@@ -33,7 +33,7 @@ def replies(today: date) -> dict[str, object]:
                 "number": f"EST-{n}", "currency": "PHP", "balance": balance, "due_date": day(due)}
 
     def record(n: int, issued: int, due: int, total: str, balance: str, state: str) -> dict[str, str]:
-        return {"id": estimate(n), "number": f"EST-{n}", "issue_date": day(issued), "due_date": day(due),
+        return {"id": estimate(n), "root_id": estimate(n), "number": f"EST-{n}", "issue_date": day(issued), "due_date": day(due),
                 "currency": "PHP", "total": total, "balance": balance, "state": state}
 
     def event(kind: str, when: int, n: int, amount: str | None = None) -> dict[str, str | None]:

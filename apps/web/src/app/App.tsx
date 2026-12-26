@@ -152,7 +152,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const [listVisit, setListVisit] = useState(0);
   const invoiceList = useRef<InvoiceListPosition | null>(null);
   useEffect(() => {
-    if (route.view !== 'invoice' && route.view !== 'invoices') invoiceList.current = null;
+    if (!['invoice', 'invoices', 'invoice-editor'].includes(route.view)) invoiceList.current = null;
   }, [route.view]);
   const lastTab = useRef<Tab>('Home');
   // Callback refs: the bars mount after the startup screen, so measuring must follow the elements themselves.

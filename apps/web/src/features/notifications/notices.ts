@@ -5,11 +5,13 @@ import {isUuid, personalRequest} from '../../lib/personalRecords';
 import type {Route} from '../../lib/router';
 import type {DemoWorkspace} from '../../lib/workspace';
 import {summary, type FollowUp} from '../followUps/followUps';
+import {labelOf} from '../send/reminderMessage';
+import type {Ready} from '../send/ready';
 
 export type OwedAlert = components['schemas']['OwedAlert'];
 export type OwedAlerts = components['schemas']['OwedAlerts'];
 
-export const GROUPS = ['Overdue', 'Due soon', 'Replies and follow-ups', 'On this device'] as const;
+export const GROUPS = ['Ready to send', 'Overdue', 'Due soon', 'Replies and follow-ups', 'On this device'] as const;
 export interface Notice {
   /** Stays the same while the event is the same, so a seen notice stays seen. */
   id: string;
@@ -44,6 +46,12 @@ export function fromAlert(alert: OwedAlert): Notice {
     route: alert.client_id ? {view: 'client', id: alert.client_id} : {view: 'invoices'},
   };
 }
+
+/** A reminder whose day has come. The page draws it with its button; here it only counts as news. */
+export const fromReady = ({plan, step}: Ready): Notice => ({
+  id: ['ready', plan.id, step.position].join(':'), group: 'Ready to send', title: plan.client?.name ?? labelOf(plan), detail: labelOf(plan),
+  amount: formatDecimal(plan.currency, plan.balance), route: plan.client ? {view: 'client', id: plan.client.id} : {view: 'invoices'},
+});
 
 /** Only what the person should act on or will be glad to know. A reminder that is on its way is not news. */
 export function fromFollowUps(items: readonly FollowUp[]): Notice[] {

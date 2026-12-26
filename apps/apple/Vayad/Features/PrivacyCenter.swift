@@ -1,163 +1,95 @@
 import SwiftUI
 
+/// Asking for the account to be deleted, or where that request stands. Vayad never says that an account is gone while it
+/// still exists. It opens from Settings, and before signing in for someone who only wants to delete their account.
 struct PrivacyCenter: View {
     let grant: AccountService.Grant
     var deletionOnly = false
     @Environment(NativeAccount.self) private var account
-    @State private var records: [PrivacyRecord] = []
-    @State private var available = false
-    @State private var loaded = false
-    @State private var busy = false
-    @State private var failure = false
-    @State private var message = ""
-    @State private var proposal: PrivacyAction?
-    @State private var confirming = false
+    @State private var desk = PrivacyDesk()
+    @State private var asking = false
 
-    private var validSession: Bool {
+    /// The person this page was opened for is still signed in.
+    private var isCurrent: Bool {
         guard let current = account.deletionGrant ?? account.grant else { return false }
-        return current.user.id == grant.user.id &&
-            (account.deletionGrant == nil || deletionOnly)
+        return current.user.id == grant.user.id && (account.deletionGrant == nil || deletionOnly)
     }
 
     var body: some View {
-        Form {
-            if let email = grant.user.email {
-                Section("Signed in as") { Text(email).textSelection(.enabled) }
-            }
-            Section {
-                if busy { ProgressView("Checking your requests…") }
-                if !message.isEmpty { Text(message).font(.callout) }
-                if failure {
-                    Text("We couldn’t verify the latest status. Refresh before trying again.")
-                } else if loaded && !available {
-                    Text("Online requests are closed. Email NasrinAI’s privacy officer for help.")
-                } else if loaded {
-                    ForEach(deletionOnly ? [PrivacyKind.deletion] : PrivacyKind.allCases) { kind in
-                        let open = records.contains(where: { $0.kind == kind && $0.open })
-                        Button(kind.title, role: kind == .deletion ? .destructive : nil) {
-                            proposal = .submit(kind)
-                            confirming = true
-                        }.disabled(open || busy)
-                        if open { Text("Request already open").font(.footnote).foregroundStyle(.secondary) }
-                    }
-                }
-                Button("Refresh status") { Task { await load() } }.tint(Color.primary).disabled(busy)
-            } header: {
-                Text("Privacy requests")
-            } footer: {
-                Text("A request starts a review. Account deletion is separate from clearing this device or cancelling subscriptions.")
-            }
-            if !records.isEmpty {
-                Section("Recent requests") {
-                    ForEach(records) { record in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(record.kind.title).font(.headline)
-                            if let date = record.date {
-                                Text("\(record.status.title) · \(date.formatted(date: .abbreviated, time: .omitted))")
-                                    .font(.footnote).foregroundStyle(.secondary)
-                            }
-                            if record.kind == .deletion && record.open && grant.user.usesApple {
-                                AppleDisconnectRow(request: record.id, grant: grant, service: account.service,
-                                                   validSession: { validSession })
-                            }
-                            if record.status == .received {
-                                Button("Cancel request") {
-                                    proposal = .cancel(record.id)
-                                    confirming = true
-                                }
-                                .buttonStyle(.borderless).tint(Color.primary)
-                                .frame(minHeight: 44)
-                                .disabled(busy)
-                            }
-                        }
-                    }
-                }
-            }
-            Section {
-                NavigationLink("How deletion works") { PolicyDraftView(document: .deletion) }
-                NavigationLink("Privacy and retention") { PolicyDraftView(document: .privacy) }
-                Link("dpo@nasrinai.com", destination: URL(string: "mailto:dpo@nasrinai.com")!).tint(Color.primary)
-            } footer: {
-                Text("Never send passwords, codes, invoices or bank details by email.")
+        SettingsForm {
+            if let said = desk.said { SettingsGroup { SettingsAnswerLine(answer: SettingsAnswer(words: said.words, isProblem: said.isProblem)) } }
+            switch desk.phase {
+            case .loading: Section { LoadingRows(label: "Checking your requests", count: 3) }.listRowBackground(Color.clear)
+            case .failed: RequestsFailed(retry: load)
+            case .ready: page
             }
         }
-        .formStyle(.grouped)
-        .navigationTitle(deletionOnly ? "Delete account" : "Privacy requests")
+        .modifier(DeletionTitle(isRoot: account.deletionGrant != nil))
         .task(id: grant.user.id) { await load() }
-        .alert("Confirm request", isPresented: $confirming, presenting: proposal) { action in
-            switch action {
-            case .submit(let kind):
-                Button(kind == .deletion ? "Request account deletion" : "Submit request",
-                       role: kind == .deletion ? .destructive : nil) { Task { await apply(action) } }
-            case .cancel:
-                Button("Cancel request", role: .destructive) { Task { await apply(action) } }
-            case .history: EmptyView()
-            }
-            Button("Go back", role: .cancel) {}
-        } message: { action in
-            switch action {
-            case .submit(.deletion):
-                Text("NasrinAI will review deletion of this account and eligible data. Export what you need first. Some records may be retained as required by law.")
-            case .submit(let kind):
-                Text("Send “\(kind.title)” to NasrinAI for the signed-in account?")
-            case .cancel:
-                Text("Withdraw this request before review starts?")
-            case .history: EmptyView()
+        .alert("Delete your account?", isPresented: $asking) {
+            Button("Keep my account", role: .cancel) {}
+            Button("Request deletion", role: .destructive) { act { await desk.send(.deletion, $0, grant) } }
+        } message: {
+            if let email = grant.user.email {
+                Text("A person checks your request first, so nothing is deleted yet. You can cancel until they start. We aim to finish within 30 days and will email \(email).\n\nReminders and repeating drafts pause now. You can’t get your records back after we delete them.")
+            } else {
+                Text("A person checks your request first, so nothing is deleted yet. You can cancel until they start. We aim to finish within 30 days and will email you.\n\nReminders and repeating drafts pause now. You can’t get your records back after we delete them.")
             }
         }
     }
 
-    @MainActor private func load() async {
-        guard !busy, validSession else { return }
-        busy = true
-        defer { busy = false }
-        await refresh()
-    }
-
-    @MainActor private func refresh() async {
-        failure = false
-        loaded = false
-        available = false
-        records = []
-        do {
-            let service = account.service
-            let access = try await service.privacyAvailable(grant: grant)
-            guard validSession, !Task.isCancelled else { return }
-            let rows = try await service.privacyRecords(.history(deletionOnly: deletionOnly), grant: grant)
-            guard validSession, !Task.isCancelled else { return }
-            available = access
-            records = rows
-            loaded = true
-        } catch {
-            if validSession && !Task.isCancelled { failure = true }
+    @ViewBuilder private var page: some View {
+        let open = desk.open(.deletion)
+        if let open {
+            SettingsGroup("Your request") {
+                RequestProgress(request: open, email: grant.user.email)
+                SettingsText("Reminders and repeating drafts are paused. Everything else works until your account is deleted.")
+                if open.canBeCancelled {
+                    Button("Cancel request") { act { await desk.cancel(open, $0, grant) } }.buttonStyle(.vayadQuiet).disabled(desk.isBusy)
+                }
+            }
+            if grant.user.usesApple {
+                SettingsGroup("Your Apple Account") {
+                    AppleDisconnectRow(request: open.id, grant: grant, service: account.service, validSession: { isCurrent }).id(open.id)
+                }
+            }
+        }
+        SettingsGroup("What we delete") {
+            SettingsText("Your sign-in, drafts, clients, recorded payments, designs, business details, connected mailboxes and follow-ups. We also remove Vayad’s access to your Google mailbox.")
+        }
+        SettingsGroup("What stays, and why") {
+            SettingsText("Issued invoices and the records of a business you share, because the law or the other members need them. We take your name off its history where we can. We also keep that you asked and when we did it, without your name.")
+        }
+        SettingsGroup("Before you ask") {
+            SettingsText("Save a copy of what you need. If you pay through the App Store or Google Play, cancel there. Deleting your account doesn’t stop a store subscription.")
+            PersonalCopyButton(grant: grant)
+            if open == nil {
+                if desk.isTaking {
+                    Button(desk.isBusy ? "Sending…" : "Request account deletion") { asking = true }.buttonStyle(.vayadDanger).disabled(desk.isBusy)
+                } else {
+                    RequestsClosed()
+                }
+            }
+        }
+        SettingsGroup {
+            NavigationLink { PolicyDraftView(document: .deletion) } label: { VayadRow("Everything about deletion", icon: .terms) }
         }
     }
 
-    @MainActor private func apply(_ action: PrivacyAction) async {
-        guard !busy, validSession, loaded else { return }
-        switch action {
-        case .submit(let kind):
-            guard available, (!deletionOnly || kind == .deletion),
-                  !records.contains(where: { $0.kind == kind && $0.open }) else { return }
-        case .cancel(let id):
-            guard records.contains(where: { $0.id == id && $0.status == .received }) else { return }
-        case .history: return
-        }
-        busy = true
-        defer { busy = false }
-        message = ""
-        do {
-            let service = account.service
-            _ = try await service.validate(grant)
-            guard validSession, !Task.isCancelled else { return }
-            _ = try await service.privacyRecords(action, grant: grant)
-            guard validSession else { return }
-            if case .cancel = action { message = "Request cancelled." }
-            else { message = "Request received. Check its status here." }
-        } catch {
-            guard validSession else { return }
-            message = "We couldn’t confirm this change. Check the latest status below."
-        }
-        await refresh()
+    private func load() async { if isCurrent { await desk.load(account.service, grant) } }
+
+    private func act(_ work: @escaping (AccountService) async -> Void) {
+        guard isCurrent else { return }
+        let service = account.service
+        Task { await work(service) }
+    }
+}
+
+/// Settings gives the page its own Back button. Before signing in it is the first page.
+private struct DeletionTitle: ViewModifier {
+    let isRoot: Bool
+
+    func body(content: Content) -> some View {
+        if isRoot { content.sheetTitle(Text("Delete account")) } else { content.innerPage("Delete account", backTo: String(localized: "Settings")) }
     }
 }

@@ -1,0 +1,27 @@
+/* The list of apps */
+.send-ways .grouped-row { min-height: 52px; }
+.send-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.send-end { display: flex; color: var(--muted); }
+.send-end > svg:dir(rtl) { transform: scaleX(-1); }
+
+/* The message as one bubble: the person's words, then what Vayad keeps right */
+.letter { display: grid; overflow: hidden; border-radius: var(--radius-lg); border-end-end-radius: 6px; background: var(--surface-2); }
+.letter textarea {
+  display: block; width: 100%; min-height: 76px; max-height: 40dvh; padding: 14px 16px 10px; border: 0; resize: none; field-sizing: content;
+  background: transparent; color: var(--text); line-height: 1.45;
+}
+.letter textarea:focus-visible { outline: none; }
+:root:not([data-pointer]) .letter:has(textarea:focus-visible) { box-shadow: inset 0 0 0 2px var(--focus-ring); }
+.letter-facts { display: grid; gap: 8px; padding: 4px 16px 14px; }
+.letter-facts p { max-height: 30dvh; overflow: auto; color: var(--text-2); line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.letter-facts small { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.letter-exact { display: grid; gap: 6px; }
+.letter-exact p:last-child { padding: 12px 16px; border-radius: var(--radius-md); border: var(--line) solid var(--hairline-strong); font-size: .9rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.send-note { color: var(--text-2); font-size: .875rem; line-height: 1.45; text-wrap: pretty; }
+@media (forced-colors: active) { .letter { border: 1px solid CanvasText; } }
+
+.send-after { display: grid; justify-items: start; gap: 4px; color: var(--text-2); }
+.send-after .link-button { min-height: 44px; margin-inline-start: -2px; }
+.send-file { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.send-file strong { overflow-wrap: anywhere; }
+.send-copy { justify-self: center; min-height: 44px; }

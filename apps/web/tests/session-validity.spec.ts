@@ -177,8 +177,9 @@ test('a rejected totals session closes an open editor and blocks pending writes'
   const pending=page.waitForRequest(path);
   await page.goto('/#invoices/new');
   await pending;
-  await page.getByRole('button',{name:/^Invoice details/}).click();
-  await page.getByLabel('Bill to',{exact:true}).fill('Not for another session');
+  await page.locator('.bill-to').click();
+  await page.getByRole('searchbox',{name:'Find or add a client'}).fill('Not for another session');
+  await page.keyboard.press('Enter');
   release();
   await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible({timeout:3500});
   await expect(page.locator('.bill-to,.app-header,[role=dialog]')).toHaveCount(0);
@@ -210,15 +211,15 @@ for (const status of [401,403] as const) {
     const path='**/templates/VAY-001/draft.pdf*';
     await page.route(path,route=>route.fulfill({status,json:{detail:'No access'}}));
     await page.goto('/#invoices/new');
-    await page.getByRole('button',{name:'Review & finalize'}).click();
+    await page.getByRole('button',{name:'Review',exact:true}).click();
     await answerSender(page);
-    await page.getByRole('button',{name:'Download draft PDF'}).click();
+    await page.getByRole('button',{name:'Download PDF'}).click();
     if (status===401) {
       await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();
       await expect(page.locator('.app-header,.bill-to,[role=dialog]')).toHaveCount(0);
     } else {
       await expect(page.getByText(/Check your account’s access to this design/)).toBeVisible();
-      await expect(page.getByRole('button',{name:'Download draft PDF'})).toBeEnabled();
+      await expect(page.getByRole('button',{name:'Try again'})).toBeEnabled();
     }
   });
 }

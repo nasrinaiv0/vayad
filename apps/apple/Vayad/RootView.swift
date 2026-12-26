@@ -59,7 +59,7 @@ struct RootView: View {
             let routed = go()
             if !account.setupOffered {
                 account.setupOffered = true
-                if !routed { sheet = .setup }
+                if !routed, let person = account.grant?.user.id, !SetupRecord().isDone(person) { sheet = .setup }
             }
         }
         .onChange(of: router.pending) { go() }

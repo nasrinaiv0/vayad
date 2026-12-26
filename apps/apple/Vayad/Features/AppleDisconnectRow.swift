@@ -12,47 +12,55 @@ struct AppleDisconnectRow: View {
     @State private var phase = Phase.ready
     @State private var attempt: String?
 
-    private enum Phase: Equatable { case ready, sending, confirmed, retry, manual }
+    private enum Phase: Equatable { case ready, sending, confirmed, retry, otherAccount, manual }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             switch phase {
             case .confirmed:
-                Text("Apple will be disconnected when your account is deleted.")
+                SettingsAnswerLine(answer: SettingsAnswer(words: String(localized: "Apple confirmed. We will remove Vayad from your Apple Account when we delete your account.")))
             case .sending:
-                ProgressView("Confirming with Apple…")
+                ProgressView("Checking with Apple…")
             case .manual:
-                Text("Vayad can’t disconnect Apple for you right now. After your account is deleted, open your Apple Account settings, choose Sign in with Apple and remove Vayad.")
-            case .ready, .retry:
-                Text(phase == .retry
-                     ? "That didn’t go through. Try again with the Apple Account you use for Vayad."
-                     : "Confirm with Apple so we can disconnect it when your account is deleted.")
-                SignInWithAppleButton(.continue) { sheet in
-                    let state = UUID().uuidString
-                    attempt = state
-                    sheet.state = state
-                    sheet.requestedScopes = []
-                } onCompletion: { result in
-                    let expected = attempt
-                    attempt = nil
-                    switch result {
-                    case .success(let authorization):
-                        guard let apple = authorization.credential as? ASAuthorizationAppleIDCredential,
-                              expected != nil, apple.state == expected else {
-                            phase = .retry
-                            return
-                        }
-                        let code = apple.authorizationCode
-                        Task { await confirm(code) }
-                    case .failure(let error):
-                        if (error as? ASAuthorizationError)?.code != .canceled { phase = .retry }
-                    }
-                }
-                .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
-                .frame(height: 44)
+                SettingsText("You sign in with Apple. After we email you that your account is deleted, open your Apple Account settings, choose Sign in with Apple and remove Vayad.")
+            case .ready:
+                SettingsText("You sign in with Apple. Confirm with Apple now, and we remove Vayad from your Apple Account when we delete your account.")
+                button
+            case .retry:
+                SettingsAnswerLine(answer: SettingsAnswer(words: String(localized: "Apple didn’t confirm. Try again."), isProblem: true))
+                button
+            case .otherAccount:
+                SettingsAnswerLine(answer: SettingsAnswer(words: String(localized: "That is another Apple Account. Use the one you sign in to Vayad with."), isProblem: true))
+                button
             }
         }
-        .font(.footnote)
+        .padding(.vertical, 4)
+    }
+
+    private var button: some View {
+        SignInWithAppleButton(.continue) { sheet in
+            let state = UUID().uuidString
+            attempt = state
+            sheet.state = state
+            sheet.requestedScopes = []
+        } onCompletion: { result in
+            let expected = attempt
+            attempt = nil
+            switch result {
+            case .success(let authorization):
+                guard let apple = authorization.credential as? ASAuthorizationAppleIDCredential,
+                      expected != nil, apple.state == expected else {
+                    phase = .retry
+                    return
+                }
+                let code = apple.authorizationCode
+                Task { await confirm(code) }
+            case .failure(let error):
+                if (error as? ASAuthorizationError)?.code != .canceled { phase = .retry }
+            }
+        }
+        .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+        .frame(height: Look.control).clipShape(Capsule())
     }
 
     @MainActor private func confirm(_ code: Data?) async {
@@ -63,6 +71,8 @@ struct AppleDisconnectRow: View {
             phase = .confirmed
         } catch let error as APIError where [404, 405, 503].contains(error.status) {
             phase = .manual
+        } catch let error as APIError where error.status == 409 {
+            phase = .otherAccount
         } catch {
             phase = .retry
         }

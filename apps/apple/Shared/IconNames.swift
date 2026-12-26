@@ -188,6 +188,8 @@ extension VayadIcon {
         case print
         /// Link
         case link
+        /// Database
+        case database
         /// Unplug
         case disconnect
         /// FolderOpen

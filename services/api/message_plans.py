@@ -17,6 +17,7 @@ from psycopg.types.json import Jsonb
 from pydantic import AfterValidator, AwareDatetime, Field, TypeAdapter
 
 from .auth import VerifiedPrincipal, require_subscription
+from .channels import Channel
 from .client_profiles import Database, Today, _one
 from .domain import ApiErrorDetail, IsoDate, StrictModel
 from .draft_persistence import _actor
@@ -24,7 +25,6 @@ from .follow_ups import Text, _zone
 from .invoicing import money
 from .personal_drafts import PersonalOwner, storage
 
-Channel = Literal["email", "whatsapp", "messenger", "instagram", "viber", "telegram", "line", "sms"]
 Action = Literal["pause", "continue", "remove"]
 MAX_STEPS = 12  # the same as an automation
 PATH = "/api/v1/personal/messages"
@@ -134,9 +134,9 @@ class _Row(StrictModel):
 
 _ROWS = TypeAdapter(list[_Row])
 REFUSED = {
-    "missing": (404, "This estimate is no longer available"),
-    "running": (409, "This estimate already has reminders"),
-    "settled": (409, "Nothing is left to pay on this estimate"),
+    "missing": (404, "This invoice is no longer available"),
+    "running": (409, "This invoice already has reminders"),
+    "settled": (409, "Nothing is left to pay on this invoice"),
     "full": (409, "You have 200 reminder plans. Remove one before you add another."),
 }
 

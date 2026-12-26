@@ -1,6 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import type {components} from '../src/schema';
-import {answerSender, completeEmailSignIn, editLine, setDetails} from './helpers';
+import {answerSender, completeEmailSignIn, editLine, setDetails, reviewPage, backToEditor} from './helpers';
 
 type Content = components['schemas']['DraftContent'];
 const owner = '11111111-1111-4111-8111-111111111111';
@@ -95,17 +95,16 @@ test('any draft reaches the timing preview and the exact saved recurring source'
   await expect(schedule.getByText('No email is queued or sent.')).toBeVisible();
   expect(writes).toEqual([]);
 
-  await page.getByRole('button', {name: 'Review & finalize'}).click();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
   await answerSender(page);
-  const review = page.getByRole('dialog', {name: 'Review draft'});
-  await review.getByRole('button', {name: 'Save private draft'}).click();
+  const review = reviewPage(page);
+  await review.getByRole('button', {name: 'Save draft'}).click();
   await expect(page.getByRole('status').filter({hasText: 'Draft saved to your workspace'})).toBeVisible();
   expect(saves).toHaveLength(1);
   const saved = saves[0]!;
   expect(saved.content.presentation).toMatchObject({design: null});
   expect(saved.content.presentation?.catalog_template ?? null).toBeNull();
-  await page.keyboard.press('Escape');
-  await expect(review).toBeHidden();
+  await backToEditor(page);
   await schedule.getByRole('button', {name: 'Schedule recurring drafts'}).click();
   await expect(page).toHaveURL(/#settings\/recurring$/);
   const source = page.getByLabel('Source draft');

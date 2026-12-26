@@ -1,5 +1,6 @@
 """Premium designs printed on the server: same draft, exact totals, whole pages."""
 import json
+import re
 from base64 import b64encode
 from collections.abc import Iterator
 from io import BytesIO
@@ -28,7 +29,7 @@ URL = "/api/v1/templates/VAY-001/draft.pdf"
 
 def body(spec: TemplateSpec, *, items: int = 2, seller: str = "Altavera Studio", **changes: object) -> dict[str, object]:
     return {
-        "client_name": "Rivermere Holdings", "payment_terms_days": 30, "draft_number": "EST-22", "reference": "PO-9",
+        "client_name": "Rivermere Holdings", "payment_terms_days": 30, "draft_number": "INV-22", "reference": "PO-9",
         "sender": {"name": seller, "address": "First street\nSecond floor", "tax_id": "SYNTHETIC-1"},
         "customer": {"name": "Rivermere Holdings", "email": "accounts@example.test"},
         "payment_instructions": "Use the reference above.", "custom_fields": {"Project": "<b>Harbor</b>"},
@@ -80,19 +81,20 @@ def test_customised_artwork_prints_in_every_corner_shape(ornament: str) -> None:
 def test_the_page_holds_every_field_with_exact_totals(words: list[str]) -> None:
     spec = BUILT_IN["emerald"]
     design_pdf.render_design(content(spec), spec)
-    for expected in ("EST-22", "Dec 1, 2026", "Dec 31, 2026", "First street\nSecond floor", "Tax ID SYNTHETIC-1", "accounts@example.test",
+    for expected in ("INV-22", "Dec 1, 2026", "Dec 31, 2026", "First street\nSecond floor", "Tax ID SYNTHETIC-1", "accounts@example.test",
                      "Service 2", "per hour, 20% discount, 12% tax added", "62.50", "112.00", "PHP 250.00", "PHP 50.00", "PHP 24.00", "PHP 224.00",
                      "Use the reference above.", "Project: <b>Harbor</b>", "Reference", "PO-9", "Thank you for the visit.",
-                     "Payment is due net 30 days from the invoice date.", "Draft, not a tax invoice", design_pdf.NOTICE):
+                     "Payment is due net 30 days from the invoice date.", "INVOICE", "Invoice date", "Due date", "Total due"):
         assert expected in words, expected
+    assert not re.search(r"\b(draft|estimate|provisional)\b|not a tax invoice|payment obligation", " ".join(words), re.IGNORECASE)
 
 
-def test_long_drafts_continue_and_every_page_says_draft(words: list[str]) -> None:
+def test_long_invoices_continue_and_every_page_says_which_one(words: list[str]) -> None:
     spec = BUILT_IN["imperial"]
     pdf = design_pdf.render_design(content(spec, items=50), spec)
     assert pages(pdf) >= 3
     assert "Service 50" in words
-    assert words.count(design_pdf.NOTICE) >= pages(pdf)  # the notes, and the head of each later page
+    assert words.count("Invoice INV-22, Altavera Studio") == pages(pdf) - 1  # the head of each later page
     noted = body(spec)
     assert isinstance(noted["invoice"], dict)
     noted["invoice"]["notes"] = "Note line. " * 90

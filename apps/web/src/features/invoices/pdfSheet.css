@@ -1,0 +1,13 @@
+.pdf-sheet { display: grid; justify-items: center; gap: 14px; text-align: center; }
+.pdf-progress { position: relative; overflow: hidden; width: min(100%, 240px); height: 6px; border-radius: 3px; background: var(--surface-2); }
+.pdf-progress::after { content: ''; position: absolute; inset: 0; width: 40%; border-radius: inherit; background: var(--accent); animation: pdf-progress 1.3s var(--ease-in-out, ease-in-out) infinite; }
+@keyframes pdf-progress { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.pdf-file { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px; border-radius: var(--radius-md); background: var(--surface-2); text-align: start; }
+.pdf-file svg { flex: none; color: var(--text-2); }
+.pdf-file span { display: grid; min-width: 0; }
+.pdf-file strong { overflow-wrap: anywhere; font-weight: var(--weight-heading); }
+.pdf-file small { color: var(--muted); }
+/* Without movement the bar stands still and full, and the words say what happens. */
+@media (prefers-reduced-motion: reduce) { .pdf-progress::after { width: 100%; opacity: .55; animation: none; } }
+:root[data-motion='reduce'] .pdf-progress::after { width: 100%; opacity: .55; animation: none; }
+@media (forced-colors: active) { .pdf-progress { border: 1px solid CanvasText; } .pdf-progress::after { background: Highlight; } }

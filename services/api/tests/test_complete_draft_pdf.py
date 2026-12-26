@@ -52,11 +52,13 @@ def test_complete_projection_uses_shared_exact_totals_and_issued_state_is_absent
     ]
     assert result.totals == [
         ("Subtotal", "PHP 349.00"), ("Discounts", "PHP 137.00"), ("Before tax", "PHP 200.00"),
-        ("Tax", "PHP 24.00"), ("Draft total", "PHP 224.00"),
+        ("Tax", "PHP 24.00"), ("Total due", "PHP 224.00"),
     ]
     assert ("Payment instructions", "Use the reference above.") in result.sections
     assert ("Project", "<b>Проект</b>") in result.sections
     assert result.mark == "Ñandú Studio"  # no logo: the name is the mark
+    assert result.details[:2] == [("Invoice number: EST-22", "Reference: REF-42"), ("Invoice date: 2026-12-01", "Due date: 2026-12-31")]
+    assert (result.title, result.name) == ("Invoice", "Invoice EST-22")
     branded = DraftContent.model_validate_json(json.dumps({
         **draft(), "presentation": {"sender_label": "Ñandú Studio", "tagline": "Synthetic"},
     }))
@@ -103,7 +105,7 @@ def test_complete_pdf_is_private_and_rejects_caller_totals(client: TestClient) -
     result = client.post(URL, json=draft())
     assert result.status_code == 200
     assert result.headers["content-type"] == "application/pdf"
-    assert result.headers["content-disposition"] == 'attachment; filename="vayad-draft.pdf"'
+    assert result.headers["content-disposition"] == 'attachment; filename="invoice-EST-22.pdf"'
     assert "no-store" in result.headers["cache-control"]
     assert result.content.startswith(b"%PDF") and b"/ToUnicode" in result.content
 

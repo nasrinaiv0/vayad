@@ -1,0 +1,148 @@
+import {useEffect, useRef, useState} from 'react';
+import {useToast} from '../../components/ui/Toast';
+import {ApiError} from '../../lib/api';
+import {commitCompleteDraft, deleteCompleteDraft, draftFailure, loadLatestDraft, planCompleteDraft} from '../../lib/cloudDrafts';
+import {useDraft, type Draft} from '../../lib/draft';
+import type {SnapshotFields} from '../../lib/snapshotFields';
+import {saveDraft} from '../account/privateWorkspace';
+import {keepDesignFor} from '../clients/profile/clientProfile';
+
+/** `complete` keeps the whole invoice, `prices` only its currency, quantities and prices. */
+export type SaveKind = 'complete' | 'prices' | null;
+/** What the last action said, and about which draft: an edit makes the words out of date. */
+interface Said { about: Draft; text: string; saved: boolean }
+interface Comparison { owner: string; original: Draft; latest: Draft }
+
+const NO_STORAGE = 'Device storage is unavailable. A cloud save cannot safely be retried.';
+
+/** Saving the reviewed draft to the account, and the two ways out when another copy was saved in the meantime. */
+export function useDraftSaving({owner, draft, fields, kind, designFor, onDeleted}: {
+  owner: string | null; draft: Draft; fields: SnapshotFields; kind: SaveKind;
+  /** The client whose new invoices will start with this design, or nothing. */
+  designFor: string; onDeleted: () => void;
+}) {
+  const {remember, replace, forgetCurrentDraft} = useDraft();
+  const toast = useToast();
+  const [busy, setBusy] = useState('');
+  const [said, setSaid] = useState<Said | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [comparison, setComparison] = useState<Comparison | null>(null);
+  const [restored, setRestored] = useState('');
+  const pricesId = useRef(crypto.randomUUID());
+  const operation = useRef<AbortController | null>(null);
+  useEffect(() => () => operation.current?.abort(), [owner]);
+
+  /** One action at a time. Leaving the page stops it, and the draft on this device stays as it was. */
+  async function run<T>(words: string, action: (signal: AbortSignal, owner: string) => Promise<T>, failed: (error: unknown) => void): Promise<T | null> {
+    if (!owner || operation.current) return null;
+    const controller = new AbortController();
+    operation.current = controller;
+    setBusy(words);
+    setSaid(null);
+    setRestored('');
+    try {
+      return await action(controller.signal, owner);
+    } catch (error) {
+      if (!controller.signal.aborted) failed(error);
+      return null;
+    } finally {
+      if (operation.current === controller) operation.current = null;
+      if (!controller.signal.aborted) setBusy('');
+    }
+  }
+  const explain = (error: unknown) => error instanceof ApiError && error.status === 507 ? error.message
+    : kind === 'prices' ? 'Save failed. Try again.' : draftFailure(error);
+
+  /** Saving also makes this design the client's default (owner direction). The draft is safe either way. */
+  async function keepForClient(id: string, signal: AbortSignal): Promise<string> {
+    if (!designFor) return '';
+    const {design = null, background = null} = fields.presentation ?? {};
+    try {
+      const {name} = await keepDesignFor(id, {client_name: designFor, client_email: fields.customer?.email ?? '', design: {design, background}}, signal);
+      return `Draft saved to your workspace. New invoices for ${name} start with this design.`;
+    } catch {
+      return `Draft saved to your workspace. The design could not be set as the default for ${designFor}.`;
+    }
+  }
+
+  /** Answers with the saved draft, or null when it was not saved. */
+  async function save(): Promise<Draft | null> {
+    let working = draft, shown = draft;
+    const keep = (next: Draft) => { working = shown = next; return remember(next); };
+    return run('Saving…', async (signal, id) => {
+      if (kind === 'prices') {
+        await saveDraft(id, pricesId.current, draft, signal);
+        signal.throwIfAborted();
+        pricesId.current = crypto.randomUUID();
+        setSaid({about: draft, text: 'Draft saved to your workspace.', saved: true});
+        return draft;
+      }
+      const commit = async (pending: NonNullable<Draft['pendingSave']>) => {
+        // The request is kept on this device first, so the same save can be repeated after an unknown result.
+        if (!keep({...working, pendingSave: pending})) throw new ApiError(NO_STORAGE, 507);
+        const committed = await commitCompleteDraft(id, working, pending, signal);
+        signal.throwIfAborted();
+        keep(committed);
+      };
+      working = {...draft, draftOrigin: draft.draftOrigin ?? crypto.randomUUID(), snapshot: fields};
+      if (working.pendingSave) await commit(working.pendingSave);
+      const pending = await planCompleteDraft(id, working, fields);
+      signal.throwIfAborted();
+      if (pending) await commit(pending);
+      const text = await keepForClient(id, signal);
+      signal.throwIfAborted();
+      setSaid({about: shown, text: text || 'Draft saved to your workspace.', saved: true});
+      return working;
+    }, error => {
+      if (error instanceof ApiError && [413, 422].includes(error.status) && working.pendingSave) {
+        const {pendingSave: _pending, ...editable} = working;
+        keep(editable);
+      }
+      setConflict(error instanceof ApiError && error.status === 409 && Boolean(working.cloud));
+      setSaid({about: shown, text: explain(error), saved: false});
+    });
+  }
+
+  const remove = () => run('Deleting…', async (signal, id) => {
+    if (!draft.cloud) return;
+    await deleteCompleteDraft(id, draft.cloud.id, signal);
+    signal.throwIfAborted();
+    const removed = forgetCurrentDraft();
+    onDeleted();
+    toast(removed ? 'Saved draft deleted' : 'Saved draft deleted. This browser could not erase the device copy.', removed ? 'success' : 'error');
+  }, error => {
+    setConflict(error instanceof ApiError && error.status === 409);
+    setSaid({about: draft, text: draftFailure(error), saved: false});
+  });
+
+  const openLatest = () => run('Opening latest revision…', async (signal, id) => {
+    const latest = draft.cloud ? await loadLatestDraft(id, draft.cloud.id, signal) : null;
+    if (!latest?.cloud) throw new ApiError('Draft unavailable.', 404);
+    signal.throwIfAborted();
+    setComparison({owner: id, original: draft, latest});
+  }, error => setSaid({about: draft, text: draftFailure(error), saved: false}));
+
+  const current = comparison && comparison.owner === owner && comparison.original === draft ? comparison.latest : null;
+  function choose(source: 'local' | 'latest') {
+    if (!current?.cloud) return;
+    if (source === 'local') {
+      // A rejected request belongs to the old predecessor. Only an explicit new save
+      // may create a successor to the revision the person just reviewed.
+      const {pendingSave: _pending, ...edits} = draft;
+      setRestored(remember({...edits, cloud: current.cloud}) ? 'Edits restored on this device. Review them before saving a new revision.'
+        : 'Edits restored in this tab only. Device storage is unavailable.');
+    } else {
+      replace(current);
+      setRestored('Latest saved revision opened. Review it before making changes.');
+    }
+    setSaid(null);
+    setComparison(null);
+    setConflict(false);
+  }
+
+  const heard = said?.about === draft ? said : null;
+  return {busy, message: busy || (heard?.text ?? ''), saved: heard?.saved === true, conflict, latest: current, restored,
+    save, remove, openLatest, choose, closeLatest: () => setComparison(null),
+    /** Before the draft changes on this page. An unfinished save can be repeated. */
+    stop: () => { operation.current?.abort(); setBusy(''); }};
+}

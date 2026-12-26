@@ -32,9 +32,10 @@ from fastapi import APIRouter, HTTPException
 from pydantic import AfterValidator, Field, Strict, StringConstraints
 
 from .auth import Identity, VerifiedPrincipal
-from .design_pdf import NOTICE, _amount, _day
+from .design_pdf import _amount, _day
 from .domain import StrictModel
 from .draft_snapshots import MAX_SNAPSHOT_BYTES, DraftContent
+from .invoice_words import file_name, name_of
 from .invoicing import InvoiceTotals, compute_totals
 from .mail import valid_email
 from .mailbox_send import OutgoingMail, open_mailbox, send_once
@@ -139,11 +140,6 @@ def _seller(draft: DraftContent) -> str:
     return ((draft.sender.name if draft.sender else "") or label).strip()
 
 
-def _file_name(draft: DraftContent) -> str:
-    number = re.sub(r"[^A-Za-z0-9_-]+", "-", draft.draft_number or "").strip("-")[:40]
-    return f"estimate-{number}.pdf" if number else "estimate.pdf"
-
-
 def envelope(draft: DraftContent, user: VerifiedPrincipal, address: str, *, own_mailbox: bool = False) -> EmailEnvelope:
     """`own_mailbox` is the person's connected mailbox. It takes the replies, and Vayad is not named as the sender."""
     seller = _plain(_seller(draft))[:80]
@@ -154,9 +150,8 @@ def envelope(draft: DraftContent, user: VerifiedPrincipal, address: str, *, own_
     reply_to = address if own_mailbox else next((a for a in (own, account) if valid_email(a) and not a.lower().endswith(PRIVATE_RELAY)), None)
     if reply_to is None:
         raise HTTPException(422, "Add your business email to this invoice, so your client can reply to you.")
-    number = _plain(draft.draft_number or "")
-    return EmailEnvelope(sender=seller if own_mailbox else f"{seller} via Vayad", address=address, reply_to=reply_to, attachment=_file_name(draft),
-                         subject=f"Estimate {number} from {seller}" if number else f"Estimate from {seller}")
+    return EmailEnvelope(sender=seller if own_mailbox else f"{seller} via Vayad", address=address, reply_to=reply_to, attachment=file_name(draft),
+                         subject=f"{_plain(name_of(draft))} from {seller}")
 
 
 class Page(NamedTuple):
@@ -209,14 +204,13 @@ def _text(draft: DraftContent, message: str, head: EmailEnvelope, closing: str) 
         inclusive = any(line.tax_inclusive for line in invoice.items)
         rows.append(("Tax (included where marked)" if inclusive else "Tax", totals.tax_total))
     lines = [message, "", _headline(draft, totals), "", *(f"{label}: {_amount(value, digits)}" for label, value in rows),
-             "", f"The PDF is attached: {head.attachment}", "", NOTICE + ".", closing]
+             "", f"The PDF is attached: {head.attachment}", "", closing]
     return "\n".join(lines).strip() + "\n"
 
 
 def _headline(draft: DraftContent, totals: InvoiceTotals) -> str:
     digits = len(totals.total.partition(".")[2])
-    title = f"Estimate {draft.draft_number}" if draft.draft_number else "Estimate"
-    return (f"{title} from {_seller(draft)}: {draft.invoice.currency} {_amount(totals.total, digits)}, "
+    return (f"{name_of(draft)} from {_seller(draft)}: {draft.invoice.currency} {_amount(totals.total, digits)}, "
             f"due {_day(draft.invoice.due_date)}")
 
 
@@ -239,7 +233,7 @@ def compose(draft: DraftContent, message: str, head: EmailEnvelope, *, shown: in
 <div style="display:none;max-height:0;overflow:hidden">{escape(headline)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF0F3"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px"><tr><td>{note}{pages}
-<p style="margin:0;padding:8px 4px;color:{MUTED};font-size:13px;line-height:19px;word-break:break-word">{rest}{escape(NOTICE)}.<br>{escape(closing)}</p>
+<p style="margin:0;padding:8px 4px;color:{MUTED};font-size:13px;line-height:19px;word-break:break-word">{rest}{escape(closing)}</p>
 </td></tr></table></td></tr></table></body></html>"""
     return html, _text(draft, message, head, closing)
 

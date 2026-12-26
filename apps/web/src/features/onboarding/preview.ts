@@ -11,6 +11,6 @@ export function previewContent(profile: BusinessProfile, logoUrl: string | null)
     },
     client: 'Your client', number: '', issueDate: null, dueDate: null, terms: '', currency: '',
     lines: [{description: 'Your items', detail: '', quantity: '—', unitPrice: '—', amount: '—'}],
-    subtotal: null, discount: null, tax: null, total: null, notes: '', draft: true, sample: true,
+    subtotal: null, discount: null, tax: null, total: null, notes: '', sample: true,
   };
 }

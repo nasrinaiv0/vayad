@@ -203,6 +203,8 @@ interface DraftContextValue {
   /** Adds imported lines, replacing a single untouched blank line, up to the line limit. */
   importLines: (lines: ReadonlyArray<Omit<DraftLine, 'id'>>) => void;
   removeLine: (id: number) => void;
+  /** Puts a removed line back where it was. */
+  restoreLine: (line: DraftLine, index: number) => void;
   replace: (next: Draft) => void;
   remember: (next: Draft) => boolean;
   forgetCurrentDraft: () => boolean;
@@ -293,6 +295,8 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     return fresh.length ? {...old, lines: [...kept, ...fresh]} : old;
   }), []);
   const removeLine = useCallback((id: number) => setDraft(old => old.lines.length <= 1 ? old : {...old, lines: old.lines.filter(line => line.id !== id)}), []);
+  const restoreLine = useCallback((line: DraftLine, index: number) => setDraft(old => old.lines.length >= MAX_LINES || old.lines.some(({id}) => id === line.id)
+    ? old : {...old, lines: [...old.lines.slice(0, index), line, ...old.lines.slice(index)]}), []);
   const replace = useCallback((next: Draft) => setDraft({...next, lines: next.lines.map(line => ({...line, id: nextId.current++}))}), []);
   const reset = useCallback(() => setDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), lines: [blankLine(nextId.current++, prefs.homeCurrency)]}), [prefs.homeCurrency, prefs.paymentTermsDays]);
   const remember = useCallback((next: Draft) => {
@@ -376,9 +380,9 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [assertDeviceSession, owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    draft, dirty: isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, replace, remember, forgetCurrentDraft, reset,
+    draft, dirty: isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, forgetCurrentDraft, reset,
     assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo,
-  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, replace, remember, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
+  }), [draft, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 
