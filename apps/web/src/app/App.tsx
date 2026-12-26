@@ -29,6 +29,7 @@ import {FilmGate} from '../features/film/FilmGate';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
 import {dismissSignInNotice, pendingSignInNotice} from '../features/account/signInReturn';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
+import {ChangedElsewhere} from '../features/invoices/ChangedElsewhere';
 import {clientFields, startingFields} from '../features/invoices/startingFields';
 import {snapshotFields} from '../lib/snapshotFields';
 import type {InvoicedClient} from '../features/clients/profile/ClientPage';
@@ -382,6 +383,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
         onNavigate: target => open(target === 'automation' ? {view: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates'])}}/>}
     </Suspense>
     </LoadBoundary>
+    <ChangedElsewhere/>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open another invoice?' : 'Start a new invoice?'} size="sm"
       description={paid ? 'This replaces the invoice you have open. Save it first to keep your changes.' : 'This replaces the invoice you have open. Download its PDF first to keep a copy.'}>
       <div className="button-row stretch">

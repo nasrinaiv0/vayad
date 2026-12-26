@@ -216,6 +216,9 @@ interface DraftContextValue {
   forgetCurrentDraft: () => boolean;
   reset: () => void;
   clearDeviceDraft: (defaults: DraftDefaults) => boolean;
+  /** This tab and another one both changed the invoice. Nothing is stored until the person picks one. */
+  changedElsewhere: boolean;
+  pickCopy: (which: 'this' | 'other' | 'later') => void;
   draftSender: string;
   saveDraftSender: (value: string) => boolean;
   draftLogo: string;
@@ -269,14 +272,19 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   // is still waiting is finished, never dropped, when the page hides or the provider unmounts, so
   // an edit made just before a reload, tab close or workspace switch is kept.
   const pending = useRef<{owner: string; content: string} | null>(null);
+  const [changedElsewhere, setChangedElsewhere] = useState(false);
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
     const write = pending.current;
     if (!write) return;
-    pending.current = null;
     try {
       assertDeviceSession();
+      if (localStorage.getItem(storageKey(write.owner)) !== stored.current) {
+        setChangedElsewhere(true);
+        return;
+      }
       localStorage.setItem(storageKey(write.owner), write.content);
+      pending.current = null;
       stored.current = write.content;
       setSaveState('saved');
     } catch {
@@ -300,6 +308,51 @@ export function DraftProvider({owner, children}: {owner: string; children: React
       flush();
     };
   }, [flush]);
+
+  /** Shows what another tab stored. Every tab writes one and the same invoice, so an old copy must not stay open. */
+  const adopt = useCallback(() => {
+    const other = restore(owner);
+    const next = other ? {...other.draft, lines: other.draft.lines.map(line => ({...line, id: nextId.current++}))} : blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
+    window.clearTimeout(timer.current);
+    pending.current = null;
+    cleared.current = next;
+    setDraft(next);
+    setSettled(other?.settled ? next : null);
+    setSaveState(other ? 'saved' : 'idle');
+  }, [owner, prefs.homeCurrency, prefs.paymentTermsDays]);
+  /** False when nothing changed, or when the device can't say. */
+  const readStored = useCallback(() => {
+    try {
+      const content = localStorage.getItem(storageKey(owner));
+      if (content === stored.current) return false;
+      stored.current = content;
+      return true;
+    } catch { return false; }
+  }, [owner]);
+  useEffect(() => {
+    const catchUp = () => {
+      if (pending.current) flush();
+      else if (readStored()) adopt();
+    };
+    const changed = (event: StorageEvent) => { if (event.key === storageKey(owner)) catchUp(); };
+    const shown = () => { if (document.visibilityState === 'visible') catchUp(); };
+    window.addEventListener('storage', changed);
+    // A page that was put away hears nothing meanwhile.
+    window.addEventListener('pageshow', catchUp);
+    document.addEventListener('visibilitychange', shown);
+    return () => {
+      window.removeEventListener('storage', changed);
+      window.removeEventListener('pageshow', catchUp);
+      document.removeEventListener('visibilitychange', shown);
+    };
+  }, [owner, flush, readStored, adopt]);
+  const pickCopy = useCallback((which: 'this' | 'other' | 'later') => {
+    setChangedElsewhere(false);
+    if (which === 'later') return;
+    readStored();
+    if (which === 'other') adopt();
+    else flush();
+  }, [readStored, adopt, flush]);
 
   const assertDraftCurrent = useCallback(() => {
     if (localStorage.getItem(storageKey(owner)) !== stored.current) throw new DraftReplacedError('Draft replaced');
@@ -427,8 +480,8 @@ export function DraftProvider({owner, children}: {owner: string; children: React
 
   const value = useMemo<DraftContextValue>(() => ({
     draft, dirty: draft !== settled && isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset,
-    assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle,
-  }), [draft, settled, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle]);
+    assertDeviceSession, assertDraftCurrent, clearDeviceDraft, changedElsewhere, pickCopy, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle,
+  }), [draft, settled, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, changedElsewhere, pickCopy, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 

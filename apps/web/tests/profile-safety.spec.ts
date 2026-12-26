@@ -60,3 +60,18 @@ test('terms that couldn’t reach the account don’t pretend they did', async (
   await expect(page.getByText('Terms saved.')).toBeVisible();
   expect(kept.profile).toMatchObject({name: 'Haven Coffee', taxId: '000-111-222', policies: 'Pay within 15 days.'});
 });
+
+test('a name saved in one tab is in the other one at once', async ({page, context}) => {
+  const {kept, login} = await account(page, {use: 'business', name: 'Haven Coffee', taxId: ''});
+  await login();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.editor-preview')).toBeAttached();
+  const other = await context.newPage();
+  await other.goto('/#settings/terms-policies');
+  await other.getByLabel('Terms and policies on your invoices').fill('Pay within 15 days.');
+  await other.getByRole('button', {name: 'Save terms'}).click();
+  await expect(other.getByText('Terms saved.')).toBeVisible();
+  await page.goto('/#settings/terms-policies');
+  await expect(page.getByLabel('Terms and policies on your invoices')).toHaveValue('Pay within 15 days.');
+  expect(kept.profile).toMatchObject({name: 'Haven Coffee', policies: 'Pay within 15 days.'});
+});

@@ -158,6 +158,16 @@ export function ProfileProvider({owner, user, children, available=true}: {owner:
     });
     return () => { live = false; };
   }, [owner, user, available, attempt]);
+  // Another tab saved. The account's copy stays the one this tab last read, so a save here still counts as its own.
+  useEffect(() => {
+    if (!available) return undefined;
+    const changed = (event: StorageEvent) => {
+      const profile = event.key === profileKey(owner) ? readLocal(owner) : null;
+      if (profile) setState({status: 'ready', profile});
+    };
+    window.addEventListener('storage', changed);
+    return () => window.removeEventListener('storage', changed);
+  }, [owner, available]);
   const retry = useCallback(() => {
     setState({status: 'loading'});
     setAttempt(n => n + 1);
