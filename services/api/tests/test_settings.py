@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from services.api.main import app
 from services.api.market_data import CATALOG, CATALOG_PATH, MINOR_UNITS
+from services.api.settings_policy import CONTRACTS, translated
 
 
 def test_settings_status_reports_runtime_capabilities_without_connection_data() -> None:
@@ -51,7 +52,7 @@ def test_market_catalog_separates_locale_choices_and_available_capabilities() ->
     data = response.json()
     assert len({row["code"] for row in data["countries"]}) == 250
     assert len({row["code"] for row in data["languages"]}) == 184
-    assert data["ui_translation_languages"] == ["en"]
+    assert data["ui_translation_languages"] == translated(CONTRACTS / "languages")
     currencies = {row["code"]: row for row in data["currencies"]}
     assert len(currencies) == 178
     assert sum(row["draft_calculation"] for row in currencies.values()) == 165
@@ -162,3 +163,10 @@ def test_every_country_suggests_real_money_a_date_order_and_languages() -> None:
     assert (regions["US"]["dates"], regions["PH"]["dates"], regions["MT"]["dates"], regions["JP"]["dates"]) == ("mdy", "mdy", "dmy", "ymd")
     assert (regions["HT"]["currencies"][0], regions["PA"]["currencies"][0], regions["XK"]["currencies"][0]) == ("HTG", "PAB", "EUR")
     assert {"en", "fil", "ceb"} <= set(regions["PH"]["languages"])
+
+
+def test_a_language_counts_once_it_has_a_file(tmp_path: Path) -> None:
+    assert translated(tmp_path) == ["en"]
+    for name in ("index.json", "fil.json", "ceb.json", "README.md"):
+        (tmp_path / name).write_text("{}", encoding="utf-8")
+    assert translated(tmp_path) == ["en", "ceb", "fil"]

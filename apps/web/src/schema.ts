@@ -4137,7 +4137,7 @@ export interface components {
             /** Languages */
             languages: components["schemas"]["LocaleChoice"][];
             /** Ui Translation Languages */
-            ui_translation_languages: "en"[];
+            ui_translation_languages: string[];
         };
         /** SettingsProvider */
         SettingsProvider: {

@@ -7189,7 +7189,6 @@
           },
           "ui_translation_languages": {
             "items": {
-              "const": "en",
               "type": "string"
             },
             "title": "Ui Translation Languages",
