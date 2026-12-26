@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import {expect, test} from '@playwright/test';
 import {DIRK, inDays, plan} from './planFixture';
 import {choose, invoice, LIA, NOAH, ownMap} from './startFixture';
@@ -85,7 +86,7 @@ test('a lost connection keeps what started, and trying again makes no second pla
 
 test('one reminder takes its own words, and one app can go to every reminder', async ({page}) => {
   const own = await ownMap(page, {invoices: [invoice(1, DIRK, 14)]});
-  const map = page.getByRole('group', {name: 'Invoice workflow'}), dialog = page.getByRole('dialog');
+  const map = page.getByRole('group', {name: 'Reminder plan'}), dialog = page.getByRole('dialog');
   await choose(page, 'Dirk');
   await map.getByRole('button', {name: /^3 days before/}).click();
   await dialog.getByRole('spinbutton', {name: 'Days'}).fill('5');
@@ -124,4 +125,29 @@ test('an email reminder says that the person sends it, where Vayad can also emai
   await expect(dialog.getByRole('combobox', {name: 'App'})).toHaveAccessibleDescription(/^You send this email yourself\./);
   await dialog.getByRole('combobox', {name: 'App'}).selectOption('viber');
   await expect(dialog).not.toContainText('You send this email yourself.');
+});
+
+for (const colorScheme of ['light', 'dark'] as const) test.describe('in ' + colorScheme, () => {
+  test.use({colorScheme});
+  test('the map and its sheet can be read, and work by keyboard alone', async ({page}) => {
+    test.slow(); // A full check of the page, twice.
+    const check = async (what: string) => expect((await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()).violations, what).toEqual([]);
+    await ownMap(page, {invoices: [invoice(1, DIRK, 14), invoice(2, DIRK, -60)], plans: [plan(4, {number: 'INV-0104'})]});
+    await choose(page, 'Dirk');
+    await expect(page.locator('.running-list > li')).toHaveCount(1);
+    await check('map');
+    const start = page.getByRole('button', {name: 'Start reminders'}), sheet = page.getByRole('dialog');
+    await start.focus();
+    await page.keyboard.press('Enter');
+    const first = sheet.getByRole('checkbox').first();
+    await expect(first).toBeChecked();
+    await check('sheet');
+    for (let steps = 0; steps < 8 && !await first.evaluate(el => el === document.activeElement); steps++) await page.keyboard.press('Tab');
+    await expect(first).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(first).not.toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(start).toBeFocused();
+  });
 });

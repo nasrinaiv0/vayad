@@ -46,7 +46,7 @@ export async function ownMap(page: Page, {clients = [DIRK, LIA, NOAH], invoices 
 }
 
 export async function choose(page: Page, ...names: string[]) {
-  const map = page.getByRole('group', {name: 'Invoice workflow'}), dialog = page.getByRole('dialog');
+  const map = page.getByRole('group', {name: 'Reminder plan'}), dialog = page.getByRole('dialog');
   await map.getByRole('button', {name: 'Choose clients'}).click();
   for (const name of names) await dialog.getByLabel(name, {exact: true}).check();
   await dialog.getByRole('button', {name: 'Save changes'}).click();

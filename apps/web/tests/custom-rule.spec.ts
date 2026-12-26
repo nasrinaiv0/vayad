@@ -2,7 +2,7 @@ import {expect,test,type Page} from '@playwright/test';
 
 test.use({viewport:{width:390,height:844},reducedMotion:'reduce'});
 
-const card=(page:Page,name:RegExp|string)=>page.getByRole('group',{name:'Invoice workflow'}).getByRole('button',{name});
+const card=(page:Page,name:RegExp|string)=>page.getByRole('group',{name:'Reminder plan'}).getByRole('button',{name});
 const sheet=(page:Page)=>page.getByRole('dialog');
 const save=(page:Page)=>sheet(page).getByRole('button',{name:'Save changes'}).click();
 const results=(page:Page)=>page.locator('[aria-labelledby="group-test"]');

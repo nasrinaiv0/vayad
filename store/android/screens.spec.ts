@@ -77,7 +77,7 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () =>
   test('the reminder plan', async ({page}) => {
     await open(page);
     await page.goto('/#automation');
-    await expect(page.getByRole('group', {name: 'Invoice workflow'})).toBeVisible();
+    await expect(page.getByRole('group', {name: 'Reminder plan'})).toBeVisible();
     await expect(page.locator('#group-preview')).toBeVisible();
     await save(page, 'automation');
   });

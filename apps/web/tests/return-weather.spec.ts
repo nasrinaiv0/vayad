@@ -70,7 +70,7 @@ test('automation dates reject a backwards range and recover without a stale time
 test('opening recurring invoices and returning preserves a plan in progress',async ({page})=>{
   await page.goto('/#automation');
   await page.getByRole('button',{name:/^Details/}).click();
-  await page.getByLabel('Workflow name').fill('Overdue follow-up');
+  await page.getByLabel('Plan name').fill('Overdue follow-up');
   await page.getByRole('button',{name:'Save changes'}).click();
   await page.getByRole('button',{name:'Recurring invoices'}).click();
   await page.locator('.back-header .back-button').click();
@@ -97,7 +97,7 @@ test('malformed schedule times cannot be shown as a valid plan',async ({page})=>
   await expect(page.locator('.automation-page').getByRole('alert')).toContainText('Could not load the collection schedule');
   await page.unroute('**/api/v1/automation/group-collection/template');
   await page.getByRole('button',{name:'Try again'}).click();
-  await expect(page.getByRole('group',{name:'Invoice workflow'})).toBeVisible();
+  await expect(page.getByRole('group',{name:'Reminder plan'})).toBeVisible();
 });
 
 test('dock stays flat while the held icon grows and a switch has a full touch target', async ({page})=>{

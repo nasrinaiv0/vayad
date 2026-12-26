@@ -94,7 +94,7 @@ export function PlanEditor({template, member, sandbox, businesses, switchBusines
         <span>{member && dirty && 'Unsaved edits · '}{status} · No live messages are sent.</span></p>}
       <UndoNote note={changes.note} onUndo={changes.undo} close={changes.closeNote}/>
     </div>
-    <aside id="group-preview" tabIndex={-1} className="flow-preview" aria-label="Test this workflow">
+    <aside id="group-preview" tabIndex={-1} className="flow-preview" aria-label="Test this plan">
       {match && <section className="card panel-card">
         <InvoiceForecast row={match} zone={rule.timezone}/>
         <button type="button" className="button secondary" onClick={trace.clear}>Return to test dates</button>

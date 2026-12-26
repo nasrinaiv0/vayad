@@ -55,7 +55,7 @@ function kindsFor(whose: ChoiceSource['whose'], intent: ClientIntent): ReadonlyA
 function OneRecipient({recipient, scope, select}: {recipient: Recipient; scope: Scope; select: (patch: Partial<Scope>) => void}) {
   const key = recipient.group ? 'client_group_ids' : 'client_ids', included = scope[key] ?? [];
   return <>
-    <p>Choose whether to include this {recipient.group ? 'group' : 'client'} in this workflow.</p>
+    <p>Choose whether to include this {recipient.group ? 'group' : 'client'} in this plan.</p>
     <SwitchRow label={recipient.name} checked={included.includes(recipient.id)}
       onChange={on => select({[key]: on ? [...included, recipient.id] : included.filter(id => id !== recipient.id)})}>
       <bdi>{recipient.name}</bdi>

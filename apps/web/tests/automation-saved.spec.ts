@@ -3,7 +3,7 @@ import {DIRK} from './planFixture';
 import {choose, ownMap} from './startFixture';
 
 test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}, reducedMotion: 'reduce'});
-const map = (page: Page) => page.getByRole('group', {name: 'Invoice workflow'});
+const map = (page: Page) => page.getByRole('group', {name: 'Reminder plan'});
 const dates = (page: Page) => page.getByRole('group', {name: 'Reminder dates'}).locator('[data-step]');
 const stored = (page: Page) => page.evaluate(() => {
   const key = Object.keys(localStorage).find(name => name.startsWith('vayad.reminder-map.'));

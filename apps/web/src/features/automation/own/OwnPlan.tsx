@@ -98,8 +98,8 @@ export function OwnPlan({owner, businesses, switchBusiness, onOpen, onOpenInvoic
           results={test.results} problems={NONE} on={on}/>
         : <PlanList shape={map.shape} own folders={folderLabel(scope, options, whose)} people={peopleLabel(scope, options, whose)} editable busy={false} problems={NO_WORDS} on={on} onCommand={changes.command}/>}
       <MapControls flow={flowOf(plan)?.label ?? 'Your own flow'} onFlows={() => setSheet({kind: 'flows'})} view={view} setView={setView} history={changes} zoom={map.view} busy={false}/>
-      {test.now !== 'unpaid' && <button type="button" className="match-trace" onClick={() => test.setCase('unpaid')}>
-        <span className="visually-hidden">End the test of </span>{caseLabel(test.now)} <Icon as={X} size={15}/></button>}
+      {test.now !== 'unpaid' && <button type="button" className="match-trace" aria-label={`End the test: ${caseLabel(test.now)}`} onClick={() => test.setCase('unpaid')}>
+        {caseLabel(test.now)} <Icon as={X} size={15}/></button>}
       <UndoNote note={changes.note} onUndo={changes.undo} close={changes.closeNote}/>
     </div>
     <aside ref={aside} className="flow-preview" aria-label="Running reminders and test">

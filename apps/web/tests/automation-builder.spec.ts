@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import {prepare} from './sessionFixture';
 
 test.use({viewport:{width:390,height:844}});
-const workflow=(page:Page)=>page.getByRole('group',{name:'Invoice workflow'});
+const workflow=(page:Page)=>page.getByRole('group',{name:'Reminder plan'});
 const plus=(page:Page,name:string)=>workflow(page).getByRole('button',{name,exact:true});
 const sheet=(page:Page)=>page.getByRole('dialog');
 const dates=(page:Page)=>workflow(page).locator('.map-timing .map-step > strong');

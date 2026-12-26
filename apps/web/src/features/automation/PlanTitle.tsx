@@ -15,7 +15,7 @@ export function PlanTitle({rule, named, badge, tone = 'accent', onBadge, busines
         {businesses.map(b => <option key={b.id} value={b.id}>{b.name}{b.manage ? '' : ' · Read only'}</option>)}
       </select>
     </label>}
-    <h2 className={!many ? undefined : named ? 'map-name' : 'visually-hidden'}>{rule.name.trim() || 'Untitled workflow'}</h2>
+    <h2 className={!many ? undefined : named ? 'map-name' : 'visually-hidden'}>{rule.name.trim() || 'Untitled plan'}</h2>
     {badge && (onBadge ? <button type="button" className={`badge badge-${tone} plan-badge`} onClick={onBadge}>{badge}<Icon as={ChevronDown} size={13}/></button> : <Badge tone={tone}>{badge}</Badge>)}
   </div>;
 }
