@@ -162,6 +162,7 @@ test('automation prompts a workspace manager to connect a sender', async ({page}
 });
 
 test('ambiguous or unknown mailbox returns leave no credentials or completion', async ({page}) => {
+  test.slow(); // Five full page loads.
   await signedIn(page);
   let calls = 0;
   await page.route('**/api/v1/mail/connections/*/complete', route => {

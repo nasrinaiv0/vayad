@@ -49,6 +49,16 @@ def replies(today: date) -> dict[str, object]:
         return {"name": name, "schedule": {"anchor": "due_date", "offset_days": offset, "local_time": "09:00"},
                 "clauses": [{"when": unpaid, "then": then}], "otherwise": "record_activity", **late}
 
+    # Number, client, days ago, total, and the lines that add up to it.
+    drafts: list[tuple[int, str, int, str, list[tuple[str, str]]]] = [
+        (104, "Dirk", 0, "10000.00", [("3", "1500.00"), ("2", "1750.00"), ("1", "2000.00")]),
+        (103, "River Lane Studio", -2, "6000.00", [("4", "1500.00")]),
+        (106, "Haven Interiors", -4, "12400.00", [("1", "8400.00"), ("2", "2000.00")])]
+    saved = [{"id": estimate(n), "created_at": at(when), "currency": "PHP", "archive": [],
+              "items": [{"quantity": quantity, "unit_price": price} for quantity, price in lines]}
+             for n, _, when, _, lines in drafts]
+    words = [{"draft_id": estimate(n), "client": client, "number": f"EST-{n}", "total": total} for n, client, _, total, _ in drafts]
+
     # The same plan and dates that Vayad's service works out. test_store_world.py compares them.
     steps = [step("Courtesy reminder", -3, "send_invoice"), step("Collection attempt 1", 0, "send_due_notice"),
              step("Collection attempt 2", 7, "send_reminder"), step("Collection attempt 3", 30, "send_final_notice")]
@@ -94,6 +104,12 @@ def replies(today: date) -> dict[str, object]:
             {"id": KAPE, "name": "Kape Norte", "email": "orders@kapenorte.example"},
             {"id": DIRK, "name": "Dirk", "email": "dirk@example.com"},
             {"id": RIVER, "name": "River Lane Studio", "email": "accounts@riverlane.example"}],
+        "/rest/v1/business_profiles": [{"profile": {"use": "business", "name": "NasrinAI Software Development", "category": "technology"}}],
+        "/rest/v1/invoice_drafts": saved,
+        # One table answers three questions: the words of each draft, which are complete, and which have a newer version.
+        "/rest/v1/invoice_draft_snapshots": words,
+        "/rest/v1/invoice_draft_snapshots?select=draft_id": [{"draft_id": row["draft_id"]} for row in words],
+        "/rest/v1/invoice_draft_snapshots?select=previous_draft_id": [],
     }
 
 

@@ -17,7 +17,11 @@ async function open(page: Page) {
     const reply = world[new URL(route.request().url()).pathname];
     return reply ? route.fulfill({json: reply}) : route.fulfill({status: 404, json: {detail: 'Not in the made-up business'}});
   });
-  await page.context().route('https://vayad-fixture.supabase.co/rest/v1/workspace_clients*', route => route.fulfill({json: world['/rest/v1/workspace_clients']}));
+  // These tables are only read here. A question about one column has its own reply.
+  await page.context().route(/\/rest\/v1\/(?:workspace_clients|invoice_drafts|invoice_draft_snapshots)\?/, route => {
+    const {pathname, searchParams} = new URL(route.request().url());
+    return route.fulfill({json: world[`${pathname}?select=${searchParams.get('select')}`] ?? world[pathname]});
+  });
   await session.login();
   await page.getByText('Skip for now').click();
   await page.goto('/#home');
@@ -43,7 +47,8 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () =>
     await expect(page.getByRole('heading', {level: 1, name: 'River Lane Studio'})).toBeVisible();
     await save(page, 'client');
     await page.goto('/#templates');
-    await expect(page.getByRole('list', {name: 'Invoice designs'}).getByRole('listitem').nth(4)).toBeVisible();
+    await page.getByRole('button', {name: 'See all'}).click();
+    await expect(page.getByRole('list', {name: 'All designs'}).getByRole('listitem').nth(4)).toBeVisible();
     await save(page, 'designs');
     await page.emulateMedia({colorScheme: 'dark', reducedMotion: 'reduce'});
     await page.goto('/#clients/' + RIVER);
@@ -85,7 +90,7 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () =>
     await composer.fill('Invoice Dirk for web design, 3 hours x 1500');
     await page.getByRole('button', {name: 'Send'}).click();
     const chat = page.getByRole('dialog', {name: 'Chat with Aries'});
-    await expect(chat.locator('.proposal')).toContainText('4,500.00');
+    await expect(chat.getByRole('region', {name: 'Invoice draft'})).toContainText('4,500.00');
     await save(page, 'chat');
   });
 });

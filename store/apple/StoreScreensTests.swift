@@ -224,7 +224,9 @@ private final class Replies: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         guard let url = request.url else { return }
         Self.lock.withLock { _ = Self.asked.insert(url.path) }
-        let body = Self.world[url.path]
+        // A question about one column of a table has its own reply.
+        let column = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "select" }?.value ?? ""
+        let body = Self.world[url.path + "?select=" + column] ?? Self.world[url.path]
         if body == nil { print("No made-up reply for \(url.path)") }
         let response = HTTPURLResponse(url: url, statusCode: body == nil ? 404 : 200, httpVersion: nil,
                                        headerFields: ["Content-Type": "application/json"])!
