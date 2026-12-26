@@ -202,7 +202,8 @@ class Grand(Flowable):  # type: ignore[misc]
         else:
             canvas.setStrokeColor(HexColor(rule_ink(p)))
             canvas.setLineWidth(.3 * U)
-            canvas.rect(.15 * U, .15 * U, w - .3 * U, h - .3 * U, stroke=1, fill=0)
+            canvas.setFillColor(HexColor(p.paper))  # nothing runs under the amount
+            canvas.rect(.15 * U, .15 * U, w - .3 * U, h - .3 * U, stroke=1, fill=1)
             ink = heading_ink(p)
         canvas.restoreState()
         canvas.setFillColor(HexColor(ink))
