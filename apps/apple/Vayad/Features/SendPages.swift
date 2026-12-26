@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The whole message: the person's words on top, and below them the facts that Vayad keeps right.
+/// The message next to the invoice, and the button that opens the app with it.
 struct WriteMessage: View {
     /// Apple's own windows, where the person presses send without leaving Vayad.
     private enum Window: String, Identifiable {
@@ -24,16 +24,9 @@ struct WriteMessage: View {
     private var usesWindow: Bool { app == .email ? MailWindow.isAvailable : app == .sms && TextMessageSheet.isAvailable }
 
     var body: some View {
-        SheetForm {
-            letter
-            if desk.message.changes(desk.words, in: app, to: desk.client), let opening {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Your client reads").vayadFont(.subheadline, .medium).foregroundStyle(Look.inkSoft)
-                    Text(verbatim: opening.text).vayadFont(.body).textSelection(.enabled)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            if let opening, let note = desk.message.note(app, opening, hasWindow: usesWindow) { said(note) }
+        @Bindable var desk = invoice.desk
+        return SheetForm {
+            MessageLetter(words: $desk.words, message: desk.message, app: app, client: desk.client).disabled(working)
             if opened {
                 SentQuestion(words: app.opened, notYet: { opened = false }, sent: sent)
             } else {
@@ -49,25 +42,6 @@ struct WriteMessage: View {
         #if os(iOS)
         .sheet(item: $window) { compose($0).ignoresSafeArea() }
         #endif
-    }
-
-    private var letter: some View {
-        @Bindable var desk = invoice.desk
-        return VStack(alignment: .leading, spacing: 12) {
-            TextField("Your message", text: $desk.words, axis: .vertical).textFieldStyle(.plain).lineLimit(3...12)
-                .onChange(of: desk.words) { desk.words = desk.words.fitted(to: ReminderDraft.longest) }
-            Divider().overlay(Look.hairline)
-            VStack(alignment: .leading, spacing: 8) {
-                Text(verbatim: desk.message.added(app, to: desk.client)).foregroundStyle(Look.inkSoft)
-                Label("Vayad adds this part.", icon: .lock, size: 15).vayadFont(.footnote).foregroundStyle(Look.muted)
-            }
-            .accessibilityElement(children: .combine)
-        }
-        .vayadFont(.body)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Look.raised, in: RoundedRectangle(cornerRadius: Look.innerRadius, style: .continuous))
-        .disabled(working)
     }
 
     private func said(_ words: String) -> some View { Text(verbatim: words).vayadFont(.footnote).foregroundStyle(Look.muted) }

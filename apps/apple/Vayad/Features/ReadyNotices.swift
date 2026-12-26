@@ -9,9 +9,11 @@ struct ReadyNotices: View {
     @Environment(NativeAccount.self) private var account
     @State private var outgoing: OutgoingReminder?
     @State private var shown: Shown?
-    @State private var checking: UUID?
 
-    private struct Shown: Identifiable { let id: UUID }
+    private struct Shown: Identifiable {
+        let id: UUID
+        let edits: Bool
+    }
 
     var body: some View {
         NoticeGroup(title: "Ready to send") {
@@ -20,37 +22,18 @@ struct ReadyNotices: View {
             }
         }
         .sendsReminders($outgoing, desk: desk, tell: tell)
-        .sheet(item: $shown) { MessagePlanSheet(id: $0.id, desk: desk).modifier(AppLockPrivacyCover()) }
+        .sheet(item: $shown) { MessagePlanSheet(id: $0.id, desk: desk, edits: $0.edits).modifier(AppLockPrivacyCover()) }
     }
 
     private func row(_ plan: MessagePlan, _ step: MessagePlan.Step) -> some View {
         ReadyLine(plan: plan, step: step, opens: plan.way(step, in: step.channel, from: desk.sender).opens,
-                  isBusy: desk.isBusy || checking != nil) { wish in
+                  isBusy: desk.isBusy) { wish in
             switch wish {
-            case .otherApp: shown = Shown(id: plan.id)
-            case .send: send(plan, step)
+            case .edit: shown = Shown(id: plan.id, edits: true)
+            case .otherApp: shown = Shown(id: plan.id, edits: false)
+            case .send: outgoing = OutgoingReminder(plan: plan, step: step, app: step.channel)
             case .sent: settle(plan, step, sent: true)
             case .skip: settle(plan, step, sent: false)
-            }
-        }
-    }
-
-    private func send(_ plan: MessagePlan, _ step: MessagePlan.Step) {
-        guard let grant = account.grant, checking == nil else { return }
-        checking = plan.id
-        Task {
-            defer { checking = nil }
-            guard let now = try? await account.service.messagePlans(grant) else {
-                return tell(WorkNotice("Vayad couldn’t check this reminder. Check your connection.", isProblem: true))
-            }
-            switch ReadyCheck(plan, among: now) {
-            case .due(let same): outgoing = OutgoingReminder(plan: same, step: step, app: step.channel)
-            case .changed:
-                await desk.load(account.service, grant)
-                tell(WorkNotice("This reminder just changed. Look at it again before you send it.", isProblem: true))
-            case .notNeeded:
-                await desk.load(account.service, grant)
-                tell(WorkNotice("This reminder isn’t needed anymore."))
             }
         }
     }
@@ -68,7 +51,7 @@ struct ReadyNotices: View {
 
 /// Who gets it, what it is about, and the button that opens the app.
 private struct ReadyLine: View {
-    enum Wish { case otherApp, send, sent, skip }
+    enum Wish { case edit, otherApp, send, sent, skip }
     let plan: MessagePlan
     let step: MessagePlan.Step
     /// False when the app isn't on this device or the client has no address for it. The reminder itself says why.
@@ -94,6 +77,7 @@ private struct ReadyLine: View {
 
     private var more: some View {
         Menu {
+            Button { act(.edit) } label: { Label("Edit the message", systemSized: .pencil) }
             Button { act(.otherApp) } label: { Label("Choose another app", systemSized: .share) }
             Button { act(.sent) } label: { Label("Mark as sent", systemSized: .check) }
             Button { act(.skip) } label: { Label("Skip this one", systemSized: .forward) }

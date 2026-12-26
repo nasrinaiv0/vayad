@@ -50,6 +50,17 @@ final class MessageDesk {
         changes += 1
     }
 
+    /// A second look just before a message goes out. Nil when the service can't be asked.
+    func check(_ plan: MessagePlan, _ service: AccountService, _ grant: AccountService.Grant) async -> ReadyCheck? {
+        guard !isBusy else { return nil }
+        isBusy = true
+        defer { isBusy = false }
+        guard let now = try? await service.messagePlans(grant) else { return nil }
+        plans = now
+        changes += 1
+        return ReadyCheck(plan, among: now)
+    }
+
     // MARK: Changes. Nil when it worked, otherwise the sentence to show.
 
     func start(_ plan: NewMessagePlan, _ service: AccountService, _ grant: AccountService.Grant) async -> String? {

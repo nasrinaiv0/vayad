@@ -1,7 +1,8 @@
 import SwiftUI
 
 extension View {
-    /// Opens the right app for `outgoing` with the text in it, and asks afterwards whether the person sent it.
+    /// Opens the right app for `outgoing` with the text in it, and asks afterwards whether the person sent it. Nothing
+    /// opens when a payment arrived on another device meanwhile.
     func sendsReminders(_ outgoing: Binding<OutgoingReminder?>, desk: MessageDesk, tell: @escaping (WorkNotice) -> Void) -> some View {
         modifier(SendsReminders(outgoing: outgoing, desk: desk, tell: tell))
     }
@@ -22,7 +23,7 @@ private struct SendsReminders: ViewModifier {
             .onChange(of: outgoing) {
                 guard let next = outgoing else { return }
                 outgoing = nil
-                start(next)
+                Task { await check(next) }
             }
             .alert("Paste it in the chat", isPresented: shows($pasting), presenting: pasting) { reminder in
                 Button { copyAndOpen(reminder) } label: { Text(verbatim: reminder.open) }
@@ -51,6 +52,16 @@ private struct SendsReminders: ViewModifier {
     }
 
     private func way(_ reminder: OutgoingReminder) -> SendWay { reminder.plan.way(reminder.step, in: reminder.app, from: desk.sender) }
+
+    private func check(_ reminder: OutgoingReminder) async {
+        guard let grant = account.grant else { return }
+        switch await desk.check(reminder.plan, account.service, grant) {
+        case .due(let now): start(OutgoingReminder(plan: now, step: reminder.step, app: reminder.app))
+        case .changed: tell(WorkNotice("This reminder just changed. Look at it again before you send it.", isProblem: true))
+        case .notNeeded: tell(WorkNotice("This reminder isn’t needed anymore."))
+        case nil: tell(WorkNotice("Vayad couldn’t check this reminder. Check your connection.", isProblem: true))
+        }
+    }
 
     private func start(_ reminder: OutgoingReminder) {
         switch way(reminder) {

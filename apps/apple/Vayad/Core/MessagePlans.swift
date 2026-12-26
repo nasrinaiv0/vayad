@@ -12,7 +12,7 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
         let send_on: String
         let channel: App
         /// What the person wrote. The amount, the due date and the payment details are added when it is sent.
-        let words: String
+        var words: String
         let status: Status
         /// When it was sent or skipped.
         var settled_at: String?
@@ -57,18 +57,16 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
         }
     }
 
-    /// Exactly what the client would get, with the amount as it is now.
-    func text(of step: Step, from business: MessageSender) -> ReminderText {
-        ReminderText(words: step.words, business: business.name, label: label, currency: currency, balance: balance,
-                     dueDate: due_date, payments: business.payments)
+    /// What Vayad adds to the person's words, with the amount as it is now.
+    func message(from business: MessageSender) -> InvoiceMessage {
+        InvoiceMessage(business: business.name, label: label, currency: currency, total: balance, dueDate: due_date, payments: business.payments)
     }
+    /// A plan for an invoice without a saved client still opens the apps in which the person picks the chat.
+    var recipient: ClientCard { client ?? ClientCard() }
 
     /// How the message goes out in one app.
     func way(_ step: Step, in app: App, from business: MessageSender, on device: SendWay.Device = .own) -> SendWay {
-        let text = text(of: step, from: business)
-        // A plan for an invoice without a saved client still opens the apps in which the person picks the chat.
-        return SendWay(app, to: client ?? ClientCard(), text: text.full, short: text.short(),
-                       subject: InvoiceWords.subject(label, from: business.name), on: device)
+        message(from: business).way(app, to: recipient, saying: step.words, on: device)
     }
 }
 

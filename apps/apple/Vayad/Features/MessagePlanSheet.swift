@@ -1,13 +1,17 @@
 import SwiftUI
 
-/// One plan: the message that is ready as the client would read it, the other days, and Pause and Remove.
+/// One plan: the message that is ready, whose words can still change, the other days, and Pause and Remove.
 struct MessagePlanSheet: View {
     let id: UUID
     let desk: MessageDesk
+    /// Opens with the keyboard in the message.
+    var edits = false
     @Environment(NativeAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
     /// Another app than the planned one, for this message only.
     @State private var other: MessagePlan.App?
+    /// Other words, for this message only.
+    @State private var words: String?
     @State private var outgoing: OutgoingReminder?
     @State private var removing = false
     @State private var notice: WorkNotice?
@@ -47,16 +51,20 @@ struct MessagePlanSheet: View {
     }
 
     private func ready(_ step: MessagePlan.Step, of plan: MessagePlan) -> some View {
-        let app = other ?? step.channel, way = plan.way(step, in: app, from: desk.sender)
+        let app = other ?? step.channel
+        var edited = step
+        edited.words = words ?? step.words
+        let outgoing = OutgoingReminder(plan: plan, step: edited, app: app)
         return VStack(alignment: .leading, spacing: 14) {
             ChoiceField(name: "Send in", choices: MessagePlan.App.allCases, current: app, label: \.label) { other = $0 }
-            MessagePreview(way: way, whole: plan.text(of: step, from: desk.sender).full)
-            Button { outgoing = OutgoingReminder(plan: plan, step: step, app: app) } label: { Text("Send").frame(maxWidth: .infinity) }
-                .buttonStyle(.vayadPrimary).disabled(!way.opens)
+            MessageLetter(words: Binding(get: { edited.words }, set: { words = $0 }), message: plan.message(from: desk.sender), app: app,
+                          client: plan.recipient, startsTyping: edits)
+            Button { self.outgoing = outgoing } label: { Text("Send").frame(maxWidth: .infinity) }
+                .buttonStyle(.vayadPrimary).disabled(!plan.way(edited, in: app, from: desk.sender).opens)
             Button("Skip this one") { skip(step, of: plan, in: app) }.buttonStyle(.vayadQuiet)
         }
         .disabled(desk.isBusy)
-        .onChange(of: step.position) { other = nil }
+        .onChange(of: step.position) { (other, words) = (nil, nil) }
     }
 
     @ViewBuilder private func buttons(_ plan: MessagePlan) -> some View {

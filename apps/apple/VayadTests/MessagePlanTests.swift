@@ -176,6 +176,11 @@ import XCTest
         guard case .open(let opening) = plan.way(step, in: .whatsapp, from: sender, on: .iphone) else { return XCTFail("WhatsApp must open") }
         XCTAssertEqual(opening.text, "Hi Dirk,\n\nA friendly reminder about this one.\n\nINV-0104: PHP 10,000.00, due Jan 14, 2027\n\nWallet\n0900 000 0001\n\nNasrinAI Software Development")
         XCTAssertTrue(opening.link.absoluteString.hasPrefix("https://wa.me/639170000001?text=Hi%20Dirk"))
+        // "Edit the message" changes the words for this one time. What Vayad adds stays.
+        var edited = step
+        edited.words = "Hello Dirk"
+        guard case .open(let other) = plan.way(edited, in: .whatsapp, from: sender, on: .iphone) else { return XCTFail("WhatsApp must open") }
+        XCTAssertEqual(other.text, "Hello Dirk\n\n" + plan.message(from: sender).added(.whatsapp, to: plan.recipient, on: .iphone))
         XCTAssertEqual(plan.way(step, in: .instagram, from: sender, on: .iphone), .missing(.instagram))
         guard case .open(let mail) = plan.way(step, in: .email, from: sender, on: .iphone) else { return XCTFail("Email must open") }
         XCTAssertTrue(mail.link.absoluteString.contains("subject=Invoice%20INV-0104%20from%20NasrinAI%20Software%20Development"), mail.link.absoluteString)
@@ -220,6 +225,9 @@ import XCTest
         XCTAssertFalse(ServiceStub.requests.contains { $0.request.httpMethod == "POST" })
 
         let plan = try XCTUnwrap(desk.ready.first), step = try XCTUnwrap(plan.readyStep)
+        let again = await desk.check(plan, service, grant)
+        XCTAssertEqual(again, .due(plan))
+        XCTAssertFalse(desk.isBusy)
         let refused = await desk.change(plan, .remove, service, grant)
         XCTAssertEqual(refused, "These reminders have finished or were removed")
         let problem = await desk.settle(step, of: plan, in: .viber, sent: true, service, grant)
@@ -230,5 +238,7 @@ import XCTest
         XCTAssertEqual(last.json?["channel"] as? String, "viber")
         XCTAssertEqual(last.json?["sent"] as? Bool, true)
         XCTAssertTrue(desk.plans.isEmpty)
+        let offline = await desk.check(plan, ServiceStub.service { _ in .init(status: 503, body: "{}") }, grant)
+        XCTAssertNil(offline, "Nothing goes out unchecked")
     }
 }
