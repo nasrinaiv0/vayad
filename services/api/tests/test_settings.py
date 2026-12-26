@@ -102,6 +102,15 @@ def test_review_policies_disclose_actual_draft_and_provider_boundaries() -> None
     assert "no promise of immediate backup erasure" in retention["Backups and signed-out devices"]
 
 
+def test_help_says_what_a_payment_stops_and_what_goes_on() -> None:
+    """A recorded payment can't reach a follow-up by email, so nobody may expect that it does."""
+    published = json.loads((CATALOG_PATH.parents[1] / "policies/documents.json").read_text("utf-8"))
+    answers = {row["heading"]: row["body"] for row in published["support"]["sections"]}
+    paid = answers["How do I note that a client paid me?"]
+    assert "its planned reminders stop once it is paid in full" in paid and "automatic follow-up by email goes on until you remove it" in paid
+    assert "remove a follow-up when you are paid" in answers["How do automatic follow-ups work?"]
+
+
 def test_policies_keep_one_promise_on_time_and_name_where_to_complain() -> None:
     """The privacy team counts 30 calendar days. A page that says anything else would break that promise."""
     client = TestClient(app, base_url="http://localhost")
