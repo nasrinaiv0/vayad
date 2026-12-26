@@ -9,53 +9,47 @@ import XCTest
      "currencies":[{"currency":"PHP","complete_count":9,"legacy_count":1,"provisional_total":"62400.00"}]}
     """#
     private static let nothing = #"{"currencies":[],"personal_client_count":0}"#
-    private static let whole = UUID(), prices = UUID(), earlier = UUID()
+    private static let saved = (1...6).map { _ in UUID() }
 
-    /// An account with three saved drafts, or with none.
-    private func service(summary: String = summary, status: Int = 200, drafts: Bool = true, profile: Bool = true) -> AccountService {
+    /// An account with six saved invoices, or with none.
+    private func service(summary: String = summary, status: Int = 200, invoices: Bool = true, profile: Bool = true) -> AccountService {
         ServiceStub.service { seen in
-            let path = seen.request.url?.path ?? "", query = seen.request.url?.query ?? ""
-            if path == "/api/v1/personal/summary" { return .init(status: status, body: summary) }
-            if path == "/rest/v1/business_profiles" { return .init(body: profile ? #"[{"profile":{"use":"business","name":"NasrinAI"}}]"# : "[]") }
-            if path == "/rest/v1/invoice_drafts" {
-                let rows = [Self.earlier, Self.whole, Self.prices].map {
-                    "{\"id\":\"\($0)\",\"currency\":\"PHP\",\"created_at\":\"2026-12-24T02:00:00Z\",\"items\":[{\"quantity\":\"1\",\"unit_price\":\"5.00\"}]}"
-                }
-                return .init(body: drafts ? "[" + rows.joined(separator: ",") + "]" : "[]")
+            switch seen.request.url?.path ?? "" {
+            case "/api/v1/personal/summary": .init(status: status, body: summary)
+            case "/rest/v1/business_profiles": .init(body: profile ? #"[{"profile":{"use":"business","name":"NasrinAI"}}]"# : "[]")
+            case "/api/v1/personal/invoices": .init(body: "{\"next\":null,\"invoices\":[\(invoices ? Self.saved.map(Self.row).joined(separator: ",") : "")]}")
+            default: .init(status: 404)
             }
-            if query.hasPrefix("select=previous_draft_id") { return .init(body: "[{\"previous_draft_id\":\"\(Self.earlier)\"}]") }
-            if query.contains("client:") {
-                return .init(body: "[{\"draft_id\":\"\(Self.whole)\",\"client\":\" Haven Interiors \",\"number\":\"EST-105\",\"total\":\"12400.00\"}]")
-            }
-            return .init(body: "[{\"draft_id\":\"\(Self.whole)\"}]")
         }
     }
+    private static func row(_ id: UUID) -> String {
+        #"{"id":"\#(id)","root_id":"\#(id)","number":"INV-0105","client_id":null,"client_name":" Haven Interiors ","issue_date":"2026-12-20","due_date":"2027-01-03","currency":"PHP","total":"12400.00","balance":"12400.00","state":"due","saved_at":"2026-12-24T02:00:00Z"}"#
+    }
 
-    func testHomeShowsTheLastDraftsAndTheirTotals() async throws {
+    func testHomeShowsTheLastInvoicesAndWhatWasInvoiced() async throws {
         let home = HomeFigures()
         XCTAssertEqual(home.shape, .waiting)
         await home.load(service(), grant)
         XCTAssertEqual(home.shape, .work)
         XCTAssertFalse(home.needsSetup)
-        guard case .ready(let rows) = home.drafts, case .ready(let totals) = home.totals else { return XCTFail("Nothing to show") }
-        XCTAssertEqual(rows.map(\.id), [Self.whole, Self.prices], "An earlier revision is not news")
-        XCTAssertEqual(rows[0].summary, .init(client: "Haven Interiors", number: "EST-105", total: "12400.00"))
-        XCTAssertNil(rows[1].summary)
-        XCTAssertEqual(rows[1].items, 1)
+        guard case .ready(let rows) = home.invoices, case .ready(let totals) = home.totals else { return XCTFail("Nothing to show") }
+        XCTAssertEqual(rows.map(\.id), Array(Self.saved.prefix(HomeFigures.recentCount)))
+        XCTAssertEqual(rows.first?.line.client, "Haven Interiors")
+        XCTAssertEqual(rows.first?.line.amount, Money.format(string: "12400.00", currency: "PHP"))
         XCTAssertEqual(totals.currencies.first?.provisional_total, "62400.00")
         XCTAssertTrue(ServiceStub.requests.contains { $0.request.url?.query == "period=30d" })
     }
 
     func testANewAccountIsStartedOff() async throws {
         let home = HomeFigures()
-        await home.load(service(summary: Self.nothing, drafts: false, profile: false), grant)
+        await home.load(service(summary: Self.nothing, invoices: false, profile: false), grant)
         XCTAssertEqual(home.shape, .start)
         XCTAssertTrue(home.needsSetup)
         // Without the totals nobody can say that there is nothing yet.
-        await home.load(service(status: 503, drafts: false), grant)
+        await home.load(service(status: 503, invoices: false), grant)
         XCTAssertEqual(home.shape, .work)
         XCTAssertEqual(home.totals, .failed(.unavailable))
-        XCTAssertEqual(home.drafts, .ready([]))
+        XCTAssertEqual(home.invoices, .ready([]))
     }
 
     func testAnotherPeriodNeverShowsTheOldTotal() async throws {

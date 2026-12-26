@@ -82,7 +82,7 @@ struct ReminderPlanForm: View {
     }
 
     private var heading: String {
-        let number = estimate.number.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Estimate")
+        let number = estimate.number.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Invoice")
         return "\(number) · \(Money.format(string: estimate.balance, currency: estimate.currency))"
     }
 

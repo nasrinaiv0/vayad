@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// Recurring invoices: copies of a saved draft on a schedule, for the person to review. Nothing is sent.
+/// Recurring invoices: copies of a saved invoice on a schedule, for the person to review. Nothing is sent.
 struct RecurringView: View {
     @Environment(NativeAccount.self) private var account
     @State private var desk = RecurringDesk()
     @State private var notice: WorkNotice?
     @State private var ending: RecurringRule?
-    /// The saved draft that is open in the invoice editor, when the person came from there.
+    /// The saved invoice that is open in the editor, when the person came from there.
     var source: UUID?
 
     var body: some View {
@@ -14,7 +14,7 @@ struct RecurringView: View {
             switch desk.shape {
             case .loading: LoadingRows(label: "Loading schedules").card()
             case .failed:
-                ErrorState(message: String(localized: "Recurring draft schedules could not be loaded."), retry: load).card()
+                ErrorState(message: String(localized: "Your schedules couldn’t be loaded."), retry: load).card()
             case .ready:
                 RecurringForm(desk: desk, source: source, tell: tell)
                 SavedSchedules(desk: desk, end: { ending = $0 }, toggle: toggle)
@@ -27,7 +27,7 @@ struct RecurringView: View {
         .alert("Cancel this schedule?", isPresented: isEnding, presenting: ending) { rule in
             Button("Cancel schedule", role: .destructive) { cancel(rule) }
             Button("Keep schedule", role: .cancel) {}
-        } message: { _ in Text("This stops future copies. Drafts already created will stay in Invoices.") }
+        } message: { _ in Text("This stops future copies. Invoices already made stay in Invoices.") }
     }
 
     private var isEnding: Binding<Bool> { Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }) }
@@ -84,6 +84,6 @@ private struct SavedSchedules: View {
 
     private func name(_ rule: RecurringRule) -> String {
         let line = desk.sources[rule.source_draft_id]?.line ?? ""
-        return line.isEmpty ? String(localized: "Saved draft") : line
+        return line.isEmpty ? String(localized: "Saved invoice") : line
     }
 }

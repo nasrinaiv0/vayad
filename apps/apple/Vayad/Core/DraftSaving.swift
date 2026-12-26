@@ -72,7 +72,7 @@ extension DraftStore {
     /// Opens a saved draft in the place of this one. An earlier revision opens as the start of a new draft.
     func open(_ id: UUID) async throws {
         guard let draft = try await service.openDraft(id, grant: grant) else {
-            throw APIError.validation("This older draft holds prices only. Open it from Invoices.")
+            throw APIError.validation("This record holds prices only. Open it under Older records in Invoices.")
         }
         show(draft)
     }
@@ -80,7 +80,7 @@ extension DraftStore {
     /// A new draft with the same client, items and look. It has no number yet and starts today.
     func duplicate(_ id: UUID) async throws {
         guard let draft = try await service.openDraft(id, grant: grant) else {
-            throw APIError.validation("This older draft holds prices only. Open it from Invoices.")
+            throw APIError.validation("This record holds prices only. Open it under Older records in Invoices.")
         }
         copy(DraftForm(draft.content), opened: draft.content)
     }

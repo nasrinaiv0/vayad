@@ -106,7 +106,7 @@ import XCTest
          "money":[{"currency":"PHP","collected":"700.00","due":"0.00","overdue":"500.00"}],"estimate_count":1,
          "estimates":[{"id":"cd000000-0000-4000-8000-000000000001","number":null,"issue_date":"2026-12-01","due_date":"2026-12-20",
                        "currency":"PHP","total":"1200.00","balance":"500.00","state":"overdue"}],
-         "activity":[{"kind":"payment","at":"2026-12-20T08:00:00.123456Z","label":"Estimate","currency":"PHP","amount":"700.00",
+         "activity":[{"kind":"payment","at":"2026-12-20T08:00:00.123456Z","label":"Invoice","currency":"PHP","amount":"700.00",
                       "paid_on":"2026-12-20","payment_id":"ce000000-0000-4000-8000-000000000001"}]}
         """#.utf8)
         let profile = try ClientProfile.decode(page)

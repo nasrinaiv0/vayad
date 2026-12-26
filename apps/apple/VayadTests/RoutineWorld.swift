@@ -36,10 +36,10 @@ enum RoutineWorld {
     static let version = "2026-12-23"
     static let followUps = """
     {"available":true,"version":"\(version)","paused":false,"providers":["gmail","outlook"],"items":[
-      \(followUp(1, "Dirk", "EST-104", "PHP 10,000.00", #""next_on":"2027-01-14""#)),
-      \(followUp(2, "River Lane Studio", "EST-102", "PHP 4,500.00", #""status":"paused","reason":"question","checked_at":"2027-01-04T01:00:00Z""#)),
-      \(followUp(3, "Haven Interiors", "EST-105", "PHP 12,400.00", #""pay_on":"2027-01-18","next_on":"2027-01-18""#)),
-      \(followUp(4, "Kape Norte", "EST-099", "PHP 2,500.00", #""status":"ended","reason":"finished","last_sent_on":"2026-12-28""#))]}
+      \(followUp(1, "Dirk", "INV-0104", "PHP 10,000.00", #""next_on":"2027-01-14""#)),
+      \(followUp(2, "River Lane Studio", "INV-0102", "PHP 4,500.00", #""status":"paused","reason":"question","checked_at":"2027-01-04T01:00:00Z""#)),
+      \(followUp(3, "Haven Interiors", "INV-0105", "PHP 12,400.00", #""pay_on":"2027-01-18","next_on":"2027-01-18""#)),
+      \(followUp(4, "Kape Norte", "INV-0099", "PHP 2,500.00", #""status":"ended","reason":"finished","last_sent_on":"2026-12-28""#))]}
     """
     static let mailboxes = """
     {"items":[{"id":"\(id(9))","provider":"gmail","address":"studio@example.com","ready":true,"connected_at":"2026-12-01T01:00:00Z","reads_version":"\(version)"}],
@@ -52,9 +52,9 @@ enum RoutineWorld {
     {"id":"cc000000-0000-4000-8000-000000000002","name":"Dirk","email":"dirk@example.com","phone":"+639170000001","messenger":"dirk.v","instagram":"","telegram":"","channel":"whatsapp","opted_out":false}
     """
     static let messages = """
-    [\(plan(1, 4, #""EST-104""#, dirk, "running", ready: "2", ["2027-01-11|whatsapp|skipped", "2027-01-14|whatsapp|planned", "2027-01-21|whatsapp|planned"])),
-     \(plan(2, 2, #""EST-102""#, dirk.replacingOccurrences(of: "Dirk", with: "River Lane Studio"), "running", ready: "null", ["2027-01-14|viber|sent", "2027-01-21|viber|planned"])),
-     \(plan(3, 5, #""EST-105""#, dirk.replacingOccurrences(of: "Dirk", with: "Haven Interiors"), "paused", ready: "null", ["2027-01-14|sms|planned"])),
+    [\(plan(1, 4, #""INV-0104""#, dirk, "running", ready: "2", ["2027-01-11|whatsapp|skipped", "2027-01-14|whatsapp|planned", "2027-01-21|whatsapp|planned"])),
+     \(plan(2, 2, #""INV-0102""#, dirk.replacingOccurrences(of: "Dirk", with: "River Lane Studio"), "running", ready: "null", ["2027-01-14|viber|sent", "2027-01-21|viber|planned"])),
+     \(plan(3, 5, #""INV-0105""#, dirk.replacingOccurrences(of: "Dirk", with: "Haven Interiors"), "paused", ready: "null", ["2027-01-14|sms|planned"])),
      \(plan(5, 6, "null", "null", "paid", ready: "null", ["2027-01-14|email|planned"]))]
     """
 

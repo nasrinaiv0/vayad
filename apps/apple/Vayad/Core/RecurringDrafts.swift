@@ -27,7 +27,7 @@ struct RecurringRule: Decodable, Identifiable, Equatable, Sendable {
     }
 
     var last: String? {
-        last_generated_at.map { String(localized: "Last draft created \(Dates.moment($0, zone: timezone)).") }
+        last_generated_at.map { String(localized: "Last copy made \(Dates.moment($0, zone: timezone)).") }
     }
 }
 
@@ -74,11 +74,11 @@ enum RecurringAnswer: Equatable, Sendable {
         case .paused: String(localized: "Schedule paused.")
         case .resumed: String(localized: "Schedule resumed.")
         case .cancelled: String(localized: "Schedule cancelled.")
-        case .taken: String(localized: "This draft already has a schedule.")
+        case .taken: String(localized: "This invoice already has a schedule.")
         case .refused: String(localized: "Check the time zone and choose a start date from today through the next two years.")
-        case .failed: String(localized: "Could not save the schedule.")
-        case .changed: String(localized: "The schedule could not be changed. Check its current status.")
-        case .unknown: String(localized: "Could not reach the service. Check your schedules before retrying.")
+        case .failed: String(localized: "The schedule couldn’t be saved.")
+        case .changed: String(localized: "The schedule couldn’t be changed. Check how it is now.")
+        case .unknown: String(localized: "Vayad couldn’t be reached. Check your schedules before you try again.")
         }
     }
 

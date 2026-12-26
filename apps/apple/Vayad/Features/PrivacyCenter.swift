@@ -31,9 +31,9 @@ struct PrivacyCenter: View {
             Button("Request deletion", role: .destructive) { act { await desk.send(.deletion, $0, grant) } }
         } message: {
             if let email = grant.user.email {
-                Text("A person checks your request first, so nothing is deleted yet. You can cancel until they start. We aim to finish within 30 days and will email \(email).\n\nReminders and repeating drafts pause now. You can’t get your records back after we delete them.")
+                Text("A person checks your request first, so nothing is deleted yet. You can cancel until they start. We aim to finish within 30 days and will email \(email).\n\nReminders and recurring invoices pause now. You can’t get your records back after we delete them.")
             } else {
-                Text("A person checks your request first, so nothing is deleted yet. You can cancel until they start. We aim to finish within 30 days and will email you.\n\nReminders and repeating drafts pause now. You can’t get your records back after we delete them.")
+                Text("A person checks your request first, so nothing is deleted yet. You can cancel until they start. We aim to finish within 30 days and will email you.\n\nReminders and recurring invoices pause now. You can’t get your records back after we delete them.")
             }
         }
     }
@@ -43,7 +43,7 @@ struct PrivacyCenter: View {
         if let open {
             SettingsGroup("Your request") {
                 RequestProgress(request: open, email: grant.user.email)
-                SettingsText("Reminders and repeating drafts are paused. Everything else works until your account is deleted.")
+                SettingsText("Reminders and recurring invoices are paused. Everything else works until your account is deleted.")
                 if open.canBeCancelled {
                     Button("Cancel request") { act { await desk.cancel(open, $0, grant) } }.buttonStyle(.vayadQuiet).disabled(desk.isBusy)
                 }
@@ -55,7 +55,7 @@ struct PrivacyCenter: View {
             }
         }
         SettingsGroup("What we delete") {
-            SettingsText("Your sign-in, drafts, clients, recorded payments, designs, business details, connected mailboxes and follow-ups. We also remove Vayad’s access to your Google mailbox.")
+            SettingsText("Your sign-in, saved invoices, clients, recorded payments, designs, business details, connected mailboxes and follow-ups. We also remove Vayad’s access to your Google mailbox.")
         }
         SettingsGroup("What stays, and why") {
             SettingsText("Issued invoices and the records of a business you share, because the law or the other members need them. We take your name off its history where we can. We also keep that you asked and when we did it, without your name.")

@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// Home in the order of the web and Android app: the open draft, what is owed, draft totals, the last drafts, shortcuts.
+/// Home in the order of the web and Android app: the open invoice, what needs a look, the money, the last invoices, shortcuts.
 struct HomeView: View {
     let onNewInvoice: () -> Void
     let onSetup: () -> Void
     /// Goes to another main page. A row that needs it is left out while there is none.
     var onOpen: ((AppTab) -> Void)?
-    /// Opens a saved draft in the editor.
+    /// Opens a saved invoice in the editor.
     var onOpenDraft: ((UUID) -> Void)?
     /// Opens the list behind the bell.
     var onNotices: (() -> Void)?
@@ -35,35 +35,32 @@ struct HomeView: View {
         case .waiting: LoadingRows(label: "Loading your overview")
         case .start:
             CardColumns {
-                owed
+                attention
                 if draft.isBlank {
-                    StartCard(title: "Your invoices, organised", text: "Add a client and what you did, then check the total and share it. Drafts you save stay in your private workspace.",
+                    StartCard(title: "Your invoices, organised", text: "Add a client and what you did, then check the total and share it. Every invoice you save waits for you on all your devices.",
                               start: onNewInvoice)
                 }
             } second: { shortcuts(title: draft.isBlank ? "Get started" : "Shortcuts") }
         case .work:
             CardColumns {
-                owed
-                DraftTotalsCard(figures: figures) { await retry { await figures.loadTotals($0, $1) } }
+                attention
+                MoneyCard(owed: account.owed.state, figures: figures, retryOwed: account.refreshOwed) { await retry { await figures.loadTotals($0, $1) } }
             } second: {
-                RecentDraftsCard(drafts: figures.drafts, open: onOpenDraft, all: onOpen.map { open in { open(.invoices) } }) {
-                    await retry { await figures.loadDrafts($0, $1) }
+                // Without whole invoices the list has nothing to say.
+                if draft.capabilities?.completeDrafts != false {
+                    RecentInvoicesCard(invoices: figures.invoices, open: onOpenDraft, all: onOpen.map { open in { open(.invoices) } }) {
+                        await retry { await figures.loadInvoices($0, $1) }
+                    }
                 }
                 shortcuts(title: "Shortcuts")
             }
         }
     }
 
-    /// The same payments as in the bell, then what each currency adds up to.
-    @ViewBuilder private var owed: some View {
+    /// The same payments as in the bell.
+    @ViewBuilder private var attention: some View {
         if case .ready(let report) = account.notices.state, !report.alerts.isEmpty {
             AttentionCard(report: report, all: onNotices, invoices: onOpen.map { open in { open(.invoices) } })
-        }
-        if case .ready(let report) = account.owed.state, report.money.isEmpty {
-            // "Needs attention" is gone too, so there is nothing to say.
-            EmptyView()
-        } else {
-            OwedSection(state: account.owed.state, retry: account.refreshOwed)
         }
     }
 
@@ -73,13 +70,13 @@ struct HomeView: View {
                 ShortcutRow("Set up your business", detail: "Add your business details and choose a design", icon: .palette, action: onSetup)
             }
             if let onOpen {
-                ShortcutRow("Invoice a client", detail: "Start a draft from a saved contact", icon: .people) { onOpen(.clients) }
+                ShortcutRow("Invoice a client", detail: "Choose who it is for and start writing", icon: .people) { onOpen(.clients) }
                 ShortcutRow("Explore templates", detail: "Start an invoice with a saved design", icon: .grid) { onOpen(.templates) }
             }
         }
     }
 
-    /// One draft and the contacts, all on this device.
+    /// One invoice and the contacts, all on this device.
     @ViewBuilder private var free: some View {
         CardColumns {
             StartCard(title: "Ready to invoice?", text: "Add a client and your items, check the total and download a standard PDF.", start: onNewInvoice)
@@ -96,7 +93,7 @@ struct HomeView: View {
                     .buttonStyle(.plain)
             }
         }
-        Label("Your draft and contacts stay on this device until you log out. Download a PDF to keep a copy.", icon: .download, size: 17)
+        Label("Your invoice and contacts stay on this device until you log out. Download a PDF to keep a copy.", icon: .download, size: 17)
             .vayadFont(.footnote).foregroundStyle(Look.muted).padding(.horizontal, 4)
     }
 

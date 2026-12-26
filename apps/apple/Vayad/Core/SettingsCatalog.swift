@@ -69,7 +69,7 @@ extension SettingsPage {
     var purpose: String {
         switch self {
         case .profile: String(localized: "Name, email and plan")
-        case .logOut: String(localized: "Drafts and contacts leave this device")
+        case .logOut: String(localized: "Invoices and contacts leave this device")
         case .business: String(localized: "Logo, contact details and look")
         case .paymentMethods: String(localized: "How clients pay you")
         case .wording: String(localized: "Wording printed on your invoices")

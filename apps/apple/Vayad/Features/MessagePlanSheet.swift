@@ -26,7 +26,7 @@ struct MessagePlanSheet: View {
             .alert("Remove these reminders?", isPresented: $removing) {
                 Button("Remove", role: .destructive) { change(.remove) }
                 Button("Keep", role: .cancel) {}
-            } message: { Text("Vayad forgets the messages that are left. The estimate stays as it is.") }
+            } message: { Text("Vayad forgets the messages that are left. The invoice stays as it is.") }
         }
         .presentationDetents([.large])
     }

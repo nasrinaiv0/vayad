@@ -18,6 +18,13 @@ enum InvoiceWords {
         return number.isEmpty ? title ?? Self.title : (title ?? Self.title) + " " + number
     }
 
+    /// An invoice in a sentence, such as "Invoice INV-7". A number that already says so isn't given the word twice.
+    static func mention(_ label: String) -> String {
+        let label = label.trimmed, first = label.lowercased()
+        if ["", "invoice", "estimate"].contains(first) { return title }
+        return first.hasPrefix("invoice ") ? label : title + " " + label
+    }
+
     /// "invoice-INV-0103", without the ending. A file name takes only letters, digits, - and _.
     static func file(number: String) -> String {
         let plain = number.replacing(#/[^A-Za-z0-9_\-]+/#, with: "-").trimmingCharacters(in: ["-"]).prefix(40)

@@ -47,7 +47,7 @@ struct DevicesSettings: View {
             Button("Cancel", role: .cancel) {}
             Button("Sign out") { Task { await signOut() } }
         } message: {
-            Text("Other devices are signed out within a short time. Drafts on them are removed the next time Vayad opens there.")
+            Text("Other devices are signed out within a short time. What they keep is removed the next time Vayad opens there.")
         }
     }
 
@@ -78,7 +78,7 @@ struct PrivacySettings: View {
         SettingsForm {
             if let grant = account.grant {
                 SettingsGroup("Get a copy of your data") {
-                    SettingsText("Everything saved to your account: drafts, clients, recorded payments, business details, schedules and requests. Keep the file private.")
+                    SettingsText("Everything saved to your account: invoices, clients, recorded payments, business details, schedules and requests. Keep the file private.")
                     PersonalCopyButton(grant: grant)
                 }
                 AskUsGroups(desk: desk, chosen: $chosen, retry: load)

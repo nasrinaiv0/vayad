@@ -31,7 +31,7 @@ import XCTest
             case ("/rest/v1/invoice_draft_snapshots", _):
                 if query.hasPrefix("select=previous") { return .init(body: "[]") }
                 if query.hasPrefix("select=draft_id&") { return .init(body: #"[{"draft_id":"\#(Self.source)"},{"draft_id":"\#(Self.other)"}]"#) }
-                return .init(body: #"[{"draft_id":"\#(Self.source)","client":"Dirk","number":"EST-104","total":"10000.00"},{"draft_id":"\#(Self.other)","client":"","number":"","total":"5.00"}]"#)
+                return .init(body: #"[{"draft_id":"\#(Self.source)","client":"Dirk","number":"INV-0104","total":"10000.00"},{"draft_id":"\#(Self.other)","client":"","number":"","total":"5.00"}]"#)
             default: return .init(status: 404)
             }
         }
@@ -43,7 +43,7 @@ import XCTest
         XCTAssertEqual(desk.shape, .ready)
         XCTAssertTrue(desk.runnerWorks)
         XCTAssertEqual(desk.rules.first?.cadence, .monthly)
-        XCTAssertEqual(desk.sources[try XCTUnwrap(UUID(uuidString: Self.source))]?.line, "Dirk · EST-104")
+        XCTAssertEqual(desk.sources[try XCTUnwrap(UUID(uuidString: Self.source))]?.line, "Dirk · INV-0104")
         // The first draft has a schedule already. The second has neither a client nor a number.
         XCTAssertEqual(desk.free.map { $0.id.uuidString.lowercased() }, [Self.other])
         XCTAssertEqual(desk.free.first?.summary?.line, "")

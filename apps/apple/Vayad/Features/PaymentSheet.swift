@@ -33,14 +33,14 @@ struct PaymentSheet: View {
     }
 
     private var name: String {
-        guard let number = form.estimate.number, !number.isEmpty else { return String(localized: "Estimate") }
+        guard let number = form.estimate.number, !number.isEmpty else { return String(localized: "Invoice") }
         return number
     }
 
     private var problem: LocalizedStringKey? {
         switch form.problem {
         case nil: nil
-        case .changed: "The balance changed. Close this, check the estimate and try again."
+        case .changed: "The balance changed. Close this, check the invoice and try again."
         case .invalid: "Check the amount and the date."
         case .unknown: "Could not record this payment. Your entries are still here."
         }

@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// What the saved drafts of one period add up to. The service adds them up. Nothing here was issued or paid.
+/// What the invoices saved in one period add up to. The service adds them up. It says nothing about what was paid.
 struct DraftTotals: Decodable, Equatable, Sendable {
     enum Period: String, CaseIterable, Identifiable, Sendable {
         case week = "7d", month = "30d", quarter = "90d"
@@ -9,9 +9,9 @@ struct DraftTotals: Decodable, Equatable, Sendable {
     }
     struct Amount: Decodable, Equatable, Sendable {
         let currency: String
-        /// Drafts with a client, dates and a total.
+        /// Invoices with a client, dates and a total.
         let complete_count: Int
-        /// Very old drafts that hold prices only. They are not in the total.
+        /// Very old records that hold prices only. They are not in the total.
         let legacy_count: Int
         let provisional_total: String?
     }
@@ -39,13 +39,13 @@ private extension DraftTotals.Amount {
     }
 }
 
-/// One of the last saved drafts, with the words that tell it apart in a list.
+/// A saved invoice that can repeat, with the words that tell it apart in a list.
 struct RecentDraft: Identifiable, Equatable, Sendable {
     let id: UUID
     let currency: String
     let savedAt: String
     let items: Int
-    /// Nil for a very old draft that holds prices only.
+    /// Nil for a very old record that holds prices only.
     var summary: Summary?
 
     struct Summary: Equatable, Sendable {
@@ -60,15 +60,15 @@ final class HomeFigures {
     enum Totals: Equatable, Sendable {
         case loading, ready(DraftTotals), failed(Problem)
     }
-    enum Drafts: Equatable, Sendable {
-        case loading, ready([RecentDraft]), failed
+    enum Invoices: Equatable, Sendable {
+        case loading, ready([ListedInvoice]), failed
     }
     /// The cards appear together, so nothing moves while a slower answer arrives.
     enum Shape: Equatable, Sendable { case waiting, start, work }
 
     static let recentCount = 4
     private(set) var totals = Totals.loading
-    private(set) var drafts = Drafts.loading
+    private(set) var invoices = Invoices.loading
     /// True once the service said that there is no business profile yet.
     private(set) var needsSetup = false
     private(set) var shape = Shape.waiting
@@ -79,10 +79,10 @@ final class HomeFigures {
     /// Everything on Home. The first answer decides whether the page starts someone off or shows their work.
     func load(_ service: AccountService, _ grant: AccountService.Grant) async {
         async let missing = missesProfile(service, grant)
-        async let drafts: Void = loadDrafts(service, grant)
+        async let invoices: Void = loadInvoices(service, grant)
         async let totals: Void = loadTotals(service, grant)
         let answer = await missing
-        _ = await (drafts, totals)
+        _ = await (invoices, totals)
         guard !Task.isCancelled else { return }
         needsSetup = answer
         shape = isNew ? .start : .work
@@ -104,12 +104,12 @@ final class HomeFigures {
     }
 
     /// An older list is still true enough to show. Only a first try that fails is an error.
-    func loadDrafts(_ service: AccountService, _ grant: AccountService.Grant) async {
-        if case .failed = drafts { drafts = .loading }
-        let answer = try? await service.recentDrafts(Self.recentCount, grant: grant)
+    func loadInvoices(_ service: AccountService, _ grant: AccountService.Grant) async {
+        if case .failed = invoices { invoices = .loading }
+        let answer = try? await service.invoices(.all, grant: grant).invoices.prefix(Self.recentCount)
         guard !Task.isCancelled else { return }
-        if let answer { drafts = .ready(answer) }
-        if case .loading = drafts { drafts = .failed }
+        if let answer { invoices = .ready(Array(answer)) }
+        if case .loading = invoices { invoices = .failed }
     }
 
     /// True only when the service said so. When it can't be asked, nobody is told to set up what they may have.
@@ -118,7 +118,7 @@ final class HomeFigures {
     }
 
     private var isNew: Bool {
-        guard case .ready(let rows) = drafts, case .ready(let report) = totals else { return false }
+        guard case .ready(let rows) = invoices, case .ready(let report) = totals else { return false }
         return rows.isEmpty && report.currencies.isEmpty
     }
 
@@ -139,12 +139,7 @@ extension AccountService {
         return reply.data
     }
 
-    /// The newest copies of the last saved drafts. An earlier revision of a draft is left out.
-    func recentDrafts(_ count: Int, grant: Grant) async throws -> [RecentDraft] {
-        try await recent(savedDrafts(.active, grant: grant).drafts.filter { !$0.earlier }.prefix(count), grant: grant)
-    }
-
-    /// Saved drafts with the words that tell them apart.
+    /// Saved invoices with the words that tell them apart.
     func recent(_ rows: some Collection<SavedDraft>, grant: Grant) async throws -> [RecentDraft] {
         let found = try await summaries(of: rows.filter(\.complete).map(\.id), grant: grant)
         return rows.map {
@@ -152,7 +147,7 @@ extension AccountService {
         }
     }
 
-    /// Whose draft each one is, its number and its total. Only these three values: a whole draft can hold a picture.
+    /// Whose invoice each one is, its number and its total. Only these three values: a whole invoice can hold a picture.
     func summaries(of drafts: [UUID], grant: Grant) async throws -> [UUID: RecentDraft.Summary] {
         guard !drafts.isEmpty else { return [:] }
         let own = grant.user.id.uuidString.lowercased(), ids = drafts.map { $0.uuidString.lowercased() }.joined(separator: ",")

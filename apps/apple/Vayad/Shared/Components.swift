@@ -120,7 +120,7 @@ struct KPICard: View {
                 Divider()
                 VayadRow(verbatim: "Harbor Café", detail: "INV-0042", icon: .invoice, tone: .late) { StatusChip("Late", tone: .late) }
                 Divider()
-                VayadRow(verbatim: "Northwind Print", detail: "INV-0041", icon: .check, tone: .paid) { StatusBadge(status: .paid) }
+                VayadRow(verbatim: "Northwind Print", detail: "INV-0041", icon: .check, tone: .paid) { StatusChip("Paid", tone: .paid) }
             }
             .card()
         }

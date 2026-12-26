@@ -7,7 +7,7 @@ import XCTest
                                              user: .init(id: UUID(), email: nil, factors: nil), refresh_token: "test")
 
     private func item(_ more: String) throws -> FollowUps.Item {
-        try JSONDecoder().decode(FollowUps.Item.self, from: Data(RoutineWorld.followUp(1, "Dirk", "EST-104", "PHP 10,000.00", more).utf8))
+        try JSONDecoder().decode(FollowUps.Item.self, from: Data(RoutineWorld.followUp(1, "Dirk", "INV-0104", "PHP 10,000.00", more).utf8))
     }
 
     func testSaysWhatMattersMost() throws {

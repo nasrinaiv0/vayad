@@ -24,10 +24,7 @@ struct RecurringForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Vayad prepares a copy of your saved draft with new dates for you to review.").vayadFont(.body)
-                Text("Only drafts recur. Automatic email is not enabled.").vayadFont(.footnote).foregroundStyle(Look.muted)
-            }
+            Text("Vayad copies a saved invoice with new dates. You check it and send it yourself.").vayadFont(.body)
             runner
             if let source, desk.rules.contains(where: { $0.source_draft_id == source }) {
                 Text(verbatim: RecurringAnswer.taken.words).vayadFont(.subheadline, .medium).foregroundStyle(Look.inkSoft)
@@ -40,7 +37,7 @@ struct RecurringForm: View {
     private var runner: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Circle().fill(desk.runnerWorks ? Look.paid : Look.due).frame(width: 8, height: 8)
-            Text(desk.runnerWorks ? "Draft runner is available." : "Draft runner is offline. Saved schedules will wait until it returns.")
+            Text(desk.runnerWorks ? "Schedules are running." : "Schedules are waiting. They run as soon as the service is back.")
                 .vayadFont(.footnote).foregroundStyle(Look.muted)
         }
         .accessibilityElement(children: .combine)
@@ -48,17 +45,17 @@ struct RecurringForm: View {
 
     @ViewBuilder private var content: some View {
         if !desk.takesNew {
-            note("New schedules require complete cloud draft storage. Existing schedules can be paused or cancelled.")
+            note("New schedules aren’t available right now. You can pause or cancel the ones you have.")
         } else {
             switch desk.drafts {
-            case .loading: LoadingLine(label: "Loading saved drafts…")
+            case .loading: LoadingLine(label: "Loading your invoices…")
             case .failed:
-                note("Saved drafts could not be loaded.")
+                note("Your invoices couldn’t be loaded.")
                 Button("Try again") { older() }.buttonStyle(.vayadQuiet)
             case .ready:
                 if desk.free.isEmpty {
-                    note("Save a complete unscheduled personal draft in Invoices to create a new schedule.")
-                    if desk.hasOlder { Button("Load older drafts") { older() }.buttonStyle(.vayadQuiet) }
+                    note("Save an invoice that has no schedule yet. Then you can repeat it here.")
+                    if desk.hasOlder { Button("Load older invoices") { older() }.buttonStyle(.vayadQuiet) }
                 } else { fields }
             }
         }
@@ -71,7 +68,7 @@ struct RecurringForm: View {
     private var fields: some View {
         VStack(alignment: .leading, spacing: 14) {
             NavigationLink { SourceChooser(desk: desk, picked: $picked, older: older) } label: {
-                VayadRow(verbatim: String(localized: "Source draft"), detail: sourceName, icon: .invoice, opens: true)
+                VayadRow(verbatim: String(localized: "Invoice to repeat"), detail: sourceName, icon: .invoice, opens: true)
             }
             .buttonStyle(.plain)
             ChoiceField(name: "Repeats", choices: RecurringRule.Cadence.allCases, current: cadence, label: \.label) { cadence = $0 }
@@ -81,7 +78,7 @@ struct RecurringForm: View {
                 VayadRow(verbatim: String(localized: "Time zone"), detail: zone, icon: .globe, opens: true)
             }
             .buttonStyle(.plain)
-            Text("Runs after midnight in the selected time zone. After an outage, Vayad creates one catch-up draft per schedule.")
+            Text("Each copy is made just after midnight in this time zone. After an outage, Vayad makes one copy to catch up.")
                 .vayadFont(.footnote).foregroundStyle(Look.muted)
             Button("Save schedule", action: save).buttonStyle(.vayadPrimary).disabled(draft == nil || desk.isBusy)
         }
@@ -93,9 +90,9 @@ struct RecurringForm: View {
     }
 
     private var sourceName: String {
-        guard let draft else { return String(localized: "Choose a saved draft") }
+        guard let draft else { return String(localized: "Choose a saved invoice") }
         let line = draft.summary?.line ?? ""
-        return line.isEmpty ? String(localized: "Saved draft") : line
+        return line.isEmpty ? String(localized: "Saved invoice") : line
     }
 
     private func older() {
@@ -114,7 +111,7 @@ struct RecurringForm: View {
     }
 }
 
-/// The saved drafts that can still get a schedule, newest first.
+/// The saved invoices that can still get a schedule, newest first.
 private struct SourceChooser: View {
     let desk: RecurringDesk
     @Binding var picked: UUID?
@@ -127,12 +124,24 @@ private struct SourceChooser: View {
                 Button {
                     picked = draft.id
                     dismiss()
-                } label: { RecentDraftRow(row: draft) }
+                } label: { SourceRow(row: draft) }
                 .buttonStyle(.plain).accessibilityAddTraits(draft.id == picked ? .isSelected : [])
             }
             .card()
-            if desk.hasOlder { Button("Load older drafts", action: older).buttonStyle(.vayadQuiet) }
+            if desk.hasOlder { Button("Load older invoices", action: older).buttonStyle(.vayadQuiet) }
         }
-        .innerPage("Source draft")
+        .innerPage("Invoice to repeat")
+    }
+}
+
+/// Whose invoice it is, its number and the day it was saved, and its total.
+private struct SourceRow: View {
+    let row: RecentDraft
+
+    var body: some View {
+        let summary = row.summary, day = Dates.long(Dates.saved(row.savedAt)), client = summary?.client ?? "", number = summary?.number ?? ""
+        VayadRow(client.isEmpty ? Text("No client yet") : Text(verbatim: client), detail: Text(verbatim: number.isEmpty ? day : "\(number) · \(day)"), icon: .invoice) {
+            if let summary { Text(verbatim: Money.format(string: summary.total, currency: row.currency)) }
+        }
     }
 }

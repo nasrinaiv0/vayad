@@ -52,7 +52,7 @@ struct ClientEditor: View {
             .confirmationDialog("Delete this client?", isPresented: $deleting, titleVisibility: .visible) {
                 Button("Delete client", role: .destructive) { Task { await delete() } }
                 Button("Keep client", role: .cancel) {}
-            } message: { Text("Your drafts keep the name. You can’t undo this.") }
+            } message: { Text("Your invoices keep the name. You can’t undo this.") }
         }
         .interactiveDismissDisabled(working != nil || form != ClientForm(card))
         .presentationDragIndicator(.visible)

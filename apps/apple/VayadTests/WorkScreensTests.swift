@@ -43,7 +43,7 @@ import XCTest
         try await picture("client-large", work.screen(page).dynamicTypeSize(.accessibility2))
         let card = ClientCard(name: "Dirk", email: "dirk@example.com", phone: "+639170000001", messenger: "dirk.v", telegram: "dirk_v", channel: "whatsapp")
         try await picture("client-settings", work.sheet(ClientEditor(card: card, isNew: false) { _ in }))
-        let open = ClientProfile.Estimate(id: UUID(), number: "EST-104", due_date: WorkWorld.day(0), currency: "PHP", total: "10000.00", balance: "10000.00", state: .due)
+        let open = ClientProfile.Estimate(id: UUID(), number: "INV-0104", due_date: WorkWorld.day(0), currency: "PHP", total: "10000.00", balance: "10000.00", state: .due)
         try await picture("payment-dark", dark: true, work.sheet(PaymentSheet(form: PaymentForm(open), client: UUID()) { _, _ in }))
         try await picture("client-design", work.sheet(ClientDesignSheet(client: card, current: nil) { _ in }))
         let new = try await WorkWorld(new: true)

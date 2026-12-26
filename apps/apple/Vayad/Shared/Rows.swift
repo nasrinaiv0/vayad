@@ -123,24 +123,6 @@ struct StatusChip: View {
     }
 }
 
-struct StatusBadge: View {
-    let status: InvoiceStatus
-
-    var body: some View {
-        StatusChip(verbatim: status.label, tone: tone).accessibilityLabel("Status: \(status.label)")
-    }
-
-    private var tone: Tone {
-        switch status {
-        case .paid, .ready: .paid
-        case .sent: .sent
-        case .partiallyPaid: .due
-        case .overdue: .late
-        case .draft, .void: .neutral
-        }
-    }
-}
-
 /// Lets the amount move below the name when the width or the text size asks for it.
 struct BalanceRow<Identity: View, Balance: View>: View {
     @ViewBuilder let identity: () -> Identity

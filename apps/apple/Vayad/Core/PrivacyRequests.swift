@@ -65,7 +65,7 @@ extension PrivacyKind {
     var explanation: String {
         switch self {
         case .access: String(localized: "You can download your own records in Data & storage at any time. Send this for anything else we hold about you, or to ask how we use it.")
-        case .rectification: String(localized: "You can change your drafts, clients and business details yourself. For anything else, send this and we will email you to ask what is wrong.")
+        case .rectification: String(localized: "You can change your invoices, clients and business details yourself. For anything else, send this and we will email you to ask what is wrong.")
         case .erasure: String(localized: "Send this to have a part of your data removed, or to stop us using it. We will email you to ask which part. Some records must stay, such as issued invoices.")
         case .deletion: String(localized: "A person checks your request first, so nothing is deleted yet. You can cancel until they start.")
         }

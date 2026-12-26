@@ -25,7 +25,7 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
     let ready: Int?
     let steps: [Step]
 
-    var label: String { number.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Estimate") }
+    var label: String { number.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Invoice") }
     var name: String { client?.name ?? label }
     var readyStep: Step? { steps.first { $0.position == ready } }
     /// The next one whose day has not come yet.
@@ -41,7 +41,7 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
         case .paused: return String(localized: "Paused")
         case .finished: return String(localized: "All reminders done")
         case .paid: return String(localized: "Paid. Nothing left to send")
-        case .archived: return String(localized: "This estimate is in the archive")
+        case .archived: return String(localized: "This invoice is in the archive")
         case .opted_out: return String(localized: "This client wants no reminders")
         }
     }
@@ -55,9 +55,9 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
     /// How the message goes out in one app.
     func way(_ step: Step, in app: App, from business: MessageSender, on device: SendWay.Device = .own) -> SendWay {
         let text = text(of: step, from: business)
-        // A plan for an estimate without a saved client still opens the apps in which the person picks the chat.
+        // A plan for an invoice without a saved client still opens the apps in which the person picks the chat.
         return SendWay(app, to: client ?? ClientCard(), text: text.full, short: text.short(),
-                       subject: String(localized: "Reminder: \(label)"), on: device)
+                       subject: InvoiceWords.mention(label) + (business.name.isEmpty ? "" : " from " + business.name), on: device)
     }
 }
 

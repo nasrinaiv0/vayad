@@ -78,7 +78,7 @@ private struct Figure: View {
                     Text(amount).font(.title3.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).privacySensitive()
                 }
             } else {
-                Text(count == 1 ? "1 estimate" : "\(count) estimates").font(.title3.weight(.semibold)).monospacedDigit()
+                Text(count == 1 ? "1 invoice" : "\(count) invoices").font(.title3.weight(.semibold)).monospacedDigit()
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
         }

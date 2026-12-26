@@ -7,12 +7,12 @@ struct RegionSettings: View {
 
     var body: some View {
         SettingsForm {
-            SettingsGroup("Country or territory", note: "Used when Aries writes terms for you. It doesn’t turn on tax invoices or payments.") {
+            SettingsGroup("Country or territory", note: "Used when Aries writes terms for you. It doesn’t register your invoices or collect payments.") {
                 NavigationLink { CountryPage(country: $country) } label: {
                     VayadRow(verbatim: LocalCountry.name(of: country), icon: .globe)
                 }
             }
-            SettingsGroup("Home currency", note: "New drafts start in this currency. Older ones keep theirs.") {
+            SettingsGroup("Home currency", note: "New invoices start in this currency. Older ones keep theirs.") {
                 DraftCurrencyPicker(selection: $homeCurrency)
             }
             SettingsGroup("How it looks", note: "Dates follow the language and region of your device. Vayad’s menus are in English.") {
