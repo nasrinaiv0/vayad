@@ -142,7 +142,7 @@ class AppleWorkTests(unittest.TestCase):
 
     def test_there_is_one_question_before_reminders_go(self):
         web = (ROOT / "apps/web/src/features/automation/own/RunningCard.tsx").read_text()
-        question, words = re.search(r'title="(Remove[^"]+)".*?description="([^"]+)"', web, re.S).groups()
+        question, words = re.search(r'title="(Remove[^"]+)".*?description="([^"]+)"', web, re.DOTALL).groups()
         found = {path.name for path in FEATURES.glob("*.swift") if question in path.read_text()}
         self.assertEqual(found, {"RemoveReminders.swift"})
         self.assertIn(words, (FEATURES / "RemoveReminders.swift").read_text())

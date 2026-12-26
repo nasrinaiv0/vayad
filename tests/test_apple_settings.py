@@ -59,7 +59,7 @@ class AppleSettingsTests(unittest.TestCase):
     def test_clearing_this_device_names_everything_that_goes(self):
         data = (SWIFT / "Features/DataSettings.swift").read_text()
         web = (WEB / "ClearData.tsx").read_text()
-        question = re.search(r'title="Clear local data\?".*?description="([^"]+)"', web, re.S)[1]
+        question = re.search(r'title="Clear local data\?".*?description="([^"]+)"', web, re.DOTALL)[1]
         self.assertIn(question, data)
         self.assertIn("Removes the open invoice, contacts, chats and business details from this device", web)
         self.assertIn("Removes the open invoice, contacts, chats and business details from this device.", data)
