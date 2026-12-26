@@ -218,10 +218,12 @@ def connect(new: NewAccount, actor: PersonalOwner) -> MessageApps:
     except Refused as why:
         raise HTTPException(422, str(why)) from None
     sealed = seal(setup.keys, Binding(owner, account, new.provider), access)
+    # The person enters Vayad's address at the service. Until a first answer arrives, a client's STOP could get lost.
+    waiting = access.provider in ("whatsapp", "line") or (isinstance(access, twilio.TwilioAccess) and twilio.can_answer(access.sender))
     with storage() as db:
         replaced = _forget(db, actor, way) if before is not None and not same else None
         _one(db, "select vayad_private.save_message_account(%s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s)",
-             (*_actor(actor), account, way, new.provider, found.name, found.address, _json(found.details), sealed, new.provider in ("whatsapp", "line")))
+             (*_actor(actor), account, way, new.provider, found.name, found.address, _json(found.details), sealed, waiting))
         view = message_apps(db, actor, setup)
     _leave(setup, owner, replaced)
     return view

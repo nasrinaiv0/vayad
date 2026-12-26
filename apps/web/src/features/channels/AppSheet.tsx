@@ -10,7 +10,7 @@ import {PROVIDER_NAME, WAY_NAME} from './ways';
 const NEXT: Partial<Record<ConnectedApp['provider'], string>> = {
   line: t('In LINE Developers, paste this address as the webhook URL, turn on “Use webhook” and press Verify. Reminders wait until then, so that no STOP gets lost.'),
   whatsapp: t('In your app at Meta, enter this address and code under Webhooks and choose “messages”. Then send your number any WhatsApp message. Reminders wait until it arrives, so that no STOP gets lost.'),
-  twilio: t('In Twilio, enter this address for incoming messages, so that a client’s STOP also reaches Vayad.'),
+  twilio: t('In Twilio, enter this address for incoming messages. Then send your number any text message. Reminders wait until it arrives, so that no STOP gets lost.'),
 };
 const STATE: Record<ConnectedApp['state'], string> = {ready: t('Ready'), waiting: t('One more step'), reconnect: t('Connect again')};
 
@@ -22,7 +22,9 @@ export function AppSheet({owner, account, onClose, onAgain, onChecked, onDisconn
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
   const app = WAY_NAME[account.way], {state, provider} = account;
-  const next = account.replies_url && (state === 'waiting' || provider === 'twilio') ? NEXT[provider] : undefined;
+  // Nobody can reply to a sender name. A Messaging Service may have numbers, and only its owner knows.
+  const maybe = provider === 'twilio' && account.address.startsWith('MG') ? t('If your Messaging Service has a number, enter this address for incoming messages in Twilio, so that a client’s STOP also reaches Vayad.') : undefined;
+  const next = !account.replies_url ? undefined : state === 'waiting' ? NEXT[provider] : maybe;
 
   async function end() {
     setBusy('ending');

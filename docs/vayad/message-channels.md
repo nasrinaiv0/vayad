@@ -87,6 +87,8 @@ service's own price page before you decide. Vayad pays nothing for the messages:
 
 - **Needs:** the same check by a lawyer for each country. Each business has a Twilio account and a number or a registered sender name.
 - **Costs:** Twilio's price for each country and part. Read its price page.
+- **Good to know:** a number waits until Vayad has received one text message that was sent to it, so that no STOP gets lost. Nobody can reply to a sender
+  name, and Vayad can't see whether a Messaging Service has a number. Those texts name the business and the client's page instead of STOP.
 
 Messenger, Instagram and Viber stay "ready to send". India stays "ready to send" on every way.
 

@@ -29,6 +29,11 @@ class TwilioAccess(StrictModel):
     sender: str = Field(pattern=r"^(\+[1-9][0-9]{6,14}|MG[0-9a-f]{32}|[A-Za-z0-9 ]{2,11})$")
 
 
+def can_answer(sender: str) -> bool:
+    """Whether a client can reply. Not to a name, and a Messaging Service may only have names."""
+    return sender.startswith("+")
+
+
 def _basic(access: TwilioAccess) -> dict[str, str]:
     return {"Authorization": "Basic " + base64.b64encode(f"{access.account}:{access.token}".encode()).decode()}
 

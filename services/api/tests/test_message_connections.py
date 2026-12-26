@@ -126,6 +126,15 @@ def test_whatsapp_and_line_wait_until_an_answer_arrived(db: Database, tables: An
     assert reply.json()["template_text"].startswith("Hello {{1}}, this is a reminder from {{2}}.")
 
 
+@pytest.mark.parametrize(("sender", "state"), [("+15005550006", "waiting"), ("LUNA", "ready"), ("MG" + "2" * 32, "ready")])
+def test_a_twilio_number_waits_until_a_reply_reaches_vayad(db: Database, tables: Answers, monkeypatch: pytest.MonkeyPatch, sender: str, state: str) -> None:
+    sid = "AC" + "0" * 32
+    service(monkeypatch, (200, {"sid": sid, "status": "active", "friendly_name": "Luna"}))
+    reply = connect(db, "twilio", account=sid, token="1" * 32, sender=sender)
+    [saved] = [way["account"] for way in reply.json()["ways"] if way["account"]]
+    assert (saved["state"], saved["address"]) == (state, sender)
+
+
 @pytest.mark.parametrize("on", [True, False])
 def test_one_tap_forgets_an_account_even_when_switched_off(db: Database, tables: Answers, monkeypatch: pytest.MonkeyPatch, on: bool) -> None:
     if not on:
