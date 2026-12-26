@@ -20,9 +20,6 @@
 .editor-total strong { font-size: 1.25rem; font-weight: 600; line-height: 1.25; letter-spacing: -.015em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 /* The last removal, with a way back. It stands on the bar, so nothing moves when it comes and goes. */
 .editor-bar > .undo-note { position: absolute; inset-inline: 0; bottom: 100%; display: flex; justify-content: center; padding-block-end: 8px; pointer-events: none; }
-.editor-bar .toast { max-width: 100%; margin: 0; padding-block: 0; padding-inline-end: 6px; min-height: 48px; border-radius: 24px; pointer-events: auto; }
-.editor-bar .toast span { min-width: 0; padding-block: 8px; overflow-wrap: anywhere; }
-.editor-bar .toast button { display: flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font-weight: 700; }
 /* On a low screen the bar would cover the page it belongs to. */
 @media (max-height: 520px) { :root .editor .editor-bar { position: relative; bottom: auto; } }
 @media (forced-colors: active) { .editor-bar { border: 1px solid ButtonText; } }
