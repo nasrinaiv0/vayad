@@ -105,6 +105,27 @@ class AppleWorkTests(unittest.TestCase):
                 if text:
                     self.assertIn(f'case .{ours[key]}: String(localized: "{text}")', block)
 
+    def test_items_come_from_a_spreadsheet_as_on_the_web(self):
+        folder = ROOT / "apps/web/src/features/invoices"
+        dialog = (folder / "lineImport/LineImportDialog.tsx").read_text()
+        web = " ".join("".join((folder / f"lineImport/{name}").read_text() for name in ("LineImportDialog.tsx", "ImportTable.tsx", "table.ts", "xlsx.ts")).split())
+        editor, screen, sheet, file = ((ROOT / f"apps/apple/Vayad/{name}.swift").read_text()
+                                       for name in ("Features/EditorView", "Features/ImportItems", "Core/ItemSheet", "Core/SheetFile"))
+        self.assertIn("Import line items from a spreadsheet", (folder / "LineItems.tsx").read_text())
+        self.assertIn('accessibilityLabel("Import line items from a spreadsheet")', editor)
+        for words in ("Import line items", "Choose file", "CSV, TSV or Excel", "Paste cells", "Sheets or Excel", "Column guide", "Review import", "Preview",
+                      "Copy rows from Sheets or Excel. Include the column names if you have them.", "Paste fewer rows or choose a file instead.",
+                      "Nothing to import. Copy the cells again and paste them here.", "First row has column titles", "Nothing to add", "No description",
+                      "Totals are calculated by the Vayad service after you add the items."):
+            self.assertIn(words, web)
+            self.assertIn(f'"{words}"', screen)
+        for words in re.findall(r"(?:SpreadsheetError\('|error: ')([^']+)'", dialog + (folder / "lineImport/xlsx.ts").read_text()):
+            # An older workbook can't be chosen here, and an iPhone always opens Excel files.
+            if ".xls " not in words and "This browser" not in words:
+                self.assertIn(f'"{words}"', file + screen)
+        for reason in re.findall(r"skip\('([^']+)'\)", web):
+            self.assertIn(f'"{reason}"', sheet)
+
     def test_small_words_are_those_of_the_web(self):
         web = ROOT / "apps/web/src/features"
         self.assertIn("<dt>Discount</dt>", (web / "invoices/EditorBar.tsx").read_text())

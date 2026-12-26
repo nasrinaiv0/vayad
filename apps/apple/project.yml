@@ -125,6 +125,8 @@ targets:
         buildPhase: resources
       - path: ../../contracts/templates/logo-lines.json
         buildPhase: resources
+      - path: ../../apps/web/tests/fixtures/line-items.xlsx
+        buildPhase: resources
     dependencies:
       - target: Vayad
     settings:

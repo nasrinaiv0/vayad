@@ -79,7 +79,7 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 | Part | Files |
 | --- | --- |
 | Shell | `RootView`, `VayadApp`, `AppRouter`, `ChatStore`, `Notices`, `AssistantComposer`, `ChatSheet`, `ChatDesigns`, `DesignPictures`, `NoticesView`, search |
-| Invoices | `InvoiceBook` (the list and its states), `InvoiceNumber`, `InvoiceWords`, `InvoiceSection`, `InvoiceActions`, `NumberAndTitle`, `Stores`, `DraftDisk`, `DraftSaving`, `DraftCloud`, `Models`, `Money`, `InvoiceLogo`, `InvoicesView`, `EditorView`, `InvoiceSchedule`, `DraftStart`, `EstimateShare`, `InvoicePDF`, `TemplatesView`, `DecimalField`, `DraftCurrencyPicker`, `LogoPicker` |
+| Invoices | `InvoiceBook` (the list and its states), `InvoiceNumber`, `InvoiceWords`, `InvoiceSection`, `InvoiceActions`, `NumberAndTitle`, `Stores`, `DraftDisk`, `DraftSaving`, `DraftCloud`, `Models`, `Money`, `InvoiceLogo`, `InvoicesView`, `EditorView`, `ImportItems`, `ItemSheet`, `SheetFile`, `InvoiceSchedule`, `DraftStart`, `EstimateShare`, `InvoicePDF`, `TemplatesView`, `DecimalField`, `DraftCurrencyPicker`, `LogoPicker` |
 | Work | `Receivables`, `HomeFigures`, the `Plan…` files with `OwnPlan` (the person's own reminders as a map or a list), `ReminderOffer`, `ReminderStart`, `StartReminders`, `RunningReminders`, `RemoveReminders`, `MessagePlans`, `MessageDesk`, `SendDesk`, `SendSheet`, `SendPages`, `MessageLetter`, `RecurringDesk`, `HomeView`, `OwedSection`, `ClientsView`, `ClientProfileView`, `ReminderPreviewView` |
 | Settings | `SettingsView`, `SettingsCatalog` and the pages it lists, `BusinessSettings`, `BusinessSetup`, `SetupFlow`, `TermsSheet`, `AiConsent`, `ReportSheet`, `HelpCenter`, `PrivacyDesk`, `RecordParts`, `LockPage`, `LockWindow`, `WidgetSettingsView`, `PlanView`, `SetupView`, `SignInView`, `WelcomeView`, `UnlockView`, `PolicyDraftView`, `PrivacyCenter`, `AppleDisconnectRow`, the `Intro…` files, `AccountSlots`, `DeviceAppLock`, `SessionVault`, `PrivacyRecord` |
 | Base | Both `Shared` folders and every other file in `Core`. Ask for a change here instead of making a second version. |
@@ -111,6 +111,7 @@ Say these are missing when someone asks, and never promise them in a store text.
 
 - A theme that follows the local weather. Here the theme follows the device, or is light or dark.
 - A choice for how dates look. Here dates follow the device's region.
+- *Analyze with NasrinAI* and the blank CSV file when items are imported. Here a sheet gives items only, not the client, the dates or the notes.
 - A switch for the startup animation. This app has none, only the introduction film.
 
 ## Checks

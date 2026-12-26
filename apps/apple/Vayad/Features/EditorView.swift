@@ -3,7 +3,7 @@ import SwiftUI
 /// The invoice being written, in the order people think of it: who, what, when, how to pay and what else to say.
 /// Every total comes from the service.
 struct EditorView: View {
-    enum Page: Hashable { case client, line(UUID, fresh: Bool), number, title, dates, design, pay, notes, sender, reminders, repeats, review }
+    enum Page: Hashable { case client, line(UUID, fresh: Bool), sheet, number, title, dates, design, pay, notes, sender, reminders, repeats, review }
 
     @Environment(DraftStore.self) private var draft
     @Environment(NativeAccount.self) private var account
@@ -30,7 +30,7 @@ struct EditorView: View {
                 .listRowBackground(Look.surface)
             }
             Section { billTo }.listRowBackground(Look.surface)
-            EditorItems(open: { page = .line($0, fresh: false) }, add: add, remove: remove)
+            EditorItems(open: { page = .line($0, fresh: false) }, add: add, importSheet: { page = .sheet }, remove: remove)
             Section { TotalParts() }.listRowBackground(Look.surface)
             EditorOptions { page = $0 }
             InvoiceSchedule(desk: desk, open: { page = $0 }) { running = $0 }
@@ -63,6 +63,7 @@ struct EditorView: View {
         switch page {
         case .client: EditorClientPage(choose: choose)
         case .line(let id, let fresh): LineEditor(id, fresh: fresh, remove: remove)
+        case .sheet: ImportItems(done: imported)
         case .number: NumberPage()
         case .title: TitlePage()
         case .dates: DatesPage()
@@ -116,6 +117,11 @@ struct EditorView: View {
         page = .line(id, fresh: true)
     }
 
+    private func imported(_ count: Int) {
+        page = nil
+        notice = WorkNotice(count == 1 ? "Added 1 line item" : "Added \(count) line items")
+    }
+
     private func remove(_ id: UUID) { removed = draft.removeLine(id).map { RemovedLine(line: $0.line, index: $0.index) } }
 
     private func continueWithName() {
@@ -131,10 +137,11 @@ private struct RemovedLine {
     var words: String { line.description.isEmpty ? String(localized: "Item removed.") : String(localized: "Removed “\(line.description)”.") }
 }
 
-/// What the invoice is for: each item with its amount, and one button to add another.
+/// What the invoice is for: each item with its amount, one button to add another and one to import a sheet.
 private struct EditorItems: View {
     let open: (UUID) -> Void
     let add: () -> Void
+    let importSheet: () -> Void
     let remove: (UUID) -> Void
     @Environment(DraftStore.self) private var draft
 
@@ -154,6 +161,12 @@ private struct EditorItems: View {
                     .frame(maxWidth: .infinity, minHeight: Look.control)
             }
             .disabled(draft.lines.count >= DraftForm.mostLines)
+            Button(action: importSheet) {
+                Label("Import", icon: .spreadsheet).vayadFont(.callout, .semibold).foregroundStyle(Look.link)
+                    .frame(maxWidth: .infinity, minHeight: Look.control)
+            }
+            .accessibilityLabel("Import line items from a spreadsheet")
+            .disabled(draft.room == 0)
         } header: { Text("Items").vayadFont(.headline).foregroundStyle(Look.ink).textCase(nil) }
         .listRowBackground(Look.surface)
     }
