@@ -208,4 +208,22 @@ begin
   perform vayad_private.remove_payment(two, s2, 'aal1', 'fe000000-0000-4000-8000-000000000400');
   perform pg_temp.save(2, 403, 'CUR-1', previous => 402, currency => 'PHP');
 end $$;
+
+-- An archived invoice stays in the archive when it is saved again.
+do $$
+declare
+  two constant uuid := 'fa000000-0000-4000-8000-000000000002';
+  s2 constant uuid := 'fb000000-0000-4000-8000-000000000002';
+  found jsonb;
+begin
+  perform pg_temp.save(2, 500, 'ARC-1');
+  insert into public.invoice_draft_archive (owner_id, draft_id) values (two, pg_temp.did(500));
+  perform pg_temp.save(2, 501, 'ARC-1', previous => 500, total => '110.00');
+  found := vayad_private.read_invoices(two, s2, 'aal1', 'archived', '2026-12-20', 'ARC-', null, 10);
+  perform pg_temp.must(jsonb_array_length(found) = 1 and found #>> '{0,id}' = pg_temp.did(501)::text and found #>> '{0,archived}' = 'true', 'A save took the invoice out of the archive');
+  perform pg_temp.must(vayad_private.read_invoices(two, s2, 'aal1', 'open', '2026-12-20', 'ARC-', null, 10) = '[]'::jsonb, 'The archived invoice is due again');
+  delete from public.invoice_draft_archive where owner_id = two and draft_id = pg_temp.did(501);
+  perform pg_temp.save(2, 502, 'ARC-1', previous => 501);
+  perform pg_temp.must(vayad_private.read_invoices(two, s2, 'aal1', 'open', '2026-12-20', 'ARC-', null, 10) #>> '{0,id}' = pg_temp.did(502)::text, 'A restored invoice went back to the archive');
+end $$;
 rollback;

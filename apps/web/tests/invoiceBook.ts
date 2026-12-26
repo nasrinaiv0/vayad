@@ -74,7 +74,7 @@ export async function keepBook(page: Page, book: Kept[]) {
       const totals = await (await page.request.post('/api/v1/draft/invoice-totals', {data: content.invoice})).json() as {total: string};
       if (before) book.splice(book.indexOf(before), 1);
       book.unshift({id, root: before?.root ?? id, client: content.client_name, clientId: before?.clientId ?? null, number, issue: content.invoice.issue_date, due: content.invoice.due_date,
-        total: totals.total, paid: before?.paid ?? '0.00', saved: new Date().toISOString(), archived: false});
+        total: totals.total, paid: before?.paid ?? '0.00', saved: new Date().toISOString(), archived: before?.archived ?? false});
       return later(route, {status: 'complete', next_draft_id: null, snapshot: {version: 1, totals, content}});
     }
     const kept = book.find(row => row.id === id);
