@@ -74,7 +74,7 @@ declare
   job constant text[] := array['take_message', 'decide_message', 'release_message', 'finish_message', 'read_message_agreement', 'agree_messages', 'stop_messages',
     'read_message_account', 'hear_message'];
   inner_ones constant text[] := array['message_facts', 'message_fingerprint', 'message_way', 'message_next', 'stop_message_client', 'settle_message_send', 'messages_since',
-    'message_client_ways', 'clean_expired_records', 'clean_older_records', 'message_balance', 'message_plan_client', 'message_approved', 'close_message_plan'];
+    'message_client_ways', 'clean_expired_records', 'clean_older_records', 'message_balance', 'message_plan_client', 'message_approved', 'close_message_plan', 'client_said_no'];
   one regprocedure;
   item text;
   who text;
@@ -348,6 +348,47 @@ begin
   perform pg_temp.must(pg_temp.ask(1, 1, 'sms', 44) = 'saved 44', 'A new number was not asked');
   perform pg_temp.must(vayad_private.read_message_agreement(pg_temp.code('page 42'), '{semaphore}') is null
     and (select state = 'asked' and jsonb_array_length(history) = 3 from vayad_private.message_agreements where id = pg_temp.thing(44)), 'A new number kept the old yes');
+end $$;
+
+-- "You won't get automatic reminders, in any app or by email" is what the client's page says after a stop.
+do $$
+declare
+  one constant uuid := pg_temp.person(1);
+  what text;
+  f vayad_private.follow_ups;
+begin
+  foreach what in array array['their page', 'their reply', 'an address only on the invoice', 'another client', 'the switch on their card'] loop
+    begin
+      perform pg_temp.quiet();
+      update public.workspace_clients set email = case what when 'an address only on the invoice' then '' else 'Pay@North.example.test' end, opted_out = false where id = pg_temp.thing(1);
+      update vayad_private.message_agreements set state = 'agreed', reaches = '777', agreed_at = now(), time_zone = 'UTC', wording = 'v1' where id = pg_temp.thing(40);
+      perform pg_temp.save(1, 28, '80.00');
+      update vayad_private.client_estimates set client_email = 'pay@north.example.test' where draft_id = pg_temp.thing(28) and what = 'an address only on the invoice';
+      insert into vayad_private.personal_mailboxes(id, owner_id, provider, address, credential, reads_version, reads_accepted_at)
+        values (pg_temp.thing(80), one, 'gmail', 'luna@example.test', decode(repeat('ab', 40), 'hex'), 'v1', now());
+      insert into vayad_private.follow_ups(id, owner_id, send_digest, choice_digest, mailbox_address, client_address, business, label, amount, subject, message_id, due_date, time_zone, wording)
+        values (pg_temp.thing(81), one, pg_temp.code('c'), pg_temp.code('d'), 'luna@example.test', case what when 'another client' then 'other@example.test' else 'pay@north.example.test' end,
+          'Luna Studio', 'INV-28', 'PHP 80.00', 'Invoice', '<2@example.test>', '2027-01-10', pg_temp.zone(12), '{}');
+      insert into vayad_private.follow_up_steps(follow_up_id, send_on, kind) values (pg_temp.thing(81), pg_temp.today(), 'due');
+      select * into f from vayad_private.follow_ups where id = pg_temp.thing(81);
+      perform pg_temp.must(vayad_private.follow_up_allowed(f, 'v1', '{gmail}'), 'The email reminder was not ready before ' || what);
+      case what
+        when 'their page' then perform vayad_private.stop_messages(pg_temp.code('page 40'));
+        when 'the switch on their card' then update public.workspace_clients set opted_out = true where id = pg_temp.thing(1);
+        else perform vayad_private.hear_message(pg_temp.thing(15), pg_temp.code('s3'), 'stop', '777', null, null);
+      end case;
+      perform pg_temp.must(exists (select from vayad_private.take_follow_up('v1', '{gmail}')) = (what = 'another client'), 'An email reminder went out after a stop on ' || what);
+      perform pg_temp.must(vayad_private.list_follow_ups(one, one, 'aal1') #>> '{items,0,reason}' is not distinct from case what when 'another client' then null else 'stop' end, 'The person doesn''t see the stop on ' || what);
+      -- What the business does can't take back the client's own stop.
+      if what not in ('another client', 'the switch on their card') then
+        update public.workspace_clients set opted_out = false where id = pg_temp.thing(1);
+        perform vayad_private.change_follow_up(one, one, 'aal1', pg_temp.thing(81), 'continue');
+        perform pg_temp.must(not exists (select from vayad_private.take_follow_up('v1', '{gmail}'))
+          and vayad_private.list_follow_ups(one, one, 'aal1') #>> '{items,0,status}' = 'paused', 'The business took back the stop on ' || what);
+      end if;
+      raise exception using errcode = 'P0999';
+    exception when sqlstate 'P0999' then null; end;
+  end loop;
 end $$;
 
 -- Old rows leave, and one account's removal takes everything with it.

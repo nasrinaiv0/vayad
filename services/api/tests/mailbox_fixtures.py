@@ -47,6 +47,7 @@ class Tables:
         self.failure: Exception | None = None
         self.open = 0
         self.elsewhere: set[str] = set()
+        self.said_no: set[str] = set()  # addresses of clients who want no reminders
 
     @contextmanager
     def connect(self, *_: object, **__: object) -> Iterator[Tables]:
@@ -151,9 +152,10 @@ class Tables:
     def list_follow_ups(self) -> tuple[dict[str, Any]]:
         return ({"paused": self.paused, "items": [self.follow_up_view(item) for item in self.follow_ups.values()]},)
 
-    @staticmethod
-    def follow_up_view(item: dict[str, Any]) -> dict[str, Any]:
+    def follow_up_view(self, item: dict[str, Any]) -> dict[str, Any]:
         details = item["details"]
+        if item["status"] == "active" and details["client_address"] in self.said_no:
+            item = item | {"status": "paused", "reason": "stop"}
         return {"id": str(item["id"]), "mailbox": details["mailbox_address"], "client": details["client_address"], "label": details["label"],
                 "amount": details["amount"], "due_date": details["due_date"], "status": item["status"], "reason": item["reason"],
                 "problem": None, "checked_at": None, "more_time_at": None, "pay_on": None, "created_at": "2026-12-23T08:00:00+00:00",

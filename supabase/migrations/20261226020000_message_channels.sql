@@ -233,7 +233,35 @@ begin
   return step.position;
 end $$;
 
--- A client's no. It stops every way at once, and the person sees that this client doesn't want reminders.
+-- Whether the client with this email address wants no reminders: the switch on their card, or their own stop. Only their
+-- own yes takes back their own stop.
+create function vayad_private.client_said_no(p_owner uuid, p_address text) returns boolean
+language sql stable set search_path = '' as $$
+  select exists (select from public.workspace_clients c where c.owner_id = p_owner and c.workspace_id is null
+    and (lower(btrim(c.email)) = lower(p_address) or exists (select from vayad_private.client_estimates e
+      where e.owner_id = c.owner_id and e.client_key = vayad_private.client_key(c.name) and e.client_email = lower(p_address)))
+    and (c.opted_out or (exists (select from vayad_private.message_agreements g where g.client_id = c.id and g.state = 'stopped' and g.history #>> '{-1,what}' = 'stopped')
+      and not exists (select from vayad_private.message_agreements g where g.client_id = c.id and g.state = 'agreed'))))
+$$;
+
+-- The client's page says that a stop covers email too. The rules for email stay as they are, and this comes on top.
+create or replace function vayad_private.follow_up_allowed(f vayad_private.follow_ups, p_version text, p_providers text[]) returns boolean
+language sql stable set search_path = '' as $$
+  select vayad_private.follow_up_due(f, p_version, p_providers) and not vayad_private.leaving(f.owner_id)
+    and not vayad_private.client_said_no(f.owner_id, f.client_address)
+$$;
+create or replace function vayad_private.follow_up_view(f vayad_private.follow_ups)
+returns jsonb language sql stable set search_path = '' as $$
+  select jsonb_build_object('id', f.id, 'mailbox', f.mailbox_address, 'client', f.client_address, 'label', f.label,
+    'amount', f.amount, 'due_date', f.due_date, 'status', case when s.no then 'paused' else f.status end,
+    'reason', case when s.no then 'stop' else f.reason end, 'problem', f.problem,
+    'checked_at', f.checked_at, 'more_time_at', f.more_time_at, 'pay_on', f.pay_on, 'created_at', f.created_at,
+    'next_on', (select min(s.send_on) from vayad_private.follow_up_steps s where s.follow_up_id = f.id and s.status = 'waiting'),
+    'last_sent_on', (select max(s.send_on) from vayad_private.follow_up_steps s where s.follow_up_id = f.id and s.status = 'sent'))
+  from (select f.status = 'active' and vayad_private.client_said_no(f.owner_id, f.client_address) as no) s
+$$;
+
+-- A client's no. It stops every way at once, also email, and the person sees that this client doesn't want reminders.
 create function vayad_private.stop_message_client(p_client uuid) returns void
 language plpgsql set search_path = '' as $$
 begin
@@ -242,6 +270,8 @@ begin
         || jsonb_build_array(jsonb_build_object('what', 'stopped', 'by', 'client', 'at', clock_timestamp()))
     where g.client_id = p_client and g.state <> 'stopped';
   update public.workspace_clients set opted_out = true where id = p_client and not opted_out;
+  update vayad_private.follow_ups f set status = 'paused', reason = 'stop' from public.workspace_clients c
+    where c.id = p_client and f.owner_id = c.owner_id and f.status = 'active' and vayad_private.client_said_no(f.owner_id, f.client_address);
 end $$;
 
 -- ---- The person's own actions. Each checks the live session first. ----
@@ -736,7 +766,7 @@ declare
 begin
   for fn, name in select p.oid::regprocedure, p.proname::text from pg_catalog.pg_proc p
     where p.pronamespace = 'vayad_private'::regnamespace and p.proname in ('message_plan_client', 'message_facts', 'message_fingerprint', 'message_balance',
-      'message_way', 'messages_since', 'message_approved', 'message_next', 'stop_message_client', 'message_account_view', 'list_message_accounts',
+      'message_way', 'messages_since', 'message_approved', 'message_next', 'client_said_no', 'stop_message_client', 'message_account_view', 'list_message_accounts',
       'begin_message_check', 'save_message_account', 'forget_message_account', 'message_client_ways', 'read_message_client', 'ask_message_client',
       'read_message_sending', 'approve_message_sending', 'stop_message_sending', 'list_message_sending', 'close_message_plan', 'settle_message_send', 'take_message',
       'decide_message', 'release_message', 'finish_message', 'read_message_agreement', 'agree_messages', 'stop_messages', 'read_message_account',

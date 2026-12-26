@@ -36,6 +36,7 @@ export function FollowUpDialog({owner, item, onClose, onChanged}: {owner: string
       {item.status === 'active' && <button type="button" className="button primary" data-autofocus disabled={busy} onClick={() => void act('pause')}>Pause</button>}
       {item.status === 'paused' && <button type="button" className="button primary" data-autofocus disabled={busy} onClick={() => void act('continue')}>Continue</button>}
     </div>
-    {item.status === 'paused' && item.reason !== 'person' && <p className="fine-print">Read their email first. Continuing ignores everything they sent until now.</p>}
+    {item.status === 'paused' && item.reason !== 'person' && <p className="fine-print">{item.reason === 'stop'
+      ? 'They don’t want reminders. Continue only if they told you they changed their mind.' : 'Read their email first. Continuing ignores everything they sent until now.'}</p>}
   </Dialog>;
 }
