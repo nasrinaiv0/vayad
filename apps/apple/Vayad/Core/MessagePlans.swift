@@ -14,6 +14,8 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
         /// What the person wrote. The amount, the due date and the payment details are added when it is sent.
         let words: String
         let status: Status
+        /// When it was sent or skipped.
+        var settled_at: String?
         var id: Int { position }
     }
     let id, estimate_id: UUID
@@ -30,6 +32,15 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
     var readyStep: Step? { steps.first { $0.position == ready } }
     /// The next one whose day has not come yet.
     var nextStep: Step? { steps.first { $0.status == .planned && $0.position != ready } }
+
+    /// The plans with a message to send now, one for each client and the oldest payment first (apps/web/src/features/send/ready.ts).
+    /// Nobody gets two reminders on one day: with two open invoices, the other one waits until tomorrow.
+    static func ready(among plans: [MessagePlan], today: String = Dates.today(), in zone: TimeZone = .current) -> [MessagePlan] {
+        var served = Set(plans.filter { $0.steps.contains { $0.wasSent(on: today, in: zone) } }.map(\.person))
+        return plans.filter { $0.readyStep != nil }.sorted { $0.due_date < $1.due_date }.filter { served.insert($0.person).inserted }
+    }
+    /// Without a saved client, every plan is about someone else.
+    private var person: UUID { client?.id ?? id }
 
     /// How the plan is doing, in one line.
     var summary: String {
@@ -58,6 +69,12 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
         // A plan for an invoice without a saved client still opens the apps in which the person picks the chat.
         return SendWay(app, to: client ?? ClientCard(), text: text.full, short: text.short(),
                        subject: InvoiceWords.subject(label, from: business.name), on: device)
+    }
+}
+
+private extension MessagePlan.Step {
+    func wasSent(on day: String, in zone: TimeZone) -> Bool {
+        status == .sent && settled_at.flatMap(Dates.moment).map { Dates.today($0, in: zone) } == day
     }
 }
 

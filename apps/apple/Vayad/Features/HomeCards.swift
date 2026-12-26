@@ -40,7 +40,9 @@ struct StartCard: View {
 /// Late and nearly due payments, from the same list as the bell. Nothing to do shows nothing.
 struct AttentionCard: View {
     static let shown = 3
-    let report: OwedAlerts
+    let payments: [OwedAlert]
+    /// How many the list leaves out.
+    let more: Int
     let all: (() -> Void)?
     /// Where a payment goes that belongs to no saved client.
     let invoices: (() -> Void)?
@@ -48,9 +50,9 @@ struct AttentionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionHeading("Needs attention") {
-                if let all, report.alerts.count + report.more > Self.shown { Button("See all", action: all).buttonStyle(CardLink()) }
+                if let all, payments.count + more > Self.shown { Button("See all", action: all).buttonStyle(CardLink()) }
             }
-            CardRows(rows: Array(report.alerts.prefix(Self.shown))) { alert in
+            CardRows(rows: Array(payments.prefix(Self.shown))) { alert in
                 if let client = alert.client_id {
                     NavigationLink { ClientProfileView(id: client, name: alert.title) } label: { AlertRow(alert: alert) }.buttonStyle(.plain)
                 } else if let invoices {

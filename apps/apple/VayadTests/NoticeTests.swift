@@ -121,7 +121,6 @@ import XCTest
         XCTAssertEqual(notices.replies.map(\.client), ["Dirk", "Dirk"], "A pause of their own and a plan that runs are not news")
         XCTAssertEqual(notices.replies.first?.detail, "INV-0102 · They have a question. Paused")
         XCTAssertEqual(notices.news, 6)
-        XCTAssertEqual(notices.reminders, notices.messages.ready)
         XCTAssertEqual(notices.today, "1+ overdue", "The header speaks about payments only")
         notices.markSeen()
         XCTAssertEqual(notices.news, 0)
@@ -144,11 +143,11 @@ import XCTest
         }
         await notices.load(grant, premium: true)
         await notices.look(service, grant, can: try can("complete_drafts_configured"))
-        XCTAssertEqual(notices.messages.ready.count, 4)
-        XCTAssertEqual(notices.reminders.map(\.number), ["INV-0104", "INV-0102", "INV-0103"])
+        XCTAssertEqual(notices.messages.plans.count, 4)
+        XCTAssertEqual(notices.messages.ready.map(\.number), ["INV-0104", "INV-0102", "INV-0103"])
         XCTAssertEqual(notices.news, 3)
         await notices.load(grant, premium: false)
-        XCTAssertEqual(notices.reminders, [], "Without Premium nothing of it stays")
+        XCTAssertEqual(notices.messages.ready, [], "Without Premium nothing of it stays")
         XCTAssertEqual(notices.news, 0)
     }
 

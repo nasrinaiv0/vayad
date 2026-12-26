@@ -14,7 +14,7 @@ import XCTest
     }
 
     func testHomeScreens() async throws {
-        func home(_ world: WorkWorld) -> some View { world.screen(HomeView(onNewInvoice: {}, onSetup: {}, onOpen: { _ in }, onOpenDraft: { _ in }, onNotices: {})) }
+        func home(_ world: WorkWorld) -> some View { world.screen(HomeView(onNewInvoice: {}, onSetup: {}, onOpen: { _ in }, onOwed: { _ in }, onOpenDraft: { _ in }, onNotices: {})) }
         let work = try await WorkWorld()
         defer { work.close() }
         try await picture("home", home(work))

@@ -59,6 +59,7 @@ class AppleSettingsTests(unittest.TestCase):
             for text in words:
                 self.assertIn(text, swift)
         self.assertGreaterEqual(len(re.findall(r"<dt>", web)), 3)
+        self.assertIn(re.search(r'"fine-print">(Your choice stays [^<]+)</p>', web)[1], swift)
 
     def test_help_has_the_web_apps_topics_and_words(self):
         library = (SWIFT / "Core/HelpAnswers.swift").read_text()

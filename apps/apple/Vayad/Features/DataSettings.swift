@@ -43,8 +43,8 @@ struct DataSettings: View {
         draft.senderName = ""
         draft.logo = nil
         draft.reset()
-        for chat in draft.chats.history { draft.chats.delete(chat.id) }
-        draft.chats.startNew()
+        draft.chats.deleteAll()
+        AiConsent.shared.forget()
         account.contacts.removeAll()
         answer = SettingsAnswer(words: String(localized: "This device is clear."))
     }

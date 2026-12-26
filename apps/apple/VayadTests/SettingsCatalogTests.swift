@@ -20,6 +20,7 @@ final class SettingsCatalogTests: XCTestCase {
         let signedOut = pages("", .init(signedIn: false))
         for page in [SettingsPage.logOut, .business, .paymentMethods, .wording, .automation, .devices, .deleteAccount] { XCTAssertFalse(signedOut.contains(page)) }
         XCTAssertFalse(pages("", .init(premium: false)).contains(.wording), "Terms need the account's business details")
+        XCTAssertFalse(pages("", .init(premium: false)).contains(.notifications), "The bell shows what is saved in an account")
         XCTAssertFalse(pages("", .init(hasWidgets: false)).contains(.widgets))
         XCTAssertFalse(pages("siri", .init(hasWidgets: false)).contains(.widgets))
     }
@@ -32,6 +33,7 @@ final class SettingsCatalogTests: XCTestCase {
         XCTAssertEqual(pages("refunds"), [.wording])
         XCTAssertEqual(pages("ai"), [.automation])
         XCTAssertEqual(pages("face id"), [.appLock])
+        XCTAssertEqual(pages("bell"), [.notifications])
         XCTAssertEqual(pages("erase").contains(.deleteAccount), true)
         XCTAssertEqual(pages("lost phone"), [.devices])
         XCTAssertEqual(pages("sign out").first, .logOut)
@@ -44,6 +46,7 @@ final class SettingsCatalogTests: XCTestCase {
             SettingsSearch.find(question).flatMap(\.matches).first { $0.page == page }?.part
         }
         XCTAssertEqual(part("theme", .appearance), "Theme")
+        XCTAssertEqual(part("due soon", .notifications), "Due soon")
         XCTAssertEqual(part("report", .support), "Report a problem")
         XCTAssertEqual(part("payment terms", .invoiceDefaults), "Payment terms")
         XCTAssertNil(part("appearance", .appearance), "The page itself was asked for")

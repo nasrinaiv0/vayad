@@ -2,12 +2,22 @@ import SwiftUI
 
 /// The invoice being written and, with Premium, every invoice saved in the account with what is due, late and paid.
 struct InvoicesView: View {
-    var onNewInvoice: () -> Void
+    /// The choice that an amount on Home asked for.
+    @Binding var wanted: InvoiceChoice?
+    let onNewInvoice: () -> Void
+    let onDesigns: () -> Void
     @Environment(NativeAccount.self) private var account
     @Environment(DraftStore.self) private var draft
     @State private var book = InvoiceBook()
     @State private var start: DraftStart?
     @State private var asked: InvoiceAction?
+    @State private var comparing = false
+
+    init(wanted: Binding<InvoiceChoice?> = .constant(nil), onNewInvoice: @escaping () -> Void, onDesigns: @escaping () -> Void) {
+        _wanted = wanted
+        self.onNewInvoice = onNewInvoice
+        self.onDesigns = onDesigns
+    }
 
     var body: some View {
         List {
@@ -17,7 +27,7 @@ struct InvoicesView: View {
                     .listRowSeparator(.hidden)
                     .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
             }
-            if account.premium { saved } else { DeviceInvoice(open: onNewInvoice) }
+            if account.premium { saved } else { DeviceInvoice(open: onNewInvoice, compare: { comparing = true }, designs: onDesigns) }
         }
         #if os(iOS)
         .listStyle(.insetGrouped)
@@ -28,6 +38,12 @@ struct InvoicesView: View {
         .safeAreaInset(edge: .bottom) { if account.premium { UndoMove(book: book) } }
         .invoiceActions($asked, book: book)
         .startsDraft($start, onOpen: onNewInvoice)
+        .navigationDestination(isPresented: $comparing) { PlanView() }
+        .onChange(of: wanted, initial: true) {
+            guard let wanted else { return }
+            book.open(wanted)
+            self.wanted = nil
+        }
         .task(id: account.premium) {
             draft.wake()
             await draft.follow(premium: account.premium, service: account.service)
@@ -80,6 +96,8 @@ struct InvoicesView: View {
 /// The Free plan's one invoice. It lives on this device and looks like any other invoice in a list.
 private struct DeviceInvoice: View {
     let open: () -> Void
+    let compare: () -> Void
+    let designs: () -> Void
     @Environment(DraftStore.self) private var draft
 
     var body: some View {
@@ -104,11 +122,21 @@ private struct DeviceInvoice: View {
                 Text("Keep every invoice").vayadFont(.title3).accessibilityAddTraits(.isHeader)
                 Text("With Premium your invoices are saved to your account, and you see what is due, late and paid.")
                     .vayadFont(.subheadline).foregroundStyle(Look.inkSoft)
-                NavigationLink("Compare plans") { PlanView() }.vayadFont(.callout, .semibold).frame(minHeight: Look.control)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Look.gap) { choices }
+                    VStack(alignment: .leading, spacing: Look.gap) { choices }
+                }
+                .padding(.top, 4)
             }
             .padding(.vertical, 6)
         }
         .listRowBackground(Look.surface)
+    }
+
+    /// Two buttons, because a link would take the whole row.
+    @ViewBuilder private var choices: some View {
+        Button("Compare plans", action: compare).buttonStyle(.vayadQuiet)
+        Button("See designs", action: designs).buttonStyle(.vayadQuiet)
     }
 }
 

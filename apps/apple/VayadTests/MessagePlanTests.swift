@@ -106,9 +106,24 @@ import XCTest
         XCTAssertEqual(plan.problem(today: today), .nothing)
         plan.add(today: today)
         XCTAssertEqual(plan.lines.map(\.day), [today])
+        plan.lines[0].day = "2028-12-26"
+        XCTAssertEqual(plan.problem(today: today), .far)
+        plan.lines[0].day = today
         for _ in 0..<20 { plan.add(today: today) }
         XCTAssertEqual(plan.lines.count, ReminderDraft.most)
         XCTAssertNil(plan.problem(today: today))
+    }
+
+    func testAClientGetsThreeMessagesAWeekAtMost() {
+        let today = "2026-12-26"
+        var plan = draft()
+        for (days, wanted) in [(["2027-01-01", "2027-01-02", "2027-01-03", "2027-01-07"], ReminderDraft.Problem.sameWeek),
+                               (["2027-01-07", "2027-01-01", "2027-01-03", "2027-01-05"], .sameWeek),
+                               (["2027-01-01", "2027-01-02", "2027-01-03", "2027-01-08"], nil), (["2027-01-01", "2027-01-02", "2027-01-03"], nil)] {
+            plan.lines = days.map { .init(day: $0, app: .sms, words: "Hello") }
+            XCTAssertEqual(plan.problem(today: today), wanted, days.joined(separator: " "))
+        }
+        XCTAssertEqual(ReminderDraft.Problem.sameWeek.words, "Send three messages a week at most.")
     }
 
     func testAskingTwiceIsTheSamePlanAndAChangeIsAnother() throws {
@@ -130,6 +145,23 @@ import XCTest
     // MARK: The list
 
     private func plans() throws -> [MessagePlan] { try JSONDecoder().decode([MessagePlan].self, from: Data(RoutineWorld.messages.utf8)) }
+
+    /// The same rule as the web app's send/ready.ts.
+    func testNobodyGetsTwoRemindersOnOneDay() throws {
+        let manila = try XCTUnwrap(TimeZone(identifier: "Asia/Manila")), dirk = ClientCard(name: "Dirk"), river = ClientCard(name: "River Lane Studio")
+        func plan(_ number: String, _ client: ClientCard?, due: String, ready: Int? = 2, sent: String? = nil) -> MessagePlan {
+            MessagePlan(id: UUID(), estimate_id: UUID(), number: number, client: client, currency: "PHP", balance: "100.00", due_date: due, state: .running, ready: ready,
+                        steps: [.init(position: 1, send_on: "2027-01-14", channel: .sms, words: "Hello", status: sent == nil ? .skipped : .sent, settled_at: sent),
+                                .init(position: 2, send_on: "2027-01-21", channel: .sms, words: "Hello", status: .planned)])
+        }
+        func numbers(_ plans: [MessagePlan], today: String = "2027-01-21") -> [String?] { MessagePlan.ready(among: plans, today: today, in: manila).map(\.number) }
+        let plans = [plan("1", dirk, due: "2027-01-14"), plan("2", dirk, due: "2027-01-10"), plan("3", nil, due: "2027-01-12"), plan("4", nil, due: "2027-01-08")]
+        XCTAssertEqual(numbers(plans), ["4", "2", "3"], "The oldest payment first, and one for each client")
+        // Late in the evening in London is the next morning in Manila.
+        let sent = plan("5", dirk, due: "2027-01-09", ready: nil, sent: "2027-01-20T22:30:00.482913Z")
+        XCTAssertEqual(numbers(plans + [sent, plan("6", river, due: "2027-01-15")]), ["4", "3", "6"], "Dirk already got one today")
+        XCTAssertEqual(numbers(plans + [sent], today: "2027-01-22"), ["4", "2", "3"])
+    }
 
     func testSaysHowEachPlanIsDoing() throws {
         let plans = try plans()

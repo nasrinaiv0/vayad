@@ -173,6 +173,12 @@ final class InvoiceBook {
         self.next = known?.next
     }
 
+    /// An amount on Home leads to all of its invoices, whatever was looked for here before.
+    func open(_ choice: InvoiceChoice) {
+        words = ""
+        show(choice)
+    }
+
     /// Reads as many rows as are on the page.
     func load(_ service: AccountService, _ grant: AccountService.Grant) async {
         let request = UUID(), choice = choice, find = find, most = max(rows.count, 1)

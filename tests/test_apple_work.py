@@ -21,6 +21,13 @@ class AppleWorkTests(unittest.TestCase):
         self.assertEqual(copied["message"], shared["message"])
         self.assertEqual(copied["ways"], [way for way in shared["ways"] if way["device"] != "android"])
 
+    def test_a_plan_says_what_is_wrong_in_the_web_apps_words(self):
+        web = (ROOT / "apps/web/src/features/send/planDays.ts").read_text()
+        words = re.findall(r"return '([A-Z][^']+\.)'", web[web.index("export function planProblem"):])
+        self.assertEqual(len(words), 6)
+        swift = (CORE / "ReminderDraft.swift").read_text()
+        self.assertEqual([line for line in words if f'"{line}"' not in swift], [])
+
 
 if __name__ == "__main__":
     unittest.main()

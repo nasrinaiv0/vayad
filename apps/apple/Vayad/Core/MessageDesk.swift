@@ -13,7 +13,8 @@ final class MessageDesk {
     /// Counts the changes that worked, so a list that was asked for before one of them is not shown after it.
     @ObservationIgnored private var changes = 0
 
-    var ready: [MessagePlan] { plans.filter { $0.readyStep != nil } }
+    /// The messages to send now.
+    var ready: [MessagePlan] { MessagePlan.ready(among: plans) }
     /// Plans that still have something to send, or that wait for the person.
     var open: [MessagePlan] { plans.filter { $0.state != .finished } }
 

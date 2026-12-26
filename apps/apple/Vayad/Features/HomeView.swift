@@ -6,6 +6,8 @@ struct HomeView: View {
     let onSetup: () -> Void
     /// Goes to another main page. A row that needs it is left out while there is none.
     var onOpen: ((AppTab) -> Void)?
+    /// Goes to the invoices behind an amount.
+    var onOwed: ((InvoiceChoice) -> Void)?
     /// Opens a saved invoice in the editor.
     var onOpenDraft: ((UUID) -> Void)?
     /// Opens the list behind the bell.
@@ -44,7 +46,7 @@ struct HomeView: View {
         case .work:
             CardColumns {
                 attention
-                MoneyCard(owed: account.owed.state, figures: figures, retryOwed: account.refreshOwed) { await retry { await figures.loadTotals($0, $1) } }
+                MoneyCard(owed: account.owed.state, figures: figures, open: onOwed, retryOwed: account.refreshOwed) { await retry { await figures.loadTotals($0, $1) } }
             } second: {
                 // Without whole invoices the list has nothing to say.
                 if draft.capabilities?.completeDrafts != false {
@@ -57,10 +59,11 @@ struct HomeView: View {
         }
     }
 
-    /// The same payments as in the bell.
+    /// The same payments and the same switches as in the bell.
     @ViewBuilder private var attention: some View {
-        if case .ready(let report) = account.notices.state, !report.alerts.isEmpty {
-            AttentionCard(report: report, all: onNotices, invoices: onOpen.map { open in { open(.invoices) } })
+        let payments = account.notices.late + account.notices.soon
+        if !payments.isEmpty {
+            AttentionCard(payments: payments, more: account.notices.more, all: onNotices, invoices: onOpen.map { open in { open(.invoices) } })
         }
     }
 

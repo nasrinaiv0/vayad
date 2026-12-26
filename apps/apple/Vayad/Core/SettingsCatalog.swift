@@ -5,7 +5,7 @@ import Foundation
 enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     case profile, logOut
     case business, paymentMethods, wording, invoiceDefaults, automation
-    case appearance, region, widgets
+    case appearance, region, notifications, widgets
     case appLock, devices, privacy
     case data, deleteAccount
     case help, support, terms, privacyPolicy, retention
@@ -31,7 +31,7 @@ enum SettingsSection: CaseIterable, Identifiable, Sendable {
         switch self {
         case .account: [.profile, .logOut]
         case .invoicing: [.business, .paymentMethods, .wording, .invoiceDefaults, .automation]
-        case .preferences: [.appearance, .region, .widgets]
+        case .preferences: [.appearance, .region, .notifications, .widgets]
         case .signIn: [.appLock, .devices, .privacy]
         case .data: [.data, .deleteAccount]
         case .help: [.help, .support, .terms, .privacyPolicy, .retention]
@@ -51,6 +51,7 @@ extension SettingsPage {
         case .automation: String(localized: "Automation & AI")
         case .appearance: String(localized: "Appearance")
         case .region: String(localized: "Language & region")
+        case .notifications: String(localized: "Notifications")
         case .widgets: String(localized: "Widgets & Siri")
         case .appLock: String(localized: "App lock")
         case .devices: String(localized: "Signed-in devices")
@@ -77,6 +78,7 @@ extension SettingsPage {
         case .automation: String(localized: "Schedules, reminders and Aries")
         case .appearance: String(localized: "Theme and motion")
         case .region: String(localized: "Country and currency")
+        case .notifications: String(localized: "Alerts inside Vayad")
         case .widgets: String(localized: "Your Home Screen and Siri")
         case .appLock: String(localized: "Ask who it is when you come back")
         case .devices: String(localized: "Sign out everywhere else")
@@ -103,6 +105,7 @@ extension SettingsPage {
         case .automation: String(localized: "ai assistant aries openrouter provider consent permission reminder schedule recurring follow up automation chat")
         case .appearance: String(localized: "theme dark light night mode motion animation reduce accessibility introduction film video")
         case .region: String(localized: "country currency money date format number locale formatting translate english")
+        case .notifications: String(localized: "alerts follow-ups push email in-app bell overdue due soon remind")
         case .widgets: String(localized: "widget home screen lock screen shortcuts siri voice amounts owed")
         case .appLock: String(localized: "face id touch id fingerprint biometric passcode unlock lock protect")
         case .devices: String(localized: "active sessions devices browsers lost stolen phone sign out other log out all")
@@ -126,6 +129,7 @@ extension SettingsPage {
         case .automation: [String(localized: "AI answers"), String(localized: "Automated reminders")]
         case .appearance: [String(localized: "Theme"), String(localized: "Reduce motion"), String(localized: "Introduction film")]
         case .region: [String(localized: "Country or region"), String(localized: "Home currency")]
+        case .notifications: [String(localized: "In-app notifications"), String(localized: "Overdue"), String(localized: "Due soon")]
         case .widgets: [String(localized: "Show amounts"), String(localized: "Ask Siri")]
         case .data: [String(localized: "Export a copy"), String(localized: "Cloud sync"), String(localized: "Storage on this device"), String(localized: "Clear records")]
         case .support: [String(localized: "Contact support"), String(localized: "Report a problem"), String(localized: "Service status"), String(localized: "Licenses & acknowledgments")]
@@ -204,7 +208,7 @@ private extension SettingsSearch.Asker {
     func offers(_ page: SettingsPage) -> Bool {
         switch page {
         case .logOut, .business, .paymentMethods, .devices, .deleteAccount: signedIn
-        case .wording, .automation: signedIn && premium
+        case .wording, .automation, .notifications: signedIn && premium
         case .widgets: hasWidgets
         default: true
         }

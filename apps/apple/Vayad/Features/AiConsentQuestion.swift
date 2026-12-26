@@ -20,7 +20,7 @@ struct AiConsentQuestion: View {
                 HStack(spacing: Look.gap) { buttons }
                 VStack(alignment: .leading, spacing: Look.gap) { buttons }
             }
-            Text("Your choice stays on this device until you sign out. You can turn it off in Settings.").vayadFont(.footnote).foregroundStyle(Look.muted)
+            Text("Your choice stays on this device until you sign out. You can turn it off in Aries’ menu or in Settings.").vayadFont(.footnote).foregroundStyle(Look.muted)
         }
         .padding(.vertical, 6)
     }

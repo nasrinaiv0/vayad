@@ -53,7 +53,7 @@ struct MessagePlanSheet: View {
             MessagePreview(way: way, whole: plan.text(of: step, from: desk.sender).full)
             Button { outgoing = OutgoingReminder(plan: plan, step: step, app: app) } label: { Text("Send").frame(maxWidth: .infinity) }
                 .buttonStyle(.vayadPrimary).disabled(!way.opens)
-            Button("Skip this reminder") { skip(step, of: plan, in: app) }.buttonStyle(.vayadQuiet)
+            Button("Skip this one") { skip(step, of: plan, in: app) }.buttonStyle(.vayadQuiet)
         }
         .disabled(desk.isBusy)
         .onChange(of: step.position) { other = nil }

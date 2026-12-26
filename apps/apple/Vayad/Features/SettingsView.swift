@@ -84,6 +84,7 @@ struct SettingsView: View {
             case "dark": return String(localized: "Dark")
             default: return String(localized: "Follows your device")
             }
+        case .notifications: return account.notices.isOn(.all) ? String(localized: "On inside Vayad") : String(localized: "Off")
         case .region: return "\(LocalCountry.name(of: country)) · \(homeCurrency)"
         case .appLock: return appLock.enabled ? String(localized: "On") : String(localized: "Off")
         default: return nil
@@ -104,6 +105,7 @@ extension SettingsPage {
         case .automation: .workflow
         case .appearance: .palette
         case .region: .globe
+        case .notifications: .bell
         case .widgets: .grid
         case .appLock: .lock
         case .devices: .smartphone
@@ -134,6 +136,7 @@ struct SettingsDestination: View {
         case .automation: AutomationSettings()
         case .appearance: AppearanceSettings()
         case .region: RegionSettings()
+        case .notifications: NotificationSettings(notices: account.notices)
         case .widgets: WidgetSettingsView(owed: account.owed, premium: account.premium)
         case .appLock: AppLockSettings()
         case .devices: DevicesSettings()

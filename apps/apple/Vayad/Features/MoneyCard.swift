@@ -4,13 +4,15 @@ import SwiftUI
 struct MoneyCard: View {
     let owed: LoadState<Receivables>
     @Bindable var figures: HomeFigures
+    /// Goes to the invoices behind an amount.
+    var open: ((InvoiceChoice) -> Void)?
     let retryOwed: () async -> Void
     let retry: () async -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeading("Your money")
-            open
+            stillOpen
             Divider().overlay(Look.hairline)
             Beside {
                 Text("Invoiced").vayadFont(.body, .medium).accessibilityAddTraits(.isHeader)
@@ -23,12 +25,12 @@ struct MoneyCard: View {
 
     // MARK: Still to come
 
-    @ViewBuilder private var open: some View {
+    @ViewBuilder private var stillOpen: some View {
         switch owed {
         case .loading: LoadingLine(label: "Loading what is due")
         case .failed: MoneyProblem(words: "What is due couldn’t be loaded.", retry: retryOwed)
         case .ready(let report) where !report.money.isEmpty:
-            ForEach(report.money, id: \.currency) { OwedAmounts(amount: $0) }
+            ForEach(report.money, id: \.currency) { OwedAmounts(amount: $0, open: open) }
             if !report.clients.isEmpty {
                 NavigationLink { OwedPage(report: report) } label: { VayadRow("See who owes you", icon: .people, opens: true) }.buttonStyle(.plain)
             }
@@ -124,6 +126,7 @@ struct OwedPage: View {
 
 private struct OwedAmounts: View {
     let amount: Receivables.Amount
+    var open: ((InvoiceChoice) -> Void)?
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -133,18 +136,29 @@ private struct OwedAmounts: View {
     }
 
     @ViewBuilder private var figures: some View {
-        figure("Overdue", amount.overdue, amount.overdue_count, tone: amount.overdue_count > 0 ? Look.late : Look.muted)
-        figure("Due", amount.due, amount.due_count, tone: Look.muted)
+        choice(.overdue, "Overdue", amount.overdue, amount.overdue_count, tone: amount.overdue_count > 0 ? Look.late : Look.muted)
+        choice(.due, "Due", amount.due, amount.due_count, tone: Look.muted)
     }
 
-    private func figure(_ title: LocalizedStringKey, _ value: String, _ count: Int, tone: Color) -> some View {
+    /// An amount leads to its invoices. Nothing leads nowhere.
+    @ViewBuilder private func choice(_ choice: InvoiceChoice, _ title: LocalizedStringKey, _ value: String, _ count: Int, tone: Color) -> some View {
+        if let open, count > 0 {
+            Button { open(choice) } label: { figure(title, value, count, tone: tone, opens: true) }.buttonStyle(.plain)
+        } else { figure(title, value, count, tone: tone, opens: false) }
+    }
+
+    private func figure(_ title: LocalizedStringKey, _ value: String, _ count: Int, tone: Color, opens: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).vayadFont(.subheadline, .medium).foregroundStyle(tone)
+            HStack(spacing: 4) {
+                Text(title).vayadFont(.subheadline, .medium).foregroundStyle(tone)
+                if opens { VayadIcon(.forward, size: 16).foregroundStyle(Look.muted) }
+            }
             Text(Money.format(string: value, currency: amount.currency)).vayadFont(.title2).fixedSize()
                 .contentTransition(.numericText())
             Text(count == 1 ? "1 invoice" : "\(count) invoices").vayadFont(.footnote).foregroundStyle(Look.muted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }

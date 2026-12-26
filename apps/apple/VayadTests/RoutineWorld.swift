@@ -51,10 +51,13 @@ enum RoutineWorld {
     static let dirk = """
     {"id":"cc000000-0000-4000-8000-000000000002","name":"Dirk","email":"dirk@example.com","phone":"+639170000001","messenger":"dirk.v","instagram":"","telegram":"","channel":"whatsapp","opted_out":false}
     """
+    private static func other(_ name: String, _ n: Int) -> String {
+        dirk.replacingOccurrences(of: "Dirk", with: name).replacingOccurrences(of: "000000000002", with: "00000000000\(n)")
+    }
     static let messages = """
     [\(plan(1, 4, #""INV-0104""#, dirk, "running", ready: "2", ["2027-01-11|whatsapp|skipped", "2027-01-14|whatsapp|planned", "2027-01-21|whatsapp|planned"])),
-     \(plan(2, 2, #""INV-0102""#, dirk.replacingOccurrences(of: "Dirk", with: "River Lane Studio"), "running", ready: "null", ["2027-01-14|viber|sent", "2027-01-21|viber|planned"])),
-     \(plan(3, 5, #""INV-0105""#, dirk.replacingOccurrences(of: "Dirk", with: "Haven Interiors"), "paused", ready: "null", ["2027-01-14|sms|planned"])),
+     \(plan(2, 2, #""INV-0102""#, other("River Lane Studio", 3), "running", ready: "null", ["2027-01-14|viber|sent", "2027-01-21|viber|planned"])),
+     \(plan(3, 5, #""INV-0105""#, other("Haven Interiors", 4), "paused", ready: "null", ["2027-01-14|sms|planned"])),
      \(plan(5, 6, "null", "null", "paid", ready: "null", ["2027-01-14|email|planned"]))]
     """
 

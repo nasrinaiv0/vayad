@@ -3,7 +3,7 @@ import Foundation
 /// The reminders a person is planning for one estimate, before they start. Days are written like "2027-01-14".
 struct ReminderDraft: Equatable, Sendable {
     typealias App = AutomationRule.Channel
-    static let most = 12, longest = 500
+    static let most = 12, mostInAWeek = 3, longest = 500
     static let ready: [PlanStarter.Kind] = [.gentle, .standard, .firm]
 
     struct Line: Identifiable, Hashable, Sendable {
@@ -53,21 +53,26 @@ struct ReminderDraft: Equatable, Sendable {
     // MARK: Checks
 
     enum Problem: Equatable, Sendable {
-        case nothing, sameDay, empty, past
+        case nothing, sameDay, sameWeek, empty, past, far
         var words: String {
             switch self {
             case .nothing: String(localized: "Add a reminder first.")
             case .sameDay: String(localized: "Send one message a day at most.")
+            case .sameWeek: String(localized: "Send three messages a week at most.")
             case .empty: String(localized: "Write something in every reminder.")
             case .past: String(localized: "Choose days from today on.")
+            case .far: String(localized: "Choose days within two years.")
             }
         }
     }
 
     func problem(today: String = Dates.today()) -> Problem? {
         if lines.isEmpty { return .nothing }
-        if lines.contains(where: { $0.day < today }) { return .past }
-        if Set(lines.map(\.day)).count != lines.count { return .sameDay }
+        let days = lines.map(\.day).sorted()
+        if days[0] < today { return .past }
+        if days[days.count - 1] > ReminderOffer.lastDay(today) { return .far }
+        if Set(days).count != days.count { return .sameDay }
+        if zip(days, days.dropFirst(Self.mostInAWeek)).contains(where: { $1 < Self.day($0, plus: 7) }) { return .sameWeek }
         return lines.contains { ReminderWords.sent($0.words).isEmpty } ? .empty : nil
     }
 

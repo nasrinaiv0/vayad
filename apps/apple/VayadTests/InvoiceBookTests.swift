@@ -52,6 +52,17 @@ final class InvoiceBookTests: XCTestCase {
         XCTAssertEqual(ServiceStub.requests.last?.request.url?.query?.contains("state=open&find=Caf%C3%A9%20%26%20co"), true)
     }
 
+    @MainActor func testAnAmountOnHomeOpensAllOfItsInvoices() async {
+        let service = ServiceStub.service { _ in Self.page([Self.row("INV-0102")]) }
+        let book = InvoiceBook()
+        book.words = "Dirk"
+        await book.load(service, grant)
+        book.open(.overdue)
+        XCTAssertEqual(book.choice, .overdue)
+        await book.load(service, grant)
+        XCTAssertEqual(Self.query(ServiceStub.requests.last!), "today=\(Dates.today())&state=overdue")
+    }
+
     @MainActor func testMoreRowsFollowTheLastOne() async {
         let last = UUID(), root = UUID()
         let service = ServiceStub.service { seen in

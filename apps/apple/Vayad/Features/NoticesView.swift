@@ -52,7 +52,7 @@ struct NoticesView: View {
             if notices.missedMessages {
                 NoticeProblem(words: "Vayad couldn’t check which reminders are ready. Check your connection.", retry: retry)
             }
-            if !notices.reminders.isEmpty { ReadyNotices(plans: notices.reminders, desk: notices.messages) { told = $0 } }
+            if !notices.messages.ready.isEmpty { ReadyNotices(plans: notices.messages.ready, desk: notices.messages) { told = $0 } }
             payments("Overdue", notices.late, icon: .clock)
             payments("Due soon", notices.soon, icon: .calendar)
             if !notices.replies.isEmpty { answers }

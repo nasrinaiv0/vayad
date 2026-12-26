@@ -62,6 +62,8 @@ struct RootView: View {
     @State private var start: DraftStart?
     /// What the chat read. It fills the new invoice once that is open.
     @State private var idea: InvoiceIdea?
+    /// The invoices behind an amount on Home.
+    @State private var wanted: InvoiceChoice?
     @State private var clientSearch = ""
     @State private var opensClient = false
     /// Waits for the open sheet to close, because a question can't appear while a sheet is leaving.
@@ -265,8 +267,8 @@ struct RootView: View {
         switch item {
         case .home:
             HomeView(onNewInvoice: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
-                     onOpenDraft: { begin(.saved($0)) }, onNotices: { pages[tab] = .notices })
-        case .invoices: InvoicesView(onNewInvoice: { sheet = .editor })
+                     onOwed: { wanted = $0; show(.invoices) }, onOpenDraft: { begin(.saved($0)) }, onNotices: { pages[tab] = .notices })
+        case .invoices: InvoicesView(wanted: $wanted, onNewInvoice: { sheet = .editor }, onDesigns: { show(.templates) })
         case .templates: TemplatesView(onOpenDraft: { sheet = .editor })
         case .automation: ReminderPreviewView()
         case .clients: ClientsView(query: $clientSearch, opensMatch: $opensClient)
