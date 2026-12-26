@@ -1,51 +1,114 @@
 import SwiftUI
 
-/// A read-only comparison. Only the service can verify access for this account.
+/// What the two plans include. It has no prices and nothing to buy: only the service can say which plan an account has.
 struct PlanView: View {
     @Environment(NativeAccount.self) private var account
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        List {
-            Section {
-                VStack(spacing: 8) {
-                    FoxChase().frame(maxWidth: 340).frame(height: 116)
-                    Text(account.grant == nil ? "Vayad" : account.premium ? "Vayad Premium" : "Vayad Free")
-                        .font(.title2.bold())
-                    Text(account.grant == nil ? "Sign in to check your plan." :
-                         account.premium ? "Premium access is active on this account." :
-                            "Save a PDF before signing out to keep your draft.")
-                        .font(.callout).multilineTextAlignment(.center)
+        SettingsForm {
+            Section { top.frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+            SettingsGroup("Compare plans") { PlanComparison() }
+            SettingsGroup("Inside Premium", note: "Purchases are unavailable here.") {
+                VayadRow("Your brand on every page", detail: "Pick a design, then change its colours, headings and artwork.", icon: .palette)
+                VayadRow("Up to three ways to pay", detail: "Print QR codes and account details. Clients pay you directly.", icon: .qrCode)
+                VayadRow("Recurring drafts", detail: "Set a schedule and review each draft before sharing it.", icon: .calendar)
+                VayadRow("Help from Aries", detail: "Start with a brief description and check the suggested line items.", icon: .aries)
+            }
+            SettingsGroup("Help with your account") {
+                Button { URL(string: "mailto:support@nasrinai.com").map { openURL($0) } } label: {
+                    VayadRow("Email support", detail: "A person reads every message.", icon: .mail)
                 }
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity)
-                .listRowBackground(
-                    LinearGradient(colors: [.yellow.opacity(0.22), .orange.opacity(0.06)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                )
-            }
-            Section("Every account") {
-                Label("Standard drafts and PDF export", systemImage: "doc.text")
-                Label("Invoice totals, discounts and tax", systemImage: "sum")
-                Label("Help and privacy requests", systemImage: "hand.raised")
-            }
-            Section("Free") {
-                Label("One account per device", systemImage: "person")
-            }
-            Section {
-                Label("Up to three accounts per device", systemImage: "person.2")
-                Label("View and archive saved drafts", systemImage: "archivebox")
-                Label("Reminder previews", systemImage: "calendar")
-                Label("Share estimates", systemImage: "square.and.arrow.up")
-            } header: {
-                Text("With Premium")
-            } footer: {
-                Text("Purchases are unavailable here. A reminder preview never sends an email.")
-            }
-            Section("Help with your account") {
-                Link("support@nasrinai.com", destination: URL(string: "mailto:support@nasrinai.com")!).tint(Color.primary)
-                    .accessibilityHint("Opens your email app.")
+                .buttonStyle(.plain).accessibilityHint("Opens your email app.")
             }
         }
-        .navigationTitle("Plans")
+        .innerPage("Plans")
+    }
+
+    private var top: some View {
+        VStack(spacing: 10) {
+            FoxChase().frame(maxWidth: 340).frame(height: 116)
+            if account.grant != nil { StatusChip(account.premium ? "Premium" : "Free", tone: account.premium ? .accent : .neutral) }
+            Text("Make each invoice yours. Plan the next one before it’s due.").vayadFont(.title3)
+            Text(state).vayadFont(.subheadline).foregroundStyle(Look.muted)
+        }
+        .multilineTextAlignment(.center).padding(.horizontal, 20).padding(.bottom, 8)
+    }
+
+    private var state: LocalizedStringKey {
+        if account.grant == nil { return "Sign in to check your plan." }
+        return account.premium ? "Premium is active on this account." : "Save a PDF before you log out to keep your draft."
     }
 }
+
+/// Feature, Free and Premium, like the table in the web app. At the largest text sizes each feature stands above its answers.
+private struct PlanComparison: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    private struct Feature: Identifiable {
+        let name, free, premium: LocalizedStringKey
+        var isFree = true
+        let id = UUID()
+    }
+
+    private let features = [
+        Feature(name: "Accounts per device", free: "1", premium: "Up to 3"),
+        Feature(name: "Invoice PDF", free: "Download", premium: "Download & share"),
+        Feature(name: "Invoice designs", free: "Standard", premium: "Standard & Premium"),
+        Feature(name: "Customise your template", free: "Not included", premium: "Included", isFree: false),
+        Feature(name: "Payment methods and QR codes", free: "Not included", premium: "Up to 3", isFree: false),
+        Feature(name: "Storage", free: "Device only", premium: "Device & cloud"),
+        Feature(name: "Automation", free: "Not included", premium: "Drafts & previews", isFree: false),
+        Feature(name: "Aries AI", free: "Not included", premium: "Included", isFree: false),
+        Feature(name: "Business profile", free: "Not included", premium: "Included", isFree: false),
+        Feature(name: "Invoice archive", free: "Not included", premium: "Included", isFree: false),
+        Feature(name: "Help", free: "Guides & email", premium: "Guides & email")
+    ]
+
+    var body: some View {
+        if textSize.isAccessibilitySize {
+            ForEach(features) { feature in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(feature.name).vayadFont(.headline)
+                    LabeledContent("Free") { Text(feature.free) }
+                    LabeledContent("Premium") { Text(feature.premium) }
+                }
+                .vayadFont(.subheadline)
+            }
+        } else {
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 12) {
+                GridRow {
+                    heading("Features").foregroundStyle(Look.muted)
+                    heading("Free")
+                    heading("Premium")
+                }
+                ForEach(features) { feature in
+                    Divider()
+                    row(feature)
+                }
+            }
+            .padding(.vertical, 6)
+        }
+    }
+
+    private func heading(_ words: LocalizedStringKey) -> some View {
+        Text(words).vayadFont(.footnote, .semibold).accessibilityHidden(true)
+    }
+
+    private func row(_ feature: Feature) -> some View {
+        GridRow {
+            Text(feature.name).vayadFont(.footnote, .medium).accessibilityHidden(true)
+            Group {
+                if feature.isFree { Text(feature.free) } else { Text(verbatim: "—").foregroundStyle(Look.muted) }
+            }
+            .vayadFont(.footnote).accessibilityHidden(true)
+            Text(feature.premium).vayadFont(.footnote, .medium)
+                .accessibilityLabel(Text(feature.name))
+                .accessibilityValue(Text("Free: \(Text(feature.free)). Premium: \(Text(feature.premium))."))
+        }
+    }
+}
+
+#if DEBUG
+#Preview("Plans") { NavigationStack { PlanView() }.environment(NativeAccount()).vayadLook() }
+#endif

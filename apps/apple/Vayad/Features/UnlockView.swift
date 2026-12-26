@@ -9,29 +9,31 @@ struct UnlockView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                FoxChase().frame(height: 155)
-                Text("Welcome back").font(.title.bold()).accessibilityAddTraits(.isHeader)
-                Text(account.draft == nil ? "Use Face ID, Touch ID or your passcode to open your account." :
-                        "Your session ended to keep your account safe. Your draft is waiting.")
-                    .foregroundStyle(.secondary)
-                Button { open() } label: {
-                    Text(account.busy ? "Opening…" : "Open Vayad").frame(maxWidth: .infinity)
+            VStack(spacing: 18) {
+                FoxChase().frame(height: 140).accessibilityHidden(true)
+                VStack(spacing: 6) {
+                    Text("Welcome back").vayadFont(.title, .bold).foregroundStyle(Look.ink).accessibilityAddTraits(.isHeader)
+                    Text(account.draft == nil ? "Use Face ID, Touch ID or your passcode to open your account."
+                         : "Your session ended to keep your account safe. Your draft is waiting.")
+                        .vayadFont(.callout).foregroundStyle(Look.inkSoft)
                 }
-                .buttonStyle(VayadActionStyle(primary: true)).disabled(account.busy)
-                if !account.message.isEmpty { Text(account.message).font(.callout).foregroundStyle(.secondary) }
-                Button("Sign in another way") { account.logout() }
-                    .buttonStyle(.plain).font(.callout).frame(minHeight: 44).disabled(account.busy)
+                Button { open() } label: { Text(account.busy ? "Opening…" : "Open Vayad").frame(maxWidth: .infinity) }
+                    .buttonStyle(.vayadPrimary).disabled(account.busy)
+                if !account.message.isEmpty { SettingsAnswerLine(answer: SettingsAnswer(words: account.message, isProblem: true)) }
+                Button("Sign in another way") { account.signOut() }
+                    .buttonStyle(.plain).vayadFont(.callout, .semibold).foregroundStyle(Look.link).frame(minHeight: Look.control).disabled(account.busy)
             }
             .multilineTextAlignment(.center).padding(24)
-            .frame(maxWidth: 420).frame(maxWidth: .infinity)
+            .frame(maxWidth: 440).frame(maxWidth: .infinity)
         }
         .defaultScrollAnchor(.center)
+        .background(Look.canvas)
         .onChange(of: phase, initial: true) {
             if phase == .background { asked = false }
             guard phase == .active, !asked else { return }
             open()
         }
+        .onDisappear { account.recordTerms() }
     }
 
     private func open() {

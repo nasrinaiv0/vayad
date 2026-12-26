@@ -303,6 +303,17 @@ class NativeReleaseTests(unittest.TestCase):
                 source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
                 captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
                                  "exportedFileName": source.name})
+            settings = []
+            for test, names in reader.SCREENS.items():
+                if not test.startswith("SettingsScreensTests/"):
+                    continue
+                shown = []
+                for name in names:
+                    source = folder / f"{name}.png"
+                    source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
+                    shown.append({"suggestedHumanReadableName": f"vayad-{name}_test.png", "exportedFileName": source.name})
+                settings.append({"testIdentifier": f"{test}()", "attachments": shown})
+            self.assertTrue(settings)
             manifest = [{"testIdentifier": "ReaderTests/testPublicDocumentsAndReturnToApp()",
                          "attachments": captures[:2] + captures[-1:]},
                         {"testIdentifier": "ChatScreensTests/testChatSheetScreens()", "attachments": captures[2:7] + captures[-1:]},
