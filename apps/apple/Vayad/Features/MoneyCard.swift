@@ -170,7 +170,7 @@ private struct OwingClient: View {
         BalanceRow {
             HStack(spacing: Look.gap) {
                 IconTile(client.isLate ? .clock : .calendar)
-                if let name = client.name { Text(verbatim: name).vayadFont(.body, .medium) }
+                if let name = client.name { Text(verbatim: name).vayadFont(.body, .medium).lineLimit(3) }
                 else { Text("Not in your clients").vayadFont(.body, .medium).foregroundStyle(Look.muted) }
             }
         } balance: {

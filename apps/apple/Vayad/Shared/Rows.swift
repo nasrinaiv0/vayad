@@ -59,6 +59,9 @@ struct VayadRow<Trailing: View>: View {
     private let tone: Tone
     private let opens: Bool
     private let trailing: () -> Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// The words may wrap. With less room than this beside the amount, the amount goes below them.
+    @ScaledMetric(relativeTo: .body) private var leastWords: CGFloat = 110
 
     /// For the app's own words, which are looked up in the translations.
     init(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, icon: VayadIcon.Name? = nil, tone: Tone = .neutral,
@@ -85,17 +88,35 @@ struct VayadRow<Trailing: View>: View {
     var body: some View {
         HStack(spacing: Look.gap) {
             if let icon { IconTile(icon, tone: tone) }
-            Beside {
-                VStack(alignment: .leading, spacing: 1) {
-                    title.vayadFont(.body, .medium).foregroundStyle(Look.ink)
-                    detail?.vayadFont(.footnote).foregroundStyle(Look.muted)
+            if typeSize.isAccessibilitySize { stacked } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Look.gap) {
+                        words.frame(minWidth: leastWords, idealWidth: leastWords, maxWidth: .infinity, alignment: .leading)
+                        trailing().vayadFont(.subheadline, .semibold).fixedSize()
+                    }
+                    stacked
                 }
-            } trailing: { trailing().vayadFont(.subheadline, .semibold) }
+            }
             if opens { VayadIcon(.forward, size: 18).foregroundStyle(Look.muted) }
         }
         .frame(minHeight: Look.control)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            title.vayadFont(.body, .medium).foregroundStyle(Look.ink).lineLimit(typeSize.isAccessibilitySize ? nil : 3)
+            detail?.vayadFont(.footnote).foregroundStyle(Look.muted)
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            words
+            trailing().vayadFont(.subheadline, .semibold).lineLimit(1).minimumScaleFactor(0.5)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -137,7 +158,8 @@ struct BalanceRow<Identity: View, Balance: View>: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 identity()
-                balance()
+                // A number is never cut or broken over two lines.
+                balance().lineLimit(1).minimumScaleFactor(0.5)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

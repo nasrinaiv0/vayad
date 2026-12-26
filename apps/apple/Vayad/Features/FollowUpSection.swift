@@ -80,7 +80,7 @@ private struct FollowUpRow: View {
         let summary = item.summary
         BalanceRow {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: item.client).vayadFont(.body, .semibold).foregroundStyle(item.status == .ended ? Look.inkSoft : Look.ink)
+                Text(verbatim: item.client).vayadFont(.body, .semibold).foregroundStyle(item.status == .ended ? Look.inkSoft : Look.ink).lineLimit(3)
                 Text(verbatim: summary.words).vayadFont(.footnote)
                     .foregroundStyle(summary.mood == .good ? Look.paid : summary.mood == .attention ? Look.late : Look.muted)
             }

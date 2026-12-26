@@ -81,7 +81,7 @@ struct PlanClients: View {
             HStack(spacing: Look.gap) {
                 ClientAvatar(name: client.name)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: client.name).vayadFont(.body, .medium).foregroundStyle(Look.ink)
+                    Text(verbatim: client.name).vayadFont(.body, .medium).foregroundStyle(Look.ink).lineLimit(3)
                     if !client.email.isEmpty { Text(verbatim: client.email).vayadFont(.footnote).foregroundStyle(Look.muted) }
                 }
                 Spacer(minLength: 0)

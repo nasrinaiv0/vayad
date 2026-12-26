@@ -136,11 +136,13 @@ private struct NoticeAtTop: ViewModifier {
 private struct NoticeBar: View {
     let notice: WorkNotice
     let close: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 10) {
             VayadIcon(notice.isProblem ? .alertTriangle : .checkCircle, size: 18).foregroundStyle(notice.isProblem ? Look.late : Look.paid)
-            Text(verbatim: notice.words).vayadFont(.subheadline, .medium).frame(maxWidth: .infinity, alignment: .leading)
+            Text(verbatim: notice.words).vayadFont(.subheadline, .medium)
+                .lineLimit(notice.isProblem || typeSize.isAccessibilitySize ? 6 : 3).frame(maxWidth: .infinity, alignment: .leading)
             if let undo = notice.undo {
                 Button("Undo") {
                     undo()
@@ -152,6 +154,7 @@ private struct NoticeBar: View {
         .padding(.horizontal, 16).padding(.vertical, 4).frame(minHeight: 48)
         .vayadGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .frame(maxWidth: 480).padding(.horizontal, 16).padding(.top, 6)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear { AccessibilityNotification.Announcement(notice.words).post() }
     }
 }

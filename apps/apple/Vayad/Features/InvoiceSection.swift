@@ -138,7 +138,7 @@ struct InvoiceRow: View {
     var body: some View {
         BalanceRow {
             VStack(alignment: .leading, spacing: 2) {
-                (line.client.isEmpty ? Text("No client") : Text(verbatim: line.client)).vayadFont(.body, .medium).foregroundStyle(Look.ink)
+                (line.client.isEmpty ? Text("No client") : Text(verbatim: line.client)).vayadFont(.body, .medium).foregroundStyle(Look.ink).lineLimit(2)
                 Text("\(number) · \(line.when())").vayadFont(.footnote).foregroundStyle(Look.muted)
             }
         } balance: {

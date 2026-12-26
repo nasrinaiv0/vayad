@@ -59,7 +59,7 @@ struct RunningReminders: View {
                 HStack(spacing: Look.gap) {
                     ClientAvatar(name: plan.name)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(verbatim: plan.name).vayadFont(.body, .medium).foregroundStyle(Look.ink)
+                        Text(verbatim: plan.name).vayadFont(.body, .medium).foregroundStyle(Look.ink).lineLimit(3)
                         Text(verbatim: "\(plan.label) · \(Money.format(string: plan.balance, currency: plan.currency))").vayadFont(.footnote).foregroundStyle(Look.muted)
                         Text(verbatim: plan.summary).vayadFont(.footnote, .medium).foregroundStyle(plan.state == .paused ? Look.due : plan.ready == nil ? Look.inkSoft : Look.paid)
                     }

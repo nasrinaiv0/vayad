@@ -159,7 +159,7 @@ private struct OfferFacts: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: offer.name).vayadFont(.body, .medium).foregroundStyle(Look.ink)
+            Text(verbatim: offer.name).vayadFont(.body, .medium).foregroundStyle(Look.ink).lineLimit(3)
             Text(verbatim: offer.facts()).vayadFont(.footnote).foregroundStyle(Look.muted)
             if let reason { Text(verbatim: reason).vayadFont(.footnote).foregroundStyle(Look.inkSoft) }
         }

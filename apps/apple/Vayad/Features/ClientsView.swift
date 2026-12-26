@@ -73,7 +73,7 @@ struct ClientsView: View {
             HStack(spacing: Look.gap) {
                 ClientAvatar(name: contact.name)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: contact.name).vayadFont(.body, .medium)
+                    Text(verbatim: contact.name).vayadFont(.body, .medium).lineLimit(3)
                     Group {
                         if contact.email.isEmpty { Text("No email") } else { Text(verbatim: contact.email) }
                     }

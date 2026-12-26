@@ -178,15 +178,20 @@ struct NoteBar: View {
     let icon: VayadIcon.Name
     var undo: (() -> Void)?
     let done: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: Look.gap) {
             VayadIcon(icon, size: 20)
-            Text(verbatim: text).vayadFont(.callout, .medium).frame(maxWidth: .infinity, alignment: .leading)
+            // It can hold a long name. VoiceOver hears all of it.
+            Text(verbatim: text).vayadFont(.callout, .medium).lineLimit(typeSize.isAccessibilitySize ? 6 : 3).frame(maxWidth: .infinity, alignment: .leading)
             if let undo { Button("Undo", action: undo).vayadFont(.callout, .semibold).frame(minHeight: Look.control) }
         }
         .padding(.horizontal, 18).padding(.vertical, undo == nil ? 12 : 4)
         .vayadGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .frame(maxWidth: 480)
+        // The page behind it needs the room at the largest sizes.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .task {
             AccessibilityNotification.Announcement(undo == nil ? text : text + " " + String(localized: "Undo is at the bottom of the page.")).post()
             do { try await Task.sleep(for: .seconds(undo == nil ? 5 : 8)) } catch { return }
