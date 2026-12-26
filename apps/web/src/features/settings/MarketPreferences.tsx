@@ -1,27 +1,19 @@
+import {useMemo} from 'react';
 import {SearchPicker, type PickerOption} from '../../components/ui/SearchPicker';
-import {countries, currencies, languages} from '../../lib/markets';
+import {t} from '../../lib/i18n';
+import {currencyNames} from '../../lib/localNames';
+import {currencyDigits} from '../../lib/markets';
 import {usePreferences} from '../../lib/preferences';
+import {regionOf} from '../../lib/regions';
 
-const labels = {country: 'Country or territory', language: 'Formatting language', homeCurrency: 'Home currency'};
-const placeholders = {country: 'Search country or code', language: 'Search language or code', homeCurrency: 'Search currency or code'};
-const descriptions = {
-  country: 'Sets the formats of your region. It does not turn on tax invoices or payments.',
-  language: 'Changes how dates and numbers look. Menus stay in English.',
-  homeCurrency: 'New drafts start in this currency. Older ones keep theirs.',
-};
-
-/** One field per preference that opens a searchable list: codes are stored, names are shown. */
-const optionsFor = {
-  country: (): PickerOption[] => countries.map(c => ({code: c.code, name: c.name})),
-  language: (): PickerOption[] => languages.map(l => ({code: l.code, name: l.name})),
-  homeCurrency: (): PickerOption[] => currencies.map(c => ({code: c.code, name: c.name,
-    ...(c.minor_units === null ? {disabled: true, note: 'Not available for drafts'} : {})})),
-};
-
-export function MarketPreferences({field}: {field: keyof typeof labels}) {
-  const [prefs, setPref] = usePreferences();
+/** What new invoices are counted in. The money of the chosen country comes first. */
+export function HomeCurrency() {
+  const [{homeCurrency, country}, setPref] = usePreferences();
+  const options = useMemo(() => currencyNames().map((choice): PickerOption =>
+    currencyDigits(choice.code) === null ? {...choice, disabled: true, note: t('Not available for invoices')} : choice), []);
   return <section className="card panel-card market-preferences">
-    <SearchPicker label={labels[field]} value={prefs[field]} options={optionsFor[field]()} placeholder={placeholders[field]}
-      onChange={code => setPref(field, code)} hint={descriptions[field]}/>
+    <SearchPicker quiet letters label={t('Home currency')} value={homeCurrency} options={options} first={regionOf(country)?.currencies ?? []}
+      placeholder={t('Search currency or code')} onChange={code => setPref('homeCurrency', code)}
+      hint={t('New invoices start in this currency. Saved ones keep theirs.')}/>
   </section>;
 }

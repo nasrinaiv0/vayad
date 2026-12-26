@@ -2,7 +2,7 @@
    minor units; they are formatted with string arithmetic so no float rounding can occur. */
 
 import {currencyDigits} from './markets';
-import {displayDateFormat, displayLocale} from './preferences';
+import {displayDateFormat, displayLocale, type DateFormat} from './preferences';
 
 const SYMBOL: Readonly<Record<string, string>> = {PHP: '₱', USD: '$', EUR: '€', JPY: '¥'};
 const digitsFor = (currency: string) => currencyDigits(currency) ?? 2;
@@ -106,9 +106,15 @@ export function formatDate(iso: string, style: 'long' | 'short' = 'long'): strin
   return orderedDate(value, style) ?? dateFormat(style).format(value);
 }
 
+/** The same date in another order, to show what a choice would do. */
+export function formatDateAs(iso: string, order: DateFormat): string {
+  const value = new Date(iso.slice(0, 10) + 'T00:00:00Z');
+  if (Number.isNaN(value.getTime())) return iso;
+  return orderedDate(value, 'long', order) ?? dateFormat('long').format(value);
+}
+
 /** An explicit day/month/year order; null when the formatting language decides. */
-function orderedDate(value: Date, style: 'long' | 'short'): string | null {
-  const order = displayDateFormat();
+function orderedDate(value: Date, style: 'long' | 'short', order = displayDateFormat()): string | null {
   if (order === 'auto') return null;
   const day = String(value.getUTCDate());
   const year = String(value.getUTCFullYear());

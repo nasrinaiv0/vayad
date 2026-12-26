@@ -3,11 +3,9 @@ import {test, expect} from '@playwright/test';
 import documents from '../../../contracts/policies/documents.json' with {type: 'json'};
 import {updatedOn} from '../src/components/ui/readingText';
 
-test('Philippines and policy panels distinguish review from approved availability', async ({page}) => {
+test('the chosen country and the policies say what Vayad does not do', async ({page}) => {
   await page.goto('/#settings/region');
-  await expect(page.getByRole('heading', {name: 'Philippines'})).toBeVisible();
-  await expect(page.getByText('Under review', {exact: true})).toBeVisible();
-  await expect(page.getByText('Unavailable', {exact: true})).toHaveCount(2);
+  await expect(page.getByText('Philippines: Vayad makes your invoices, but does not register them with a tax authority. Check what the rules there ask for.')).toBeVisible();
   for (const {id, heading} of [
     {id: 'terms-of-service', heading: 'Governing law and limits'},
     {id: 'privacy-policy', heading: 'Download and privacy requests'},
@@ -208,7 +206,7 @@ test('catalog preferences persist and format drafts at their ISO currency precis
   await page.setViewportSize({width: 320, height: 740});
   await page.goto('/#settings/region');
   // One field per preference opens a searchable sheet; the field stays inside its card at 320 px.
-  const country = page.getByRole('button', {name: /^Country or territory/});
+  const country = page.getByRole('button', {name: /^Country or region/});
   await expect(country).toBeVisible();
   expect(await country.evaluate(field => {
     const card = field.closest('section')!.getBoundingClientRect();
@@ -216,24 +214,24 @@ test('catalog preferences persist and format drafts at their ISO currency precis
     return box.left > card.left && box.right < card.right;
   })).toBe(true);
   await country.click();
-  let sheet = page.getByRole('dialog', {name: 'Country or territory'});
-  await sheet.getByRole('searchbox', {name: 'Search country or territory'}).fill('Japan');
+  let sheet = page.getByRole('dialog', {name: 'Country or region'});
+  await sheet.getByRole('searchbox', {name: 'Search country or code'}).fill('Japan');
   await sheet.getByRole('button', {name: /^JP\b/}).click();
   await expect(sheet).toBeHidden();
   await expect(country).toContainText('Japan');
   await page.goto('/#settings/language');
-  await page.getByRole('button', {name: /^Formatting language/}).click();
-  sheet = page.getByRole('dialog', {name: 'Formatting language'});
-  await sheet.getByRole('searchbox', {name: 'Search formatting language'}).fill('Japanese');
-  await sheet.getByRole('button', {name: /^ja\b/}).click();
-  await expect(page.getByText('Menus stay in English.', {exact: false})).toBeVisible();
+  await page.getByRole('button', {name: /^Language of dates and numbers/}).click();
+  sheet = page.getByRole('dialog', {name: 'Language of dates and numbers'});
+  await sheet.getByRole('searchbox', {name: 'Search language'}).fill('Japanese');
+  await sheet.getByRole('button', {name: '日本語 Japanese'}).click();
+  await expect(page.getByText('Vayad’s own words are in English.', {exact: false})).toBeVisible();
   await page.goto('/#settings/currency');
   const currency = page.getByRole('button', {name: /^Home currency/});
   await currency.click();
   sheet = page.getByRole('dialog', {name: 'Home currency'});
-  await sheet.getByRole('searchbox', {name: 'Search home currency'}).fill('XAU');
+  await sheet.getByRole('searchbox', {name: 'Search currency or code'}).fill('XAU');
   await expect(sheet.getByRole('button', {name: /^XAU\b/})).toBeDisabled();
-  await sheet.getByRole('searchbox', {name: 'Search home currency'}).fill('Kuwaiti');
+  await sheet.getByRole('searchbox', {name: 'Search currency or code'}).fill('Kuwaiti');
   await sheet.getByRole('button', {name: /^KWD\b/}).click();
   await page.reload();
   await expect(currency).toContainText('KWD');
