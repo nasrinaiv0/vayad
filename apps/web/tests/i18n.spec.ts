@@ -1,5 +1,6 @@
 import {expect, test} from '@playwright/test';
-import {bestLanguage, LANGUAGES} from '../src/lib/i18n/languages';
+import {language, speak, t} from '../src/lib/i18n';
+import {bestLanguage, LANGUAGES, type Language} from '../src/lib/i18n/languages';
 import {format, parse, type Values} from '../src/lib/i18n/message';
 
 const say = (text: string, values: Values = {}, language = 'en') => format(parse(text), values, language);
@@ -54,4 +55,21 @@ test('a device gets the closest language that is offered', () => {
   expect(new Set(LANGUAGES.map(({code}) => code)).size).toBe(LANGUAGES.length);
   // The names are what people look for, so each is written in the language itself and the browser knows the code.
   for (const {code} of LANGUAGES) expect(() => new Intl.PluralRules(code), code).not.toThrow();
+});
+
+test('the words of a language are used, and a text without one stays English and is named once', () => {
+  const known = (code: string): Language => LANGUAGES.find(one => one.code === code) ?? LANGUAGES[0]!, missing: string[] = [];
+  const words = {
+    'Save invoice': 'I-save ang invoice', 'noun|Open': 'Bukas', Open: 'Ablihi', Empty: '', 'Broken {count}': '{count', '{count, plural, one {# invoice} other {# invoices}}': '{count, plural, one {# ka invoice} other {# ka mga invoice}}',
+  };
+  speak(known('ceb'), words, text => missing.push(text));
+  expect(language().code).toBe('ceb');
+  expect(t('Save invoice')).toBe('I-save ang invoice');
+  expect([t('Open'), t('Open', {}, 'noun')], 'one English word with two meanings').toEqual(['Ablihi', 'Bukas']);
+  expect([t('Not there yet'), t('Not there yet'), t('Empty'), t('Broken {count}', {count: 3})]).toEqual(['Not there yet', 'Not there yet', 'Empty', 'Broken 3']);
+  expect(missing).toEqual(['Not there yet']);
+  // Few browsers know how Cebuano counts. Filipino does it the same way: 4, 6 and 9 are "other".
+  expect([1, 3, 4, 10].map(count => t('{count, plural, one {# invoice} other {# invoices}}', {count}))).toEqual(['1 ka invoice', '3 ka invoice', '4 ka mga invoice', '10 ka invoice']);
+  speak(known('en'), {});
+  expect(t('Save invoice')).toBe('Save invoice');
 });

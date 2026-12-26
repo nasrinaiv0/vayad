@@ -1,4 +1,5 @@
 import {publicPages} from "./tools/publicPages.ts";
+import {appPreload,firstFiles} from './tools/appPreload.ts';
 import {fontPreload} from './tools/fontPreload.ts';
 import {underSecurityPolicy} from './tools/policyPlugin.ts';
 import {execFileSync} from 'node:child_process';
@@ -22,7 +23,7 @@ export default defineConfig(({mode})=>{
   const publicKey = /^sb_publishable_[A-Za-z0-9_-]+$/.test(publishable) ? publishable : '';
   return {
     // Native builds can discover only the same publishable value delivered to browsers.
-    plugins:[publicPages(),underSecurityPolicy(),fontPreload(),{
+    plugins:[publicPages(),underSecurityPolicy(),fontPreload(),appPreload(),{
       name:'vayad-public-auth',
       generateBundle() {
         if (publicKey && url === 'https://zeuvupohuhhmlwhcomnb.supabase.co') {
@@ -39,9 +40,11 @@ export default defineConfig(({mode})=>{
     server:{host:'127.0.0.1',proxy:{'/api':{target:'http://127.0.0.1:8765',changeOrigin:true}}},
     build:{
       target:'es2022',
-      // Keep the SDK cacheable when a release only changes screens.
+      // Keep the SDK and React cacheable when a release only changes screens.
       rolldownOptions:{output:{codeSplitting:{groups:[
-        {name:'supabase',test:/node_modules[\\/]@supabase[\\/]/},
+        {name:'supabase',test:/node_modules[\\/]@supabase[\\/]/,priority:1},
+        {name:'react',test:/node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,priority:1},
+        {name:firstFiles(),includeDependenciesRecursively:false},
       ]}}},
     },
   };
