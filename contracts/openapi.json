@@ -9031,7 +9031,7 @@
             "description": "Invalid draft or address, or a draft that cannot be made into a PDF"
           },
           "429": {
-            "description": "The email service has reached its limit; nothing was sent"
+            "description": "The account's limit for one day, or the email service's limit, is reached; nothing was sent"
           },
           "502": {
             "description": "The message may have been sent; the same message is never sent twice"

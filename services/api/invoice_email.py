@@ -16,7 +16,7 @@ import json
 import logging
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import closing
 from hashlib import sha256
 from html import escape
@@ -38,7 +38,15 @@ from .draft_snapshots import MAX_SNAPSHOT_BYTES, DraftContent
 from .invoicing import InvoiceTotals, compute_totals
 from .mail import valid_email
 from .mailbox_send import OutgoingMail, open_mailbox, send_once
-from .mailbox_store import MailboxSetup, Person, StoredMailbox, person, require_setup
+from .mailbox_store import (
+    MailboxSetup,
+    Person,
+    StoredMailbox,
+    mailbox_url,
+    person,
+    require_setup,
+    send_claims,
+)
 from .templates import STANDARD_ID, entry_for, render_draft
 
 log = logging.getLogger("vayad.invoice_email")
@@ -102,15 +110,17 @@ class EmailReceipt(StrictModel):
 class EmailSettings(NamedTuple):
     key: str
     address: str
+    database_url: str  # where each email is claimed and counted before it is sent
 
 
-def email_settings(env: dict[str, str] | None = None) -> EmailSettings | None:
+def email_settings(env: Mapping[str, str] | None = None) -> EmailSettings | None:
     settings = os.environ if env is None else env
     key = settings.get("VAYAD_RESEND_API_KEY", "").strip()
     address = settings.get("VAYAD_INVOICE_EMAIL_FROM", "").strip()
-    if settings.get("VAYAD_INVOICE_EMAIL_ENABLED") != "1" or not API_KEY.fullmatch(key) or not valid_email(address):
+    database_url = mailbox_url(settings)
+    if settings.get("VAYAD_INVOICE_EMAIL_ENABLED") != "1" or not API_KEY.fullmatch(key) or not valid_email(address) or database_url is None:
         return None
-    return EmailSettings(key, address)
+    return EmailSettings(key, address, database_url)
 
 
 def invoice_email_configured() -> bool:
@@ -353,7 +363,7 @@ def preview_email(request: EmailDraft, user: Identity) -> EmailPreview:
     409: {"description": "Vayad is already sending this message, or the mailbox has to be connected again"},
     413: {"description": "Draft exceeds the upload limit, or the message is too large for the mailbox"},
     422: {"description": "Invalid draft or address, or a draft that cannot be made into a PDF"},
-    429: {"description": "The email service has reached its limit; nothing was sent"},
+    429: {"description": "The account's limit for one day, or the email service's limit, is reached; nothing was sent"},
     502: {"description": "The message may have been sent; the same message is never sent twice"},
     503: {"description": "Email sending is unavailable; nothing was sent"},
 })
@@ -369,12 +379,17 @@ def send_email(request: EmailRequest, user: Identity) -> EmailReceipt:
     if isinstance(by, OwnMailbox):
         send_once(by.setup, by.who, by.stored, OutgoingMail(head.sender, head.address, request.to, head.subject, html, text, files), digest)
     else:
-        _send_by_vayad(by, head, request.to, html, text, files, digest)
+        _send_by_vayad(by, person(user, premium=True), head, request.to, html, text, files, digest)
     return EmailReceipt(to=request.to)
 
 
-def _send_by_vayad(settings: EmailSettings, head: EmailEnvelope, to: str, html: str, text: str,
+def _send_by_vayad(settings: EmailSettings, who: Person, head: EmailEnvelope, to: str, html: str, text: str,
                    files: list[dict[str, str]], digest: bytes) -> None:
+    with send_claims(settings.database_url, who) as claims:
+        earlier = claims.claim(digest, to, by_vayad=True)
+    if earlier == "accepted":
+        return
+    # After an unknown result the same email is offered again: the service knows it by its digest and sends it once.
     body = json.dumps({
         "from": f'"{head.sender}" <{head.address}>', "to": [to], "reply_to": head.reply_to,
         "subject": head.subject, "html": html, "text": text, "attachments": files,
@@ -386,6 +401,14 @@ def _send_by_vayad(settings: EmailSettings, head: EmailEnvelope, to: str, html: 
     except (OSError, HTTPTransportError) as exc:
         log.warning("invoice email result unknown (%s)", type(exc).__name__)
         raise HTTPException(502, UNCONFIRMED) from None
-    if status not in (200, 201):
-        raise _refusal(status, reply)
+    refused = None if status in (200, 201) else _refusal(status, reply)
+    # A refusal frees the day's place only when no earlier try of this email could have gone out.
+    if refused is None or (earlier == "new" and refused.status_code not in (409, 502)):
+        try:
+            with send_claims(settings.database_url, who) as claims:
+                claims.settle(digest, accepted=refused is None)
+        except HTTPException:
+            log.warning("invoice email result was not stored")
+    if refused is not None:
+        raise refused
     log.info("invoice email accepted")

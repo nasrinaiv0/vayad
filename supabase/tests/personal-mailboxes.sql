@@ -48,7 +48,7 @@ begin
     format('select vayad_private.list_mailboxes(%L,%L,%L)', one, s1, 'aal2'),
     format('select vayad_private.save_mailbox(%L,%L,%L,%L,%L,%L,%L)', one, s2, 'aal1', first_box, 'yahoo', 'a@example.test', sealed),
     format('select vayad_private.read_mailbox(%L,%L,%L,%L)', one, s2, 'aal1', first_box),
-    format('select vayad_private.claim_mailbox_send(%L,%L,%L,%L)', one, s2, 'aal1', sent)] loop
+    format('select vayad_private.claim_mailbox_send(%L,%L,%L,%L,%L,false)', one, s2, 'aal1', sent, sent)] loop
     begin
       execute attempt;
       raise exception 'Allowed: %', attempt using errcode = 'P0001';
@@ -111,17 +111,17 @@ begin
   end if;
 
   -- One email is claimed once. An unknown result stays claimed; a refused one can be tried again.
-  if vayad_private.claim_mailbox_send(one, s1, 'aal1', sent) <> 'new'
-    or vayad_private.claim_mailbox_send(one, s1, 'aal1', sent) <> 'unknown'
-    or vayad_private.claim_mailbox_send(two, s2, 'aal1', sent) <> 'new' then
+  if vayad_private.claim_mailbox_send(one, s1, 'aal1', sent, sent, false) <> 'new'
+    or vayad_private.claim_mailbox_send(one, s1, 'aal1', sent, sent, false) <> 'unknown'
+    or vayad_private.claim_mailbox_send(two, s2, 'aal1', sent, sent, false) <> 'new' then
     raise exception 'A send was claimed twice';
   end if;
   perform vayad_private.finish_mailbox_send(one, s1, 'aal1', sent, false);
-  if vayad_private.claim_mailbox_send(one, s1, 'aal1', sent) <> 'new' then raise exception 'A refused send stayed claimed'; end if;
+  if vayad_private.claim_mailbox_send(one, s1, 'aal1', sent, sent, false) <> 'new' then raise exception 'A refused send stayed claimed'; end if;
   perform vayad_private.finish_mailbox_send(one, s1, 'aal1', sent, true);
-  if vayad_private.claim_mailbox_send(one, s1, 'aal1', sent) <> 'accepted' then raise exception 'An accepted send was forgotten'; end if;
+  if vayad_private.claim_mailbox_send(one, s1, 'aal1', sent, sent, false) <> 'accepted' then raise exception 'An accepted send was forgotten'; end if;
   perform vayad_private.finish_mailbox_send(one, s1, 'aal1', sent, false);
-  if vayad_private.claim_mailbox_send(one, s1, 'aal1', sent) <> 'accepted' then raise exception 'An accepted send was undone'; end if;
+  if vayad_private.claim_mailbox_send(one, s1, 'aal1', sent, sent, false) <> 'accepted' then raise exception 'An accepted send was undone'; end if;
 
   if not vayad_private.remove_mailbox(one, s1, 'aal1', second_box) or vayad_private.remove_mailbox(one, s1, 'aal1', second_box)
     or exists (select from vayad_private.read_mailbox(one, s1, 'aal1', second_box)) then
@@ -139,7 +139,7 @@ do $$ begin
   if vayad_private.complete_mailbox_oauth('da000000-0000-4000-8000-000000000001', 'db000000-0000-4000-8000-000000000001', 'aal1', 'gmail', decode(repeat('03', 32), 'hex')) then
     raise exception 'An expired sign-in was finished';
   end if;
-  perform vayad_private.claim_mailbox_send('da000000-0000-4000-8000-000000000001', 'db000000-0000-4000-8000-000000000001', 'aal1', decode(repeat('04', 32), 'hex'));
+  perform vayad_private.claim_mailbox_send('da000000-0000-4000-8000-000000000001', 'db000000-0000-4000-8000-000000000001', 'aal1', decode(repeat('04', 32), 'hex'), decode(repeat('05', 32), 'hex'), false);
 end $$;
 reset role;
 do $$ begin

@@ -223,7 +223,7 @@ def send_once(setup: MailboxSetup, who: Person, stored: StoredMailbox, mail: Out
     address = stored.box.address
     access: Access | None = None
     with mailbox_database(setup, who) as store:
-        earlier = store.claim(digest)
+        earlier = store.claim(digest, mail.to, by_vayad=False)
         if earlier == "new":
             try:
                 access = store.open(stored)

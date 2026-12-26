@@ -5556,7 +5556,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The email service has reached its limit; nothing was sent */
+            /** @description The account's limit for one day, or the email service's limit, is reached; nothing was sent */
             429: {
                 headers: {
                     [name: string]: unknown;

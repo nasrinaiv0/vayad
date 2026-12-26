@@ -28,7 +28,8 @@ The passwordless onboarding build is deployed from `claude/onboarding-premium-te
 - This backend candidate also requires verified account identity, and a scoped quota database login. Vayad sets no request limit of its own: the limits on the OpenRouter key apply. Guests and requests without an approved reservation receive the built-in collection. See [the release record](codex-readiness.md) for activation and the remaining UI integration.
 
 ### Email to client (Resend, server-side only)
-- `VAYAD_RESEND_API_KEY`: a sending-only key for the verified domain. `VAYAD_INVOICE_EMAIL_FROM`: the address on that domain. `VAYAD_INVOICE_EMAIL_ENABLED=1` turns it on. Needs a Premium plan and a personal workspace.
+- `VAYAD_RESEND_API_KEY`: a sending-only key for the verified domain. `VAYAD_INVOICE_EMAIL_FROM`: the address on that domain. `VAYAD_INVOICE_EMAIL_ENABLED=1` turns it on. Needs a Premium plan, a personal workspace and `VAYAD_MAILBOX_DATABASE_URL`, where each email is counted.
+- Limits for each account in 24 hours: 50 emails to at most 20 different people from Vayad's address, and 200 from the person's own mailboxes. They are in `20261225123000_daily_email_limit.sql`.
 - People can also send from their own mailbox. See the variables in the [production runbook](production-runbook.md).
 
 ## Verification (this branch)

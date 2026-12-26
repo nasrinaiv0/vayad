@@ -7,6 +7,7 @@ from io import BytesIO
 from types import SimpleNamespace
 from typing import Any
 
+import psycopg
 import pypdfium2 as pdfium  # type: ignore[import-untyped]
 import pytest
 from fastapi.testclient import TestClient
@@ -22,17 +23,19 @@ from services.api.invoice_email import (
     UNCONFIRMED,
     email_settings,
 )
+from services.api.tests.mailbox_fixtures import SESSION, SUBJECT, Tables
 from services.api.tests.test_design_pdf import body as invoice
 from services.api.tests.test_design_pdf import content
 
 ENV = {"VAYAD_INVOICE_EMAIL_ENABLED": "1", "VAYAD_RESEND_API_KEY": "re_test_key_0000",
-       "VAYAD_INVOICE_EMAIL_FROM": "invoices@example.test"}
-SUBJECT = "11111111-1111-4111-8111-111111111111"
+       "VAYAD_INVOICE_EMAIL_FROM": "invoices@example.test",
+       "VAYAD_MAILBOX_DATABASE_URL": "postgresql://vayad_mailbox_login.ref:x@db.fixture.example/fixtures"}
 SPEC = BUILT_IN["emerald"]
 
 
 def person(**changes: object) -> VerifiedPrincipal:
-    values: dict[str, object] = {"subject": SUBJECT, "workspace": f"personal:{SUBJECT}", "premium": True, "email": "owner@example.test"}
+    values: dict[str, object] = {"subject": SUBJECT, "workspace": f"personal:{SUBJECT}", "premium": True, "email": "owner@example.test",
+                                 "session_id": SESSION, "assurance": "aal1"}
     return VerifiedPrincipal(**(values | changes))  # type: ignore[arg-type]
 
 
@@ -41,8 +44,10 @@ class Mail:
         self.sent: list[SimpleNamespace] = []
         self.answer: tuple[int, bytes] | Exception = (200, b'{"id":"4ef9a417-02e9-4d39-ad75-9611e0fcc33c"}')
         self.user: VerifiedPrincipal | None = person()
+        self.tables = Tables()
 
     def __call__(self, body: bytes, headers: dict[str, str]) -> tuple[int, bytes]:
+        assert self.tables.open == 0, "no database connection is held while the service answers"
         self.sent.append(SimpleNamespace(raw=body, headers=headers, mail=json.loads(body)))
         if isinstance(self.answer, Exception):
             raise self.answer
@@ -63,6 +68,7 @@ def mail(monkeypatch: pytest.MonkeyPatch) -> object:
     for name, value in ENV.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(invoice_email, "transport", state)
+    monkeypatch.setattr(psycopg, "connect", state.tables.connect)
     main.app.dependency_overrides[checked_identity] = lambda: state.user
     yield state
     main.app.dependency_overrides.pop(checked_identity, None)
@@ -129,22 +135,64 @@ def test_a_very_long_invoice_shows_its_first_pages_and_says_where_the_rest_is(ma
 
 
 def test_a_retry_is_byte_for_byte_the_same_and_any_change_is_a_new_message(mail: Mail) -> None:
-    mail.post()
-    mail.post()
+    accepted, mail.answer = mail.answer, TimeoutError()
+    assert mail.post()[0] == 502
+    mail.answer = accepted
+    assert mail.post()[0] == mail.post()[0] == 200  # the third is known to be sent, so the service isn't asked again
     first, second = mail.sent
     assert first.raw == second.raw and first.headers["Idempotency-Key"] == second.headers["Idempotency-Key"]
     assert len(first.headers["Idempotency-Key"]) <= 256
     for change in ({"to": "other@example.test"}, {"message": "Changed"}, {"send_id": "93000000-0000-4000-8000-000000000002"},
                    {"draft": invoice(SPEC, items=3)}):
         mail.post(**change)
-    mail.user = person(subject="22222222-2222-4222-8222-222222222222", workspace="personal:22222222-2222-4222-8222-222222222222")
+    assert len({sent.headers["Idempotency-Key"] for sent in mail.sent}) == 5
+
+
+def test_a_days_limit_stops_the_email_before_the_service_is_asked(mail: Mail) -> None:
+    for over, words in (("emails", "50 emails"), ("people", "20 different people")):
+        mail.tables.over = over
+        status, reply = mail.post()
+        assert status == 429 and words in str(reply["detail"]) and "Nothing was sent" in str(reply["detail"])
+    assert mail.sent == [] and mail.tables.claims == {}
+
+
+def test_the_count_knows_a_person_again_but_not_their_address(mail: Mail) -> None:
     mail.post()
-    assert len({sent.headers["Idempotency-Key"] for sent in mail.sent}) == 6
+    mail.post(to="Client@Example.test", message="Another")
+    mail.post(to="other@example.test")
+    (one, by_vayad), (again, _), (other, _) = mail.tables.recipients
+    assert by_vayad and one == again != other and len(one) == 32
+
+
+@pytest.mark.parametrize(("answer", "expected", "kept"), [
+    ((422, b'{"name":"invalid_parameter"}'), 422, False), ((429, b'{"name":"daily_quota_exceeded"}'), 429, False),
+    ((409, b'{"name":"concurrent_idempotent_requests"}'), 409, True), ((500, b"{}"), 502, True), (TimeoutError(), 502, True)])
+def test_only_an_email_that_was_certainly_not_sent_gives_its_place_back(
+    mail: Mail, answer: tuple[int, bytes] | Exception, expected: int, kept: bool,
+) -> None:
+    mail.answer = answer
+    assert mail.post()[0] == expected and bool(mail.tables.claims) is kept
+
+
+def test_a_refused_retry_does_not_forget_an_email_that_may_have_gone_out(mail: Mail) -> None:
+    mail.answer = TimeoutError()
+    mail.post()
+    mail.answer = (429, b'{"name":"rate_limit_exceeded"}')
+    assert mail.post()[0] == 429 and list(mail.tables.claims.values()) == [False]
+
+
+@pytest.mark.parametrize(("failure", "expected", "words"), [
+    (psycopg.OperationalError("db.fixture.example"), 503, UNAVAILABLE),
+    (psycopg.errors.InsufficientPrivilege("x"), 403, "Sign in again to send this email. Nothing was sent.")])
+def test_nothing_is_sent_when_the_count_cannot_be_read(mail: Mail, failure: Exception, expected: int, words: str) -> None:
+    mail.tables.failure = failure
+    assert mail.post() == (expected, {"detail": words}) and mail.sent == []
 
 
 def test_the_pdf_layouts_without_a_premium_design_are_repeatable_too(mail: Mail) -> None:
     draft = invoice(SPEC, presentation={"sender_label": "Altavera Studio", "catalog_template": {"id": "VAY-090", "orientation": "landscape"}})
-    assert mail.post(draft=draft)[0] == mail.post(draft=draft)[0] == 200
+    mail.answer = TimeoutError()
+    assert mail.post(draft=draft)[0] == mail.post(draft=draft)[0] == 502
     assert mail.sent[0].raw == mail.sent[1].raw
 
 
@@ -239,7 +287,8 @@ def test_only_a_premium_person_in_their_own_workspace_can_send(mail: Mail) -> No
 
 def test_sending_is_off_until_every_setting_is_present(mail: Mail, monkeypatch: pytest.MonkeyPatch) -> None:
     assert email_settings(ENV) is not None
-    for name, wrong in (("VAYAD_INVOICE_EMAIL_ENABLED", "0"), ("VAYAD_RESEND_API_KEY", "x"), ("VAYAD_INVOICE_EMAIL_FROM", "Vayad <a@b.test>")):
+    for name, wrong in (("VAYAD_INVOICE_EMAIL_ENABLED", "0"), ("VAYAD_RESEND_API_KEY", "x"), ("VAYAD_INVOICE_EMAIL_FROM", "Vayad <a@b.test>"),
+                        ("VAYAD_MAILBOX_DATABASE_URL", "postgresql://postgres:x@db.fixture.example/fixtures")):
         assert email_settings(ENV | {name: ""}) is None and email_settings(ENV | {name: wrong}) is None
     monkeypatch.delenv("VAYAD_INVOICE_EMAIL_ENABLED")
     assert mail.post() == (503, {"detail": UNAVAILABLE}) and mail.post(PREVIEW_PATH)[0] == 503
