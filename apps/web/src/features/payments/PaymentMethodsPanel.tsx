@@ -7,6 +7,7 @@ import {usePremiumDesigns} from '../../lib/entitlement';
 import {useProfile} from '../../lib/profile';
 import type {Route} from '../../lib/router';
 import {MAX_METHODS, type PaymentMethod} from '../design/scan';
+import {ProfileFailed} from '../settings/ProfileFailed';
 import {PaymentMethods} from './PaymentMethods';
 import './payments.css';
 
@@ -17,6 +18,7 @@ export function PaymentMethodsPanel({onOpen}: {onOpen: (route: Route) => void}) 
   const toast = useToast();
   const [saving, setSaving] = useState(false);
   if (state.status === 'loading') return <PanelSkeleton label="Loading your payment methods" rows={2}/>;
+  if (state.status === 'failed') return <ProfileFailed/>;
   const {profile} = state;
   if (!premium) return <Locked onOpen={onOpen}/>;
   if (!profile) {

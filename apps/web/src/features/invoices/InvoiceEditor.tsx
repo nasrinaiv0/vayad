@@ -11,6 +11,7 @@ import {useWorkspaceData} from '../../lib/workspace';
 import {InvoiceSchedule} from '../automation/InvoiceSchedule';
 import {UndoNote, type Note} from '../automation/UndoNote';
 import type {Contact} from '../clients/contacts';
+import {ProfileMissing} from '../settings/ProfileFailed';
 import {ClientSheet} from './ClientSheet';
 import {DatesSheet} from './DatesSheet';
 import {DesignSheet} from './DesignSheet';
@@ -150,6 +151,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     <PageHeader title={draft.cloud ? 'Saved invoice' : 'New invoice'} subtitle={<SaveState state={saveState}/>}/>
     <h2 id="editor-title" className="visually-hidden">Your invoice</h2>
     {saveState === 'unavailable' && <p role="alert" className="card panel-card">This device can’t save your changes. Keep this page open until your invoice is sent or saved.</p>}
+    {personalBranding && <ProfileMissing/>}
     {draft.legacy && <p className="card panel-card">This older invoice has only its currency, quantities and prices. Fill in what is missing, then save it.</p>}
     <div className="editor-grid">
       <div className="editor-form">

@@ -9,6 +9,7 @@ import {useSound} from '../../lib/sound';
 import {useWorkspaceData} from '../../lib/workspace';
 import {fitsWithLogo, useBackgroundUrl} from '../design/background';
 import {isDesignSet, logoColours, type DesignBrief, type TemplateSpec} from '../design/spec';
+import {ProfileFailed} from '../settings/ProfileFailed';
 import {StepGuide, type Step} from './StepGuide';
 import {SetupProgress} from '../account/SignInCelebration';
 import {DesignStep, DoneStep, offered, type Designs} from './DesignStep';
@@ -34,6 +35,10 @@ interface FlowProps { user: User | null; onDone: () => void }
 export function Onboarding(props: FlowProps) {
   const {state} = useProfile();
   if (state.status === 'loading') return <section className="onboarding" aria-label="Loading your details"><div className="ob-stage"><PanelSkeleton label="Loading your details" rows={4}/></div></section>;
+  if (state.status === 'failed') return <section className="onboarding" aria-label="Your details">
+    <div className="ob-bar"><BackButton label="Back" onClick={props.onDone}/></div>
+    <div className="ob-stage"><ProfileFailed/></div>
+  </section>;
   return <OnboardingFlow {...props} existing={state.profile}/>;
 }
 

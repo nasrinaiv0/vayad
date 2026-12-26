@@ -1,5 +1,5 @@
 import {useDeviceRecords} from './deviceRecords';
-import {createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode} from 'react';
+import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {workspace} from '../utils/supabase/client';
 import {isDraftLogo} from './draftLogo';
@@ -99,9 +99,34 @@ function readLocal(owner: string): BusinessProfile | null {
   try { return parseProfile(JSON.parse(localStorage.getItem(profileKey(owner)) ?? 'null')); } catch { return null; }
 }
 
-export type ProfileState = {status: 'loading'} | {status: 'ready'; profile: BusinessProfile | null};
+/** What a save changes. A background belongs to its design, so the two always go together. */
+function changedFields(from: BusinessProfile, to: BusinessProfile): Partial<BusinessProfile> {
+  const before = new Map<string, unknown>(Object.entries(from));
+  const changed: Partial<BusinessProfile> = Object.fromEntries(Object.entries(to).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before.get(key))));
+  return changed.design === undefined ? changed : {...changed, background: to.background};
+}
+
+/**
+ * What the account holds: null when there is nothing yet. Rejects when that can't be told, so nobody takes it for nothing.
+ * `patient` waits a few seconds for a busy service.
+ */
+async function readAccount(user: User, patient: boolean): Promise<BusinessProfile | null> {
+  if (!workspace) throw new Error('No storage');
+  const {data, error} = await workspace.from('business_profiles').select('profile').eq('owner_id', user.id).retry(patient).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const profile = parseProfile(data.profile);
+  if (!profile) throw new Error('Unreadable profile');
+  return profile;
+}
+
+/** `failed`: there may be a profile, but it didn't load. Nothing asks for the details again or writes over them then. */
+export type ProfileState = {status: 'loading'} | {status: 'failed'} | {status: 'ready'; profile: BusinessProfile | null};
 interface ProfileContextValue {
   state: ProfileState;
+  /** Loads the profile again after it failed. */
+  retry: () => void;
+  /** Writes what is different from the profile the caller got, on top of what the account holds by now. */
   save: (profile: BusinessProfile) => Promise<'saved' | 'device-only'>;
   /** Removes this account's device copy (Clear data). A signed-in account keeps its saved copy. */
   forgetOnDevice: () => void;
@@ -113,33 +138,66 @@ export function ProfileProvider({owner, user, children, available=true}: {owner:
   const {assertCurrent} = useDeviceRecords();
   const [state, setState] = useState<ProfileState>(() => user ? {status: 'loading'} : {status: 'ready', profile: available ? readLocal(owner) : null});
 
+  const [attempt, setAttempt] = useState(0);
+  /** The last profile the account is known to hold. Everything since then still has to reach it. */
+  const synced = useRef<BusinessProfile | null>(null);
+  const saves = useRef<{count: number; last: Promise<unknown>}>({count: 0, last: Promise.resolve()});
+
   useEffect(() => {
-    if (!user || !workspace) return undefined;
+    if (!user) return undefined;
     let live = true;
-    void workspace.from('business_profiles').select('profile').eq('owner_id', user.id).maybeSingle().then(({data, error}) => {
+    readAccount(user, true).then(remote => {
       if (!live) return;
-      const remote = !error && data ? parseProfile((data as {profile: unknown}).profile) : null;
+      synced.current = remote;
       setState({status: 'ready', profile: remote ?? readLocal(owner)});
+    }).catch(() => {
+      if (!live) return;
+      const local = readLocal(owner);
+      synced.current = local;
+      setState(local ? {status: 'ready', profile: local} : {status: 'failed'});
     });
     return () => { live = false; };
-  }, [owner, user, available]);
+  }, [owner, user, available, attempt]);
+  const retry = useCallback(() => {
+    setState({status: 'loading'});
+    setAttempt(n => n + 1);
+  }, []);
 
-  const save = useCallback(async (profile: BusinessProfile) => {
-    if (!available) return 'device-only' as const;
-    assertCurrent();
-    try { localStorage.setItem(profileKey(owner), JSON.stringify(profile)); } catch { /* storage unavailable */ }
-    setState({status: 'ready', profile});
-    if (!user || !workspace) return 'device-only' as const;
-    const {error} = await workspace.from('business_profiles').upsert({owner_id: user.id, profile, updated_at: new Date().toISOString()});
-    return error ? 'device-only' as const : 'saved' as const;
-  }, [owner, user, available, assertCurrent]);
+  const failed = state.status === 'failed';
+  const save = useCallback((next: BusinessProfile) => {
+    if (!available) return Promise.resolve('device-only' as const);
+    if (failed) return Promise.reject(new Error('The profile did not load.'));
+    const show = (profile: BusinessProfile) => {
+      assertCurrent();
+      try { localStorage.setItem(profileKey(owner), JSON.stringify(profile)); } catch { /* storage unavailable */ }
+      setState({status: 'ready', profile});
+    };
+    try { show(next); } catch (error) { return Promise.reject(error); }
+    const client = workspace;
+    if (!user || !client) return Promise.resolve('device-only' as const);
+    // One after the other, so each save starts from what the one before it wrote.
+    const turn = ++saves.current.count;
+    const saved = saves.current.last.then(async () => {
+      let remote: BusinessProfile | null;
+      try { remote = await readAccount(user, false); } catch { return 'device-only' as const; }
+      const profile = remote ? {...remote, ...changedFields(synced.current ?? emptyProfile(next.use), next)} : next;
+      const {error} = await client.from('business_profiles').upsert({owner_id: user.id, profile, updated_at: new Date().toISOString()});
+      if (error) return 'device-only' as const;
+      synced.current = profile;
+      // A later save already shows more than this one wrote.
+      if (turn === saves.current.count) { try { show(profile); } catch { /* the person has left */ } }
+      return 'saved' as const;
+    });
+    saves.current.last = saved.catch(() => undefined);
+    return saved;
+  }, [owner, user, available, failed, assertCurrent]);
 
   const forgetOnDevice = useCallback(() => {
     clearProfile(owner);
     if (!user) setState({status: 'ready', profile: null});
   }, [owner, user, available]);
 
-  const value = useMemo(() => ({state, save, forgetOnDevice}), [state, save, forgetOnDevice]);
+  const value = useMemo(() => ({state, retry, save, forgetOnDevice}), [state, retry, save, forgetOnDevice]);
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 }
 

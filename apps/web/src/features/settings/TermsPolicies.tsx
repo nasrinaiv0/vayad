@@ -3,6 +3,7 @@ import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {emptyProfile, useProfile, type BusinessProfile} from '../../lib/profile';
 import {TermsPicker} from '../terms/TermsPicker';
 import {TERMS_EXAMPLE} from '../terms/terms';
+import {ProfileFailed} from './ProfileFailed';
 import {ScopeNote} from './SettingsParts';
 
 const MAX = 1000;
@@ -11,6 +12,7 @@ const MAX = 1000;
 export function TermsPolicies() {
   const {state} = useProfile();
   if (state.status === 'loading') return <PanelSkeleton label="Loading your terms" rows={3}/>;
+  if (state.status === 'failed') return <ProfileFailed/>;
   return <TermsForm profile={state.profile ?? emptyProfile('personal')}/>;
 }
 
@@ -20,13 +22,16 @@ function TermsForm({profile}: {profile: BusinessProfile}) {
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const changed = text.trim() !== profile.policies;
+  /** The wording the account holds. After a save that didn't get there it can be saved again. */
+  const [kept, setKept] = useState(profile.policies);
+  const changed = text.trim() !== kept;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     const result = await save({...profile, policies: text.trim()});
+    if (result === 'saved') setKept(text.trim());
     setMessage(result === 'saved' ? 'Terms saved.' : 'Saved on this device only. Check your connection and save again.');
     setBusy(false);
   }
