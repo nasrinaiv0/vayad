@@ -112,8 +112,19 @@ private struct WriteTermsPage: View {
             case .pick(let options): picks(options)
             }
         }
+        .formFoot(on: Look.canvas, isShown: isChoosing) {
+            if let problem = writer.problem {
+                SettingsAnswerLine(answer: SettingsAnswer(words: String(localized: "\(problem) The ready-made wording still works."), isProblem: true))
+            } else if !writer.brief.isReady {
+                Text("Choose a deposit or something to cover.").vayadFont(.footnote).foregroundStyle(Look.muted)
+            }
+            Button { write(allowed: consent.allows(grant.user.id)) } label: { Text("Write my terms").frame(maxWidth: .infinity) }
+                .buttonStyle(.vayadPrimary).disabled(!writer.brief.isReady)
+        }
         .innerPage("Write mine with Aries", backTo: String(localized: "Terms & policies"), action: back)
     }
+
+    private var isChoosing: Bool { if case .choose = writer.step { true } else { false } }
 
     @ViewBuilder private var choices: some View {
         SettingsGroup("How much is paid before you start?") {
@@ -132,13 +143,6 @@ private struct WriteTermsPage: View {
                 ForEach(TermsBrief.Tone.allCases, id: \.self) { Text(verbatim: $0.title).tag($0) }
             }
             .modifier(FewChoices())
-        }
-        SettingsGroup(note: writer.brief.isReady ? nil : "Choose a deposit or something to cover.") {
-            if let problem = writer.problem {
-                SettingsAnswerLine(answer: SettingsAnswer(words: String(localized: "\(problem) The ready-made wording still works."), isProblem: true))
-            }
-            Button { write(allowed: consent.allows(grant.user.id)) } label: { Text("Write my terms").frame(maxWidth: .infinity) }
-                .buttonStyle(.vayadPrimary).disabled(!writer.brief.isReady)
         }
     }
 

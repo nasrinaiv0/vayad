@@ -28,6 +28,7 @@ struct EditorClientPage: View {
         }
         // Emptying the name must not swap the page while someone types.
         .onAppear { if choosing == nil { choosing = draft.clientName.isEmpty } }
+        .selectsNumbers()
         .editorPage("Bill to")
     }
 }

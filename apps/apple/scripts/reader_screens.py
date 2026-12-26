@@ -20,7 +20,7 @@ SCREENS = {
     "InvoiceScreensTests/testTheEditorAndItsPages": (
         "invoice-editor-new", "invoice-editor-dark", "invoice-editor", "invoice-line", "invoice-client", "invoice-sender",
         "invoice-number-used-dark", "invoice-number", "invoice-title-dark", "invoice-title", "invoice-large-text"),
-    "InvoiceScreensTests/testTheReview": ("invoice-review-dark", "invoice-review-free", "invoice-review"),
+    "InvoiceScreensTests/testTheReview": ("invoice-review-dark", "invoice-review-free", "invoice-review-small", "invoice-review"),
     "InvoiceScreensTests/testSendingTheInvoice": (
         "invoice-send-dark", "invoice-send-large", "invoice-send-message-dark", "invoice-send-message", "invoice-send-ask", "invoice-send-phone-dark",
         "invoice-send-pdf", "invoice-send-reminders", "invoice-send"),
@@ -32,6 +32,8 @@ SCREENS = {
     "WorkScreensTests/testHomeScreens": (
         "work-home-dark", "work-home-large", "work-home-new", "work-home-free-dark", "work-home", "work-owed"),
     "WorkScreensTests/testLongContentOnASmallPhone": ("work-long-home-large", "work-long-home", "work-long-notices", "work-long-owed-large"),
+    "WorkScreensTests/testSheetsOnASmallPhone": (
+        "work-small-start-side", "work-small-start", "work-small-step", "work-small-client", "work-small-payment-side", "work-small-message"),
     "WorkScreensTests/testClientScreens": (
         "work-clients-dark", "work-clients-new", "work-clients", "work-client-dark", "work-client-large", "work-client-settings",
         "work-client-design", "work-client", "work-payment-dark"),
@@ -51,7 +53,7 @@ SCREENS = {
         "settings-business-dark", "settings-business-large", "settings-business", "settings-wording", "settings-terms-dark", "settings-terms",
         "settings-consent", "settings-country"),
     "SettingsScreensTests/testSetupOfABusinessAndOfOnePerson": ("settings-setup-business-dark", "settings-setup-business"),
-    "SettingsScreensTests/testSetupOnThisDevice": ("settings-setup-large", "settings-setup"),
+    "SettingsScreensTests/testSetupOnThisDevice": ("settings-setup-large", "settings-setup-side", "settings-setup"),
     "SettingsScreensTests/testSigningIn": (
         "settings-front-dark", "settings-front", "settings-signin-dark", "settings-signin-large", "settings-signin", "settings-code"),
     "SettingsScreensTests/testTheLockAndTheWidgets": (

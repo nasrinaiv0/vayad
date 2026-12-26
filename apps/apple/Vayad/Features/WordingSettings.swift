@@ -25,10 +25,8 @@ struct WordingSettings: View {
             case .ready: words
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            if hasChanges || answer != nil {
-                SaveBar(title: "Save terms", isSaving: form.isSaving, isReady: hasChanges, answer: answer) { save() }
-            }
+        .formFoot(on: Look.canvas, isShown: hasChanges || answer != nil) {
+            SaveBar(title: "Save terms", isSaving: form.isSaving, isReady: hasChanges, answer: answer) { save() }
         }
         .innerPage("Terms & policies", backTo: String(localized: "Settings"), action: hasChanges ? { leaving = true } : nil)
         .modifier(UnsavedQuestion(isPresented: $leaving, save: { save(thenLeave: true) }, leave: { dismiss() }))

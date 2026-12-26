@@ -27,7 +27,42 @@ struct ClientAvatar: View {
     }
 }
 
-/// The inside of a sheet with a form: it scrolls when the keyboard or large text needs the room.
+extension View {
+    /// The main button of a form, always in reach: it stands under the page and above the keyboard while the rest
+    /// scrolls. What went wrong stands above the button. Only the button and that sentence belong here.
+    func formFoot(on colour: Color = Look.surface, isShown: Bool = true, @ViewBuilder _ content: @escaping () -> some View) -> some View {
+        safeAreaInset(edge: .bottom, spacing: 0) { if isShown { FormFoot(colour: colour, content: content) } }
+    }
+}
+
+struct FormFoot<Content: View>: View {
+    let colour: Color
+    @ViewBuilder let content: () -> Content
+    @Environment(\.verticalSizeClass) private var height
+    @State private var isTyping = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // A phone on its side has no room for the keyboard, a field and this. It comes back with "Done".
+            if !(isTyping && height == .compact) {
+                VStack(spacing: 8) { content() }
+                    .frame(maxWidth: 560)
+                    .padding(.horizontal, 20).padding(.vertical, height == .compact ? 6 : 10)
+                    .frame(maxWidth: .infinity)
+                    .background(colour)
+                    // The page above it needs the room at the largest sizes.
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            }
+        }
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in isTyping = false }
+        #endif
+    }
+}
+
+/// The inside of a sheet with a form: it scrolls when the keyboard or large text needs the room. Its main button goes
+/// into `formFoot`.
 struct SheetForm<Content: View>: View {
     @ViewBuilder let content: () -> Content
 

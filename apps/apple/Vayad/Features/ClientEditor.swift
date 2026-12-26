@@ -37,13 +37,16 @@ struct ClientEditor: View {
                 }
                 phone
                 more
-                if let failure { Text(failure).vayadFont(.subheadline).foregroundStyle(Look.late) }
-                Button { Task { await save() } } label: { Text(working == .save ? "Saving…" : "Save client").frame(maxWidth: .infinity) }
-                    .buttonStyle(.vayadPrimary)
                 if !isNew {
                     Button { deleting = true } label: { Text(working == .delete ? "Deleting…" : "Delete client").frame(maxWidth: .infinity) }
                         .buttonStyle(.vayadDanger)
                 }
+            }
+            .selectsNumbers()
+            .formFoot {
+                if let failure { Text(failure).vayadFont(.subheadline).foregroundStyle(Look.late) }
+                Button { Task { await save() } } label: { Text(working == .save ? "Saving…" : "Save client").frame(maxWidth: .infinity) }
+                    .buttonStyle(.vayadPrimary)
             }
             .disabled(working != nil)
             .navigationTitle(isNew ? "Add client" : "Client settings")

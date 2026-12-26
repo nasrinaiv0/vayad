@@ -148,8 +148,9 @@ private struct AskDetail: View {
             if !client.isEmpty {
                 Text("Vayad keeps it for \(client), so you’re asked only once.").vayadFont(.footnote).foregroundStyle(Look.muted)
             }
-            Button(action: next) { Text("Continue").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)
         }
+        .selectsNumbers()
+        .formFoot { Button(action: next) { Text("Continue").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary) }
         .onSubmit(next)
         .onChange(of: typed) { isWrong = false }
         .onChange(of: region) { isWrong = false }

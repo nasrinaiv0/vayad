@@ -27,6 +27,10 @@ struct WriteMessage: View {
         @Bindable var desk = invoice.desk
         return SheetForm {
             MessageLetter(words: $desk.words, message: desk.message, app: app, client: desk.client).disabled(working)
+            said(pdfPlace)
+        }
+        .formFoot {
+            if !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
             if opened {
                 SentQuestion(words: app.opened, notYet: { opened = false }, sent: sent)
             } else {
@@ -36,8 +40,6 @@ struct WriteMessage: View {
                 }
                 .buttonStyle(.vayadPrimary).disabled(working || opening == nil)
             }
-            if !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
-            said(pdfPlace)
         }
         #if os(iOS)
         .sheet(item: $window) { compose($0).ignoresSafeArea() }

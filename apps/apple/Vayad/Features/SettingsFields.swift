@@ -56,7 +56,7 @@ private struct TypingKind: ViewModifier {
     }
 }
 
-/// The one button of a page with fields, above the keyboard. It stays while something waits to be saved.
+/// The one button of a page with fields, for its `formFoot`. It stays while something waits to be saved.
 struct SaveBar: View {
     let title: LocalizedStringKey
     let isSaving: Bool
@@ -65,17 +65,11 @@ struct SaveBar: View {
     let action: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let answer { SettingsAnswerLine(answer: answer) }
-            if isReady || isSaving {
-                Button(action: action) { Text(isSaving ? "Saving…" : title).frame(maxWidth: .infinity) }
-                    .buttonStyle(.vayadPrimary).disabled(isSaving)
-            }
+        if let answer { SettingsAnswerLine(answer: answer) }
+        if isReady || isSaving {
+            Button(action: action) { Text(isSaving ? "Saving…" : title).frame(maxWidth: .infinity) }
+                .buttonStyle(.vayadPrimary).disabled(isSaving)
         }
-        .frame(maxWidth: 640, alignment: .leading)
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .frame(maxWidth: .infinity)
-        .background(Look.canvas)
     }
 }
 

@@ -156,6 +156,7 @@ struct SenderPage: View {
             .listRowBackground(Look.surface)
         }
         .onAppear { logo = draft.fields.look.logo_png.flatMap { DraftImage.logo($0) }.flatMap { InvoiceLogo($0) } }
+        .selectsNumbers()
         .editorPage("Sender and references")
     }
 

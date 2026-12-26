@@ -44,6 +44,25 @@ import XCTest
         try await picture("long-owed-large", on: .narrow, work.screen(OwedPage(report: report)).dynamicTypeSize(.accessibility3))
     }
 
+    /// The main button of a sheet stays on the screen of the smallest phone, whatever stands above it.
+    func testSheetsOnASmallPhone() async throws {
+        let work = try await WorkWorld()
+        defer { work.close() }
+        let grant = try XCTUnwrap(work.account.grant), studio = PlanStudio.open(for: grant.user.id), desk = MessageDesk()
+        studio.choose(.all)
+        await desk.load(work.account.service, grant)
+        func sheet(_ sheet: PlanSheet) -> some View { work.sheet(PlanSheetView(sheet: sheet, studio: studio, desk: desk)) }
+        try await picture("small-start", on: .narrow, after: 3, sheet(.start))
+        try await picture("small-start-side", on: .landscape, after: 3, sheet(.start))
+        try await picture("small-step", on: .narrow, sheet(.step(studio.plan.keys[1])).dynamicTypeSize(.xxxLarge))
+        try await picture("small-client", on: .narrow, work.sheet(ClientEditor(card: ClientCard(name: "Dirk"), isNew: true) { _ in }).dynamicTypeSize(.xxxLarge))
+        let open = ClientProfile.Estimate(id: UUID(), number: WorkWorld.longNumber, due_date: WorkWorld.day(0), currency: "PHP",
+                                          total: WorkWorld.longAmount, balance: WorkWorld.longAmount, state: .due)
+        try await picture("small-payment-side", on: .landscape, work.sheet(PaymentSheet(form: PaymentForm(open), client: UUID()) { _, _ in }))
+        let ready = try XCTUnwrap(desk.ready.first)
+        try await picture("small-message", on: .narrow, work.sheet(MessagePlanSheet(id: ready.id, desk: desk)))
+    }
+
     func testClientScreens() async throws {
         let work = try await WorkWorld()
         defer { work.close() }

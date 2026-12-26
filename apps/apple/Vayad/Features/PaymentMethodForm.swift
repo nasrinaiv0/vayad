@@ -43,7 +43,7 @@ struct PaymentMethodForm: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .sheetClose { dismiss() }
-            .safeAreaInset(edge: .bottom, spacing: 0) { foot }
+            .formFoot { foot }
         }
         .onChange(of: draft) { problem = "" }
         .onChange(of: link) { problem = "" }
@@ -75,19 +75,13 @@ struct PaymentMethodForm: View {
         Binding { draft[keyPath: part] } set: { draft[keyPath: part] = $0.fitted(to: most) }
     }
 
-    private var foot: some View {
-        VStack(spacing: 8) {
-            if !problem.isEmpty { Text(verbatim: problem).vayadFont(.footnote).foregroundStyle(Look.late).multilineTextAlignment(.center) }
-            Button { Task { await keep() } } label: {
-                Text(isSaving ? "Saving…" : method == nil ? "Add method" : "Save changes").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.vayadPrimary)
-            .disabled(isSaving || isReading)
+    @ViewBuilder private var foot: some View {
+        if !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
+        Button { Task { await keep() } } label: {
+            Text(isSaving ? "Saving…" : method == nil ? "Add method" : "Save changes").frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: 560)
-        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
-        .background(Look.surface)
+        .buttonStyle(.vayadPrimary)
+        .disabled(isSaving || isReading)
     }
 
     private func keep() async {

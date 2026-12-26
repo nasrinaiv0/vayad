@@ -28,6 +28,8 @@ struct PlanClients: View {
             Text("Choose who gets reminders. You see every invoice before anything starts.").vayadFont(.subheadline).foregroundStyle(Look.muted)
             Toggle("All my clients", isOn: $all).vayadFont(.body, .medium).frame(minHeight: Look.control)
             if !all { clients }
+        }
+        .formFoot {
             Button(action: save) { Text(button).frame(maxWidth: .infinity) }
                 .buttonStyle(.vayadPrimary).disabled(!all && chosen.isEmpty)
         }

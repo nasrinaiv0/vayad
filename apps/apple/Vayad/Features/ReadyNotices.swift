@@ -95,8 +95,7 @@ private struct ReadyLine: View {
 
     /// People know what a tap does before they tap.
     private var words: String {
-        guard case .open(let opening) = way else { return String(localized: "Choose another app") }
-        return step.channel.button(paste: opening.paste)
+        way.opens ? step.channel.button(paste: way.pastes) : String(localized: "Choose another app")
     }
 
     private var more: some View {

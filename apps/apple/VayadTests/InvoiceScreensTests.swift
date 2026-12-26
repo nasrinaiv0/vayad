@@ -95,8 +95,8 @@ import XCTest
         return account
     }
 
-    private func picture(_ name: String, dark: Bool = false, _ view: some View) async throws {
-        let window = try show(view)
+    private func picture(_ name: String, dark: Bool = false, on screen: SmallScreen? = nil, _ view: some View) async throws {
+        let window = try show(view, on: screen)
         if dark { window.overrideUserInterfaceStyle = .dark }
         defer { close(window) }
         try await Task.sleep(for: .seconds(1.5))
@@ -163,6 +163,7 @@ import XCTest
         }
         try await picture("review", review(paid, draft))
         try await picture("review-dark", dark: true, review(paid, draft))
+        try await picture("review-small", on: .narrow, review(paid, draft).dynamicTypeSize(.xxxLarge))
 
         let free = try await account(paid: false)
         let own = try XCTUnwrap(free.draft)

@@ -69,10 +69,9 @@ private struct AccountBusiness: View {
                 LookGroup(form: form)
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            if form.hasChanges || answer != nil {
-                SaveBar(title: "Save details", isSaving: form.isSaving, isReady: form.hasChanges, answer: answer) { save() }
-            }
+        .selectsNumbers()
+        .formFoot(on: Look.canvas, isShown: form.hasChanges || answer != nil) {
+            SaveBar(title: "Save details", isSaving: form.isSaving, isReady: form.hasChanges, answer: answer) { save() }
         }
         .innerPage("Business details", backTo: String(localized: "Settings"), action: form.hasChanges ? { leaving = true } : nil)
         .modifier(UnsavedQuestion(isPresented: $leaving, save: { save(thenLeave: true) }, leave: { dismiss() }))

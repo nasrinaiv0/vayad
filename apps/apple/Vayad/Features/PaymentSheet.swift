@@ -19,10 +19,13 @@ struct PaymentSheet: View {
                 }
                 .disabled(form.unsettled != nil)
                 DateField(name: "Date received", day: $form.day, days: Date.distantPast...Date()).disabled(form.unsettled != nil)
+                Text("For your own records. Vayad doesn’t collect or verify payments.").vayadFont(.footnote).foregroundStyle(Look.muted)
+            }
+            .selectsNumbers()
+            .formFoot {
                 if let problem { Text(problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
                 Button { Task { await send() } } label: { Text(form.busy ? "Saving…" : "Record payment").frame(maxWidth: .infinity) }
                     .buttonStyle(.vayadPrimary).disabled(form.busy)
-                Text("For your own records. Vayad doesn’t collect or verify payments.").vayadFont(.footnote).foregroundStyle(Look.muted)
             }
             .navigationTitle("Record a payment")
             .sheetClose { dismiss() }
