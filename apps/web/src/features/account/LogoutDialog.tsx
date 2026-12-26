@@ -7,7 +7,7 @@ import {localContacts} from '../clients/contacts';
 import {signOut} from './privateWorkspace';
 import './account.css';
 
-const OPEN_DRAFT = 'Your open draft';
+const OPEN_DRAFT = 'Your open invoice';
 
 /** Names the records that log-out removes for good, because only this device has them. */
 export function useOnlyOnDevice(owner: string | undefined): () => readonly string[] {
@@ -54,11 +54,11 @@ export function LogoutDialog({clears, leave = signOut, onBack, onClose, onOpenDr
   }
   return <Dialog open title="Log out and clear device data?" size="sm" busy={busy} onBack={onBack} onClose={onClose}
     description={clears ? 'Logging out removes these from this device. You can’t get them back.'
-      : 'Logging out removes this account’s drafts, contacts and chats from this device. You can’t get them back.'}>
+      : 'Logging out removes this account’s open invoice, contacts and chats from this device. You can’t get them back.'}>
     {clears && <ul className="logout-clears">{clears.map(record => <li key={record}>{record}</li>)}</ul>}
     {clears && paid && <p className="field-hint">Everything saved to your account stays.</p>}
     {onOpenDraft && clears?.includes(OPEN_DRAFT) &&
-      <button type="button" className="button secondary block" disabled={busy} onClick={onOpenDraft}>Open the draft first</button>}
+      <button type="button" className="button secondary block" disabled={busy} onClick={onOpenDraft}>Open the invoice first</button>}
     {failed && <p role="alert" className="field-error">Couldn’t log out. Check your connection and try again.</p>}
     <div className="button-row stretch">
       <button type="button" className="button secondary" data-autofocus disabled={busy} onClick={onBack ?? onClose}>Cancel</button>

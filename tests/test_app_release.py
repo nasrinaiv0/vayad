@@ -219,6 +219,14 @@ class WorkflowTests(unittest.TestCase):
                 # Keys are set on single steps, never for a whole job.
                 self.assertNotIn("secrets.", block.split("    steps:\n")[0])
 
+    def test_a_change_to_any_file_the_iphone_app_takes_in_starts_its_build(self):
+        paths = re.findall(r"(?m)^      - '([^!'][^']*)'$", (ROOT / ".github/workflows/iphone-testflight.yml").read_text())
+        app = (ROOT / "apps/apple/project.yml").read_text().split("\n  VayadTests:\n")[0]
+        taken = set(re.findall(r"path: \.\./\.\./(\S+)", app))
+        self.assertTrue(taken)
+        for file in sorted(taken):
+            self.assertTrue(any(file == path or path.endswith("/**") and file.startswith(path[:-2]) for path in paths), file)
+
     def test_the_android_code_is_built_without_the_key(self):
         workflow = (ROOT / ".github/workflows/android-aab.yml").read_text()
         build = workflow.split("\n  build:\n")[1].split("\n  sign:\n")[0]

@@ -21,7 +21,7 @@ export function ConsoleAccounts({accounts, search, onSearch, busy, save}: {
         {account.owner && <Badge>Owner</Badge>}
       </button></li>)}</ul>
       : <EmptyState title={search ? 'No matching account' : 'No accounts yet'}>{search ? 'Check the spelling, or search part of the address.' : 'People appear here after they sign in.'}</EmptyState>}
-    <p className="fine-print">{accounts.rows.length < accounts.total ? `Showing ${accounts.rows.length} of ${accounts.total} accounts. ` : ''}Invoices, drafts and clients are private and never shown here.</p>
+    <p className="fine-print">{accounts.rows.length < accounts.total ? `Showing ${accounts.rows.length} of ${accounts.total} accounts. ` : ''}Invoices and clients are private and never shown here.</p>
     <Dialog open={chosen !== null} onClose={() => setChosen(null)} busy={busy} size="sm" title={chosen ? nameOf(chosen) : ''}>
       {chosen && <AccessForm key={chosen.id} account={chosen} busy={busy} onSave={async term => {
         const done = term === 'end' ? 'Premium access ended.' : `Premium access added for ${nameOf(chosen)}.`;

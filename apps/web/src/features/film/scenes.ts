@@ -22,7 +22,7 @@ export const SCENES: readonly [Scene, Scene, Scene, Scene, Scene] = [
     {as: 'title', text: 'Meet Vayad.', at: 4.8, until: 5.8}]},
   {id: 'write', start: 7.2, still: 13.8, title: 'Just say it, like a message', said: [
     {as: 'title', text: 'Just say it, like a message.', at: 7.6, until: 9.2},
-    {as: 'line', text: 'Aries turns one line into a draft.', at: 9.9, until: 11.9},
+    {as: 'line', text: 'Aries turns one line into an invoice.', at: 9.9, until: 12.1},
     {as: 'line', text: 'You check it before you use it.', at: 12.3, until: 13.9}]},
   {id: 'style', start: 14.4, still: 20.7, title: 'Then make it yours', said: [
     {as: 'title', text: 'Then make it yours.', at: 14.7, until: 15.9},

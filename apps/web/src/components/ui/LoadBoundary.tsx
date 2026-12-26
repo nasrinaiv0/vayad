@@ -42,7 +42,7 @@ export class LoadBoundary extends Component<Props, State> {
     const offline = typeof navigator !== 'undefined' && !navigator.onLine;
     const title = offline ? 'You’re offline' : 'This didn’t load';
     const body = offline
-      ? 'This part of Vayad needs a connection to open the first time. Your drafts are safe on this device.'
+      ? 'This part of Vayad needs a connection to open the first time. Your open invoice is safe on this device.'
       : 'Something went wrong while opening this part of Vayad. Reloading usually fixes it.';
     const reload = <button type="button" className="button primary" onClick={() => window.location.reload()}>
       <Icon as={RefreshCw} size={16}/>Reload
