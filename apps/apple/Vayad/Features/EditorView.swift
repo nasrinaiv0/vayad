@@ -185,7 +185,7 @@ private struct TotalParts: View {
     var body: some View {
         let included = draft.lines.contains(where: \.taxIncluded)
         amount("Subtotal", draft.amounts?.subtotal)
-        if let discount = draft.amounts?.discountTotal, discount != Money.zero(currency: draft.currency) { amount("Discounts", discount, less: true) }
+        if let discount = draft.amounts?.discountTotal, discount != Money.zero(currency: draft.currency) { amount("Discount", discount, less: true) }
         if included { amount("Subtotal before tax", draft.amounts?.taxableTotal) }
         amount(included ? "Tax (included where marked)" : "Tax", draft.amounts?.taxTotal)
     }

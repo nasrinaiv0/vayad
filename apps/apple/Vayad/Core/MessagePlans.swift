@@ -57,6 +57,12 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
         }
     }
 
+    /// What the person hears once `step` was sent.
+    func said(after step: Step) -> String {
+        guard let next = steps.first(where: { $0.position > step.position }) else { return String(localized: "Marked as sent") }
+        return String(localized: "Marked as sent. The next one is ready on \(Dates.short(next.send_on)).")
+    }
+
     /// What Vayad adds to the person's words, with the amount as it is now.
     func message(from business: MessageSender) -> InvoiceMessage {
         InvoiceMessage(business: business.name, label: label, currency: currency, total: balance, dueDate: due_date, payments: business.payments)

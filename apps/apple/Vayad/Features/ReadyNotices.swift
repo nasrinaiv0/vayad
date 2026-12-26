@@ -45,7 +45,7 @@ struct ReadyNotices: View {
             if let problem = await desk.settle(step, of: plan, in: step.channel, sent: sent, account.service, grant) {
                 return tell(WorkNotice(verbatim: problem, isProblem: true))
             }
-            tell(sent ? WorkNotice("Marked as sent") : WorkNotice("Skipped"))
+            tell(sent ? WorkNotice(verbatim: plan.said(after: step)) : WorkNotice("Skipped"))
         }
     }
 }

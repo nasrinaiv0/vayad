@@ -26,12 +26,15 @@ struct WriteMessage: View {
     var body: some View {
         @Bindable var desk = invoice.desk
         return SheetForm {
-            if opened { SentQuestion(words: app.opened, notYet: { opened = false }, sent: sent) }
+            if opened {
+                SentQuestion(words: app.opened, copy: copy, notYet: { opened = false }, sent: sent)
+                trouble
+            }
             MessageLetter(words: $desk.words, message: desk.message, app: app, client: desk.client).disabled(working)
             said(pdfPlace)
         }
         .formFoot(isShown: !opened) {
-            if !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
+            trouble
             Button { Task { await send() } } label: {
                 Label { Text(verbatim: app.button(paste: opening?.paste == true && !usesWindow)) } icon: { VayadIcon(app.icon, size: 18) }
                     .frame(maxWidth: .infinity)
@@ -41,6 +44,10 @@ struct WriteMessage: View {
         #if os(iOS)
         .sheet(item: $window) { compose($0).ignoresSafeArea() }
         #endif
+    }
+
+    @ViewBuilder private var trouble: some View {
+        if !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
     }
 
     private func said(_ words: String) -> some View { Text(verbatim: words).vayadFont(.footnote).foregroundStyle(Look.muted) }
@@ -71,6 +78,17 @@ struct WriteMessage: View {
         openURL(message.link) { passed in
             if passed { opened = true } else { problem = app.failed }
         }
+    }
+
+    /// For when the text didn't come along in the other app.
+    private func copy() async -> Bool {
+        problem = ""
+        guard let opening, let text = await account.release(opening.text, of: draft, invoice.file.permit) else {
+            problem = account.shareNotice
+            return false
+        }
+        Clipboard.copy(text)
+        return true
     }
 
     #if os(iOS)
@@ -140,13 +158,19 @@ struct SendPDF: View {
 /// Only the person knows whether they pressed send in the other app.
 private struct SentQuestion: View {
     let words: String
+    /// True when the message is on the clipboard.
+    var copy: (() async -> Bool)?
     var notYet: (() -> Void)?
     let sent: () -> Void
+    @State private var copied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Did you send it?").vayadFont(.title3).accessibilityAddTraits(.isHeader)
             Text(verbatim: words).vayadFont(.subheadline).foregroundStyle(Look.muted)
+            if let copy {
+                Button(copied ? "The message is copied" : "Copy the message") { Task { copied = await copy() } }.buttonStyle(CardLink())
+            }
             Button(action: sent) { Text("Yes, sent").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)
             if let notYet { Button(action: notYet) { Text("Not yet").frame(maxWidth: .infinity) }.buttonStyle(.vayadQuiet) }
         }

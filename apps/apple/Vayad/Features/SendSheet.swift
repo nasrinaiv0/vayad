@@ -142,7 +142,7 @@ private struct AskDetail: View {
                 case .phone: PhoneEntry(name: name, region: region, number: $typed, chooseCountry: chooseCountry)
                 case .email: TextField(name, text: $typed, prompt: Text(verbatim: "client@example.com").foregroundStyle(Look.muted)).textContentType(.emailAddress).typesAddress(.email)
                 case .messenger, .instagram, .telegram:
-                    TextField(name, text: $typed, prompt: Text("Username or profile link").foregroundStyle(Look.muted)).typesAddress(.plain)
+                    TextField(name, text: $typed, prompt: Text(verbatim: "@dirk").foregroundStyle(Look.muted)).typesAddress(.plain)
                 }
             }
             if !client.isEmpty {

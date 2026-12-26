@@ -70,6 +70,7 @@ struct ClientEditor: View {
     @ViewBuilder private var more: some View {
         DisclosureGroup(isExpanded: $showsMore) {
             VStack(alignment: .leading, spacing: 16) {
+                Text("Type a username or paste a link to their profile.").vayadFont(.footnote).foregroundStyle(Look.muted)
                 NamedField(name: "Messenger username", problem: words(.messenger)) { handle("Messenger username", $form.messenger) }
                 NamedField(name: "Instagram username", problem: words(.instagram)) { handle("Instagram username", $form.instagram) }
                 NamedField(name: "Telegram username", problem: words(.telegram)) { handle("Telegram username", $form.telegram) }
@@ -89,7 +90,7 @@ struct ClientEditor: View {
     }
 
     private func handle(_ name: LocalizedStringKey, _ text: Binding<String>) -> some View {
-        TextField(name, text: text, prompt: Text("Username or profile link").foregroundStyle(Look.muted)).typesAddress(.plain)
+        TextField(name, text: text, prompt: Text(verbatim: "@dirk").foregroundStyle(Look.muted)).typesAddress(.plain)
     }
 
     private func words(_ field: ClientForm.Problem) -> Text? {

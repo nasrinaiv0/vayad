@@ -92,6 +92,20 @@ class AppleWorkTests(unittest.TestCase):
         labels = [name for name in re.findall(r'(?<!\w)Label\("([^"]+)"', menu) if name not in ("Send as text", "Save the PDF")]
         self.assertEqual(labels, re.findall(r"label: '([^']+)'", web))
 
+    def test_small_words_are_those_of_the_web(self):
+        web = ROOT / "apps/web/src/features"
+        self.assertIn("<dt>Discount</dt>", (web / "invoices/EditorBar.tsx").read_text())
+        self.assertIn('amount("Discount", discount', (FEATURES / "EditorView.swift").read_text())
+        for twin, swift in (("clients/WaysFields.tsx", "ClientEditor.swift"), ("send/AskStep.tsx", "SendSheet.swift")):
+            self.assertIn("@dirk", (web / twin).read_text())
+            self.assertIn('prompt: Text(verbatim: "@dirk")', (FEATURES / swift).read_text())
+        hint = "Type a username or paste a link to their profile."
+        self.assertIn(hint, (web / "clients/WaysFields.tsx").read_text())
+        self.assertIn(hint, (FEATURES / "ClientEditor.swift").read_text())
+        # Back from the other app, the text can still be pasted there.
+        self.assertIn("Copy the message", (web / "send/SendFlow.tsx").read_text())
+        self.assertIn("SentQuestion(words: app.opened, copy: copy", (FEATURES / "SendPages.swift").read_text())
+
     def test_there_is_one_question_before_reminders_go(self):
         web = (ROOT / "apps/web/src/features/automation/own/RunningCard.tsx").read_text()
         question, words = re.search(r'title="(Remove[^"]+)".*?description="([^"]+)"', web, re.S).groups()
