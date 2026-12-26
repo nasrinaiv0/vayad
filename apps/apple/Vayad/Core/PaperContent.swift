@@ -13,6 +13,7 @@ struct PaperContent: Equatable, Sendable {
     var contact: [String] = []
     var client = ""
     var clientContact: [String] = []
+    var title = InvoiceWords.title
     var number = ""
     var issued = "—"
     var due = "—"
@@ -24,7 +25,10 @@ struct PaperContent: Equatable, Sendable {
     var total = "—"
     var ways: [PaymentMethod] = []
     var payment = ""
-    var notes: [String] = []
+    var notes = ""
+    var policies = ""
+    /// What an older version of the app let people add, such as "Project: Website".
+    var extras: [String] = []
     /// Nobody's invoice: the place of the QR code is shown empty.
     var isSample = false
 
@@ -65,7 +69,7 @@ enum Printed {
 }
 
 @MainActor extension DraftStore {
-    /// The open draft as the designs show it, so people choose between pages with their own client and items on them.
+    /// The open invoice as the designs show it, so people choose between pages with their own client and items on them.
     var paper: PaperContent {
         let fields = printed, code = form.currency, totals = amounts
         func total(_ value: String) -> String { code + " " + Printed.amount(value, currency: code) }
@@ -79,6 +83,7 @@ enum Printed {
         page.contact = contact(fields.sender)
         page.client = form.client.isEmpty ? "Client name" : form.client
         page.clientContact = contact(fields.customer)
+        page.title = fields.title ?? page.title
         page.number = fields.number
         page.issued = Printed.day(form.issued)
         page.due = Printed.day(form.due)
@@ -93,7 +98,7 @@ enum Printed {
         }
         if let totals {
             let zero = Money.zero(currency: code), included = form.items.contains { $0.tax_inclusive == true }
-            page.parts.append(.init(name: included ? "Quoted subtotal" : "Subtotal", amount: total(totals.subtotal)))
+            page.parts.append(.init(name: "Subtotal", amount: total(totals.subtotal)))
             if totals.discountTotal != zero { page.parts.append(.init(name: "Discount", amount: total(totals.discountTotal))) }
             if included { page.parts.append(.init(name: "Subtotal before tax", amount: total(totals.taxableTotal))) }
             if totals.taxTotal != zero { page.parts.append(.init(name: included ? "Tax (included where marked)" : "Tax", amount: total(totals.taxTotal))) }
@@ -101,7 +106,9 @@ enum Printed {
         }
         page.ways = fields.methods
         page.payment = fields.extraWords
-        page.notes = [form.notes, fields.policies].filter { !$0.trimmed.isEmpty }
+        page.notes = form.notes.trimmed
+        page.policies = fields.policies.trimmed
+        page.extras = fields.custom.sorted { $0.key < $1.key }.map { $0.key + ": " + $0.value }
         return page
     }
 

@@ -10,10 +10,12 @@ struct InvoiceCases: Decodable {
         let methods: [Method], text: String
     }
     struct Brand: Decodable { let design: String, colours: [String], palette: [String: String] }
+    struct Title: Decodable { let title: String, lines: [String], size: Double }
     let pay_codes: [Code]
     let scan_targets: [Target]
     let method_texts: [Methods]
     let brands: [Brand]
+    let titles: [Title]
 
     static func shared() throws -> InvoiceCases {
         let url = try XCTUnwrap(Bundle(for: BundleMarker.self).url(forResource: "invoice-cases", withExtension: "json"))

@@ -52,6 +52,8 @@ struct DraftFields: Codable, Hashable, Sendable {
     var sender = Party()
     var customer = Party()
     var number = ""
+    /// The person's own title above the number. Nil prints "Invoice".
+    var title: String?
     var reference = ""
     var payment = ""
     var methods: [PaymentMethod] = []
@@ -86,6 +88,7 @@ struct DraftFields: Codable, Hashable, Sendable {
         sender = content.sender ?? sender
         customer = content.customer ?? customer
         number = content.draft_number ?? ""
+        title = content.document_title
         reference = content.reference ?? ""
         payment = content.payment_instructions ?? ""
         methods = content.payment_methods ?? []
@@ -126,6 +129,7 @@ struct DraftFields: Codable, Hashable, Sendable {
         fields.sender = party(sender)
         fields.customer = party(customer)
         fields.number = number.fitted(to: 80)
+        fields.title = title.flatMap { $0.trimmed.isEmpty ? nil : $0.trimmed.fitted(to: InvoiceWords.titleLimit).trimmed }
         fields.reference = reference.fitted(to: 80)
         fields.payment = payment.fitted(to: 1000)
         fields.policies = policies.fitted(to: 1000)
@@ -225,6 +229,7 @@ struct DraftForm: Codable, Hashable, Sendable {
             return customer
         }
         content.draft_number = text(fields.number)
+        content.document_title = fields.title.flatMap(text)
         content.reference = text(fields.reference)
         content.payment_instructions = text(fields.payment)
         content.payment_methods = fields.methods.isEmpty ? nil : fields.methods

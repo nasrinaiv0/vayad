@@ -27,7 +27,7 @@ struct ReviewView: View {
         .toolbar { ToolbarItem(placement: .primaryAction) { more } }
         .task(id: Version(permit: ObjectIdentifier(draft.exportPermit), ready: draft.knowsBusiness, tries: tries)) { await prepare() }
         .onAppear { account.shareNotice = "" }
-        .fileExporter(isPresented: $exporting, document: file, contentType: .pdf, defaultFilename: draft.documentName, onCompletion: exported)
+        .fileExporter(isPresented: $exporting, document: file, contentType: .pdf, defaultFilename: draft.documentFile, onCompletion: exported)
         .confirmationDialog("Delete this draft?", isPresented: $deleting, titleVisibility: .visible) {
             Button("Delete draft", role: .destructive) { act(delete) }
             Button("Keep current draft", role: .cancel) {}
@@ -161,7 +161,7 @@ struct ReviewView: View {
             Button { picksDesign = true } label: { Label("Change design", systemSized: .palette) }
             if account.premium {
                 Button { exporting = true } label: { Label("Download PDF", systemSized: .download) }.disabled(file == nil)
-                if let text = draft.estimateText {
+                if let text = draft.invoiceText {
                     ShareLink(item: EstimateShare(text: text, permit: draft.exportPermit, confirm: { [account] in try await account.confirmShare() }),
                               preview: SharePreview(draft.documentName)) { Label("Send as text", systemSized: .share) }
                 }
@@ -229,7 +229,7 @@ struct SendButton: View {
 
     var body: some View {
         if let file {
-            ShareLink(item: InvoiceShare(pdf: file.bytes, name: draft.documentName, permit: file.permit,
+            ShareLink(item: InvoiceShare(pdf: file.bytes, name: draft.documentFile, permit: file.permit,
                                          confirm: { [account] in try await account.confirmShare() }),
                       subject: Text(verbatim: draft.documentName), preview: SharePreview(draft.documentName)) { label }
                 .buttonStyle(.vayadPrimary)

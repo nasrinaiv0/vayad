@@ -94,6 +94,18 @@ final class DesignTests: XCTestCase {
         XCTAssertTrue(String(decoding: try JSONEncoder().encode(spec), as: UTF8.self).contains(#""backdrop":"none""#))
     }
 
+    func testATitleStandsOnThePageAsInThePDF() throws {
+        for one in try InvoiceCases.shared().titles {
+            let printed = InvoiceWords.lines(one.title)
+            XCTAssertEqual(printed.lines, one.lines)
+            XCTAssertEqual(printed.size, one.size, accuracy: 0.005, one.title)
+        }
+        XCTAssertEqual(InvoiceWords.file(number: "  "), "invoice")
+        XCTAssertEqual(InvoiceWords.file(number: "№ 7/2026."), "invoice-7-2026")
+        XCTAssertEqual(["Net 30 days", "Due on receipt", ""].map(InvoiceWords.pay),
+                       ["Payment is due net 30 days from the invoice date.", "Payment is due on receipt.", "Thank you."])
+    }
+
     func testAPageShowsAmountsAsText() {
         XCTAssertEqual(Printed.amount("12096.5", currency: "PHP"), "12,096.50")
         XCTAssertEqual(Printed.amount("-1000000", currency: "JPY"), "-1,000,000")
