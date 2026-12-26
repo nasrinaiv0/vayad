@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from io import StringIO
+from itertools import chain
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -295,7 +296,7 @@ class NativeReleaseTests(unittest.TestCase):
             intro = ["intro-" + n for n in ("open", "write", "style", "plan", "share")]
             work = {test: list(names) for test, names in reader.SCREENS.items() if test.startswith("WorkScreensTests/")}
             self.assertIn("work-home", work["WorkScreensTests/testHomeScreens"])
-            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, *sum(work.values(), []), "debug"):
+            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, *chain(*work.values()), "debug"):
                 source = folder / (name + ".png")
                 source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
                 captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
@@ -314,7 +315,7 @@ class NativeReleaseTests(unittest.TestCase):
             reader.collect(folder, "iphone")
             self.assertEqual({f.name for f in root.glob("*.png")}, {
                 "iphone-privacy.png", "iphone-help.png", "iphone-chat-bar.png", "iphone-chat-empty.png", "iphone-chat-typing.png",
-                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in phone + intro + sum(work.values(), []))})
+                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in chain(phone, intro, *work.values()))})
             (folder / "manifest.json").write_text(json.dumps(manifest[:1]))
             with self.assertRaises(ValueError):
                 reader.collect(folder, "ipad")
