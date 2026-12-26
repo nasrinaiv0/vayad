@@ -144,4 +144,43 @@ begin
   perform pg_temp.must((select count(*) filter (where e.draft_number in ('1000000000000000', '1000000000000001')) = 2 and count(*) filter (where e.draft_number is null) = 2
     from vayad_private.client_estimates e where e.owner_id = two and e.latest), 'The numbers after a long one are wrong');
 end $$;
+
+-- One account can never stop the invoices of the others: not with a number that is taken, and not with a schedule that fails.
+do $$
+declare
+  one constant uuid := 'fa000000-0000-4000-8000-000000000001';
+  two constant uuid := 'fa000000-0000-4000-8000-000000000002';
+  s1 constant uuid := 'fb000000-0000-4000-8000-000000000001';
+  taken text[];
+  n int := 200;
+  tomorrow constant timestamptz := now() + interval '1 day';
+begin
+  delete from public.recurring_draft_rules where owner_id in (one, two);
+  insert into vayad_private.subscription_entitlements(owner_id, plan, starts_at, valid_until) values (one, 'monthly', now() - interval '1 day', now() + interval '30 days');
+  -- The newest number counts on to one that another invoice has: 2019 and 1234 aren't read as a year, 2020 and 2026 are.
+  foreach taken slice 1 in array array[['5/2020', '5/2019', '5/2021'], ['1234-2020', '1234-2019', '1234-2021'], ['7.2020', '7.2019', '7.2021'], ['A5/1/2026', 'A5/0/2026', 'A5/2/2026'],
+      ['a1b9/2020', 'a1b9/2019', 'a1b9/2021']] loop
+    perform pg_temp.save(1, n, taken[1]);
+    perform pg_temp.save(1, n + 1, taken[2]);
+    perform pg_temp.must(vayad_private.read_next_invoice_number(one, s1, 'aal1') = taken[3], 'After ' || taken[2] || ' comes ' || coalesce(vayad_private.read_next_invoice_number(one, s1, 'aal1'), 'nothing'));
+    n := n + 2;
+  end loop;
+  perform pg_temp.save(1, 300, '5/2023');
+  perform pg_temp.save(1, 301, '5/2018');  -- 5/2019, 5/2020 and 5/2023 are taken
+  perform pg_temp.save(2, 302, 'B-7');
+  insert into public.recurring_draft_rules(owner_id, source_draft_id, cadence, timezone, start_date)
+    select who, pg_temp.did(source), 'monthly', 'UTC', (now() at time zone 'UTC')::date from (values (one, 301), (one, 300), (two, 302)) v(who, source);
+  -- One that can't be made at all, because its time zone has another name by now. It comes first.
+  update public.recurring_draft_rules set timezone = 'Mars/Base' where source_draft_id = pg_temp.did(300);
+  update public.recurring_draft_rules set next_run_at = now() - case when source_draft_id = pg_temp.did(300) then interval '2 minutes' else interval '1 minute' end where owner_id in (one, two);
+  perform pg_temp.must(vayad_private.run_recurring_draft_rules(statement_timestamp()) = 2, 'One account stopped the invoices of the others');
+  perform pg_temp.must(exists (select from vayad_private.client_estimates e where e.owner_id = two and e.latest and e.draft_number = 'B-8'), 'The other account got no invoice');
+  perform pg_temp.must((select count(*) from public.recurring_draft_runs r join vayad_private.client_estimates e using (draft_id) where r.owner_id = one and e.draft_number like '5/%') = 1, 'The invoice after a taken number is missing');
+  perform pg_temp.must((select next_run_at > now() and next_run_at <= tomorrow and last_generated_at is null from public.recurring_draft_rules where source_draft_id = pg_temp.did(300)), 'A schedule that failed is not tried again the next day');
+  -- Repaired, it comes with the next run and keeps its day in the month.
+  update public.recurring_draft_rules set timezone = 'UTC' where source_draft_id = pg_temp.did(300);
+  perform pg_temp.must(vayad_private.run_recurring_draft_rules(tomorrow) = 1, 'A repaired schedule stayed broken');
+  perform pg_temp.must((select extract(day from next_run_at at time zone 'UTC') = extract(day from vayad_private.next_recurring_date(start_date, (tomorrow at time zone 'UTC')::date + 1, 'monthly')) from public.recurring_draft_rules
+    where source_draft_id = pg_temp.did(300)), 'A repaired schedule lost its day in the month');
+end $$;
 rollback;

@@ -25,7 +25,8 @@ Names in code, tables, API fields and routes stay (`draft_id`, `DraftContent`, `
 - `invoice_words.py` is the one source of the title, the name ("Invoice INV-0103") and the file name (`invoice-INV-0103.pdf`).
 - `20261226010000_real_invoices.sql`: the next number, one number for one invoice, numbers for repeated invoices, and the list. Saving, paying, deleting and repeating share the account's lock, so two saves can't take the same number.
   - An invoice that keeps its number is never refused, also where two invoices had the same number before this rule.
-  - The daily run never waits for the lock for longer than a second. It then makes the invoice without a number, and the person sees "No number".
+  - The daily run waits for locks for at most two seconds in all. It then makes the invoice without a number, and the person sees "No number".
+- `20261226011000_daily_run_for_everyone.sql`: the next number passes over one that is taken (after 5/2020 and then 5/2019 comes 5/2021, because 2019 is not read as a year). Every schedule runs on its own: one that fails is left out, said in the log and tried again the next day.
 - `GET /api/v1/personal/invoices?state=all|open|overdue|paid|archived&today=…&find=…&after=…` returns 50 at a time. `GET /api/v1/personal/invoices/next-number` returns the number.
 - A used number is answered with 422 and "This invoice number is already used. Choose another one." After 409 the apps from before this rule would send the same number again.
 - Numbers that went out before the account counted, or unsaved, are counted on the device. The higher of the two counts wins.
