@@ -16,10 +16,11 @@ import XCTest
         add(attachment)
     }
 
+    /// Every page gets the app lock, as it does from `VayadApp`. A page without it would stop the app.
     func show(_ view: some View) throws -> UIWindow {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: view.vayadLook())
+        window.rootViewController = UIHostingController(rootView: view.vayadLook().environment(DeviceAppLock()))
         window.overrideUserInterfaceStyle = .light
         window.makeKeyAndVisible()
         return window
