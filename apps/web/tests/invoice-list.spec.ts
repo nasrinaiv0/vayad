@@ -201,3 +201,17 @@ test('the sample list keeps its status, period and order in the address', async 
   await expect(page.getByLabel('Invoice date range')).toHaveValue('90');
   await expect(page.getByLabel('Order of the invoices')).toHaveValue('amount');
 });
+
+test('Back is there while an invoice loads and after it could not be loaded', async ({page}) => {
+  let answer!: () => void;
+  const held = new Promise<void>(resolve => { answer = resolve; });
+  await page.route('**/api/v1/demo/workspace', async route => { await held; await route.fulfill({status: 503, json: {detail: 'Unavailable'}}); });
+  await page.goto('http://127.0.0.1:4173/#invoices/i45');
+  const back = page.getByRole('banner').getByRole('button', {name: 'Back to invoices'});
+  await expect(page.getByText('Loading invoice')).toBeAttached();
+  await expect(back).toBeVisible();
+  answer();
+  await expect(page.getByRole('button', {name: 'Try again'})).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/#invoices$/);
+});
