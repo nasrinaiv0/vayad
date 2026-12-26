@@ -45,7 +45,7 @@ import XCTest
 
     func testPhoneScreens() async throws {
         try await picture("owed", NavigationStack {
-            List { OwedSection(state: .ready(report), retry: {}) }.navigationTitle("Home")
+            MainPage("Home") { OwedSection(state: .ready(report), retry: {}) }
         })
         try await picture("client", NavigationStack {
             List { ClientRecords(profile: profile) }.navigationTitle(profile.name)
@@ -80,7 +80,7 @@ import XCTest
         /// Built again for each picture, so the badge follows what has been seen.
         func home() -> some View {
             NavigationStack {
-                List { OwedSection(state: .ready(report), retry: {}) }.navigationTitle("Home").toolbar {
+                MainPage("Home") { OwedSection(state: .ready(report), retry: {}) }.toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
                         NoticesButton(news: notices.news) {}
                         Button {} label: { Label("Settings", systemImage: "gearshape.fill").symbolRenderingMode(.hierarchical) }

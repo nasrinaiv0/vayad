@@ -1,0 +1,82 @@
+import SwiftUI
+
+/// Home, Automation and Clients: cards on the page's colour under one large title. The title scrolls away with the
+/// page, and a small one fades into the bar.
+struct MainPage<Action: View, Content: View>: View {
+    private let title: LocalizedStringKey
+    private let action: () -> Action
+    private let content: () -> Content
+    @State private var scrolled = false
+
+    init(_ title: LocalizedStringKey, @ViewBuilder action: @escaping () -> Action = { EmptyView() }, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.action = action
+        self.content = content
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Look.gap) {
+                PageHeader(title, action: action)
+                    .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).maxY < 12 } action: { scrolled = $0 }
+                content()
+            }
+            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
+            .frame(maxWidth: 1100).frame(maxWidth: .infinity)
+        }
+        .background(Look.canvas)
+        .navigationTitle(title)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text(title).vayadFont(.headline).opacity(scrolled ? 1 : 0)
+                    .animation(.easeOut(duration: 0.18), value: scrolled)
+                    .accessibilityHidden(true)
+            }
+        }
+        #endif
+    }
+}
+
+/// Two groups of cards: one above the other on a phone, side by side where both have room.
+struct CardColumns<First: View, Second: View>: View {
+    @ViewBuilder let first: () -> First
+    @ViewBuilder let second: () -> Second
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize { stack } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(spacing: 16) { first() }.frame(maxWidth: .infinity)
+                    VStack(spacing: 16) { second() }.frame(maxWidth: .infinity)
+                }
+                .frame(minWidth: 740, idealWidth: 740, maxWidth: .infinity)
+                stack
+            }
+        }
+    }
+
+    private var stack: some View {
+        VStack(spacing: Look.gap) {
+            first()
+            second()
+        }
+    }
+}
+
+/// Rows of one card with a line between them.
+struct CardRows<Row: Identifiable, Content: View>: View {
+    let rows: [Row]
+    @ViewBuilder let content: (Row) -> Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(rows) { row in
+                content(row).padding(.vertical, 6)
+                if row.id != rows.last?.id { Divider().overlay(Look.hairline) }
+            }
+        }
+    }
+}

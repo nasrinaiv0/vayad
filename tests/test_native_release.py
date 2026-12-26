@@ -293,7 +293,9 @@ class NativeReleaseTests(unittest.TestCase):
             phone = ["phone-" + n for n in ("owed", "client", "settings", "widgets", "widgets-dark", "unlock", "review", "filled",
                                              "bell", "notices", "bell-seen-dark", "notices-clear")]
             intro = ["intro-" + n for n in ("open", "write", "style", "plan", "share")]
-            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, "debug"):
+            work = {test: list(names) for test, names in reader.SCREENS.items() if test.startswith("WorkScreensTests/")}
+            self.assertIn("work-home", work["WorkScreensTests/testHomeScreens"])
+            for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, *sum(work.values(), []), "debug"):
                 source = folder / (name + ".png")
                 source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
                 captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
@@ -304,13 +306,15 @@ class NativeReleaseTests(unittest.TestCase):
                         {"testIdentifier": "PhoneScreensTests/testPhoneScreens()", "attachments": captures[7:13]},
                         {"testIdentifier": "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview()", "attachments": captures[13:15]},
                         {"testIdentifier": "PhoneScreensTests/testNotificationScreens()", "attachments": captures[15:19]},
-                        {"testIdentifier": "IntroScreensTests/testEverySceneHasItsPictureAndWords()", "attachments": captures[19:]},
+                        {"testIdentifier": "IntroScreensTests/testEverySceneHasItsPictureAndWords()", "attachments": captures[19:24] + captures[-1:]},
+                        *({"testIdentifier": f"{test}()", "attachments": [c for c in captures if c["exportedFileName"][:-4] in names] + captures[-1:]}
+                          for test, names in work.items()),
                         {"testIdentifier": "AnotherTest", "attachments": captures}]
             (folder / "manifest.json").write_text(json.dumps(manifest))
             reader.collect(folder, "iphone")
             self.assertEqual({f.name for f in root.glob("*.png")}, {
                 "iphone-privacy.png", "iphone-help.png", "iphone-chat-bar.png", "iphone-chat-empty.png", "iphone-chat-typing.png",
-                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in phone + intro)})
+                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in phone + intro + sum(work.values(), []))})
             (folder / "manifest.json").write_text(json.dumps(manifest[:1]))
             with self.assertRaises(ValueError):
                 reader.collect(folder, "ipad")
