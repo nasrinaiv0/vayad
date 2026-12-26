@@ -63,6 +63,7 @@ class ClientMoney(StrictModel):
 
 class ClientEstimate(StrictModel):
     id: UUID
+    root_id: UUID = Field(description="The first revision. Payments and reminders belong to it, whatever the latest revision is.")
     number: str | None
     issue_date: IsoDate
     due_date: IsoDate
@@ -234,7 +235,7 @@ def _profile(record: _Record, today: date) -> ClientProfile:
     return ClientProfile(
         id=record.client.id, name=record.client.name, email=record.client.email, design=record.design,
         money=_money(record.estimates, today), estimate_count=len(record.estimates),
-        estimates=[ClientEstimate(id=e.id, number=e.number, issue_date=e.issue_date, due_date=e.due_date, currency=e.currency,
+        estimates=[ClientEstimate(id=e.id, root_id=e.root_id, number=e.number, issue_date=e.issue_date, due_date=e.due_date, currency=e.currency,
                                   total=e.shown(e.total), balance=e.shown(e.balance), state=e.state(today))
                    for e in record.estimates[:LISTED]],
         activity=_activity(record))

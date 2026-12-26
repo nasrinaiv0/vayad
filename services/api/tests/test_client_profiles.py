@@ -106,6 +106,7 @@ def test_an_estimate_is_overdue_only_after_its_due_day_and_never_when_archived_o
     ]
     body = db.read().json()
     assert [e["state"] for e in body["estimates"]] == ["partly_paid", "nothing_to_pay", "archived", "paid"]
+    assert [e["root_id"] for e in body["estimates"]] == [e["root_id"] for e in db.profile["estimates"]]
     assert body["money"] == [{"currency": "PHP", "collected": "66.00", "due": "999.00", "overdue": "0.00"}]
     assert body["estimates"][3]["balance"] == "0.00"
     # The person's own calendar day decides, one day either side of the server's.
@@ -125,7 +126,7 @@ def test_activity_lists_what_happened_newest_first_without_private_ids(db: Datab
     assert [(a["kind"], a["label"], a["amount"]) for a in activity] == [
         ("payment", "Estimate", "400.00"), ("reminder", "EST-1", None), ("updated", "Estimate", "1000.00")]
     assert activity[0]["payment_id"] == PAYMENT and activity[0]["paid_on"] == str(TODAY)
-    assert "root_id" not in db.read().text
+    assert not any("root_id" in event for event in activity)
 
 
 def test_long_histories_are_counted_in_full_and_listed_in_part(db: Database) -> None:

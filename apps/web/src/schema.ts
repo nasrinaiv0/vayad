@@ -1642,6 +1642,12 @@ export interface components {
             /** Number */
             number: string | null;
             /**
+             * Root Id
+             * Format: uuid
+             * @description The first revision. Payments and reminders belong to it, whatever the latest revision is.
+             */
+            root_id: string;
+            /**
              * State
              * @enum {string}
              */

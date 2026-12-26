@@ -14,8 +14,8 @@ function profile(): Profile {
   return {id: ID, name: 'Amihan Studio', email: 'hello@amihan.example', design: null, estimate_count: 2,
     money: [{currency: 'PHP', collected: '12500.00', due: '4000.00', overdue: '8250.50'}],
     estimates: [
-      {id: OPEN, number: 'EST-7', issue_date: '2026-11-01', due_date: '2026-12-01', currency: 'PHP', total: '10000.00', balance: '8250.50', state: 'overdue'},
-      {id: DONE, number: null, issue_date: '2026-10-01', due_date: '2026-10-31', currency: 'PHP', total: '10750.50', balance: '0.00', state: 'paid'}],
+      {id: OPEN, root_id: OPEN, number: 'EST-7', issue_date: '2026-11-01', due_date: '2026-12-01', currency: 'PHP', total: '10000.00', balance: '8250.50', state: 'overdue'},
+      {id: DONE, root_id: DONE, number: null, issue_date: '2026-10-01', due_date: '2026-10-31', currency: 'PHP', total: '10750.50', balance: '0.00', state: 'paid'}],
     activity: [{kind: 'saved', at: '2026-11-01T02:00:00Z', label: 'EST-7', currency: 'PHP', amount: '10000.00', paid_on: null, payment_id: null}]};
 }
 

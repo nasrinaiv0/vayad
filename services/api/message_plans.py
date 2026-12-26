@@ -17,6 +17,7 @@ from psycopg.types.json import Jsonb
 from pydantic import AfterValidator, AwareDatetime, Field, TypeAdapter
 
 from .auth import VerifiedPrincipal, require_subscription
+from .channels import Channel
 from .client_profiles import Database, Today, _one
 from .domain import ApiErrorDetail, IsoDate, StrictModel
 from .draft_persistence import _actor
@@ -24,7 +25,6 @@ from .follow_ups import Text, _zone
 from .invoicing import money
 from .personal_drafts import PersonalOwner, storage
 
-Channel = Literal["email", "whatsapp", "messenger", "instagram", "viber", "telegram", "line", "sms"]
 Action = Literal["pause", "continue", "remove"]
 MAX_STEPS = 12  # the same as an automation
 PATH = "/api/v1/personal/messages"
