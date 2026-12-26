@@ -12,7 +12,6 @@ struct ReviewView: View {
     @State private var working = false
     @State private var exporting = false
     @State private var deleting = false
-    @State private var start: DraftStart?
     @State private var newer: NewerRevision?
     @State private var picksDesign = false
     @State private var asksNumber = false
@@ -38,7 +37,6 @@ struct ReviewView: View {
         } message: {
             Text("This deletes the invoice and its earlier versions, and cancels its schedules. Copies you made stay.")
         }
-        .startsDraft($start) { dismiss() }
         .sheet(item: $sending) { SendSheet(invoice: $0).modifier(AppLockPrivacyCover()) }
         .navigationDestination(isPresented: $picksDesign) { DesignPicker() }
         .navigationDestination(isPresented: $asksNumber) { NumberPage() }
@@ -169,7 +167,8 @@ struct ReviewView: View {
     private var more: some View {
         Menu {
             Button { dismiss() } label: { Label("Edit", systemSized: .pencil) }
-            Button { start = .copyOpen } label: { Label("Duplicate", systemSized: .copy) }
+            // The copy takes the place of this invoice, so this one has to be in the account first.
+            if draft.canSave { Button { act(duplicate) } label: { Label("Duplicate", systemSized: .copy) } }
             Button { picksDesign = true } label: { Label("Change design", systemSized: .palette) }
             if account.premium {
                 Button { act(download) } label: { Label("Download PDF", systemSized: .download) }.disabled(file == nil)
@@ -207,6 +206,10 @@ struct ReviewView: View {
         }
         note = [String(localized: "Invoice saved."), await draft.keepLookForClient()].compactMap { $0 }.joined(separator: " ")
         kept = true
+    }
+
+    private func duplicate() async {
+        if await draft.duplicateSaved() { dismiss() } else { asksNumber = draft.isNumberUsed }
     }
 
     /// The PDF of the invoice as it is kept now, or nil when it can't go out yet.

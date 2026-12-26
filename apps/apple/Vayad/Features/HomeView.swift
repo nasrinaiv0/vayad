@@ -3,7 +3,10 @@ import SwiftUI
 /// Home in the order of the web and Android app: the open invoice, the reminders that are ready, what needs a look, the
 /// money, the last invoices, shortcuts.
 struct HomeView: View {
+    /// Starts another invoice. The open one is saved first, or the person is asked.
     let onNewInvoice: () -> Void
+    /// Goes on with the open invoice.
+    let onResume: () -> Void
     let onSetup: () -> Void
     /// Goes to another main page. A row that needs it is left out while there is none.
     var onOpen: ((AppTab) -> Void)?
@@ -23,7 +26,7 @@ struct HomeView: View {
             if account.premium, figures.shape == .work || !draft.isBlank { newInvoice }
         } content: {
             if !account.premium { Label("Free", icon: .smartphone, size: 16).vayadFont(.footnote, .bold).foregroundStyle(Look.link) }
-            if !draft.isBlank { ResumeCard(draft: draft, open: onNewInvoice) }
+            if !draft.isBlank { ResumeCard(draft: draft, open: onResume) }
             if account.premium { premium } else { free }
         }
         .workNotice($told)

@@ -114,7 +114,7 @@ import XCTest
         let paid = try await account(paid: true)
         let draft = try XCTUnwrap(paid.draft)
         defer { paid.logout() }
-        func list() -> some View { NavigationStack { InvoicesView(onNewInvoice: {}, onDesigns: {}) }.environment(paid).environment(draft) }
+        func list() -> some View { NavigationStack { InvoicesView(onEditor: {}, onDesigns: {}) }.environment(paid).environment(draft) }
         try await picture("list", list())
         fill(draft)
         try await picture("list-dark", dark: true, list())
@@ -124,7 +124,7 @@ import XCTest
         let free = try await account(paid: false)
         let own = try XCTUnwrap(free.draft)
         defer { free.logout() }
-        func device() -> some View { NavigationStack { InvoicesView(onNewInvoice: {}, onDesigns: {}) }.environment(free).environment(own) }
+        func device() -> some View { NavigationStack { InvoicesView(onEditor: {}, onDesigns: {}) }.environment(free).environment(own) }
         try await picture("list-free-new", device())
         fill(own)
         try await picture("list-free", device())

@@ -91,7 +91,7 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 | Aries (shell) | Templates and Automation | `AnswerCard.design`, `.reminders` and `.page` only open a page. Nothing is made or scheduled there by itself. |
 | A notice (shell) | A client's page (work) | `ClientProfileView(id:name:)`. A notice's `estimate_id` is the first save of the invoice, so don't open that one. |
 | A widget or Siri | Any page | `AppRouter.shared.open(…)`. The shell takes it once the account is open. |
-| Any page | The editor (invoices) | `@State var start: DraftStart?` with `.startsDraft($start) { … }`. It keeps the open invoice safe: it is saved in the account first, or the person is asked. |
+| Any page | The editor (invoices) | `@State var start: DraftStart?` with `.startsDraft($start) { … }`. It keeps the open invoice safe: it is saved in the account first, or the person is asked. Never open the editor for "New invoice" without it, because what is typed there would change the invoice that is open. |
 | Saving an invoice (invoices) | A client's usual look (work) | `keepDesign(_:for:email:grant:)` with the design that was saved |
 | The review page and the list (invoices) | The app the client uses (work) | `SendSheet` with an `OutgoingInvoice`. The person presses send there, so never say "sent". |
 | The map (work) | Reminders that run (work) | `StartFlow` asks which unpaid invoices, and `ReminderStart` makes one plan for each. Nothing starts before the person presses the button. |

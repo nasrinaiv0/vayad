@@ -247,7 +247,8 @@ struct RootView: View {
     @discardableResult private func go() -> Bool {
         guard let route = router.take() else { return false }
         switch route {
-        case .newInvoice: sheet = .editor
+        case .newInvoice: close { begin(.blank) }
+        case .openInvoice: sheet = .editor
         case .owed:
             sheet = nil
             show(.home)
@@ -266,9 +267,9 @@ struct RootView: View {
     @ViewBuilder private func screen(for item: AppTab) -> some View {
         switch item {
         case .home:
-            HomeView(onNewInvoice: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
+            HomeView(onNewInvoice: { begin(.blank) }, onResume: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
                      onOwed: { wanted = $0; show(.invoices) }, onOpenDraft: { begin(.saved($0)) }, onNotices: { pages[tab] = .notices })
-        case .invoices: InvoicesView(wanted: $wanted, onNewInvoice: { sheet = .editor }, onDesigns: { show(.templates) })
+        case .invoices: InvoicesView(wanted: $wanted, onEditor: { sheet = .editor }, onDesigns: { show(.templates) })
         case .templates: TemplatesView(onOpenDraft: { sheet = .editor })
         case .automation: ReminderPreviewView()
         case .clients: ClientsView(query: $clientSearch, opensMatch: $opensClient)

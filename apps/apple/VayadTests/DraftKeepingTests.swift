@@ -182,6 +182,75 @@ final class DraftKeepingTests: XCTestCase {
         XCTAssertEqual(words, "New invoices for River Lane Studio start with this design.")
     }
 
+    @MainActor func testANewInvoiceLeavesTheOneBeforeItAlone() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk)
+        await draft.save()
+        let first = try XCTUnwrap(draft.saved?.id)
+        // Something is still typed there, and the editor closed a moment ago.
+        draft.notes = "Thank you"
+        let closing = Task { await draft.autosave() }
+        await Task.yield()
+        desk.next = "INV-0105"
+        let free = await draft.makesRoom()
+        await closing.value
+        XCTAssertTrue(free, "The open invoice is saved without a question")
+        XCTAssertEqual(desk.saves.count, 2)
+
+        try await draft.start(.blank)
+        XCTAssertTrue(draft.isBlank)
+        draft.clientName = "Harbor Café"
+        draft.lines[0].unitPrice = "250.00"
+        try await until { draft.amounts != nil && draft.nextNumber == "INV-0105" }
+        await draft.save()
+        let sent = try XCTUnwrap(ServiceStub.requests.last { $0.request.httpMethod == "POST" && $0.json?["client_name"] != nil }?.json)
+        XCTAssertNil(sent["previous_draft_id"], "It is an invoice of its own")
+        XCTAssertEqual(sent["draft_number"] as? String, "INV-0105")
+        XCTAssertEqual(desk.saves.count, 3)
+        try await draft.open(first)
+        XCTAssertEqual(draft.clientName, "River Lane Studio")
+    }
+
+    @MainActor func testAnInvoiceThatCannotBeSavedKeepsItsPlace() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk)
+        for status in [503, 409] {
+            desk.refusal = status
+            let free = await draft.makesRoom(), copied = await draft.duplicateSaved()
+            XCTAssertFalse(free, "The person is asked before anything takes its place")
+            XCTAssertFalse(copied, "A copy never takes the place of an invoice that is nowhere else")
+            XCTAssertEqual(draft.clientName, "River Lane Studio")
+            XCTAssertNotNil(draft.pending)
+            guard case .failed = draft.cloud else { return XCTFail("The page says why") }
+        }
+        desk.refusal = nil
+        desk.used = ["INV-0104"]
+        let used = await draft.duplicateSaved()
+        XCTAssertFalse(used)
+        XCTAssertTrue(draft.isNumberUsed)
+
+        draft.premium = false
+        let device = await draft.duplicateSaved()
+        XCTAssertFalse(device, "The Free plan keeps one invoice")
+        draft.premium = true
+        draft.use(number: "INV-0120")
+        let copied = await draft.duplicateSaved()
+        XCTAssertTrue(copied)
+        XCTAssertNil(draft.saved)
+        XCTAssertEqual(draft.fields.number, "")
+        XCTAssertEqual(draft.clientName, "River Lane Studio")
+    }
+
+    @MainActor func testAClientsInvoiceStartsWithTheirAddressAndDesign() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk), own = ClientDesign(design: try PremiumCollection.bundled()[1])
+        await draft.save()
+        let free = await draft.makesRoom()
+        XCTAssertTrue(free)
+        try await draft.start(.client(DraftClient(name: "Harbor Café", email: "hello@harbor.example", design: own)))
+        XCTAssertNil(draft.saved)
+        XCTAssertEqual(draft.clientName, "Harbor Café")
+        XCTAssertEqual(draft.printed.customer.email, "hello@harbor.example")
+        XCTAssertEqual(draft.printed.look.design, own.design)
+    }
+
     @MainActor func testALostAnswerSendsTheSameSaveAgain() async throws {
         let desk = DraftDesk(), draft = try await premium(desk)
         desk.losesAnswer = true

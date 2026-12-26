@@ -3,7 +3,8 @@ import Observation
 
 /// Where a widget, Siri or a picture test asked to go.
 enum AppRoute: Equatable, Sendable {
-    case newInvoice, owed, notices
+    /// `openInvoice` goes on with the invoice that is open, and `newInvoice` starts another one.
+    case newInvoice, openInvoice, owed, notices
     case client(String)
 
     init?(url: URL) {

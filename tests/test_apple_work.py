@@ -6,6 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "apps/apple/Vayad/Core"
+FEATURES = ROOT / "apps/apple/Vayad/Features"
 
 
 class AppleWorkTests(unittest.TestCase):
@@ -27,6 +28,23 @@ class AppleWorkTests(unittest.TestCase):
         self.assertEqual(len(words), 6)
         swift = (CORE / "ReminderDraft.swift").read_text()
         self.assertEqual([line for line in words if f'"{line}"' not in swift], [])
+
+    def test_every_new_invoice_is_a_new_one(self):
+        # Opening the editor alone goes on with the invoice that is open, and what is typed there changes that one.
+        root = (ROOT / "apps/apple/Vayad/RootView.swift").read_text()
+        opened = re.findall(r"onNewInvoice: \{ ([^}]+) \}", root)
+        self.assertGreater(len(opened), 0)
+        self.assertEqual(set(opened), {"begin(.blank)"})
+        self.assertIn("case .newInvoice: close { begin(.blank) }", root)
+        home = (FEATURES / "HomeView.swift").read_text()
+        self.assertIn("ResumeCard(draft: draft, open: onResume)", home)
+        self.assertIn("AppRouter.shared.open(.openInvoice)", (FEATURES / "AccountViews.swift").read_text())
+
+    def test_only_one_place_puts_another_invoice_over_the_open_one(self):
+        # It saves the open invoice first, or asks. Setup looks whether anything is open, and Data settings deletes it.
+        calls = re.compile(r"draft\.(reset|startBlank|fill|duplicate)\(")
+        found = {path.stem for path in FEATURES.glob("*.swift") if calls.search(path.read_text())}
+        self.assertEqual(found, {"SetupView", "DataSettings"})
 
 
 if __name__ == "__main__":

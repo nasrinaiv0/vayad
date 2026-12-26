@@ -20,7 +20,7 @@ struct ClientProfileView: View {
     @State private var page: ClientPage
     @State private var sheet: Sheet?
     @State private var notice: WorkNotice?
-    @State private var replacing = false
+    @State private var start: DraftStart?
     @State private var removing = false
     @State private var scrolled = false
 
@@ -47,10 +47,9 @@ struct ClientProfileView: View {
         .task(id: account.premium) { await load() }
         .refreshable { await load() }
         .sheet(item: $sheet) { shown($0).modifier(AppLockPrivacyCover()) }
-        .alert("Start a new invoice?", isPresented: $replacing) {
-            Button("Keep editing", role: .cancel) {}
-            Button("Replace", role: .destructive, action: startInvoice)
-        } message: { Text("This replaces the invoice you have open. You can’t undo this.") }
+        .startsDraft($start) { sheet = .invoice }
+        // The editor saves when it closes, and the new invoice belongs in this list.
+        .onChange(of: draft.saved?.id) { if draft.saved != nil { Task { await load() } } }
     }
 
     @ViewBuilder private var content: some View {
@@ -61,7 +60,7 @@ struct ClientProfileView: View {
             EmptyState("Client not found", text: "They may have been deleted, or belong to another account.", button: "See all clients") { dismiss() }
         case .ready:
             ClientHeader(card: page.card, canEdit: page.knowsWays, edit: { sheet = .settings }) {
-                if draft.isBlank { startInvoice() } else { replacing = true }
+                start = .client(DraftClient(name: page.card.name, email: page.card.email, design: page.profile?.design))
             }
             .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -90 } action: { scrolled = $0 }
             if let profile = page.profile { records(profile) } else { noHistory }
@@ -114,12 +113,6 @@ struct ClientProfileView: View {
                 Task { await account.refreshOwed() }
             }
         }
-    }
-
-    private func startInvoice() {
-        draft.reset()
-        draft.clientName = page.card.name
-        sheet = .invoice
     }
 
     private func load() async {
