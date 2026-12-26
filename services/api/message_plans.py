@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from psycopg.errors import InvalidParameterValue
+from psycopg.errors import InvalidParameterValue, ObjectNotInPrerequisiteState
 from psycopg.types.json import Jsonb
 from pydantic import AfterValidator, AwareDatetime, Field, TypeAdapter
 
@@ -152,6 +152,7 @@ class _Sending(StrictModel):
 
 _ROWS = TypeAdapter(list[_Row])
 _SENDING = TypeAdapter(list[_Sending])
+LEAVING = (409, "Reminders wait because you asked us to delete your account")
 REFUSED = {
     "missing": (404, "This invoice is no longer available"),
     "running": (409, "This invoice already has reminders"),
@@ -189,7 +190,11 @@ def _stored(steps: Sequence[NewMessage]) -> Jsonb:
 
 
 def _change(db: Database, actor: VerifiedPrincipal, plan_id: UUID, action: Action) -> None:
-    if not _one(db, "select vayad_private.change_message_plan(%s, %s, %s, %s, %s)", (*_actor(actor), plan_id, action)):
+    try:
+        found = _one(db, "select vayad_private.change_message_plan(%s, %s, %s, %s, %s)", (*_actor(actor), plan_id, action))
+    except ObjectNotInPrerequisiteState:
+        raise HTTPException(*LEAVING) from None
+    if not found:
         raise HTTPException(404, "These reminders have finished or were removed")
 
 
@@ -228,6 +233,8 @@ def start(body: NewMessagePlan, today: Today, actor: PersonalOwner) -> list[Mess
                           (*_actor(actor), body.id, body.estimate_id, body.time_zone, _stored(body.steps)))
         except InvalidParameterValue:
             raise HTTPException(422, "Check the time zone and the days") from None
+        except ObjectNotInPrerequisiteState:
+            raise HTTPException(*LEAVING) from None
         if answer != "saved":
             raise HTTPException(*REFUSED[str(answer)])
         if paused:

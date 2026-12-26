@@ -1,7 +1,7 @@
 import {useCallback, useState} from 'react';
 import {useToast} from '../../../components/ui/Toast';
 import {localToday} from '../../../lib/format';
-import {changePlan, startPlan, type MessagePlan} from '../../send/plans';
+import {changePlan, planProblem, startPlan, type MessagePlan} from '../../send/plans';
 import {usePlans} from '../../send/usePlans';
 
 /** Only a plan that sent nothing yet can come back exactly as it was. */
@@ -18,7 +18,7 @@ export function useRunning(owner: string | null) {
   async function run(plan: MessagePlan, action: () => Promise<void>, failure: string): Promise<boolean> {
     if (busy) return false;
     setBusy(plan.id);
-    try { await action(); return true; } catch { toast(failure, 'error'); return false; } finally { setBusy(''); }
+    try { await action(); return true; } catch (error) { toast(planProblem(error, failure), 'error'); return false; } finally { setBusy(''); }
   }
   const tell = (plan: string, action: 'pause' | 'continue' | 'remove') => change((account, signal) => changePlan(account, plan, action, signal));
   const pause = (plan: MessagePlan) => void run(plan, () => tell(plan.id, 'pause'), 'Vayad couldn’t pause these reminders. Try again.');

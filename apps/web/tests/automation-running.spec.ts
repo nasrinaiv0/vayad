@@ -39,6 +39,15 @@ test('the reminders that are on say what comes next, and can pause and continue'
   await expect(badge(page)).toContainText('On for 1 invoice');
 });
 
+test('reminders that wait for an account deletion say so and don’t offer another try', async ({page}) => {
+  const own = await ownMap(page, {plans: [plan(1, {number: 'INV-0101', state: 'paused', ready: null, steps: [step(1, 4)]})]});
+  own.leaving = true;
+  await more(page, 'INV-0101').click();
+  await page.getByRole('menuitem', {name: 'Continue'}).click();
+  await expect(page.getByText('Reminders wait because you asked us to delete your account.')).toBeVisible();
+  await expect(rows(page)).toContainText('Paused');
+});
+
 test('removing can be undone while nothing was sent, and is asked first after that', async ({page}) => {
   const own = await ownMap(page, {plans: [plan(1, {number: 'INV-0101', ready: null, steps: [step(1, 4)]}),
     plan(2, {number: 'INV-0102', ready: null, steps: [step(1, -4, {status: 'sent', settled_at: new Date().toISOString()}), step(2, 9)]})]});

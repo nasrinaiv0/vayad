@@ -9,7 +9,7 @@ import {useWorkspaceData} from '../../../lib/workspace';
 import {UndoNote} from '../../automation/UndoNote';
 import {SendForMe} from '../../channels/SendForMe';
 import {PlanCard} from '../../send/PlanCard';
-import {changePlan, startPlan, type MessagePlan} from '../../send/plans';
+import {changePlan, planProblem, startPlan, type MessagePlan} from '../../send/plans';
 import {readyMessages} from '../../send/ready';
 import {PlanSheet, type PlannedEstimate} from '../../send/PlanSheet';
 import {ReadyList} from '../../send/ReadyList';
@@ -41,7 +41,7 @@ export function ClientReminders({owner, client, profile, onOpen, onSettings}: {
   async function run(plan: MessagePlan, action: () => Promise<void>, failure: string) {
     if (busy) return false;
     setBusy(plan.id);
-    try { await action(); return true; } catch { toast(failure, 'error'); return false; } finally { setBusy(''); }
+    try { await action(); return true; } catch (error) { toast(planProblem(error, failure), 'error'); return false; } finally { setBusy(''); }
   }
   const switchTo = (plan: MessagePlan, action: 'pause' | 'continue') => void run(plan, () => change((account, signal) => changePlan(account, plan.id, action, signal)), 'Vayad couldn’t change these reminders. Try again.');
   async function remove(plan: MessagePlan) {
