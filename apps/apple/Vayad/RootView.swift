@@ -46,6 +46,8 @@ struct RootView: View {
     /// The pages whose title has moved into the bar.
     @State private var scrolled = Set<AppTab>()
     @Environment(\.horizontalSizeClass) private var width
+    /// How wide the window is. The greeting takes what the tools leave.
+    @State private var windowWidth: CGFloat = 390
     @Environment(\.scenePhase) private var phase
     /// One sheet at a time. Changing it closes the open one and shows the next.
     private enum Sheet: String, Identifiable {
@@ -99,6 +101,7 @@ struct RootView: View {
         }
         // A wide iPad would put the tabs at the top. There Clients, the bell and the gear had no room left.
         .environment(\.horizontalSizeClass, .compact)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
         // The chosen tab has the colour of a link. Plain yellow could not be read on the light bar.
         .tint(Look.link)
         .onAppear {
@@ -295,7 +298,7 @@ struct RootView: View {
         return MainHeader(
             welcome: welcome, today: account.notices.today, news: account.notices.news,
             face: AccountFace(welcome: welcome, logo: own.isEmpty ? draft.logo?.dataURL ?? "" : own, isSynced: account.premium),
-            isPremium: account.premium, isSmall: isSmall(item), open: open)
+            isPremium: account.premium, isSmall: isSmall(item), room: Welcome.room(onPage: windowWidth), open: open)
     }
 
     /// On a phone the title of the page takes the greeting's place. Before iOS 18 nothing says when a page scrolls, so

@@ -115,12 +115,16 @@ import XCTest
         save(window, "shell-\(name)")
     }
 
+    /// What a page does while it scrolls: its title takes the greeting's place in the bar.
+    @MainActor @Observable private final class Scroll { var isSmall = false }
+
     /// A main page under the header, without the rest of the app.
     private struct Page: View {
         let account: NativeAccount
         let welcome: Welcome
         var logo = ""
-        var isSmall = false
+        var scroll = Scroll()
+        @State private var width: CGFloat = 390
 
         var body: some View {
             NavigationStack {
@@ -128,11 +132,54 @@ import XCTest
                     .toolbar {
                         MainHeader(welcome: welcome, today: account.notices.today, news: account.notices.news,
                                    face: AccountFace(welcome: welcome, logo: logo, isSynced: account.premium),
-                                   isPremium: account.premium, isSmall: isSmall) { _ in }
+                                   isPremium: account.premium, isSmall: scroll.isSmall, room: Welcome.room(onPage: width)) { _ in }
                     }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .environment(account)
         }
+    }
+
+    /// Whether words stand beside the fox. The bar can cut them away without a word to VoiceOver, so only the picture
+    /// tells. It counts the points that stand out from the page, in the hundred points after the fox.
+    private func greets(_ window: UIWindow) throws -> Bool {
+        func bars(_ view: UIView) -> [UINavigationBar] { (view as? UINavigationBar).map { [$0] } ?? view.subviews.flatMap(bars) }
+        let bar = try XCTUnwrap(bars(window).first)
+        let frame = bar.convert(bar.bounds, to: window)
+        let place = CGRect(x: 74, y: frame.midY - 20, width: 100, height: 40)
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let whole = try XCTUnwrap(image.cgImage), width = Int(place.width), height = Int(place.height)
+        let canvas = try XCTUnwrap(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                             space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        // The canvas counts from below.
+        canvas.draw(whole, in: CGRect(x: -place.minX, y: place.maxY - window.bounds.height, width: window.bounds.width, height: window.bounds.height))
+        let bytes = try XCTUnwrap(canvas.data).bindMemory(to: UInt8.self, capacity: width * height)
+        let points = UnsafeBufferPointer(start: bytes, count: width * height)
+        let page = Int(try XCTUnwrap(points.first))
+        return points.filter { abs(Int($0) - page) > 60 }.count > 40
+    }
+
+    /// The title takes the greeting's place while the page is scrolled, and the greeting comes back.
+    func testTheGreetingStandsBesideTheFox() async throws {
+        let paid = try await account(paid: true)
+        defer { paid.logout() }
+        let morning = try XCTUnwrap(Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: Date()))
+        let day = Welcome(now: morning), scroll = Scroll()
+        let window = try show(Page(account: paid, welcome: day, scroll: scroll))
+        defer { close(window) }
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertTrue(try greets(window), "a stranger is not greeted")
+        await day.meet(ServiceStub.service { Self.answer($0) }, try XCTUnwrap(paid.grant))
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(try greets(window), "the greeting left when the name came")
+        scroll.isSmall = true
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertFalse(try greets(window), "the greeting stands in the title's way")
+        scroll.isSmall = false
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertTrue(try greets(window), "the greeting didn't come back")
     }
 
     func testTheHeader() async throws {
@@ -151,7 +198,9 @@ import XCTest
         try await picture("header-night-dark", dark: true, Page(account: paid, welcome: night))
         try await picture("header-free", Page(account: free, welcome: Welcome(now: morning)))
         try await picture("header-large", Page(account: paid, welcome: day).environment(\.dynamicTypeSize, .accessibility3))
-        try await picture("header-scrolled", Page(account: paid, welcome: day, isSmall: true))
+        let scroll = Scroll()
+        scroll.isSmall = true
+        try await picture("header-scrolled", Page(account: paid, welcome: day, scroll: scroll))
     }
 
     /// The whole app after signing in.
