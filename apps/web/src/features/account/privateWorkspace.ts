@@ -235,7 +235,7 @@ export function useSavedDrafts(user: User | null, refresh = 0, includeComplete =
         }
         const ids = rows.map(row => row.id);
         const [owned, successors] = await Promise.all([
-          client.from('invoice_draft_snapshots').select(folder ? DRAFT_SUMMARY : 'draft_id').eq('owner_id', owner)
+          client.from('invoice_draft_snapshots').select(DRAFT_SUMMARY).eq('owner_id', owner)
             .in('draft_id', ids).abortSignal(signal),
           client.from('invoice_draft_snapshots').select('previous_draft_id').eq('owner_id', owner)
             .in('previous_draft_id', ids).abortSignal(signal),

@@ -2,16 +2,23 @@ import {useEffect, useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../../components/ui/Dialog';
 import {EmptyState, ErrorState} from '../../components/ui/primitives';
+import {SearchPicker} from '../../components/ui/SearchPicker';
 import {isObject} from '../../lib/api';
+import {addDays} from '../../lib/draft';
+import {formatDecimal, instantParts} from '../../lib/format';
 import {useWorkspaceData} from '../../lib/workspace';
 import {workspace} from '../../utils/supabase/client';
 import {useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
+import {ZONES} from '../automation/zones';
 import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 const CADENCES = {daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly'};
 // The shared loader refetches earlier pages. Bound automatic lookups and leave older pages on demand.
 const AUTO_SOURCE_PAGES = 4;
+/** The database takes a first day up to two years ahead. */
+const LONGEST_WAIT_DAYS = 731;
+const zones = ZONES.map(zone => ({code: zone, name: zone.replaceAll('_', ' ')}));
 type Cadence = keyof typeof CADENCES;
 const COLUMNS = 'id,source_draft_id,cadence,timezone,next_run_at,last_generated_at,enabled';
 type Rule = {id: string; source_draft_id: string; cadence: Cadence; timezone: string;
@@ -33,6 +40,7 @@ function isDraftRun(value: unknown): value is DraftRun {
 
 function describeDraft(draft?: SavedDraft) {
   if (!draft) return 'Saved invoice';
+  if (draft.summary) return [draft.summary.number, draft.summary.client, formatDecimal(draft.currency, draft.summary.total)].filter(Boolean).join(' · ');
   return `${draft.currency} · ${new Date(draft.created_at).toLocaleString()} · ${draft.items.length} ${draft.items.length === 1 ? 'line' : 'lines'}`;
 }
 
@@ -94,6 +102,7 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
   const [message, setMessage] = useState('');
   const [cancelRule, setCancelRule] = useState<Rule | null>(null);
   const owner = user?.id;
+  const today = instantParts(new Date().toISOString(), zone).date;
   const saved = drafts.status === 'ready' ? drafts.rows : [];
   const rules = state && state !== 'error' ? state.rules : null;
   const editorScheduled = rules?.some(rule => rule.source_draft_id === recurringSourceId);
@@ -128,7 +137,7 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
     setMessage('');
     try {
       const {error} = await workspace.from('recurring_draft_rules').insert({
-        source_draft_id: selected, cadence, start_date: date, timezone: zone.trim(),
+        source_draft_id: selected, cadence, start_date: date, timezone: zone,
       });
       if (error) setMessage(error.code === '23505' ? 'This invoice already has a schedule.' : error.code === '22023'
         ? 'Check the time zone and choose a start date from today through the next two years.' : 'Could not save the schedule.');
@@ -180,14 +189,14 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
         : eligible.length ? <form className="panel-card" onSubmit={event => void create(event)}>
         <label className="field"><span className="field-label">Invoice to repeat</span><select required value={selected} disabled={busy} onChange={event => setChoice(event.target.value)}>
           <option value="">Choose a saved invoice</option>
-          {eligible.map(draft => <option key={draft.id} value={draft.id}>{draft.id === recurringSourceId ? 'The invoice you came from' : describeDraft(draft)}</option>)}
+          {eligible.map(draft => <option key={draft.id} value={draft.id}>{describeDraft(draft)}</option>)}
         </select></label>
-        {source && selected === recurringSourceId && <p className="field-hint">{describeDraft(source)}</p>}
+        {source && selected === recurringSourceId && <p className="field-hint">The invoice you came from.</p>}
         <label className="field"><span className="field-label">Repeats</span><select value={cadence} onChange={event => setCadence(event.target.value as Cadence)}>
           {(Object.keys(CADENCES) as Cadence[]).map(option => <option value={option} key={option}>{CADENCES[option]}</option>)}
         </select></label>
-        <label className="field"><span className="field-label">First run date</span><input type="date" value={date} required onChange={event => setDate(event.target.value)}/></label>
-        <label className="field"><span className="field-label">Time zone</span><input value={zone} required maxLength={64} onChange={event => setZone(event.target.value)}/></label>
+        <label className="field"><span className="field-label">First run date</span><input type="date" value={date} required min={today} max={addDays(today, LONGEST_WAIT_DAYS)} onChange={event => setDate(event.target.value)}/></label>
+        <SearchPicker label="Time zone" value={zone} options={zones} codes={false} placeholder="Search time zones" disabled={busy} onChange={setZone}/>
         <p className="fine-print">Each copy is made just after midnight in this time zone. After an outage, Vayad makes one copy to catch up.</p>
         <div><button type="submit" className="button primary" disabled={busy || !selected}>Save schedule</button></div>
       </form> : !sourceHint && <p>{drafts.status === 'loading' ? 'Loading your invoices…' : drafts.status === 'error'
