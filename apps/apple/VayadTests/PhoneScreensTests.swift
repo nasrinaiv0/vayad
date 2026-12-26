@@ -45,12 +45,12 @@ import XCTest
 
     func testPhoneScreens() async throws {
         try await picture("owed", NavigationStack {
-            MainPage("Home") { OwedSection(state: .ready(report), retry: {}) }
+            MainPage("Home") { OwedSection(state: .ready(self.report), retry: {}) }
         })
         try await picture("client", NavigationStack {
             MainPage("Clients") {
-                ClientMoney(profile: profile)
-                ClientRecords(profile: profile)
+                ClientMoney(profile: self.profile)
+                ClientRecords(profile: self.profile)
             }
         })
         let suite = "vayad-pictures." + UUID().uuidString
@@ -83,7 +83,7 @@ import XCTest
         /// Built again for each picture, so the badge follows what has been seen.
         func home() -> some View {
             NavigationStack {
-                MainPage("Home") { OwedSection(state: .ready(report), retry: {}) }.toolbar {
+                MainPage("Home") { OwedSection(state: .ready(self.report), retry: {}) }.toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
                         NoticesButton(news: notices.news) {}
                         Button {} label: { Label("Settings", systemImage: "gearshape.fill").symbolRenderingMode(.hierarchical) }
