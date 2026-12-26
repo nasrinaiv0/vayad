@@ -1,4 +1,4 @@
-import {completeEmailSignIn} from './helpers';
+import {completeEmailSignIn, emptyAccount} from './helpers';
 import {expect, test} from '@playwright/test';
 
 test('verified authenticators protect sign-in and can be managed in Settings', async ({page}) => {
@@ -13,6 +13,7 @@ test('verified authenticators protect sign-in and can be managed in Settings', a
   const token = (aal: string) => ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp: 2147483647, aal})).toString('base64url'), 'fixture'].join('.');
   const session = (aal: string) => ({access_token: token(aal), refresh_token: 'fixture', expires_in: 3600, token_type: 'bearer', user: user()});
 
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', async route => {
     const request = route.request();
     switch (`${request.method()} ${new URL(request.url()).pathname}`) {

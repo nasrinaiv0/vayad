@@ -55,6 +55,7 @@ test('the next number keeps the way of writing, and any other one can be typed',
   await review(page);
   await save(page);
   await expect.poll(() => saved.map(content => content.draft_number)).toEqual(['A-7']);
+  await expect(reviewPage(page).getByText('Invoice saved.')).toBeVisible();
 });
 
 test('without a connection the field is empty and the number comes with the save', async ({page}) => {

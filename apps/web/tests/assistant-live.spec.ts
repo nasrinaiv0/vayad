@@ -1,7 +1,7 @@
 import {expect, test, type Locator, type Page} from '@playwright/test';
 import {hasPrivateDetails} from '../src/features/chat/privateDetails';
 import examples from './fixtures/private-details.json' with {type: 'json'};
-import {completeEmailSignIn} from './helpers';
+import {completeEmailSignIn, emptyAccount} from './helpers';
 
 const uid = '11111111-1111-4111-8111-111111111111';
 const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
@@ -11,6 +11,7 @@ async function liveWorkspace(page: Page) {
     const response = await route.fetch();
     await route.fulfill({response, json: {...await response.json(), ai_assistant: true}});
   });
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/v1/otp') return route.fulfill({json: {}});

@@ -58,8 +58,10 @@ import XCTest
         let notices = try store { json }
         await notices.load(grant(person), premium: true)
         XCTAssertEqual(notices.news, 3)
+        let shown = notices.ids
         notices.markSeen()
         XCTAssertEqual(notices.news, 0)
+        XCTAssertEqual(notices.ids, shown, "The page waits for new things. Seeing what is there must not look like one")
 
         let later = Data(String(decoding: json, as: UTF8.self).replacingOccurrences(of: "2026-12-26", with: "2026-12-27").utf8)
         let next = try store { later }

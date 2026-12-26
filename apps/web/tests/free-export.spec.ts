@@ -1,4 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
+import {emptyAccount} from './helpers';
 
 test.use({baseURL:'http://127.0.0.1:4174', viewport:{width:390,height:844}});
 const owner = '11111111-1111-4111-8111-111111111111';
@@ -10,6 +11,7 @@ async function auth(page: Page) {
     const response=await route.fetch();
     await route.fulfill({response,json:{...await response.json(),verified_identity:true,premium_designs:false,draft_privacy_configured:false}});
   });
+  await emptyAccount(page);
   await page.context().route('https://vayad-fixture.supabase.co/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/v1/token' || path === '/auth/v1/verify') return route.fulfill({json:{

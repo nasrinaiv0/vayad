@@ -107,8 +107,8 @@ final class NoticeStore {
         return messages.ready.sorted { $0.due_date < $1.due_date }.filter { served.insert($0.client?.id ?? $0.id).inserted }
     }
 
-    /// Everything that can be new, the most useful first.
-    private var ids: [String] {
+    /// Everything that can be new, the most useful first. Seeing it doesn't change it, so the page can wait for it.
+    var ids: [String] {
         guard isOn(.all) else { return [] }
         let ready = reminders.map { ["ready", $0.id.uuidString.lowercased(), String($0.ready ?? 0)].joined(separator: ":") }
         return ready + (late + soon).map(\.id) + replies.map(\.id)

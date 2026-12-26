@@ -1,4 +1,4 @@
-import {answerSender, completeEmailSignIn, backToEditor} from './helpers';
+import {answerSender, backToEditor, completeEmailSignIn, emptyAccount} from './helpers';
 import {test, expect} from '@playwright/test';
 
 test('private workspace sign-in and draft save use the signed-in identity',async({page})=>{
@@ -9,6 +9,7 @@ test('private workspace sign-in and draft save use the signed-in identity',async
   let deletes=0;
   let refreshed=false;
   await page.clock.install();
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**',async route=>{
     const path=new URL(route.request().url()).pathname;
     if(path==='/auth/v1/token' && new URL(route.request().url()).searchParams.get('grant_type')==='refresh_token'){

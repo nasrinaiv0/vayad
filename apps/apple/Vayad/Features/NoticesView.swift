@@ -36,7 +36,8 @@ struct NoticesView: View {
             }
         }
         .workNotice($told)
-        .onChange(of: notices.news, initial: true) { notices.markSeen() }
+        // The count goes back to zero right here. When a reply followed in the same moment, SwiftUI didn't tell a second time.
+        .onChange(of: notices.ids, initial: true) { notices.markSeen() }
         .task(id: notices.isOn(.all)) { await retry() }
         .refreshable { await retry() }
     }

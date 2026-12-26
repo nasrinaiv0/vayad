@@ -133,3 +133,17 @@ export async function slides(page: Page, group: Locator, next: Locator) {
   await expect(next).toHaveCSS('background-color', landed.fill);
   await slow(page, '280ms');
 }
+
+/**
+ * The test service knows no accounts. It refuses every private report, and a refusal locks the app in the middle of a test.
+ * So a page with a made-up sign-in calls this first: an account without anything saved. What a test answers itself comes before it.
+ */
+export async function emptyAccount(page: Page) {
+  const answer = (path: string, json: unknown) => page.context().route('**/api/v1/personal/' + path, route => route.fulfill({json}));
+  await page.context().route('**/api/v1/personal/**', route => route.fulfill({status: 503, json: {detail: 'Unavailable'}}));
+  await answer('receivables/alerts*', {alerts: [], more: 0});
+  await answer('receivables?*', {money: [], clients: []});
+  await answer('messages?*', []);
+  await answer('invoices?*', {invoices: [], next: null});
+  await answer('invoices/next-number', {number: 'INV-0001'});
+}

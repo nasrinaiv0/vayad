@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {test, expect, type Page, type Route} from '@playwright/test';
+import {emptyAccount} from './helpers';
 import {completeEmailSignIn, continueSteps} from './helpers';
 
 // Regression tests for the independent review of PR #16. Fictional data; Supabase is mocked.
@@ -18,8 +19,9 @@ async function builtInDesign(page: Page) {
 /** The session cookie (@supabase/ssr) is written asynchronously: wait for it before any reload. */
 const sessionStored = (page: Page) => expect.poll(async () => (await page.context().cookies()).some(cookie => /-auth-token(\.\d+)?$/.test(cookie.name))).toBe(true);
 
-function mockSupabase(page: Page, profiles: () => unknown[], delayMs = 0) {
-  return page.route(`${SUPABASE}/**`, async (route: Route) => {
+async function mockSupabase(page: Page, profiles: () => unknown[], delayMs = 0) {
+  await emptyAccount(page);
+  await page.route(`${SUPABASE}/**`, async (route: Route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === '/auth/v1/otp') return route.fulfill({json: {}});
@@ -256,6 +258,7 @@ test('the code step auto-submits, accepts a pasted code, and celebrates before c
   let verified = 0;
   let completeVerification!: () => void;
   const pending = new Promise<void>(resolve => { completeVerification = resolve; });
+  await emptyAccount(page);
   await page.route(`${SUPABASE}/**`, async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/v1/otp') return route.fulfill({json: {}});

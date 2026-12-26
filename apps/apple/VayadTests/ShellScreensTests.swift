@@ -99,11 +99,14 @@ import XCTest
         return account
     }
 
-    private func picture(_ name: String, dark: Bool = false, _ view: some View) async throws {
+    /// `isReady` says when the page has everything. A busy machine can need longer than the pause.
+    private func picture(_ name: String, dark: Bool = false, _ view: some View, isReady: @MainActor () -> Bool = { true }) async throws {
         let window = try show(view)
         if dark { window.overrideUserInterfaceStyle = .dark }
-        defer { window.isHidden = true }
+        defer { close(window) }
         try await Task.sleep(for: .seconds(1.5))
+        for _ in 0..<100 where !isReady() { try await Task.sleep(for: .milliseconds(200)) }
+        XCTAssertTrue(isReady(), "\(name) never had everything")
         save(window, "shell-\(name)")
     }
 
@@ -211,17 +214,17 @@ import XCTest
         let account = work.account, notices = account.notices
         account.setupOffered = true
         await work.draft.follow(premium: true, service: account.service)
+        /// Only the page itself marks things as seen, so this also says that the app went there.
+        func isOpen() -> Bool { !notices.late.isEmpty && notices.reminders.count == 1 && notices.replies.count == 1 && notices.news == 0 }
         func opened() throws -> some View {
+            notices.forget()
             AppRouter.shared.open(.notices)
             return try app(account)
         }
-        try await picture("notices", opened())
-        XCTAssertNil(AppRouter.shared.pending, "The app went to the page")
-        XCTAssertEqual(notices.reminders.count, 1)
-        XCTAssertEqual(notices.replies.count, 1)
-        XCTAssertEqual(notices.news, 0, "Everything on the page has been seen")
-        try await picture("notices-dark", dark: true, opened())
-        try await picture("notices-large", opened().environment(\.dynamicTypeSize, .accessibility2))
+        try await picture("notices", opened(), isReady: isOpen)
+        XCTAssertNil(AppRouter.shared.pending)
+        try await picture("notices-dark", dark: true, opened(), isReady: isOpen)
+        try await picture("notices-large", opened().environment(\.dynamicTypeSize, .accessibility2), isReady: isOpen)
         try await picture("notices-settings", work.screen(NotificationSettings(notices: notices) {}))
         notices.change(.all, to: false)
         try await picture("notices-off", work.screen(NoticesView(notices: notices, retry: {}) { _ in }))

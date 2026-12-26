@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {expect, test, type Page} from '@playwright/test';
-import {completeEmailSignIn, continueSteps, editLine, backToEditor, reviewPage} from './helpers';
+import {backToEditor, completeEmailSignIn, continueSteps, editLine, emptyAccount, reviewPage} from './helpers';
 
 // Owner direction (24 December): every invoice carries a logo, or the business's or person's name when there is none.
 const uid = '11111111-1111-4111-8111-111111111111';
@@ -11,6 +11,7 @@ async function signedIn(page: Page, premium: boolean) {
     const response = await route.fetch();
     await route.fulfill({response, json: {...await response.json(), premium_designs: premium}});
   });
+  await emptyAccount(page);
   await page.route('https://vayad-fixture.supabase.co/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/v1/verify' || path === '/auth/v1/token') return route.fulfill({json: {
