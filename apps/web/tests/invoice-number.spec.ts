@@ -175,7 +175,7 @@ test('an account counts on from what this device sent before it had the account�
   expect(saved.map(content => content.draft_number)).toEqual(['INV-0006']);
 });
 
-test('an invoice that goes out unsaved takes its number too', async ({page}) => {
+test('an invoice that goes out is saved with its number, and takes it too when it can’t be saved', async ({page}) => {
   const {saved, fail} = await open(page);
   await write(page);
   await expect(numberRow(page)).toContainText('INV-0105');
@@ -184,10 +184,9 @@ test('an invoice that goes out unsaved takes its number too', async ({page}) => 
   await reviewPage(page).getByRole('button', {name: 'Send', exact: true}).click();
   await expect(page.getByRole('dialog', {name: /Send/})).toBeVisible();
   await page.keyboard.press('Escape');
-  expect(saved).toEqual([]);
+  expect(saved.map(item => item.draft_number)).toEqual(['INV-0105']);
   await page.goto('/#invoices');
   await page.locator('main').getByRole('button', {name: 'New invoice'}).click();
-  await page.getByRole('button', {name: 'Start new invoice'}).click();
   await expect(numberRow(page)).toContainText('INV-0106');
   // The same when the account can’t be reached.
   await write(page);

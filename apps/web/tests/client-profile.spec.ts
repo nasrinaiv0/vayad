@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
-import {answerSender, reviewPage, settled} from './helpers';
+import {answerSender, editLine, reviewPage, settled} from './helpers';
 import type {components} from '../src/schema';
 import {prepare} from './sessionFixture';
 
@@ -146,6 +146,8 @@ test('the whole estimate and its buttons fit one phone screen, and saving sets t
   await page.getByRole('button', {name: /Invoice design/}).click();
   await page.getByRole('dialog').getByRole('listitem').filter({hasText: 'Imperial Navy'}).getByRole('button').click();
   await page.getByRole('button', {name: 'New invoice', exact: true}).click();
+  // Without an item the review first says what is missing, and the page starts lower.
+  await editLine(page, 1, {description: 'Website', unit_price: '1500.00'});
   for (const height of [844, 667]) {
     await page.setViewportSize({width: height === 667 ? 375 : 390, height});
     if (height === 844) {
