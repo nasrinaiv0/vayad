@@ -29,7 +29,8 @@
 }
 .with-codes .picker-option { grid-template-columns: 40px minmax(0, 1fr) auto; }
 .picker-option:hover:not(:disabled), .picker-option:focus-visible { background: var(--hairline); outline: none; }
-/* Return takes this one, so it looks ready. */
+.picker:has(input:focus) .searching .picker-option:hover:not(:disabled) { background: color-mix(in srgb, var(--hairline) 45%, transparent); }
+/* Return takes this one, so it looks more ready than the one under the pointer. */
 .picker:has(input:focus) .searching li:first-child .picker-option:enabled { background: var(--hairline); }
 :root:not([data-pointer]) .picker-option:focus-visible { box-shadow: inset 0 -2px var(--focus-ring); }
 .picker-option[aria-current='true'] { background: color-mix(in srgb, var(--accent) 22%, transparent); }

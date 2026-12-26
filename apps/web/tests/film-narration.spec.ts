@@ -151,6 +151,8 @@ test('a still picture reads its own scene and then stops, also by keyboard and w
 test('a slow connection never holds the film up, and the sound joins when it is there', async ({page}) => {
   const {started} = await studio(page, {wait: 4000});
   await page.goto(PUBLIC);
+  // The app is drawn a moment after the page has loaded, because it knows its language first.
+  await expect(button(page, 'Play with sound')).toBeVisible();
   const asked = Date.now();
   await button(page, 'Play with sound').click();
   await mode(page, 'playing');
