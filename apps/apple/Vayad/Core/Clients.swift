@@ -37,6 +37,11 @@ struct ClientDesign: Codable, Hashable, Sendable {
     }
 }
 
+extension BusinessProfile {
+    /// The look of every invoice for a client without a design of their own.
+    var look: ClientDesign { ClientDesign(design: design, background: background.isEmpty ? nil : background) }
+}
+
 /// Money the person says they received. Vayad does not collect or confirm it. Keep this value until the service
 /// answers and send the same one again after a lost connection, so one payment never counts twice.
 struct ReceivedPayment: Encodable, Hashable, Sendable {

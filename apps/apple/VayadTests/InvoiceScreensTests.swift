@@ -114,7 +114,7 @@ import XCTest
         let paid = try await account(paid: true)
         let draft = try XCTUnwrap(paid.draft)
         defer { paid.logout() }
-        func list() -> some View { NavigationStack { InvoicesView(onNewInvoice: {}, onDesigns: {}) }.environment(paid).environment(draft) }
+        func list() -> some View { NavigationStack { InvoicesView(onEditor: {}, onDesigns: {}) }.environment(paid).environment(draft) }
         try await picture("list", list())
         fill(draft)
         try await picture("list-dark", dark: true, list())
@@ -124,7 +124,7 @@ import XCTest
         let free = try await account(paid: false)
         let own = try XCTUnwrap(free.draft)
         defer { free.logout() }
-        func device() -> some View { NavigationStack { InvoicesView(onNewInvoice: {}, onDesigns: {}) }.environment(free).environment(own) }
+        func device() -> some View { NavigationStack { InvoicesView(onEditor: {}, onDesigns: {}) }.environment(free).environment(own) }
         try await picture("list-free-new", device())
         fill(own)
         try await picture("list-free", device())
@@ -141,6 +141,9 @@ import XCTest
         try await picture("editor", shown(EditorView()))
         try await picture("editor-dark", dark: true, shown(EditorView()))
         try await picture("line", shown(LineEditor(draft.lines[0].id, fresh: false) { _ in }))
+        try await picture("import", shown(ImportItems { _ in }))
+        let cells = ItemSheet.cells(of: "Description,Qty,Unit,Unit price,Tax %\nBrand identity,1,project,\"12,000.00\",12\nMenu design,2,page,1750,12\nTotal,,,15500,")
+        try await picture("import-review", shown(ReviewImport(sheet: XCTUnwrap(ItemSheet(name: "quote.csv", cells: cells, room: 50))) { _ in }))
         try await picture("client", shown(EditorClientPage { _ in }))
         try await picture("sender", shown(SenderPage()))
         try await picture("number", shown(NumberPage()))

@@ -21,9 +21,9 @@ enum SearchAction: String, CaseIterable, Identifiable, Sendable {
 
     var detail: String {
         switch self {
-        case .resume: String(localized: "Resume editing")
-        case .newInvoice: String(localized: "Open invoice editor")
-        case .invoices: String(localized: "Invoices")
+        case .resume: String(localized: "Pick up where you stopped")
+        case .newInvoice: String(localized: "Start writing")
+        case .invoices: String(localized: "All your invoices")
         case .templates: String(localized: "Templates")
         case .clients: String(localized: "Clients")
         case .reminders: String(localized: "Payment reminders and follow-ups")
@@ -33,7 +33,13 @@ enum SearchAction: String, CaseIterable, Identifiable, Sendable {
 
     /// Other words that people look for.
     private var keywords: String {
-        self == .reminders ? String(localized: "schedule rules if else follow up due date automation") : ""
+        switch self {
+        case .resume: String(localized: "resume editing draft estimate")
+        case .newInvoice: String(localized: "create editor draft estimate")
+        case .invoices: String(localized: "saved drafts estimates documents archive")
+        case .reminders: String(localized: "schedule rules if else follow up due date automation")
+        case .templates, .clients, .help: ""
+        }
     }
 
     func matches(_ words: String) -> Bool {

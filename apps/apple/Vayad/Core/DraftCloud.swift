@@ -69,7 +69,7 @@ extension AccountService {
         do {
             answer = try await vayad(.post, "/api/v1/draft/invoice-totals", grant: grant, body: Question(currency: currency, items: items))
         } catch APIError.server(422, let words) {
-            throw APIError.validation(words.flatMap { $0 == "Invalid draft input" ? nil : $0 } ?? "Check quantities, prices and percentages.")
+            throw APIError.validation(words.flatMap { $0 == "Invalid draft input" ? nil : $0 } ?? String(localized: "Check quantities, prices and percentages."))
         }
         let totals = InvoiceTotals(currency: answer.currency, lines: answer.lines, subtotal: answer.subtotal,
                                    discountTotal: answer.discount_total, taxableTotal: answer.taxable_total,

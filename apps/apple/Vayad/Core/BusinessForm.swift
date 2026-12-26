@@ -109,6 +109,7 @@ extension BusinessProfile {
         if wanted.category != before.category { category = wanted.category }
         for field in Field.allCases where wanted[field] != before[field] { self[field] = wanted[field] }
         if wanted.logo != before.logo { logo = wanted.logo }
+        if wanted.paymentMethods != before.paymentMethods { paymentMethods = wanted.paymentMethods }
         if wanted.brandColours != before.brandColours { brandColours = wanted.brandColours }
         if wanted.design != before.design || wanted.background != before.background {
             design = wanted.design

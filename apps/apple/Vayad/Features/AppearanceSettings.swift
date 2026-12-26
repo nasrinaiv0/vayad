@@ -15,7 +15,10 @@ struct AppearanceSettings: View {
             SettingsGroup("Introduction film") {
                 IntroReplay().buttonStyle(.vayadQuiet)
             }
-            SettingsGroup(note: "Text size, bold text, contrast and transparency follow your device’s settings.") {}
+            SettingsGroup(note: "Text size, bold text, contrast and transparency follow your device’s settings.") {
+                Button("Reset appearance") { (theme, lessMotion) = ("system", false) }
+                    .buttonStyle(.vayadQuiet).disabled(theme == "system" && !lessMotion)
+            }
         }
         .innerPage("Appearance", backTo: String(localized: "Settings"))
     }

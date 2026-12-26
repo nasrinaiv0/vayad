@@ -24,22 +24,27 @@ PLAN = (
 
 def verify(directory: Path) -> None:
     client = CORE / "APIClient.swift"
+    extra: list[Path] = []
     if sys.platform == "linux":
         # Foundation splits URLSession into a separate module on Linux.
         source = client.read_text(encoding="utf-8")
         client = directory / client.name
         client.write_text("import FoundationNetworking\n" + source, encoding="utf-8")
+        # It has no translations either, so every sentence is what the code says.
+        words = directory / "Words.swift"
+        words.write_text("extension String { init(localized words: String) { self = words } }\n", encoding="utf-8")
+        extra.append(words)
     # The account branch uses the bundled currency catalog. Keep the probe
     # runnable on the original four-currency base and on the integrated app.
     references = CORE / "OfflineReferences.swift"
     resources: list[Path] = []
     if references.is_file():
-        resources.append(references)
+        resources += [references, CORE / "PlatformWords.swift"]
         shutil.copyfile(APPLE.parents[1] / "contracts/markets/catalog.json", directory / "catalog.json")
     probe = directory / "reminder-check"
     subprocess.run(
         [
-            "swiftc", "-swift-version", "5", "-j", "2", "-o", probe, client, *resources,
+            "swiftc", "-swift-version", "5", "-j", "2", "-o", probe, client, *extra, *resources,
             *(CORE / f"{name}.swift" for name in PLAN),
             APPLE / "scripts" / "ReminderCheck.swift",
         ],

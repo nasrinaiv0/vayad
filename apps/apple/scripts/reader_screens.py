@@ -18,7 +18,8 @@ SCREENS = {
     "InvoiceScreensTests/testTheListOfInvoices": (
         "invoice-list-dark", "invoice-list-large", "invoice-list-small", "invoice-list-free-new", "invoice-list-free-dark", "invoice-list-free", "invoice-list"),
     "InvoiceScreensTests/testTheEditorAndItsPages": (
-        "invoice-editor-new", "invoice-editor-dark", "invoice-editor", "invoice-line", "invoice-client", "invoice-sender",
+        "invoice-editor-new", "invoice-editor-dark", "invoice-editor", "invoice-line", "invoice-import-review", "invoice-import",
+        "invoice-client", "invoice-sender",
         "invoice-number-used-dark", "invoice-number", "invoice-title-dark", "invoice-title", "invoice-large-text"),
     "InvoiceScreensTests/testTheReview": ("invoice-review-dark", "invoice-review-free", "invoice-review-small", "invoice-review"),
     "InvoiceScreensTests/testSendingTheInvoice": (

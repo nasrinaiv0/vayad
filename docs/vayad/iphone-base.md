@@ -59,7 +59,7 @@ struct ChooseClient: View {
 }
 ```
 
-Words of the app go in as plain text, so they can be translated. Words of a person go in as `verbatim`.
+Words of the app go in as plain text, so they can be translated. Words of a person go in as `verbatim`. Where the app keeps a sentence as a `String`, as everywhere in `Core`, write `String(localized:)`: `tests/test_apple_base.py` checks it.
 
 ## Rules
 
@@ -72,15 +72,16 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 - Ask the person before the first question goes to Aries AI, and keep that choice for one account.
 - Every control is at least 44 points, has a name for VoiceOver and works at the largest text size.
 - Use only what works on iOS 17. Newer things go behind `if #available`.
+- Never name another mobile platform or its store. Apple refuses it (guideline 2.3.10). `PlatformWords` leaves those parts out of the shared policies and help.
 
 ## Which part owns which file
 
 | Part | Files |
 | --- | --- |
 | Shell | `RootView`, `VayadApp`, `AppRouter`, `ChatStore`, `Notices`, `AssistantComposer`, `ChatSheet`, `ChatDesigns`, `DesignPictures`, `NoticesView`, search |
-| Invoices | `InvoiceBook` (the list and its states), `InvoiceNumber`, `InvoiceWords`, `InvoiceSection`, `InvoiceActions`, `NumberAndTitle`, `Stores`, `DraftDisk`, `DraftSaving`, `DraftCloud`, `Models`, `Money`, `InvoiceLogo`, `InvoicesView`, `EditorView`, `EstimateShare`, `InvoicePDF`, `TemplatesView`, `DecimalField`, `DraftCurrencyPicker`, `LogoPicker` |
-| Work | `Receivables`, `HomeFigures`, the `Plan…` files with `OwnPlan` (the person's own reminders as a map or a list), `ReminderOffer`, `ReminderStart`, `StartReminders`, `RunningReminders`, `MessagePlans`, `MessageDesk`, `SendDesk`, `SendSheet`, `SendPages`, `MessageLetter`, `RecurringDesk`, `HomeView`, `OwedSection`, `ClientsView`, `ClientProfileView`, `ReminderPreviewView` |
-| Settings | `SettingsView`, `SettingsCatalog` and the pages it lists, `BusinessSettings`, `BusinessSetup`, `SetupFlow`, `TermsSheet`, `AiConsent`, `ReportSheet`, `HelpCenter`, `PrivacyDesk`, `LockPage`, `WidgetSettingsView`, `PlanView`, `SetupView`, `SignInView`, `WelcomeView`, `UnlockView`, `PolicyDraftView`, `PrivacyCenter`, `AppleDisconnectRow`, the `Intro…` files, `AccountSlots`, `DeviceAppLock`, `SessionVault`, `PrivacyRecord` |
+| Invoices | `InvoiceBook` (the list and its states), `InvoiceNumber`, `InvoiceWords`, `InvoiceSection`, `InvoiceActions`, `NumberAndTitle`, `Stores`, `DraftDisk`, `DraftSaving`, `DraftCloud`, `Models`, `Money`, `InvoiceLogo`, `InvoicesView`, `EditorView`, `ImportItems`, `ItemSheet`, `SheetFile`, `InvoiceSchedule`, `DraftStart`, `EstimateShare`, `InvoicePDF`, `TemplatesView`, `DecimalField`, `DraftCurrencyPicker`, `LogoPicker` |
+| Work | `Receivables`, `HomeFigures`, the `Plan…` files with `OwnPlan` (the person's own reminders as a map or a list), `ReminderOffer`, `ReminderStart`, `StartReminders`, `RunningReminders`, `RemoveReminders`, `MessagePlans`, `MessageDesk`, `SendDesk`, `SendSheet`, `SendPages`, `MessageLetter`, `RecurringDesk`, `HomeView`, `OwedSection`, `ClientsView`, `ClientProfileView`, `ReminderPreviewView` |
+| Settings | `SettingsView`, `SettingsCatalog` and the pages it lists, `BusinessSettings`, `BusinessSetup`, `SetupFlow`, `TermsSheet`, `AiConsent`, `ReportSheet`, `HelpCenter`, `PrivacyDesk`, `RecordParts`, `LockPage`, `LockWindow`, `WidgetSettingsView`, `PlanView`, `SetupView`, `SignInView`, `WelcomeView`, `UnlockView`, `PolicyDraftView`, `PrivacyCenter`, `AppleDisconnectRow`, the `Intro…` files, `AccountSlots`, `DeviceAppLock`, `SessionVault`, `PrivacyRecord` |
 | Base | Both `Shared` folders and every other file in `Core`. Ask for a change here instead of making a second version. |
 
 ## Where the parts meet
@@ -91,7 +92,7 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 | Aries (shell) | Templates and Automation | `AnswerCard.design`, `.reminders` and `.page` only open a page. Nothing is made or scheduled there by itself. |
 | A notice (shell) | A client's page (work) | `ClientProfileView(id:name:)`. A notice's `estimate_id` is the first save of the invoice, so don't open that one. |
 | A widget or Siri | Any page | `AppRouter.shared.open(…)`. The shell takes it once the account is open. |
-| Any page | The editor (invoices) | `@State var start: DraftStart?` with `.startsDraft($start) { … }`. It keeps the open invoice safe: it is saved in the account first, or the person is asked. |
+| Any page | The editor (invoices) | `@State var start: DraftStart?` with `.startsDraft($start) { … }`. It keeps the open invoice safe: it is saved in the account first, or the person is asked. Never open the editor for "New invoice" without it, because what is typed there would change the invoice that is open. |
 | Saving an invoice (invoices) | A client's usual look (work) | `keepDesign(_:for:email:grant:)` with the design that was saved |
 | The review page and the list (invoices) | The app the client uses (work) | `SendSheet` with an `OutgoingInvoice`. The person presses send there, so never say "sent". |
 | The map (work) | Reminders that run (work) | `StartFlow` asks which unpaid invoices, and `ReminderStart` makes one plan for each. Nothing starts before the person presses the button. |
@@ -103,6 +104,15 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 | Signing out (settings) | Everything | `NativeAccount` drops the invoice being made, chats, notices, the reminder map and widget figures. A new store that holds someone's data has to be dropped there too. |
 
 `AutomationRule` with `AutomationForecast` reads the plan of a business workspace, and `PlanDraft` changes one. No screen shows them now. `tools/verify_apple_reminders.py` compares them with the service.
+
+## What the web has and this app doesn't
+
+Say these are missing when someone asks, and never promise them in a store text.
+
+- A theme that follows the local weather. Here the theme follows the device, or is light or dark.
+- A choice for how dates look. Here dates follow the device's region.
+- *Analyze with NasrinAI* and the blank CSV file when items are imported. Here a sheet gives items only, not the client, the dates or the notes.
+- A switch for the startup animation. This app has none, only the introduction film.
 
 ## Checks
 

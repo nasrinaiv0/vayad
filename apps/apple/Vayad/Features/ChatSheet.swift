@@ -126,6 +126,8 @@ struct ChatSheet: View {
         case .askAI: chats.askAboutAI()
         case .allowAI: chats.allowAI(with: reach)
         case .notNow: chats.notNow(with: reach)
+        case .allowDesigns: chats.allowDesigns(with: reach)
+        case .noDesigns: chats.keepDesignsHere()
         case .report(let feature, let words): sheet = .report(feature, words)
         case .plans: showsPlans = true
         }
@@ -154,7 +156,7 @@ enum ChatAct {
     case say(String), writeTerms, startDesign
     case leave(ChatStep)
     case design(String), choose(Int, in: ChatMessage.ID)
-    case again, askAI, allowAI, notNow
+    case again, askAI, allowAI, notNow, allowDesigns, noDesigns
     case report(AnswerReport.Feature, String), plans
 }
 

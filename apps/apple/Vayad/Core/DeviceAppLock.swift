@@ -15,11 +15,12 @@ final class DeviceAppLock {
     private(set) var locked: Bool
     private(set) var message: String?
 
-    init(defaults: UserDefaults = .standard) {
+    /// Vayad starts locked. Only a test starts after the first unlock.
+    init(defaults: UserDefaults = .standard, startsLocked: Bool = true) {
         self.defaults = defaults
         let enabled = defaults.bool(forKey: Self.key)
         self.enabled = enabled
-        self.locked = enabled
+        self.locked = enabled && startsLocked
     }
 
     var authenticating: Bool { context != nil }
@@ -79,23 +80,42 @@ final class DeviceAppLock {
     }
 }
 
+/// Nothing is made before the first unlock. On iPhone and iPad a later lock covers what is open and keeps it, because the
+/// person comes back to it from WhatsApp or another app. A Mac window stays open beside those, so there it is made anew.
 struct ProtectedAppScene<Content: View>: View {
     @Environment(DeviceAppLock.self) private var lock
     @Environment(\.scenePhase) private var scenePhase
     @ViewBuilder let content: () -> Content
+    #if os(iOS)
+    @State private var window = LockWindow()
+    /// The person has been inside, so there is something to keep.
+    @State private var wasOpen = false
+    private var isCovered: Bool { lock.locked && wasOpen }
+    #else
+    private let isCovered = false
+    #endif
 
     var body: some View {
         Group {
-            if lock.locked {
+            if lock.locked && !isCovered {
                 LockPage()
             } else {
                 content().scrollIndicators(.hidden, axes:.vertical)
+                    .modifier(AppLockPrivacyCover())
+                    // Whatever starts when Vayad comes forward waits for the unlock, and the cover stays until then.
+                    .environment(\.scenePhase, lock.locked && scenePhase == .active ? .inactive : scenePhase)
             }
         }
-        .modifier(AppLockPrivacyCover())
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .background { lock.protectInBackground() }
         }
+        #if os(iOS)
+        .background { LockWindowPlace(window: window) }
+        .onChange(of: lock.locked, initial: true) {
+            if !lock.locked { wasOpen = true }
+            window.show(isCovered ? lock : nil)
+        }
+        #endif
     }
 }
 

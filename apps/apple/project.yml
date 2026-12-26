@@ -32,6 +32,8 @@ targets:
         buildPhase: resources
       - path: ../../contracts/markets/catalog.json
         buildPhase: resources
+      - path: ../../contracts/markets/regions.json
+        buildPhase: resources
       - path: ../../contracts/markets/LICENSE-UNICODE.txt
         buildPhase: resources
       - path: ../../contracts/templates/premium-collection.json
@@ -122,6 +124,8 @@ targets:
       - path: ../../contracts/templates/invoice-cases.json
         buildPhase: resources
       - path: ../../contracts/templates/logo-lines.json
+        buildPhase: resources
+      - path: ../../apps/web/tests/fixtures/line-items.xlsx
         buildPhase: resources
     dependencies:
       - target: Vayad

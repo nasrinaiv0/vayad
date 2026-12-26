@@ -40,6 +40,21 @@ import XCTest
         XCTAssertFalse(form.isNew)
     }
 
+    func testAWayToPayWaitsWithTheRestOfSetup() async throws {
+        let service = ServiceStub.service { seen in
+            seen.request.httpMethod == "GET" ? .init(body: "[]") : .init(body: "[{}]")
+        }
+        let form = BusinessForm(), way = PaymentMethod(name: "GCash", details: "0900 000 0000")
+        await form.load(service, grant, name: "Dirk")
+        form.profile.paymentMethods = [way]
+        XCTAssertNil(form.profile.problem, "The name was typed two steps earlier")
+        XCTAssertTrue(ServiceStub.requests.allSatisfy { $0.request.httpMethod == "GET" }, "Setup saves at its end")
+        try await form.save(service, grant)
+        let sent = try XCTUnwrap(ServiceStub.requests.last { $0.request.httpMethod != "GET" }?.json)
+        XCTAssertTrue(String(describing: sent).contains("GCash"))
+        XCTAssertTrue(String(describing: sent).contains("Dirk"))
+    }
+
     func testAFailedReadNeverBecomesAnEmptyBusiness() async {
         let service = ServiceStub.service { _ in .init(status: 500) }
         let form = BusinessForm()
@@ -103,6 +118,13 @@ import XCTest
         XCTAssertEqual(LocalCountry.inOrder(all).map(\.code), ["AF", "AX", "AL", "AE"])
     }
 
+    func testACountryBringsItsMoney() {
+        XCTAssertEqual(LocalCurrency.used(in: "DE")?.code, "EUR")
+        XCTAssertEqual(LocalCurrency.used(in: "PH")?.code, "PHP")
+        XCTAssertNil(LocalCurrency.used(in: "AQ"), "Antarctica has none")
+        XCTAssertNil(LocalCurrency.used(in: ""))
+    }
+
     func testTheChoiceForAiBelongsToOneAccount() throws {
         let suite = "vayad-tests." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -116,6 +138,14 @@ import XCTest
         consent.change(to: false, for: other)
         XCTAssertTrue(consent.allows(person))
         consent.change(to: false, for: person)
+        XCTAssertFalse(AiConsent(defaults: defaults).allows(person))
+        // Designs have a choice of their own, and signing out takes both.
+        consent.change(to: true, for: person, .designs)
+        XCTAssertFalse(consent.allows(person))
+        XCTAssertTrue(AiConsent(defaults: defaults).allows(person, .designs))
+        consent.change(to: true, for: person)
+        consent.forget()
+        XCTAssertFalse(AiConsent(defaults: defaults).allows(person, .designs))
         XCTAssertFalse(AiConsent(defaults: defaults).allows(person))
     }
 

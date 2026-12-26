@@ -54,10 +54,12 @@ struct RootView: View {
     }
     /// A page that opens inside a main page, with Back.
     private enum Page: Hashable {
-        case client(UUID, name: String), settings(SettingsPage), notices
+        case client(UUID, name: String, isNew: Bool = false), settings(SettingsPage), notices
     }
     private struct Watching: Equatable { let can: Capabilities?, isActive: Bool }
     @State private var sheet: Sheet?
+    /// What a page that has just closed did.
+    @State private var told: WorkNotice?
     @State private var pages: [AppTab: Page] = [:]
     @State private var start: DraftStart?
     /// What the chat read. It fills the new invoice once that is open.
@@ -71,12 +73,14 @@ struct RootView: View {
     private let router = AppRouter.shared
     @Environment(DraftStore.self) private var draft
     @Environment(NativeAccount.self) private var account
+    @Environment(DeviceAppLock.self) private var appLock
 
     var body: some View {
         TabView(selection: $tab) {
             ForEach(AppTab.allCases) { item in
                 NavigationStack {
                     screen(for: item)
+                        .workNotice(item == tab ? $told : .constant(nil))
                         .watchesScroll(after: item.titleLeavesAfter) { isPast in title(of: item, isInBar: isPast) }
                         .toolbar { header(for: item) }
                         .safeAreaInset(edge: .bottom) {
@@ -104,7 +108,7 @@ struct RootView: View {
                 if !routed, let person = account.grant?.user.id, !SetupRecord().isDone(person) { sheet = .setup }
             }
         }
-        .onChange(of: router.pending) { go() }
+        .onChange(of: appLock.locked ? nil : router.pending) { go() }
         .task(id: phase) { if phase == .active { await welcome.keepTime() } }
         .task { await greet() }
         // The business's logo stands in the header, and Aries has to know what the service can do.
@@ -139,7 +143,7 @@ struct RootView: View {
         case .search: SearchSheet { found in close { open(found) } }
         case .client:
             ClientEditor(card: ClientCard(), isNew: true) { change in
-                if case .saved(let client) = change { pages[tab] = .client(client.id, name: client.name) }
+                if case .saved(let client) = change { pages[tab] = .client(client.id, name: client.name, isNew: true) }
             }
         case .settings: NavigationStack { SettingsView() }
         case .account: AccountSheet()
@@ -200,7 +204,7 @@ struct RootView: View {
 
     @ViewBuilder private func screen(for page: Page) -> some View {
         switch page {
-        case .client(let id, let name): ClientProfileView(id: id, name: name)
+        case .client(let id, let name, let isNew): ClientProfileView(id: id, name: name, isNew: isNew) { told = $0 }
         case .settings(let page): SettingsDestination(page: page)
         case .notices: NoticesView(notices: account.notices, retry: checkNotices, open: follow)
         }
@@ -250,13 +254,17 @@ struct RootView: View {
     @discardableResult private func go() -> Bool {
         guard let route = router.take() else { return false }
         switch route {
-        case .newInvoice: sheet = .editor
+        case .newInvoice: close { begin(.blank) }
+        case .openInvoice: sheet = .editor
         case .owed:
             sheet = nil
             show(.home)
         case .notices:
             sheet = nil
             pages[tab] = .notices
+        case .templates:
+            sheet = nil
+            show(.templates)
         case .client(let name):
             sheet = nil
             show(.clients)
@@ -269,10 +277,10 @@ struct RootView: View {
     @ViewBuilder private func screen(for item: AppTab) -> some View {
         switch item {
         case .home:
-            HomeView(onNewInvoice: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
+            HomeView(onNewInvoice: { begin(.blank) }, onResume: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
                      onOwed: { wanted = $0; show(.invoices) }, onOpenDraft: { begin(.saved($0)) }, onNotices: { pages[tab] = .notices })
-        case .invoices: InvoicesView(wanted: $wanted, onNewInvoice: { sheet = .editor }, onDesigns: { show(.templates) })
-        case .templates: TemplatesView(onOpenDraft: { sheet = .editor })
+        case .invoices: InvoicesView(wanted: $wanted, onEditor: { sheet = .editor }, onDesigns: { show(.templates) })
+        case .templates: TemplatesView(onOpenDraft: { sheet = .editor }, onDesign: designs)
         case .automation: ReminderPreviewView()
         case .clients: ClientsView(query: $clientSearch, opensMatch: $opensClient)
         }

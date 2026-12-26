@@ -12,7 +12,6 @@ struct ReviewView: View {
     @State private var working = false
     @State private var exporting = false
     @State private var deleting = false
-    @State private var start: DraftStart?
     @State private var newer: NewerRevision?
     @State private var picksDesign = false
     @State private var asksNumber = false
@@ -38,7 +37,6 @@ struct ReviewView: View {
         } message: {
             Text("This deletes the invoice and its earlier versions, and cancels its schedules. Copies you made stay.")
         }
-        .startsDraft($start) { dismiss() }
         .sheet(item: $sending) { SendSheet(invoice: $0).modifier(AppLockPrivacyCover()) }
         .navigationDestination(isPresented: $picksDesign) { DesignPicker() }
         .navigationDestination(isPresented: $asksNumber) { NumberPage() }
@@ -168,23 +166,36 @@ struct ReviewView: View {
 
     private var more: some View {
         Menu {
-            Button { dismiss() } label: { Label("Edit", systemSized: .pencil) }
-            Button { start = .copyOpen } label: { Label("Duplicate", systemSized: .copy) }
-            Button { picksDesign = true } label: { Label("Change design", systemSized: .palette) }
             if account.premium {
-                Button { act(download) } label: { Label("Download PDF", systemSized: .download) }.disabled(file == nil)
-                Button { act(sendToPrinter) } label: { Label("Print", systemSized: .print) }.disabled(file == nil)
-                if let text = draft.invoiceText {
-                    ShareLink(item: EstimateShare(text: text, permit: draft.exportPermit,
-                                                  confirm: { [account, draft, permit = draft.exportPermit] in try await account.letGo(of: draft, permit) }),
-                              preview: SharePreview(draft.documentName)) { Label("Send as text", systemSized: .share) }
+                // Apple's share sheet also saves to Files. On a Mac it doesn't, so there the window that saves opens.
+                #if os(iOS)
+                if let file {
+                    ShareLink(item: InvoiceShare(pdf: file.bytes, name: draft.documentFile, permit: file.permit, confirm: letGo(file.permit)),
+                              preview: SharePreview(draft.documentName)) { Label("Save or share the PDF", systemSized: .download) }
                 }
+                #else
+                Button { act(download) } label: { Label("Save the PDF", systemSized: .download) }.disabled(file == nil)
+                #endif
+                Button { act(sendToPrinter) } label: { Label("Print", systemSized: .print) }.disabled(file == nil)
+            }
+            Button { dismiss() } label: { Label("Edit", systemSized: .pencil) }
+            // The copy takes the place of this invoice, so this one has to be in the account first.
+            if draft.canSave { Button { act(duplicate) } label: { Label("Duplicate", systemSized: .copy) } }
+            Button { picksDesign = true } label: { Label("Change design", systemSized: .palette) }
+            if account.premium, let text = draft.invoiceText {
+                ShareLink(item: EstimateShare(text: text, permit: draft.exportPermit, confirm: letGo(draft.exportPermit)),
+                          preview: SharePreview(draft.documentName)) { Label("Send as text", systemSized: .share) }
             }
             if draft.saved != nil, draft.capabilities?.draftPrivacy == true {
                 Button(role: .destructive) { deleting = true } label: { Label("Delete invoice", systemSized: .trash) }
             }
         } label: { VayadIcon(.more, size: 22).frame(minWidth: 30, minHeight: 30) }
         .accessibilityLabel("More")
+    }
+
+    /// The checks before the invoice leaves through Apple's share sheet.
+    private func letGo(_ permit: DraftExportPermit) -> @Sendable () async throws -> Void {
+        { [account, draft] in try await account.letGo(of: draft, permit) }
     }
 
     // MARK: Doing it
@@ -209,6 +220,10 @@ struct ReviewView: View {
         kept = true
     }
 
+    private func duplicate() async {
+        if await draft.duplicateSaved() { dismiss() } else { asksNumber = draft.isNumberUsed }
+    }
+
     /// The PDF of the invoice as it is kept now, or nil when it can't go out yet.
     private func finished() async -> InvoicePDF? {
         guard await draft.keepFirst() else {
@@ -225,7 +240,7 @@ struct ReviewView: View {
         guard let file = await finished() else { return }
         do {
             let pdf = try await file.permit.release(file.bytes) { [account] in try await account.confirmShare() }
-            if !printer.print(pdf, name: draft.documentName) { note = String(localized: "This device can’t print right now. Download the PDF instead.") }
+            if !printer.print(pdf, name: draft.documentName) { note = String(localized: "This device can’t print right now. Save the PDF instead.") }
         } catch {}
     }
 

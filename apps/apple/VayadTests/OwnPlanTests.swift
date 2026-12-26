@@ -302,6 +302,23 @@ import XCTest
         XCTAssertEqual(office.asked, 2)
     }
 
+    func testTheEditorAsksForItsOwnInvoiceOnly() async throws {
+        let office = Office(), service = ServiceStub.service { try office.answer($0) }
+        let saved = try XCTUnwrap(UUID(uuidString: office.invoices[1])), start = ReminderStart(invoice: saved), desk = MessageDesk()
+        let nobody = OwnPlan(plan: .own(.gentle), people: .chosen([]))
+        await start.load(nobody, desk, service, grant)
+        XCTAssertEqual(start.offers.map(\.id), [saved], "Whoever was chosen for the plan doesn't matter here")
+        XCTAssertNil(desk.plan(forSaved: saved, number: "INV-0101", due: office.due))
+        await start.start(desk, service, grant)
+        XCTAssertEqual(desk.plan(forSaved: saved, number: "", due: "")?.estimate_id, saved)
+        XCTAssertNil(desk.plan(forSaved: UUID(), number: "", due: office.due), "An invoice without a number is not another one")
+
+        let paid = ReminderStart(invoice: UUID())
+        await paid.load(nobody, desk, service, grant)
+        XCTAssertEqual(paid.shape, .ready)
+        XCTAssertTrue(paid.offers.isEmpty)
+    }
+
     func testALostAnswerStartsNothingTwice() async throws {
         let office = Office()
         office.lose(1)

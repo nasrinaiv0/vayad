@@ -68,7 +68,7 @@ final class OwedStore {
         } catch {
             guard session == asked, !Task.isCancelled else { return }
             if case .ready = state { return }
-            state = .failed("What you're owed isn't available right now.")
+            state = .failed(String(localized: "What you're owed isn't available right now."))
         }
     }
 
@@ -121,9 +121,11 @@ final class OwedStore {
 enum OwedAnswer {
     static func spoken(_ saved: OwedSnapshot?, now: Date = Date(), calendar: Calendar = .current) -> String? {
         guard let saved, saved.premium, let amounts = saved.amounts, calendar.isDate(saved.savedAt, inSameDayAs: now) else { return nil }
-        func list(_ values: [String]) -> String { values.formatted(.list(type: .and).locale(Locale(identifier: "en_US"))) }
+        // The words between the amounts are in the language of the sentence, whatever the device speaks.
+        let language = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        func list(_ values: [String]) -> String { values.formatted(.list(type: .and).locale(language)) }
         let late = amounts.compactMap(\.overdue), waiting = amounts.compactMap(\.due)
-        let parts = [late.isEmpty ? nil : "Overdue: \(list(late)).", waiting.isEmpty ? nil : "Due: \(list(waiting))."].compactMap { $0 }
-        return parts.isEmpty ? "Nobody owes you right now." : parts.joined(separator: " ")
+        let parts = [late.isEmpty ? nil : String(localized: "Overdue: \(list(late))."), waiting.isEmpty ? nil : String(localized: "Due: \(list(waiting)).")].compactMap { $0 }
+        return parts.isEmpty ? String(localized: "Nobody owes you right now.") : parts.joined(separator: " ")
     }
 }

@@ -8,6 +8,8 @@ struct ClientsView: View {
     @Binding var opensMatch: Bool
     @State private var list = ClientList()
     @State private var opened: Contact?
+    /// The page that is open belongs to someone who was added a moment ago.
+    @State private var isNew = false
     @State private var adding: ClientCard?
     @State private var notice: WorkNotice?
     private let device = DeviceClients.shared
@@ -19,12 +21,11 @@ struct ClientsView: View {
             SearchBox("Search clients", words: $query)
             if account.premium { cloud } else { local }
         }
-        .navigationDestination(item: $opened) { ClientProfileView(id: $0.id, name: $0.name) }
+        .navigationDestination(item: $opened) { ClientProfileView(id: $0.id, name: $0.name, isNew: isNew) { notice = $0 } }
         .sheet(item: $adding) { card in
-            ClientEditor(card: card, isNew: true) { _ in
+            ClientEditor(card: card, isNew: true) { change in
                 query = ""
-                notice = WorkNotice("Client saved")
-                Task { await load() }
+                if case .saved(let card) = change { show(Contact(card), isNew: true) }
             }
             .modifier(AppLockPrivacyCover())
         }
@@ -69,7 +70,7 @@ struct ClientsView: View {
     }
 
     private func row(_ contact: Contact) -> some View {
-        Button { opened = contact } label: {
+        Button { show(contact) } label: {
             HStack(spacing: Look.gap) {
                 ClientAvatar(name: contact.name)
                 VStack(alignment: .leading, spacing: 1) {
@@ -111,6 +112,11 @@ struct ClientsView: View {
         opensMatch = false
         guard let match else { return }
         query = ""
-        opened = match
+        show(match)
+    }
+
+    private func show(_ contact: Contact, isNew: Bool = false) {
+        self.isNew = isNew
+        opened = contact
     }
 }

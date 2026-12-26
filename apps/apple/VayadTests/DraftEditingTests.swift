@@ -28,6 +28,19 @@ import XCTest
         XCTAssertEqual(fields.payment, "")
     }
 
+    func testItemsTakeThePlaceOfTheEmptyFirstLine() {
+        let draft = store()
+        XCTAssertEqual(draft.room, 50)
+        draft.add([DraftLine(description: "Research", unitPrice: "1250")])
+        XCTAssertEqual(draft.lines.map(\.description), ["Research"])
+        XCTAssertEqual(draft.room, 49)
+        draft.add((0..<60).map { DraftLine(description: "Item \($0)") })
+        XCTAssertEqual(draft.lines.count, 50)
+        XCTAssertEqual(draft.lines.first?.description, "Research")
+        draft.add([DraftLine(description: "Too many")])
+        XCTAssertEqual(draft.lines.count, 50)
+    }
+
     func testAnInvoiceFollowsAChangeOfTheSavedMethods() {
         var fields = DraftFields()
         fields.pay(with: [wallet], extra: "")

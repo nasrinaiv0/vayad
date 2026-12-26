@@ -32,12 +32,70 @@ class AppleSettingsTests(unittest.TestCase):
         self.assertEqual([name for name in shown if name not in OWN], [name for name in labels if name in shown])
         self.assertEqual(set(shown) - set(labels), OWN)
 
+    def test_every_line_about_a_page_is_the_one_of_the_web(self):
+        ours, web = self.names("purpose"), dict(re.findall(r"label: '([^']+)', sub: '([^']+)'", self.web))
+        titles = {**self.names("title"), **dict(re.findall(r'case \.(\w+): String\(localized: "([^"]+)"\)', self.catalog[self.catalog.index("extension SettingsPage"):].split("var purpose")[0]))}
+        # Text size and the look of a date follow the device here.
+        for page, title in titles.items():
+            if page in ours and title in web and page not in ("appearance", "region"):
+                self.assertEqual(ours[page], web[title])
+
+    def test_pages_have_the_parts_and_the_order_of_the_web(self):
+        defaults = (SWIFT / "Features/InvoiceDefaultsSettings.swift").read_text()
+        web = (WEB / "InvoiceDefaults.tsx").read_text()
+        for text in ("Template", "Browse templates", "Standard"):
+            self.assertIn(text, web)
+            self.assertIn(f'"{text}"', defaults)
+        self.assertLess(defaults.index('SettingsGroup("Template")'), defaults.index("UsualTitle(draft: draft)"))
+        rows = r'title="((?:Recurring|Auto)[^"]+)"'
+        self.assertEqual(re.findall(r'VayadRow\("((?:Recurring|Auto)[^"]+)"', (SWIFT / "Features/AutomationSettings.swift").read_text()),
+                         re.findall(rows, (WEB / "AutomationPanel.tsx").read_text()))
+        self.assertIn("Reset appearance", (WEB / "AppearancePanel.tsx").read_text())
+        self.assertIn('"Reset appearance"', (SWIFT / "Features/AppearanceSettings.swift").read_text())
+        self.assertIn("Suggested for this country", (WEB / "CountrySuggestion.tsx").read_text())
+        self.assertIn('"Suggested for this country"', (SWIFT / "Features/RegionSettings.swift").read_text())
+        self.assertIn("contracts/markets/regions.json", (ROOT / "apps/apple/project.yml").read_text())
+
+    def test_clearing_this_device_names_everything_that_goes(self):
+        data = (SWIFT / "Features/DataSettings.swift").read_text()
+        web = (WEB / "ClearData.tsx").read_text()
+        question = re.search(r'title="Clear local data\?".*?description="([^"]+)"', web, re.DOTALL)[1]
+        self.assertIn(question, data)
+        self.assertIn("Removes the open invoice, contacts, chats and business details from this device", web)
+        self.assertIn("Removes the open invoice, contacts, chats and business details from this device.", data)
+
+    def test_a_large_copy_has_every_part(self):
+        web = (WEB.parents[1] / "lib/personalRecords.ts").read_text()
+        parts = re.findall(r"(\w+): 0", web[web.index("Object.keys({"):web.index("satisfies Record")])
+        swift = (SWIFT / "Core/RecordParts.swift").read_text()
+        self.assertEqual(re.findall(r'"(\w+)"', swift[swift.index("static let sections = ["):].split("]")[0]), parts)
+
     def test_settings_have_no_system_symbols_stars_or_gradients(self):
         for name in ("SettingsView", "SettingsParts", "AccountViews", "AppearanceSettings", "InvoiceDefaultsSettings", "RegionSettings",
                      "BusinessSettings", "WordingSettings", "TermsSheet", "SetupView", "SetupParts", "BusinessSetup", "AiConsentQuestion", "ReportSheet", "SettingsFields", "AutomationSettings", "SignInView", "SignInCode", "PrivacyCenter", "PrivacyRequestViews", "AppleDisconnectRow", "ReaderSheet", "LockPage", "WidgetSettingsView", "PolicyDraftView", "ReadingViews", "HelpCenter", "SupportSettings", "UnlockView", "WelcomeView", "SecuritySettings", "DataSettings", "SupportSettings", "PlanView"):
             source = (SWIFT / f"Features/{name}.swift").read_text()
             for word in ("systemImage", "systemName", "crown", "sparkle", "Gradient(", ".yellow"):
                 self.assertNotIn(word, source, name)
+
+    def test_the_lock_keeps_what_was_open(self):
+        lock = (SWIFT / "Core/DeviceAppLock.swift").read_text()
+        # Coming back from another app, the question "Did you send it?" and a form that is half done are still there.
+        self.assertIn("if lock.locked && !isCovered {", lock)
+        self.assertIn("window.show(isCovered ? lock : nil)", lock)
+        # Below the lock nothing renews, asks for Face ID or opens the place a widget asked for.
+        self.assertIn(".environment(\\.scenePhase, lock.locked && scenePhase == .active ? .inactive : scenePhase)", lock)
+        self.assertIn("appLock.locked ? nil : router.pending", (SWIFT / "RootView.swift").read_text())
+        window = (SWIFT / "Features/LockWindow.swift").read_text()
+        self.assertIn("windowLevel = .alert + 1", window)
+        self.assertIn("accessibilityElementsHidden = true", window)
+
+    def test_setup_asks_for_the_name_once(self):
+        setup = (SWIFT / "Features/BusinessSetup.swift").read_text()
+        self.assertIn("PayGroup(form: form, isInSetup: true)", setup)
+        page = (SWIFT / "Features/PaymentMethodsScreen.swift").read_text()
+        own = page[page.index("struct SetupPaymentMethods"):page.index("private struct OwnMethods")]
+        self.assertIn("form.profile.paymentMethods = $0", own)
+        self.assertNotIn("changeBusiness", own)
 
     def test_signing_in_says_that_the_terms_apply(self):
         line = (WEB / "TermsLine.tsx").read_text().split("signin-fine\">")[1].split("</p>")[0]
@@ -88,7 +146,10 @@ class AppleSettingsTests(unittest.TestCase):
         ours = (SWIFT / "Features/PrivacyCenter.swift").read_text()
         for name in ("What we delete", "What stays, and why", "Before you ask"):
             text = re.search(rf"<h\d[^>]*>{name}</h\d>\s*<p>(.*?)</p>", page)[1]
-            self.assertIn(re.sub(r"<[^>]+>|\{' '\}", "", text).strip(), ours)
+            # The app names no other platform's store.
+            words = re.sub(r"<[^>]+>|\{' '\}", "", text).strip().replace(
+                "If you pay through the App Store or Google Play, cancel there.", "If you pay through an app store, cancel in the store where you paid.")
+            self.assertIn(words, ours)
 
     def test_setup_has_the_web_apps_steps_and_words(self):
         web = "".join((WEB.parent / f"onboarding/{name}.tsx").read_text() for name in ("Onboarding", "steps", "DeviceSetup", "DesignStep"))

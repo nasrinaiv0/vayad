@@ -171,6 +171,14 @@ import XCTest
         XCTAssertEqual(plans[3].name, "Invoice")
     }
 
+    /// After one reminder the person hears when to look again.
+    func testSaysWhenTheNextOneIsReady() throws {
+        let plan = try plans()[0], first = try XCTUnwrap(plan.steps.first), last = try XCTUnwrap(plan.steps.last)
+        let next = try XCTUnwrap(plan.steps.dropFirst().first)
+        XCTAssertEqual(plan.said(after: first), "Marked as sent. The next one is ready on \(Dates.short(next.send_on)).")
+        XCTAssertEqual(plan.said(after: last), "Marked as sent")
+    }
+
     func testAMessageHoldsTheAmountOfToday() throws {
         let plan = try plans()[0], step = try XCTUnwrap(plan.readyStep)
         guard case .open(let opening) = plan.way(step, in: .whatsapp, from: sender, on: .iphone) else { return XCTFail("WhatsApp must open") }

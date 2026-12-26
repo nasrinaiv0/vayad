@@ -18,6 +18,8 @@ import Observation
 
     /// The person was asked about reminders that are running.
     let changes: Bool
+    /// The one invoice that is open in the editor. Nil for every invoice of the chosen clients.
+    let invoice: UUID?
     private(set) var shape: Shape
     private(set) var offers: [ReminderOffer]
     private(set) var work = Work.choosing
@@ -28,8 +30,9 @@ import Observation
     /// One number for each invoice and its days, made before the first request. A repeat then can't make a second plan.
     @ObservationIgnored private var ids: [Asked: UUID] = [:]
 
-    init() {
+    init(invoice: UUID? = nil) {
         changes = false
+        self.invoice = invoice
         shape = .loading
         offers = []
     }
@@ -37,6 +40,7 @@ import Observation
     /// The running plans change while this works through them. The question stays the one that was asked.
     init(changes offers: [ReminderOffer]) {
         changes = true
+        invoice = nil
         shape = .ready
         self.offers = offers
     }
@@ -54,7 +58,7 @@ import Observation
         guard !changes, !isBusy else { return }
         if shape == .failed { shape = .loading }
         do {
-            async let open = service.openInvoices(of: own.people, grant: grant)
+            async let open = unpaid(own.people, service, grant)
             if desk.shape != .ready { await desk.load(service, grant) }
             let rows = try await open
             guard !Task.isCancelled, !isBusy, work != .done else { return }
@@ -62,6 +66,9 @@ import Observation
             offers = rows.map { ReminderOffer($0.invoice, client: $0.client, reminders: own.plan.reminders, plans: desk.plans) }
             shape = .ready
         } catch { if !Task.isCancelled { fail() } }
+    }
+    private func unpaid(_ people: OwnPlan.People, _ service: AccountService, _ grant: AccountService.Grant) async throws -> [(invoice: ListedInvoice, client: ClientCard?)] {
+        if let invoice { try await service.openInvoice(invoice, grant: grant) } else { try await service.openInvoices(of: people, grant: grant) }
     }
     /// A list that is on screen stays there.
     private func fail() { if shape == .loading { shape = .failed } }

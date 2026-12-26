@@ -74,7 +74,7 @@ extension SettingsPage {
         case .business: String(localized: "Logo, contact details and look")
         case .paymentMethods: String(localized: "How clients pay you")
         case .wording: String(localized: "Wording printed on your invoices")
-        case .invoiceDefaults: String(localized: "Title, due date and tax")
+        case .invoiceDefaults: String(localized: "Title, due date and sender")
         case .automation: String(localized: "Schedules, reminders and Aries")
         case .appearance: String(localized: "Theme and motion")
         case .region: String(localized: "Country and currency")

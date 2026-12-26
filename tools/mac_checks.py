@@ -24,6 +24,7 @@ FAMILIES = ("iPhone", "iPad")
 # Everything the Apple build and its tests read. If these match, so does the result.
 INPUTS = (
     "apps/apple", "contracts/policies", "contracts/markets", "contracts/templates", "public/logo", "public/film",
+    "apps/web/tests/fixtures/line-items.xlsx",
     "tools/prepare-branding.py", "tools/app_release.py", "tools/apple_signing.py", ".github/workflows/mobile-verification.yml",
 )
 # A pass counts while its pictures can still be downloaded. GitHub keeps them for 7 days.

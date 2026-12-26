@@ -13,7 +13,7 @@ struct DataSettings: View {
                 FactRow("Invoices", account.premium ? "Saved when you choose Save, and open on your other devices" : "On this device until you log out")
             }
             SettingsGroup("Storage on this device", note: "Logging out removes everything here except your preferences.") {
-                FactRow("Contents", "Open invoice, contacts, chats, business name, logo and preferences")
+                FactRow("Contents", "Open invoice, contacts, chats, business details and preferences")
                 FactRow("Without a connection", "You can write in your invoice. Totals and PDFs need a connection.")
             }
             if let grant = account.grant {
@@ -24,7 +24,7 @@ struct DataSettings: View {
                 }
             }
             SettingsGroup("Clear records") {
-                SettingsText("Removes the open invoice, contacts and chats from this device. What is saved to your account stays there.")
+                SettingsText("Removes the open invoice, contacts, chats and business details from this device. What is saved to your account stays there.")
                 Button("Clear data on this device") { asking = true }.buttonStyle(.vayadDanger).disabled(account.draft == nil)
                 if let answer { SettingsAnswerLine(answer: answer) }
             }

@@ -325,7 +325,63 @@ import XCTest
         } catch {}
     }
 
+    func testNoLookLeavesTheDeviceBeforeThePersonAllowsIt() async throws {
+        consent().change(to: true, for: person)
+        let looks = Asked()
+        var reach = try talking()
+        reach.draw = { look in
+            looks.add(try ChatQuestion([.person(look)], currency: "PHP", canDesign: false))
+            throw APIError.offline
+        }
+        let chats = store()
+        chats.startNew(.design)
+        chats.send("Sage green leaves", with: reach)
+        XCTAssertTrue(chats.asksAboutDesigns, "The yes to AI answers doesn't cover it")
+        XCTAssertNil(chats.work)
+        chats.keepDesignsHere()
+        XCTAssertFalse(chats.asksAboutDesigns)
+        XCTAssertEqual(answer(chats)?.card, .page(.templates))
+
+        chats.send("Sage green leaves with gold", with: reach)
+        XCTAssertTrue(chats.asksAboutDesigns)
+        XCTAssertTrue(looks.questions.isEmpty)
+        chats.allowDesigns(with: reach)
+        try await settled(chats)
+        XCTAssertEqual(looks.questions.count, 1)
+        chats.send("Darker", with: reach)
+        XCTAssertFalse(chats.asksAboutDesigns, "It is asked once")
+        try await settled(chats)
+
+        // Turned off in Settings. The button of a design asks again, and goes on by itself after a yes.
+        consent().change(to: false, for: person, .designs)
+        XCTAssertTrue(chats.allowsAI(reach), "The two choices are separate")
+        var painted = 0
+        chats.whenDesignsAllowed(reach) { _ in painted += 1 }
+        XCTAssertEqual(painted, 0)
+        XCTAssertTrue(chats.asksAboutDesigns)
+        chats.allowDesigns(with: reach)
+        XCTAssertEqual(painted, 1)
+        chats.whenDesignsAllowed(reach) { _ in painted += 1 }
+        XCTAssertEqual(painted, 2)
+    }
+
+    func testTheQuestionAboutDesignsStaysInItsChat() async throws {
+        var reach = try talking()
+        reach.draw = { _ in throw APIError.offline }
+        let chats = store()
+        chats.send("Design a sage green template", with: reach)
+        chats.design("sage green template", with: reach)
+        XCTAssertTrue(chats.asksAboutDesigns)
+        chats.startNew()
+        XCTAssertFalse(chats.asksAboutDesigns)
+        chats.open(try XCTUnwrap(chats.history.first?.id))
+        XCTAssertTrue(chats.asksAboutDesigns)
+        chats.send("Show my clients", with: reach)
+        XCTAssertFalse(chats.asksAboutDesigns, "The person went on with something else")
+    }
+
     func testADesignChatSendsOnlyTheLook() async throws {
+        consent().change(to: true, for: person, .designs)
         let drawn = DesignSet(source: .openrouter, designs: Array(try PremiumCollection.bundled().prefix(3)), note: "Made from your description")
         let looks = Asked()
         var reach = try talking()
@@ -359,6 +415,7 @@ import XCTest
     }
 
     func testADesignThatFailsCanBeTriedAgain() async throws {
+        consent().change(to: true, for: person, .designs)
         var reach = try talking()
         reach.draw = { _ in throw APIError.server(422, "Vayad only designs invoices.") }
         let chats = store()

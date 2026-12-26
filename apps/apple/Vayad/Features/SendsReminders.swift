@@ -96,7 +96,7 @@ private struct SendsReminders: ViewModifier {
         guard let grant = account.grant else { return }
         Task {
             let problem = await desk.settle(reminder.step, of: reminder.plan, in: reminder.app, sent: true, account.service, grant)
-            tell(problem.map { WorkNotice(verbatim: $0, isProblem: true) } ?? WorkNotice("Marked as sent"))
+            tell(problem.map { WorkNotice(verbatim: $0, isProblem: true) } ?? WorkNotice(verbatim: reminder.plan.said(after: reminder.step)))
         }
     }
 }

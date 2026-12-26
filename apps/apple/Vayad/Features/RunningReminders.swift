@@ -28,15 +28,9 @@ struct RunningReminders: View {
             case .ready: if !plans.isEmpty { list(plans).card() }
             }
         }
-        .sheet(item: $shown) { MessagePlanSheet(id: $0.id, desk: desk).modifier(AppLockPrivacyCover()) }
-        .navigationDestination(item: $client) { ClientProfileView(id: $0.id, name: $0.name) }
-        .confirmationDialog("Remove these reminders?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                            titleVisibility: .visible, presenting: removing) { plan in
-            Button("Remove", role: .destructive) { remove(plan) }
-            Button("Keep them", role: .cancel) {}
-        } message: { _ in
-            Text("The days that are left and what you marked as sent are deleted. You can’t undo this.")
-        }
+        .sheet(item: $shown) { MessagePlanSheet(id: $0.id, desk: desk, tell: tell).modifier(AppLockPrivacyCover()) }
+        .navigationDestination(item: $client) { ClientProfileView(id: $0.id, name: $0.name, tell: tell) }
+        .removesReminders($removing, desk: desk, tell: tell)
     }
 
     private func list(_ plans: [MessagePlan]) -> some View {
@@ -81,7 +75,7 @@ struct RunningReminders: View {
         if let person = plan.client {
             Button { client = Client(id: person.id, name: person.name) } label: { Label("Open client", systemSized: .person) }
         }
-        Button(role: .destructive) { if plan.canReturn() { remove(plan) } else { removing = plan } } label: { Label("Remove", systemSized: .trash) }
+        Button(role: .destructive) { removing = plan } label: { Label("Remove", systemSized: .trash) }
     }
 
     private func load() async {
@@ -91,18 +85,5 @@ struct RunningReminders: View {
     private func change(_ plan: MessagePlan, _ change: MessageDesk.Change) {
         guard let grant = account.grant else { return }
         Task { if let problem = await desk.change(plan, change, account.service, grant) { tell(WorkNotice(verbatim: problem, isProblem: true)) } }
-    }
-
-    private func remove(_ plan: MessagePlan) {
-        guard let grant = account.grant else { return }
-        Task {
-            if let problem = await desk.change(plan, .remove, account.service, grant) { return tell(WorkNotice(verbatim: problem, isProblem: true)) }
-            tell(WorkNotice("Reminders removed", undo: plan.canReturn() ? { bringBack(plan) } : nil))
-        }
-    }
-
-    private func bringBack(_ plan: MessagePlan) {
-        guard let grant = account.grant else { return }
-        Task { if let problem = await desk.bringBack(plan, account.service, grant) { tell(WorkNotice(verbatim: problem, isProblem: true)) } }
     }
 }

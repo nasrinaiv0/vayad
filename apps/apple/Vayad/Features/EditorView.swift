@@ -3,11 +3,15 @@ import SwiftUI
 /// The invoice being written, in the order people think of it: who, what, when, how to pay and what else to say.
 /// Every total comes from the service.
 struct EditorView: View {
-    enum Page: Hashable { case client, line(UUID, fresh: Bool), number, title, dates, design, pay, notes, sender, repeats, review }
+    enum Page: Hashable { case client, line(UUID, fresh: Bool), sheet, number, title, dates, design, pay, notes, sender, reminders, repeats, review }
 
     @Environment(DraftStore.self) private var draft
+    @Environment(NativeAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
     @State private var page: Page?
+    @State private var desk = MessageDesk()
+    @State private var running: MessagePlan?
+    @State private var notice: WorkNotice?
     @State private var removed: RemovedLine?
     /// Said once after a client's own design came along.
     @State private var designedFor: String?
@@ -26,9 +30,10 @@ struct EditorView: View {
                 .listRowBackground(Look.surface)
             }
             Section { billTo }.listRowBackground(Look.surface)
-            EditorItems(open: { page = .line($0, fresh: false) }, add: add, remove: remove)
+            EditorItems(open: { page = .line($0, fresh: false) }, add: add, importSheet: { page = .sheet }, remove: remove)
             Section { TotalParts() }.listRowBackground(Look.surface)
             EditorOptions { page = $0 }
+            InvoiceSchedule(desk: desk, open: { page = $0 }) { running = $0 }
         }
         .scrollContentBackground(.hidden)
         .readingWidth()
@@ -40,6 +45,11 @@ struct EditorView: View {
         #endif
         .sheetClose { dismiss() }
         .navigationDestination(item: $page, destination: destination)
+        .sheet(item: $running) { MessagePlanSheet(id: $0.id, desk: desk) { notice = $0 }.modifier(AppLockPrivacyCover()) }
+        .workNotice($notice)
+        .task(id: draft.saved?.id) {
+            if draft.saved != nil, draft.premium, let grant = account.grant { await desk.load(account.service, grant) }
+        }
         .alert("Who is this invoice from?", isPresented: $asksName) {
             TextField("Business name or your name", text: $name)
             Button("Continue") { continueWithName() }
@@ -53,6 +63,7 @@ struct EditorView: View {
         switch page {
         case .client: EditorClientPage(choose: choose)
         case .line(let id, let fresh): LineEditor(id, fresh: fresh, remove: remove)
+        case .sheet: ImportItems(done: imported)
         case .number: NumberPage()
         case .title: TitlePage()
         case .dates: DatesPage()
@@ -60,6 +71,7 @@ struct EditorView: View {
         case .pay: PayPage()
         case .notes: NotesPage()
         case .sender: SenderPage()
+        case .reminders: if let saved = draft.saved { InvoiceReminders(invoice: saved.id, desk: desk) { self.page = nil } }
         case .repeats: RecurringView(source: draft.saved?.id)
         case .review: ReviewView()
         }
@@ -105,6 +117,11 @@ struct EditorView: View {
         page = .line(id, fresh: true)
     }
 
+    private func imported(_ count: Int) {
+        page = nil
+        notice = WorkNotice(count == 1 ? "Added 1 line item" : "Added \(count) line items")
+    }
+
     private func remove(_ id: UUID) { removed = draft.removeLine(id).map { RemovedLine(line: $0.line, index: $0.index) } }
 
     private func continueWithName() {
@@ -120,10 +137,11 @@ private struct RemovedLine {
     var words: String { line.description.isEmpty ? String(localized: "Item removed.") : String(localized: "Removed “\(line.description)”.") }
 }
 
-/// What the invoice is for: each item with its amount, and one button to add another.
+/// What the invoice is for: each item with its amount, one button to add another and one to import a sheet.
 private struct EditorItems: View {
     let open: (UUID) -> Void
     let add: () -> Void
+    let importSheet: () -> Void
     let remove: (UUID) -> Void
     @Environment(DraftStore.self) private var draft
 
@@ -143,6 +161,12 @@ private struct EditorItems: View {
                     .frame(maxWidth: .infinity, minHeight: Look.control)
             }
             .disabled(draft.lines.count >= DraftForm.mostLines)
+            Button(action: importSheet) {
+                Label("Import", icon: .spreadsheet).vayadFont(.callout, .semibold).foregroundStyle(Look.link)
+                    .frame(maxWidth: .infinity, minHeight: Look.control)
+            }
+            .accessibilityLabel("Import line items from a spreadsheet")
+            .disabled(draft.room == 0)
         } header: { Text("Items").vayadFont(.headline).foregroundStyle(Look.ink).textCase(nil) }
         .listRowBackground(Look.surface)
     }
@@ -174,7 +198,7 @@ private struct TotalParts: View {
     var body: some View {
         let included = draft.lines.contains(where: \.taxIncluded)
         amount("Subtotal", draft.amounts?.subtotal)
-        if let discount = draft.amounts?.discountTotal, discount != Money.zero(currency: draft.currency) { amount("Discounts", discount, less: true) }
+        if let discount = draft.amounts?.discountTotal, discount != Money.zero(currency: draft.currency) { amount("Discount", discount, less: true) }
         if included { amount("Subtotal before tax", draft.amounts?.taxableTotal) }
         amount(included ? "Tax (included where marked)" : "Tax", draft.amounts?.taxTotal)
     }
@@ -202,10 +226,6 @@ private struct EditorOptions: View {
             row("How to pay", pay, .card, .pay)
             row("Notes and terms", said, .terms, .notes)
             row("Sender and references", from, .person, .sender)
-            // A schedule copies the invoice as the account has it.
-            if draft.saved != nil, draft.premium, draft.capabilities?.completeDrafts == true {
-                row("Repeat this invoice", Text("Vayad makes copies with new dates for you to check"), .repeating, .repeats)
-            }
         }
         .listRowBackground(Look.surface)
     }
