@@ -33,7 +33,7 @@ struct RecurringView: View {
     private var isEnding: Binding<Bool> { Binding(get: { ending != nil }, set: { if !$0 { ending = nil } }) }
 
     private func load() async {
-        if let grant = account.grant { await desk.load(account.service, grant) }
+        if let grant = account.grant { await desk.load(account.service, grant, for: source) }
     }
 
     private func toggle(_ rule: RecurringRule) {

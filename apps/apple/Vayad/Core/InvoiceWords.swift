@@ -25,6 +25,12 @@ enum InvoiceWords {
         return first.hasPrefix("invoice ") ? label : title + " " + label
     }
 
+    /// The subject of an email about an invoice, such as "Invoice INV-7 from NasrinAI Software Development".
+    static func subject(_ label: String, from business: String) -> String {
+        let business = business.trimmed
+        return business.isEmpty ? mention(label) : mention(label) + " from " + business
+    }
+
     /// "invoice-INV-0103", without the ending. A file name takes only letters, digits, - and _.
     static func file(number: String) -> String {
         let plain = number.replacing(#/[^A-Za-z0-9_\-]+/#, with: "-").trimmingCharacters(in: ["-"]).prefix(40)

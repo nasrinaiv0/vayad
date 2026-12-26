@@ -47,6 +47,23 @@ import XCTest
         XCTAssertNil(draft.printed.look.catalog_template, "Free prints the standard page")
     }
 
+    func testTheMessageHoldsWhatThePageShows() async throws {
+        let totals = #"{"currency":"PHP","kind":"provisional","subtotal":"1500.00","discount_total":"0.00","taxable_total":"1500.00","tax_total":"0.00","total":"1500.00","lines":[{"gross":"1500.00","discount":"0.00","net":"1500.00","tax":"0.00","total":"1500.00"}]}"#
+        let draft = store { _ in .init(body: totals) }
+        draft.premium = true
+        draft.currency = "PHP"
+        draft.clientName = "Dirk"
+        draft.senderName = "NasrinAI Software Development"
+        draft.lines = [DraftLine(description: "Logo", quantity: "1", unitPrice: "1500.00")]
+        draft.fields.number = "INV-0105"
+        draft.fields.payment = "Wallet 0900 000 0000"
+        for _ in 0..<100 where draft.message == nil { try await Task.sleep(for: .milliseconds(50)) }
+        let message = try XCTUnwrap(draft.message)
+        XCTAssertEqual([message.label, message.currency, message.total, message.dueDate], ["INV-0105", "PHP", "1500.00", draft.form.due])
+        XCTAssertEqual(message.whole("Hi"), "Hi\n\nINV-0105: PHP 1,500.00, due \(Dates.long(draft.form.due))\n\nWallet 0900 000 0000\n\nNasrinAI Software Development")
+        XCTAssertNil(draft.remindable, "Reminders follow a saved invoice only")
+    }
+
     func testHalfAPDFIsNoPDF() async {
         for (body, type) in [("%PDF-1.4 cut off", "application/pdf"), (page, "text/html"), ("<html>%%EOF", "application/pdf")] {
             let draft = store { _ in .init(body: body, type: type) }

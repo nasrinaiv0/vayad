@@ -56,6 +56,9 @@ import XCTest
             ].joined(separator: ",") + "]}")
         case "/rest/v1/invoice_drafts":
             return .init(body: "[{\"id\":\"\(ids[3])\",\"currency\":\"PHP\",\"created_at\":\"2026-08-02T08:00:00Z\",\"items\":[{\"quantity\":\"1\",\"unit_price\":\"5.00\"}],\"archive\":null}]")
+        case "/rest/v1/workspace_clients" where query.contains("name=ilike"):
+            return .init(body: #"[{"id":"\#(ids[0])","name":"Dirk","email":"dirk@example.com","phone":"+639170000001","messenger":"dirk","instagram":"","telegram":"","channel":"whatsapp","opted_out":false}]"#)
+        case "/api/v1/personal/messages": return .init(body: "[]")
         case "/api/v1/templates/VAY-001/draft.pdf": return .init(body: paper, type: "application/pdf")
         default: return .init(status: 404, body: "{}")
         }
@@ -167,6 +170,31 @@ import XCTest
         fill(own)
         own.nameSender("Dirk")
         try await picture("review-free", review(free, own))
+    }
+
+    func testSendingTheInvoice() async throws {
+        let paid = try await account(paid: true)
+        let draft = try XCTUnwrap(paid.draft)
+        defer { paid.logout() }
+        fill(draft)
+        await draft.follow(premium: true, service: paid.service)
+        for _ in 0..<50 where draft.message == nil { try await Task.sleep(for: .milliseconds(100)) }
+        let message = try XCTUnwrap(draft.message), page = Data(Self.paper.utf8)
+        func send(_ path: SendSheet.Step..., handedOver: Bool = false) -> some View {
+            let desk = SendDesk(message, to: .init(name: "Dirk"), home: "PH")
+            if handedOver { desk.handOver() }
+            return SendSheet(invoice: OutgoingInvoice(file: InvoicePDF(page, permit: draft.exportPermit), desk: desk), path: path)
+                .environment(paid).environment(draft)
+        }
+        try await picture("send", send())
+        try await picture("send-dark", dark: true, send())
+        try await picture("send-large", send().dynamicTypeSize(.accessibility2))
+        try await picture("send-message", send(.write(.whatsapp)))
+        try await picture("send-message-dark", dark: true, send(.write(.messenger)))
+        try await picture("send-ask", send(.ask(.telegram, .telegram)))
+        try await picture("send-phone-dark", dark: true, send(.ask(.sms, .phone)))
+        try await picture("send-pdf", send(.pdf, handedOver: true))
+        try await picture("send-reminders", send(.reminders))
     }
 
     func testThePaymentMethods() async throws {

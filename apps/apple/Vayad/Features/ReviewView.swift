@@ -16,6 +16,7 @@ struct ReviewView: View {
     @State private var newer: NewerRevision?
     @State private var picksDesign = false
     @State private var asksNumber = false
+    @State private var sending: OutgoingInvoice?
     @State private var printer = InvoicePrinter()
 
     var body: some View {
@@ -36,6 +37,7 @@ struct ReviewView: View {
             Text("This deletes the invoice and its earlier versions, and cancels its schedules. Copies you made stay.")
         }
         .startsDraft($start) { dismiss() }
+        .sheet(item: $sending) { SendSheet(invoice: $0).modifier(AppLockPrivacyCover()) }
         .navigationDestination(isPresented: $picksDesign) { DesignPicker() }
         .navigationDestination(isPresented: $asksNumber) { NumberPage() }
         .navigationDestination(item: $newer) { NewerRevisionPage(revision: $0) }
@@ -101,7 +103,7 @@ struct ReviewView: View {
                         printButton
                     }
                     .fixedSize()
-                } trailing: { SendButton(file: file).frame(maxWidth: .infinity) }
+                } trailing: { sendButton.frame(maxWidth: .infinity) }
             } else {
                 Button { act(download) } label: { Label("Download PDF", icon: .download).frame(maxWidth: .infinity) }
                     .buttonStyle(.vayadPrimary).disabled(file == nil)
@@ -152,6 +154,11 @@ struct ReviewView: View {
     private var saveButton: some View {
         Button { act(save) } label: { Label(kept ? "Saved" : "Save", icon: kept ? .check : .cloudUpload) }
             .buttonStyle(.vayadQuiet).disabled(kept || !draft.canSave)
+    }
+
+    private var sendButton: some View {
+        Button { act(send) } label: { Label("Send", icon: .paperPlane).frame(maxWidth: .infinity) }
+            .buttonStyle(.vayadPrimary).disabled(file == nil)
     }
 
     private var printButton: some View {
@@ -222,6 +229,26 @@ struct ReviewView: View {
         } catch {}
     }
 
+    /// The plan is checked and the account keeps the invoice, so the message carries its final number.
+    private func send() async {
+        do { try await account.confirmShare() } catch { return }
+        guard let file = await finished() else { return }
+        if let message = draft.message {
+            sending = OutgoingInvoice(file: file, desk: SendDesk(message, to: party))
+        } else if case .failed(let words) = draft.totals {
+            note = words
+        } else {
+            note = String(localized: "The total is still on its way. Try again in a moment.")
+        }
+    }
+
+    /// The client by the name on the invoice, with the details printed under it.
+    private var party: DraftContent.Party {
+        var party = draft.printed.customer
+        party.name = draft.clientName
+        return party
+    }
+
     private func delete() async {
         do {
             try await draft.deleteSaved()
@@ -240,27 +267,6 @@ struct ReviewView: View {
             if (problem as? CocoaError)?.code != .userCancelled { note = String(localized: "The PDF couldn’t be saved. Try another folder.") }
         }
     }
-}
-
-/// The one place where an invoice leaves the app, for now through Apple's share sheet with the PDF.
-/// The choices of "send with" take the place of this button.
-struct SendButton: View {
-    let file: InvoicePDF?
-    @Environment(DraftStore.self) private var draft
-    @Environment(NativeAccount.self) private var account
-
-    var body: some View {
-        if let file {
-            ShareLink(item: InvoiceShare(pdf: file.bytes, name: draft.documentFile, permit: file.permit,
-                                         confirm: { [account, draft, permit = file.permit] in try await account.letGo(of: draft, permit) }),
-                      subject: Text(verbatim: draft.documentName), preview: SharePreview(draft.documentName)) { label }
-                .buttonStyle(.vayadPrimary)
-        } else {
-            Button {} label: { label }.buttonStyle(.vayadPrimary).disabled(true)
-        }
-    }
-
-    private var label: some View { Label("Send", icon: .paperPlane).frame(maxWidth: .infinity) }
 }
 
 /// An empty sheet of paper while the service draws the page.

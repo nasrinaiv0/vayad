@@ -3,7 +3,7 @@ import SwiftUI
 /// The invoice being written, in the order people think of it: who, what, when, how to pay and what else to say.
 /// Every total comes from the service.
 struct EditorView: View {
-    enum Page: Hashable { case client, line(UUID, fresh: Bool), number, title, dates, design, pay, notes, sender, review }
+    enum Page: Hashable { case client, line(UUID, fresh: Bool), number, title, dates, design, pay, notes, sender, repeats, review }
 
     @Environment(DraftStore.self) private var draft
     @Environment(\.dismiss) private var dismiss
@@ -59,6 +59,7 @@ struct EditorView: View {
         case .pay: PayPage()
         case .notes: NotesPage()
         case .sender: SenderPage()
+        case .repeats: RecurringView(source: draft.saved?.id)
         case .review: ReviewView()
         }
     }
@@ -199,6 +200,10 @@ private struct EditorOptions: View {
             row("How to pay", pay, .card, .pay)
             row("Notes and terms", said, .terms, .notes)
             row("Sender and references", from, .person, .sender)
+            // A schedule copies the invoice as the account has it.
+            if draft.saved != nil, draft.premium, draft.capabilities?.completeDrafts == true {
+                row("Repeat this invoice", Text("Vayad makes copies with new dates for you to check"), .repeating, .repeats)
+            }
         }
         .listRowBackground(Look.surface)
     }

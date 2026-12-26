@@ -24,6 +24,17 @@ extension DraftExportPermit {
             throw CancellationError()
         }
     }
+
+    /// Hands over a part of the invoice, or nil when it has to stay. `shareNotice` then says why.
+    func release<Value: Sendable>(_ value: Value, of draft: DraftStore, _ permit: DraftExportPermit) async -> Value? {
+        shareNotice = ""
+        do {
+            return try await permit.release(value) { [self] in try await letGo(of: draft, permit) }
+        } catch {
+            if shareNotice.isEmpty { shareNotice = String(localized: "This invoice changed. Close this and send it again.") }
+            return nil
+        }
+    }
 }
 
 @MainActor extension DraftStore {

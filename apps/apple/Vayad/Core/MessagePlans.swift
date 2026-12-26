@@ -57,7 +57,7 @@ struct MessagePlan: Decodable, Identifiable, Equatable, Sendable {
         let text = text(of: step, from: business)
         // A plan for an invoice without a saved client still opens the apps in which the person picks the chat.
         return SendWay(app, to: client ?? ClientCard(), text: text.full, short: text.short(),
-                       subject: InvoiceWords.mention(label) + (business.name.isEmpty ? "" : " from " + business.name), on: device)
+                       subject: InvoiceWords.subject(label, from: business.name), on: device)
     }
 }
 

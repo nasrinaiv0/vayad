@@ -21,6 +21,9 @@ SCREENS = {
         "invoice-editor-new", "invoice-editor-dark", "invoice-editor", "invoice-line", "invoice-client", "invoice-sender",
         "invoice-number-used-dark", "invoice-number", "invoice-title-dark", "invoice-title", "invoice-large-text"),
     "InvoiceScreensTests/testTheReview": ("invoice-review-dark", "invoice-review-free", "invoice-review"),
+    "InvoiceScreensTests/testSendingTheInvoice": (
+        "invoice-send-dark", "invoice-send-large", "invoice-send-message-dark", "invoice-send-message", "invoice-send-ask", "invoice-send-phone-dark",
+        "invoice-send-pdf", "invoice-send-reminders", "invoice-send"),
     "InvoiceScreensTests/testThePaymentMethods": (
         "invoice-payments-dark", "invoice-payments-free", "invoice-payments", "invoice-payment-new", "invoice-payment-edit"),
     "InvoiceScreensTests/testTheTemplates": (

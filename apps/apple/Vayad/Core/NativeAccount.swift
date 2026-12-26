@@ -5,6 +5,7 @@ import Observation
 struct LocalContact: Identifiable {
     let id = UUID()
     let name: String
+    var email = ""
 }
 
 @MainActor @Observable

@@ -85,7 +85,7 @@ struct ClientChooser: View {
     /// Premium keeps clients in the account, and Free keeps them on this device.
     private func load() async {
         guard account.premium, let grant = account.grant else {
-            let own = account.contacts.map { Contact(id: $0.id, name: $0.name) }
+            let own = account.contacts.map { Contact(id: $0.id, name: $0.name, email: $0.email) }
             clients = .ready(own.filter { typed.isEmpty || $0.name.localizedCaseInsensitiveContains(typed) })
             return
         }

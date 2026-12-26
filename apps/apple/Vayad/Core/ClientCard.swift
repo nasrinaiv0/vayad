@@ -137,6 +137,12 @@ extension AccountService {
         return found
     }
 
+    /// Clients with this name, whatever its capitals.
+    func cards(named name: String, grant: Grant) async throws -> [ClientCard] {
+        let wanted = name.replacing(#/[\\_%]/#) { "\\" + $0.output }.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        return try await database(.get, Self.own(grant) + "&name=ilike.\(wanted)&order=id.asc&limit=20", grant: grant)
+    }
+
     func addCard(_ card: ClientCard, grant: Grant) async throws {
         _ = try only(card.id, await database(.post, Self.cards, grant: grant, body: card, prefer: "return=representation"))
     }
@@ -145,6 +151,11 @@ extension AccountService {
         guard var changes = try JSONValue(card).object else { throw APIError.decoding }
         changes["id"] = nil
         _ = try only(card.id, await database(.patch, Self.row(card.id, grant), grant: grant, body: changes, prefer: "return=representation"))
+    }
+
+    /// Changes one detail only, so nothing else that was typed meanwhile is lost.
+    func changeCard(_ id: UUID, _ missing: SendWay.Missing, _ value: String, grant: Grant) async throws {
+        _ = try only(id, await database(.patch, Self.row(id, grant), grant: grant, body: [missing.rawValue: value], prefer: "return=representation"))
     }
 
     private static func row(_ id: UUID, _ grant: Grant) -> String {

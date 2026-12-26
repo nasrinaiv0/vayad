@@ -135,8 +135,8 @@ struct OutgoingReminder: Identifiable, Equatable, Sendable {
     let app: AutomationRule.Channel
     var id: String { "\(plan.id.uuidString):\(step.position):\(app.rawValue)" }
 
-    var opened: String { String(localized: "Opened in \(app.label). Vayad can’t see what happens there.") }
-    var failed: String { String(localized: "\(app.label) could not be opened. Choose another app.") }
+    var opened: String { app.opened }
+    var failed: String { app.failed }
     var paste: String { String(localized: "\(app.label) can’t take the text from Vayad. Copy it here, then paste it in the chat.") }
-    var open: String { String(localized: "Copy and open \(app.label)") }
+    var open: String { app.button(paste: true) }
 }
