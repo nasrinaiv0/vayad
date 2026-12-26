@@ -149,7 +149,8 @@ must be applied first. One request is carried out like this:
 2. Look: `uv run --locked python -m tools.delete_account REQUEST_ID --live`. It changes
    nothing. It lists what goes, what stays and why, and what stops the deletion.
 3. Delete: the same command with `--carry-out`, then type the words it shows. It
-   withdraws Apple's and Google's access first. Everything in the database, with the
+   withdraws Apple's and Google's access first, and asks Telegram to stop passing on
+   what clients write to a connected bot. Everything in the database, with the
    sign-in account, goes in one transaction: all of it, or nothing.
 4. If it stops or fails, fix what it names and run it again. A second run after it
    worked changes nothing.

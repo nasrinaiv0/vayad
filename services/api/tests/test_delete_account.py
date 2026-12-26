@@ -9,6 +9,7 @@ import pytest
 
 from services.api.apple_deletion import AppleDeletionSetup
 from services.api.apple_revocation import REVOKE_URL, AppleSignInKey
+from services.api.channels import accounts, semaphore, telegram, twilio, wire
 from services.api.google_revocation import GOOGLE_REVOKE_URL
 from services.api.mail_vault import MailCredentialKeys
 from services.api.mailbox_vault import Access, MailboxBinding, OAuthAccess, PasswordAccess, seal
@@ -23,6 +24,7 @@ LIVE = "postgresql://privacy_job:x@db.fixture.example/postgres"
 KEYS = MailCredentialKeys(1, {1: b"m" * 32})
 APPLE = AppleDeletionSetup(AppleSignInKey("DEF123GHIJ", "ABC123DEFG", "com.nasrinai.vayad", "pem"), b"k" * 32)
 OAUTH = OAuthAccess(access="a", refresh="google.secret", expires_at=datetime(2026, 1, 1, tzinfo=UTC), scopes=[])
+BOT = telegram.TelegramAccess(token="123456789:secret-" + "t" * 30)
 PASSWORD = PasswordAccess(host="smtp.example.test", port=465, username="u", password="app.secret")
 REPORT: dict[str, Any] = {
     "account": True, "status": "in_review", "due_on": "2027-01-24", "stops": {}, "email": EMAIL,
@@ -36,6 +38,7 @@ class Database:
     def __init__(self) -> None:
         self.report: dict[str, Any] | None = dict(REPORT)
         self.boxes: list[tuple[Any, ...]] = []
+        self.messages: list[tuple[Any, ...]] = []
         self.grant: bytes | None = None
         self.erased: list[bool] = []
         self.refuse: str | None = None
@@ -48,7 +51,8 @@ class Database:
     def execute(self, sql: str, params: tuple[Any, ...] = ()) -> SimpleNamespace:
         assert sql.count("%s") == len(params) and (not params or str(params[0]) == REQUEST)
         name = sql.partition("vayad_private.")[2].partition("(")[0]
-        return SimpleNamespace(fetchone=lambda: getattr(self, name)(*params[1:]), fetchall=lambda: self.boxes)
+        return SimpleNamespace(fetchone=lambda: getattr(self, name)(*params[1:]), 
+                               fetchall=lambda: {"deletion_mailboxes": self.boxes, "deletion_message_accounts": self.messages}[name])
 
     def deletion_report(self) -> tuple[Any]:
         return (self.report,)
@@ -73,11 +77,13 @@ class World:
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
         self.db = Database()
         self.sent: list[tuple[str, bytes]] = []
+        self.asked: list[wire.Call] = []
         self.status = 200
         self.typed = f"delete {REQUEST[:8]}"
         monkeypatch.setenv("VAYAD_PRIVACY_DATABASE_URL", LOCAL)
         monkeypatch.setattr(delete_account, "reviewer_database", lambda url: self.db)
         monkeypatch.setattr(delete_account, "transport", self)
+        monkeypatch.setattr(delete_account, "message_wire", self.ask)
         monkeypatch.setattr(delete_account, "credential_keys", lambda: KEYS)
         monkeypatch.setattr(delete_account, "apple_deletion_setup", lambda: APPLE)
         monkeypatch.setattr(AppleSignInKey, "client_secret", lambda *_: "signed")
@@ -88,6 +94,16 @@ class World:
         if self.status == 0:
             raise ProviderTransportError("google.secret")
         return self.status, {}, b""
+
+    def ask(self, call: wire.Call) -> wire.Reply:
+        self.asked.append(call)
+        if self.status == 0:
+            raise wire.NoAnswer(sent=True)
+        return wire.Reply(self.status, b"{}")
+
+    def message_account(self, n: int, access: accounts.Access, *, elsewhere: bool = False) -> None:
+        account = UUID(int=n)
+        self.db.messages.append((account, OWNER, access.provider, accounts.seal(KEYS, accounts.Binding(OWNER, account, access.provider), access), elsewhere))
 
     def mailbox(self, n: int, provider: str, access: Access, *, elsewhere: bool = False) -> None:
         box, address = UUID(int=n), f"studio-{n}@example.test"
@@ -220,6 +236,43 @@ def test_access_that_cannot_be_opened_is_left_to_the_person(world: World, capsys
     world.db.boxes[0] = (*world.db.boxes[0][:4], b"\x01" * 64, False)
     code, text = run(capsys, "--carry-out")
     assert code == 0 and world.sent == [] and world.db.erased == [False] and "Google" in text
+
+
+def test_a_bot_stops_calling_vayad_before_the_account_goes(world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    world.message_account(1, BOT)
+    code, text = run(capsys)
+    assert code == 0 and "Telegram stops" in text and world.asked == []
+    for status in (0, 429, 503):
+        world.status = status
+        code, text = run(capsys, "--carry-out")
+        assert code == 1 and "Telegram didn't confirm" in text and world.db.erased == []
+    monkeypatch.setattr(delete_account, "credential_keys", lambda: None)
+    code, text = run(capsys, "--carry-out")
+    assert code == 1 and "VAYAD_MAIL_CREDENTIAL_KEYS" in text and world.db.erased == []
+    monkeypatch.setattr(delete_account, "credential_keys", lambda: KEYS)
+    world.status = 200
+    code, text = run(capsys, "--carry-out")
+    assert code == 0 and world.db.erased == [False] and world.asked[-1].url.endswith("/deleteWebhook") and "BotFather" not in text
+
+
+def test_a_bot_that_cannot_be_reached_from_here_is_left_to_the_person(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    world.message_account(1, BOT)
+    world.status = 401  # the token was changed in BotFather
+    code, text = run(capsys, "--carry-out")
+    assert code == 0 and world.db.erased == [False] and "BotFather" in text
+
+
+def test_a_bot_that_another_account_uses_keeps_working(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    world.message_account(1, BOT, elsewhere=True)
+    code, text = run(capsys, "--carry-out")
+    assert code == 0 and world.asked == [] and world.db.erased == [False] and "BotFather" not in text
+
+
+def test_what_is_left_at_a_message_service_is_named(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    world.message_account(1, twilio.TwilioAccess(account="AC" + "0" * 32, token="1" * 32, sender="LUNA"))
+    world.message_account(2, semaphore.SemaphoreAccess(key="secret" + "0" * 26, sender="LUNA"))
+    code, text = run(capsys, "--carry-out")
+    assert code == 0 and world.asked == [] and "Twilio: they" in text and all(name not in text for name in ("LINE", "WhatsApp", "Semaphore"))
 
 
 def test_running_again_is_safe(world: World, capsys: pytest.CaptureFixture[str]) -> None:

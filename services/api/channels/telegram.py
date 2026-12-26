@@ -11,7 +11,7 @@ from pydantic import Field
 
 from ..domain import StrictModel
 from .stop_words import meaning
-from .wire import Account, Call, Notice, Refused, Sent, Wire, ask, deliver, field_of, text_of
+from .wire import Account, Call, Notice, Refused, Reply, Sent, Wire, ask, deliver, field_of, text_of
 
 BASE = "https://api.telegram.org/bot"
 SECRET_HEADER = "x-telegram-bot-api-secret-token"
@@ -51,8 +51,8 @@ def listen(wire: Wire, access: TelegramAccess, replies: str, secret: str) -> Non
         raise Refused("Telegram didn’t connect this bot. Try again in a minute.")
 
 
-def leave(wire: Wire, access: TelegramAccess) -> None:
-    deliver(wire, _call(access, "deleteWebhook", {"drop_pending_updates": False}))
+def leave(wire: Wire, access: TelegramAccess) -> Reply | Sent:
+    return deliver(wire, _call(access, "deleteWebhook", {"drop_pending_updates": False}))
 
 
 def send(wire: Wire, access: TelegramAccess, to: str, text: str) -> Sent:

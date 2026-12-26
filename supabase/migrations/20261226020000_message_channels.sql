@@ -864,6 +864,18 @@ language sql volatile security definer set search_path = '' as $$
     where state = 'waiting' and start_until <= clock_timestamp();
 $$;
 
+-- For the person who carries out a deletion: what else is connected at a service, as deletion_mailboxes does for mail.
+-- One bot can be connected in two accounts, and then the other one still needs it.
+create function vayad_private.deletion_message_accounts(p_request uuid)
+returns table(id uuid, owner_id uuid, provider text, credential bytea, held_elsewhere boolean)
+language sql stable security definer set search_path = '' as $$
+  select a.id, a.owner_id, a.provider, a.credential,
+    exists (select from vayad_private.message_accounts o where o.provider = a.provider and o.address = a.address and o.owner_id <> a.owner_id)
+  from vayad_private.message_accounts a join public.privacy_requests r on r.requester_id = a.owner_id
+  where r.id = p_request and r.kind = 'account_deletion' and r.status = 'in_review'
+  order by a.channel
+$$;
+
 do $$
 declare
   fn regprocedure;
@@ -875,7 +887,7 @@ begin
       'begin_message_check', 'drop_message_account', 'save_message_account', 'forget_message_account', 'message_client_ways', 'read_message_client', 'ask_message_client',
       'read_message_sending', 'approve_message_sending', 'stop_message_sending', 'list_message_sending', 'close_message_plan', 'settle_message_send', 'take_message',
       'decide_message', 'release_message', 'finish_message', 'read_message_agreement', 'agree_messages', 'stop_messages', 'read_message_account',
-      'hear_message', 'clean_expired_records', 'clean_older_records') loop
+      'hear_message', 'clean_expired_records', 'clean_older_records', 'deletion_message_accounts') loop
     execute format('revoke all on function %s from public, anon, authenticated', fn);
     if name in ('list_message_accounts', 'begin_message_check', 'save_message_account', 'forget_message_account', 'read_message_client', 'ask_message_client',
         'read_message_sending', 'approve_message_sending', 'stop_message_sending', 'list_message_sending') then
@@ -883,6 +895,8 @@ begin
     elsif name in ('take_message', 'decide_message', 'release_message', 'finish_message', 'read_message_agreement', 'agree_messages', 'stop_messages',
         'read_message_account', 'hear_message') then
       execute format('grant execute on function %s to vayad_message_runner', fn);
+    elsif name = 'deletion_message_accounts' then
+      execute format('grant execute on function %s to vayad_privacy_reviewer', fn);
     end if;
   end loop;
 end $$;

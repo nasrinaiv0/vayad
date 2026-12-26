@@ -75,7 +75,8 @@ declare
     'read_message_account', 'hear_message'];
   inner_ones constant text[] := array['message_facts', 'message_fingerprint', 'message_way', 'message_next', 'stop_message_client', 'settle_message_send', 'messages_since',
     'message_client_ways', 'clean_expired_records', 'clean_older_records', 'message_balance', 'message_plan_client', 'message_approved', 'close_message_plan', 'client_said_no',
-    'message_same_person', 'message_client_said_no', 'message_history', 'start_message_agreement', 'message_yes', 'drop_message_account'];
+    'message_same_person', 'message_client_said_no', 'message_history', 'start_message_agreement', 'message_yes', 'drop_message_account',
+    'deletion_message_accounts'];
   one regprocedure;
   item text;
   who text;
@@ -85,6 +86,7 @@ begin
     perform pg_temp.must(one is not null, fn || ' is missing');
     perform pg_temp.must(has_function_privilege('vayad_draft_api', one, 'execute') = (fn = any(own)), 'The app''s access to ' || fn);
     perform pg_temp.must(has_function_privilege('vayad_message_runner', one, 'execute') = (fn = any(job)), 'The job''s access to ' || fn);
+    perform pg_temp.must(has_function_privilege('vayad_privacy_reviewer', one, 'execute') = (fn = 'deletion_message_accounts'), 'The reviewer''s access to ' || fn);
     foreach who in array array['anon', 'authenticated'] loop
       perform pg_temp.must(not has_function_privilege(who, one, 'execute'), who || ' can use ' || fn);
     end loop;

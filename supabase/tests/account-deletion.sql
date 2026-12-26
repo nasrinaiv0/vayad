@@ -254,6 +254,12 @@ begin
   if (mailbox.held_elsewhere, mailbox.address) is distinct from (true, 'studio-1@example.test') then
     raise exception 'A business still uses this mailbox, and nothing said so';
   end if;
+  if to_regprocedure('vayad_private.deletion_message_accounts(uuid)') is not null then
+    if (select array_agg(row(a.provider, a.held_elsewhere)::text) from vayad_private.deletion_message_accounts('eb000000-0000-4000-8000-000000000001') a)
+        is distinct from array['(telegram,f)'] or exists (select from vayad_private.deletion_message_accounts('eb000000-0000-4000-8000-000000000012')) then
+      raise exception 'The connected bot is missing, or a copy request shows one';
+    end if;
+  end if;
   if vayad_private.deletion_report('eb000000-0000-4000-8000-000000000012') is not null then
     raise exception 'A copy request was reported as a deletion';
   end if;
