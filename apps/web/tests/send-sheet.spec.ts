@@ -27,6 +27,7 @@ test('the list starts with the app the client likes, and the message says exactl
   expect((await outside(page)).opened).toEqual(['https://wa.me/639000000001?text=' + encodeURIComponent('Hi Dirk, here it is.\n\n' + FACTS)]);
   expect(await noHorizontalOverflow(page)).toBe(true);
   await asked.getByRole('button', {name: 'Yes, sent'}).click();
+  await page.getByRole('dialog', {name: 'Plan reminders?'}).getByRole('button', {name: 'Not now'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -87,7 +88,7 @@ test('another app gets the PDF itself, on the tap', async ({page}) => {
   const step = app('Another app');
   await step.getByRole('button', {name: 'Choose an app'}).click();
   await expect(asked).toContainText('Vayad can’t see what happens there.');
-  expect((await outside(page)).shared).toEqual(['EST-7-Dirk.pdf']);
+  expect((await outside(page)).shared).toEqual(['invoice-EST-7.pdf']);
 });
 
 test('without a share window the message can be copied', async ({page}) => {
@@ -112,29 +113,18 @@ test('nothing leaves when the plan ended or another tab replaced the estimate', 
   expect((await outside(page)).opened).toEqual([]);
 });
 
-test('after "Yes, sent" a saved estimate can get reminders, and "Not now" is as easy', async ({page}) => {
+test('after "Yes, sent" the invoice can get reminders, and "Not now" is as easy', async ({page}) => {
   const started: Array<{estimate_id: string}> = [], saved: string[] = [];
+  page.on('request', request => { if (request.method() === 'POST' && request.url().includes('/personal/drafts/')) saved.push(request.url().split('/').at(-1)!); });
   const {sheet, app, asked} = await openSend(page, {cards: [card({phone: '+639000000001', channel: 'whatsapp'})]});
   await page.context().route('**/api/v1/personal/messages?*', route => { if (route.request().method() === 'POST') started.push(route.request().postDataJSON()); return route.fulfill({json: []}); });
-  await page.context().route('**/api/v1/personal/clients/design', route => route.fulfill({json: {id: card().id, name: 'Dirk', created: false}}));
-  await page.context().route('**/api/v1/personal/drafts/*', async route => {
-    const content = route.request().postDataJSON();
-    saved.push(route.request().url().split('/').at(-1)!);
-    const totals = await (await page.request.post('/api/v1/draft/invoice-totals', {data: content.invoice})).json();
-    return route.fulfill({json: {status: 'complete', snapshot: {version: 1, content, totals}, next_draft_id: null}});
-  });
   const review = page.getByRole('region', {name: 'Review', exact: true}), offer = page.getByRole('dialog', {name: 'Plan reminders?'});
   const send = async () => {
     await sheet.getByRole('button', {name: /^WhatsApp/}).click();
     await app('WhatsApp').getByRole('button', {name: 'Open WhatsApp'}).click();
     await asked.getByRole('button', {name: 'Yes, sent'}).click();
   };
-  // Vayad reminds about saved work only, so an unsaved estimate gets no offer.
-  await send();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await review.getByRole('button', {name: 'Save draft'}).click();
-  await expect(review.getByRole('button', {name: 'Saved', exact: true})).toBeVisible();
-  await review.getByRole('button', {name: 'Send'}).click();
+  // Vayad reminds about saved invoices only. This one was saved when it went out.
   await send();
   await offer.getByRole('button', {name: 'Not now'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -144,5 +134,6 @@ test('after "Yes, sent" a saved estimate can get reminders, and "Not now" is as 
   await page.getByRole('dialog', {name: 'Plan reminders', exact: true}).getByRole('button', {name: 'Start reminders'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText(/^Reminders planned\./)).toBeVisible();
-  expect(started.map(({estimate_id}) => estimate_id)).toEqual(saved.slice(-1));
+  expect(saved).toHaveLength(1);
+  expect(started.map(({estimate_id}) => estimate_id)).toEqual(saved);
 });

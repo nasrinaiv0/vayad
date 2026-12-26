@@ -19,7 +19,11 @@ function printable(kept: SnapshotFields, premium: boolean, locked: boolean): Sna
  * The open invoice's own copy of the sender, the client, the design and the payment details.
  * `fields` is what is shown and sent. `kept` is everything the invoice holds, and every edit is made on that.
  */
-export function useInvoiceFields({sellerName, branded}: {sellerName: string; branded: boolean}) {
+export function useInvoiceFields({sellerName, branded, next}: {
+  sellerName: string; branded: boolean;
+  /** The number a new invoice gets by itself. It shows on the page but isn't an edit, so it stays the next free one until the invoice is saved. */
+  next: string | null;
+}) {
   const {draft, update, draftLogo} = useDraft();
   const premium = usePremiumDesigns();
   const paid = useSubscription();
@@ -27,7 +31,9 @@ export function useInvoiceFields({sellerName, branded}: {sellerName: string; bra
   const profile = branded && state.status === 'ready' ? state.profile : null;
   const {template, locked} = catalogTemplateFor(draft, paid);
   const kept = draft.snapshot ?? startingFields({profile, sellerName, premium, logo: branded ? profile?.logo || draftLogo || null : null});
-  const shown = printable(kept, premium, locked);
+  // An invoice that was saved without a number never gets one silently.
+  const number = kept.draft_number ?? (draft.cloud || draft.pendingSave ? null : next);
+  const shown = {...printable(kept, premium, locked), draft_number: number};
   const fields: SnapshotFields = template ? {...shown, presentation: {
     sender_label: sellerName, tagline: '', ...shown.presentation, design: null, background: null,
     catalog_template: {id: template.id, orientation: template.orientation},

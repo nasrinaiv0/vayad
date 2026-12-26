@@ -37,6 +37,14 @@ export async function prepare(page:Page, paid=false, name='River Lane') {
   // An account without saved invoices. invoiceBook.ts keeps some.
   await page.context().route('**/api/v1/personal/invoices?*',r=>r.fulfill({json:{invoices:[],next:null}}));
   await page.context().route('**/api/v1/personal/invoices/next-number',r=>r.fulfill({json:{number:'INV-0001'}}));
+  // An invoice is saved before it goes out. This account takes every save and keeps nothing.
+  await page.context().route('**/api/v1/personal/drafts/*',async r=>{
+    if(r.request().method()!=='POST') return r.fulfill({status:404,json:{detail:'Unavailable'}});
+    const content=r.request().postDataJSON();
+    const totals=await (await page.request.post('/api/v1/draft/invoice-totals',{data:content.invoice})).json();
+    return r.fulfill({json:{status:'complete',next_draft_id:null,snapshot:{version:1,totals,content}}});
+  });
+  await page.context().route('**/api/v1/personal/clients/design',r=>r.fulfill({json:{id:identity(901),name:r.request().postDataJSON().client_name,created:false}}));
   page.on('request',r=>{
     const path=new URL(r.url()).pathname;
     if(/^\/api\/v1\/(automation|personal|assistant|designs\/generate|mail|demo)\b/.test(path) && !/\/(receivables\/alerts|personal\/messages)$/.test(path)) requests.push(path);

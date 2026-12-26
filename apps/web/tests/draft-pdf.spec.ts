@@ -67,8 +67,8 @@ test('an explicit PDF download uses the reviewed draft, current session and sele
   const wait = page.waitForEvent('download');
   await fromReviewMenu(page, PDF_ITEM);
   const download = await wait;
-  // The file is named after the client, so it can be found again.
-  expect(download.suggestedFilename()).toBe('Fictional-Studio.pdf');
+  // The file is named after the invoice's number, so it can be found again.
+  expect(download.suggestedFilename()).toBe('invoice-INV-0001.pdf');
   expect(await download.failure()).toBeNull();
   expect(calls).toBe(1);
 });
@@ -116,7 +116,7 @@ test('a custom design downloads as a PDF of that design', async ({page}) => {
   expect(request.url().endsWith('/api/v1/templates/VAY-001/draft.pdf?orientation=portrait')).toBe(true);
   const sent = request.postDataJSON() as {presentation: {design: {palette: unknown}}};
   expect(sent.presentation.design.palette).toBeTruthy();
-  expect(download.suggestedFilename()).toBe('Fictional-Studio.pdf');
+  expect(download.suggestedFilename()).toBe('invoice-INV-0001.pdf');
 });
 
 for (const how of ['Cancel', 'Escape'] as const) test(how + ' stops a PDF that is still being made', async ({page}) => {

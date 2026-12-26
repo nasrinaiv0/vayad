@@ -6,18 +6,19 @@ import {localToday} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import {StartCard} from '../home/StartCard';
 import {InvoiceListRow} from './InvoiceListRow';
+import {numberAfter} from './nextNumber';
 import './list.css';
 
 /** The Free plan's one invoice. It lives on this device and looks like any other invoice in a list. */
 function DeviceInvoice({onOpen}: {onOpen: () => void}) {
-  const {draft} = useDraft();
+  const {draft, lastNumber} = useDraft();
   const {state} = useDraftTotals(draft);
   const today = localToday(), due = addDays(draft.issueDate, draft.termsDays);
   if (state.status === 'loading') return <LoadingRegion label="Loading your invoice"><RowsSkeleton rows={1} shape="tile"/></LoadingRegion>;
   const total = state.status === 'ready' ? state.totals.total : null;
   // Without an answer the amount stays open. It never reads as an invoice about nothing.
   const free = total !== null && Number(total) === 0;
-  return <ul className="rows"><li className="row-item"><InvoiceListRow today={today} onOpen={onOpen} invoice={{number: draft.snapshot?.draft_number || null, client_name: draft.clientName,
+  return <ul className="rows"><li className="row-item"><InvoiceListRow today={today} onOpen={onOpen} invoice={{number: draft.snapshot?.draft_number?.trim() || numberAfter(lastNumber), client_name: draft.clientName,
     issue_date: draft.issueDate, due_date: due, currency: draft.currency, total, balance: total, state: free ? 'nothing_to_pay' : today > due ? 'overdue' : 'due'}}/></li></ul>;
 }
 

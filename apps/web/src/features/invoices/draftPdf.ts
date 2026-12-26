@@ -3,7 +3,6 @@ import {catalogTemplateFromReference, STANDARD_ID} from '../../lib/catalogTempla
 import {contentFor} from '../../lib/cloudDrafts';
 import {exceedsSavedPriceLimit, type Draft} from '../../lib/draft';
 import type {SnapshotFields} from '../../lib/snapshotFields';
-import {safeFileName} from '../share/ShareDialog';
 
 interface AndroidPDF {
   choose(input: {title: string}): Promise<{ticket?: string; cancelled?: boolean}>;
@@ -28,11 +27,12 @@ export function canMakePdf(draft: Draft, fields: SnapshotFields): boolean {
   return saves && !exceedsSavedPriceLimit(draft) && (!reference || catalogTemplateFromReference(reference) !== null);
 }
 
-/** Named after the invoice's number and its client, so it is easy to find again. */
-export function pdfName(draft: Draft, fields: SnapshotFields): string {
-  const words = [fields.draft_number, draft.clientName].map(word => word?.trim()).filter(Boolean).join(' ');
-  return safeFileName(words || 'draft-estimate') + '.pdf';
+/** Named after the invoice's number, so it is easy to find again. `file_name` in invoice_words.py names the attachment the same way. */
+export function documentName(fields: SnapshotFields): string {
+  const number = (fields.draft_number ?? '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  return number ? `invoice-${number}` : 'invoice';
 }
+export const pdfName = (fields: SnapshotFields): string => documentName(fields) + '.pdf';
 
 /** The service draws the same content as a save would hold, without storing it. */
 export async function makePdf(draft: Draft, fields: SnapshotFields, signal: AbortSignal, verify: Verify): Promise<File> {
@@ -53,7 +53,7 @@ export async function makePdf(draft: Draft, fields: SnapshotFields, signal: Abor
     throw new ApiError('Incomplete PDF', 502);
   }
   await verify();
-  return new File([file], pdfName(draft, fields), {type: 'application/pdf'});
+  return new File([file], pdfName(fields), {type: 'application/pdf'});
 }
 
 /** True when the file was written, false when the person closed the file window. */

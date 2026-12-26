@@ -6,7 +6,7 @@ import {Icon, PageHeader} from '../../components/ui/primitives';
 import {addDays, isBlankDraftLine, priceAtCurrencyPrecision, useDraft, useDraftTotals, type DraftLine} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency} from '../../lib/markets';
 import {navigate} from '../../lib/router';
-import {emptyParty} from '../../lib/snapshotFields';
+import {emptyParty, type SnapshotFields} from '../../lib/snapshotFields';
 import {useWorkspaceData} from '../../lib/workspace';
 import {InvoiceSchedule} from '../automation/InvoiceSchedule';
 import {UndoNote, type Note} from '../automation/UndoNote';
@@ -20,7 +20,9 @@ import {EditorPreview} from './EditorPreview';
 import {invoiceMark} from './invoiceMark';
 import {LineItems} from './LineItems';
 import {LineSheet} from './LineSheet';
+import {useNextNumber} from './nextNumber';
 import {NotesSheet} from './NotesSheet';
+import {NumberSheet} from './NumberSheet';
 import {pageContent} from './pageContent';
 import {PaySheet} from './PaySheet';
 import {ReviewPage} from './ReviewPage';
@@ -41,9 +43,13 @@ interface Removed { line: DraftLine; index: number }
 export function InvoiceEditor({user, clientNames, sellerName, personalBranding, onRecurring}: {
   user: User | null; clientNames: readonly string[]; sellerName: string; personalBranding: boolean; onRecurring: (id: string) => void;
 }) {
-  const {draft, update, addLine, removeLine, restoreLine, remember, saveState, saveDraftSender} = useDraft();
+  const {draft, update, addLine, removeLine, restoreLine, remember, saveState, saveDraftSender, takeNumber} = useDraft();
   const {capabilities} = useWorkspaceData();
-  const {fields, kept, edit, template, locked, premium, paid, profile, logo} = useInvoiceFields({sellerName, branded: personalBranding});
+  const {complete_drafts_configured: complete} = capabilities ?? {};
+  // Another invoice turned out to have this number.
+  const [used, setUsed] = useState('');
+  const {next, ask: askNumber} = useNextNumber(personalBranding && complete && user ? user.id : null, !draft.snapshot?.draft_number?.trim() || used !== '');
+  const {fields, kept, edit, template, locked, premium, paid, profile, logo} = useInvoiceFields({sellerName, branded: personalBranding, next});
   const {state: totals, retry} = useDraftTotals(draft);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [line, setLine] = useState<{id: number; fresh: boolean} | null>(null);
@@ -64,7 +70,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const ready = totals.status === 'ready' ? totals.totals : null;
   const inclusive = draft.lines.some(item => item.tax_inclusive);
   const editingIndex = draft.lines.findIndex(item => item.id === line?.id);
-  const savedSource = paid && user && capabilities?.complete_drafts_configured && !draft.pendingSave ? draft.cloud?.id : undefined;
+  const savedSource = paid && user && complete && !draft.pendingSave ? draft.cloud?.id : undefined;
   // A page without a name or logo has no sender, so the review first asks who the invoice is from.
   const named = invoiceMark(fields) !== null;
   const closeSheet = () => setSheet(null);
@@ -108,14 +114,31 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     openReview();
   }
 
+  const setNumber = (number: string) => edit(now => ({...now, draft_number: number}));
+  function numberUsed(number: string) {
+    setUsed(number);
+    askNumber();
+    setSheet('number');
+  }
+  /** Without an account that counts, an invoice takes its number when it goes out, and the next one counts on from it. */
+  function keepNumber(): SnapshotFields {
+    const number = fields.draft_number?.trim() || (draft.cloud ? '' : next ?? '');
+    if (!number) return fields;
+    if (kept.draft_number !== number) setNumber(number);
+    takeNumber(number);
+    return {...fields, draft_number: number};
+  }
+
   const page = {draft, fields, totals, due, branded: personalBranding, seller: sellerName, logo};
   const nameDialog = naming && <SenderDialog onClose={() => setNaming(false)} onName={nameSender} {...(personalBranding ? {onLogo: () => navigate({view: 'welcome'})} : {})}/>;
   const designSheet = sheet === 'design' && <DesignSheet kept={kept} fields={fields} sellerName={sellerName} onEdit={edit} onPlans={toPlans} onClose={closeSheet}
     content={pageContent({draft, fields, due, totals, logo})}/>;
+  const numberSheet = sheet === 'number' && <NumberSheet number={fields.draft_number ?? ''} next={next} used={used} saved={draft.cloud !== undefined} onNumber={setNumber} onClose={closeSheet}/>;
   const review = reviewing && (named || draft.cloud !== undefined);
 
   return <>
-    {review && <ReviewPage {...page} user={user} number={sendNumber} named={named} onName={() => setNaming(true)} onEdit={closeReview} onDesign={() => setSheet('design')}/>}
+    {review && <ReviewPage {...page} user={user} number={sendNumber} named={named} onName={() => setNaming(true)} onEdit={closeReview} onDesign={() => setSheet('design')}
+      onNumberUsed={numberUsed} onKeepNumber={keepNumber}/>}
     {/* The editor stays behind the review, so nothing chosen or typed in it is lost on the way there and back. */}
     <Activity mode={review ? 'hidden' : 'visible'}>
     <section className="editor" aria-labelledby="editor-title" tabIndex={-1}>
@@ -158,7 +181,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     {line && editingIndex >= 0 && <LineSheet index={editingIndex} totals={totals} canAdd={draft.lines.length < MOST_LINES} onAdd={newLine} onRemove={removeItem} onClose={closeLine}/>}
     </section>
     </Activity>
-    {designSheet}{nameDialog}
+    {designSheet}{numberSheet}{nameDialog}
   </>;
 }
 

@@ -49,7 +49,7 @@ export function SendSheet({draft, fields, number, assertDocument, onClose, onSen
     : fields.payment_instructions?.trim() ? [{name: '', details: fields.payment_instructions, code: null}] : [];
   const facts = totals.status === 'ready' ? {business, label, currency: draft.currency, balance: totals.totals.total, dueDate: addDays(draft.issueDate, draft.termsDays), payments} : null;
 
-  const pdf: PdfSource | undefined = owner && canMakePdf(draft, fields) && canSharePdf() ? {name: pdfName(draft, fields), failure: pdfFailure,
+  const pdf: PdfSource | undefined = owner && canMakePdf(draft, fields) && canSharePdf() ? {name: pdfName(fields), failure: pdfFailure,
     make: signal => makePdf(draft, fields, signal, async () => { const token = await assertPersonalSession(owner, signal); assertCurrent(); return token; })} : undefined;
   const byEmail = capabilities?.invoice_email_configured === true || capabilities?.mailboxes_configured === true;
 

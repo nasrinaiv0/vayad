@@ -4,7 +4,7 @@ import {PartyFields} from './PartyFields';
 
 const MOST_CUSTOM = 16;
 
-/** Who the invoice is from, its numbers, and fields of the owner's own. */
+/** Who the invoice is from, a reference such as an order number, and fields of the owner's own. */
 export function SenderSheet({fields, newField, onNewField, onEdit, onClose}: {
   fields: SnapshotFields;
   /** The name of a field that was typed but not added yet. The editor keeps it while the sheet is closed. */
@@ -22,12 +22,8 @@ export function SenderSheet({fields, newField, onNewField, onEdit, onClose}: {
   return <Dialog open onClose={onClose} title="Sender and references" size="sm" description="These details change on this invoice only."
     footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
     <div className="form-stack">
-      <div className="field-row two">
-        <label className="field"><span className="field-label">Draft number</span>
-          <input value={fields.draft_number ?? ''} maxLength={80} autoComplete="off" onChange={event => set({draft_number: event.target.value})}/></label>
-        <label className="field"><span className="field-label">Reference</span>
-          <input value={fields.reference ?? ''} maxLength={80} autoComplete="off" onChange={event => set({reference: event.target.value})}/></label>
-      </div>
+      <label className="field"><span className="field-label">Reference</span>
+        <input value={fields.reference ?? ''} maxLength={80} autoComplete="off" onChange={event => set({reference: event.target.value})}/></label>
       <fieldset className="form-stack editor-fieldset"><legend>Sender</legend>
         <label className="field"><span className="field-label">Sender name</span>
           <input value={sender.name} maxLength={120} autoComplete="organization" onChange={event => set({sender: {...sender, name: event.target.value}})}/></label>

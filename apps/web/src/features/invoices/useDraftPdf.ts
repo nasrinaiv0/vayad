@@ -6,6 +6,7 @@ import type {SnapshotFields} from '../../lib/snapshotFields';
 import {androidPDF, browserDownload, makePdf, pdfFailure, saveOnAndroid, sharesFiles} from './draftPdf';
 
 const LONGEST_MS = 15_000;
+export interface PdfPage {draft: Draft; fields: SnapshotFields}
 
 /** `saved` is said only when the app wrote the file itself. A browser reports no more than that the download began. */
 export type PdfState = {at: 'idle'} | {at: 'making'} | {at: 'failed'; message: string}
@@ -52,7 +53,8 @@ export function useDraftPdf({owner, draft, fields, mayShare}: {owner: string | n
     }
   }
 
-  async function make() {
+  /** Makes the PDF of what is on screen, or of `page` when saving it just gave it a number. */
+  async function make(page: PdfPage = {draft, fields}) {
     if (operation.current) return;
     const controller = new AbortController();
     const {signal} = controller;
@@ -62,7 +64,7 @@ export function useDraftPdf({owner, draft, fields, mayShare}: {owner: string | n
     setState({at: 'making'});
     let file: File | null = null;
     try {
-      file = await makePdf(draft, fields, signal, verifier(signal));
+      file = await makePdf(page.draft, page.fields, signal, verifier(signal));
     } catch (error) {
       if (late) setState({at: 'failed', message: 'This took too long. Check your connection and try again.'});
       else if (!signal.aborted) setState({at: 'failed', message: pdfFailure(error)});

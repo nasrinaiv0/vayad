@@ -6,9 +6,12 @@ import {useDraft, type Draft} from '../../lib/draft';
 import type {SnapshotFields} from '../../lib/snapshotFields';
 import {saveDraft} from '../account/privateWorkspace';
 import {keepDesignFor} from '../clients/profile/clientProfile';
+import {isNumberUsed, readNextNumber} from './nextNumber';
 
 /** `complete` keeps the whole invoice, `prices` only its currency, quantities and prices. */
 export type SaveKind = 'complete' | 'prices' | null;
+/** `number`: another invoice has this number already. `conflict`: the invoice was saved somewhere else meanwhile. */
+export type SaveResult = {at: 'saved'; draft: Draft} | {at: 'number' | 'conflict' | 'failed'};
 /** What the last action said, and about which draft: an edit makes the words out of date. */
 interface Said { about: Draft; text: string; saved: boolean }
 interface Comparison { owner: string; original: Draft; latest: Draft }
@@ -16,12 +19,12 @@ interface Comparison { owner: string; original: Draft; latest: Draft }
 const NO_STORAGE = 'Device storage is unavailable. A cloud save cannot safely be retried.';
 
 /** Saving the reviewed draft to the account, and the two ways out when another copy was saved in the meantime. */
-export function useDraftSaving({owner, draft, fields, kind, designFor, onDeleted}: {
+export function useDraftSaving({owner, draft, fields, kind, designFor, onNumberUsed, onDeleted}: {
   owner: string | null; draft: Draft; fields: SnapshotFields; kind: SaveKind;
   /** The client whose new invoices will start with this design, or nothing. */
-  designFor: string; onDeleted: () => void;
+  designFor: string; onNumberUsed: (number: string) => void; onDeleted: () => void;
 }) {
-  const {remember, settle, replace, forgetCurrentDraft} = useDraft();
+  const {remember, settle, replace, forgetCurrentDraft, takeNumber} = useDraft();
   const toast = useToast();
   const [busy, setBusy] = useState('');
   const [said, setSaid] = useState<Said | null>(null);
@@ -65,11 +68,11 @@ export function useDraftSaving({owner, draft, fields, kind, designFor, onDeleted
     }
   }
 
-  /** Answers with the saved draft, or null when it was not saved. */
-  async function save(): Promise<Draft | null> {
+  async function save(): Promise<SaveResult> {
     let working = draft, shown = draft;
+    let problem: 'number' | 'conflict' | 'failed' = 'failed';
     const keep = (next: Draft) => { working = shown = next; return remember(next); };
-    return run('Saving…', async (signal, id) => {
+    const saved = await run('Saving…', async (signal, id) => {
       if (kind === 'prices') {
         await saveDraft(id, pricesId.current, draft, signal);
         signal.throwIfAborted();
@@ -85,24 +88,33 @@ export function useDraftSaving({owner, draft, fields, kind, designFor, onDeleted
         working = shown = committed;
         settle(committed);
       };
-      working = {...draft, draftOrigin: draft.draftOrigin ?? crypto.randomUUID(), snapshot: fields};
+      // A new invoice never stays without a number. An older one gets a number only when the person adds it.
+      const page = draft.cloud || draft.pendingSave || fields.draft_number?.trim() ? fields : {...fields, draft_number: await readNextNumber(id, signal)};
+      working = {...draft, draftOrigin: draft.draftOrigin ?? crypto.randomUUID(), snapshot: page};
       if (working.pendingSave) await commit(working.pendingSave);
-      const pending = await planCompleteDraft(id, working, fields);
+      const pending = await planCompleteDraft(id, working, page);
       signal.throwIfAborted();
       if (pending) await commit(pending);
       else settle(shown);
+      takeNumber(page.draft_number ?? '');
       const text = await keepForClient(id, signal);
       signal.throwIfAborted();
       setSaid({about: shown, text: text || 'Draft saved to your workspace.', saved: true});
       return working;
     }, error => {
-      if (error instanceof ApiError && [413, 422].includes(error.status) && working.pendingSave) {
+      const used = isNumberUsed(error);
+      // The service refused these words for good, so the same request must not be repeated.
+      if (error instanceof ApiError && (used || [413, 422].includes(error.status)) && working.pendingSave) {
         const {pendingSave: _pending, ...editable} = working;
         keep(editable);
       }
-      setConflict(error instanceof ApiError && error.status === 409 && Boolean(working.cloud));
-      setSaid({about: shown, text: explain(error), saved: false});
+      const changed = !used && error instanceof ApiError && error.status === 409 && Boolean(working.cloud);
+      problem = used ? 'number' : changed ? 'conflict' : 'failed';
+      setConflict(changed);
+      setSaid({about: shown, text: used ? 'Choose another invoice number, then save again.' : explain(error), saved: false});
+      if (used) onNumberUsed(working.snapshot?.draft_number?.trim() ?? '');
     });
+    return saved ? {at: 'saved', draft: saved} : {at: problem};
   }
 
   const remove = () => run('Deleting…', async (signal, id) => {
