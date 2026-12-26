@@ -92,6 +92,19 @@ class AppleWorkTests(unittest.TestCase):
         labels = [name for name in re.findall(r'(?<!\w)Label\("([^"]+)"', menu) if name not in ("Send as text", "Save the PDF")]
         self.assertEqual(labels, re.findall(r"label: '([^']+)'", web))
 
+    def test_search_finds_the_same_actions_with_the_same_words(self):
+        web = (ROOT / "apps/web/src/features/search/SearchDialog.tsx").read_text()
+        actions = re.findall(r"key: 'a-(\w+)', group: 'Actions', label: '([^']+)', detail: '([^']+)',(?: words: '([^']+)',)? icon: \w+, opens: \{view: '[\w-]+'\}", web)
+        ours = {"resume": "resume", "new": "newInvoice", "list": "invoices", "templates": "templates", "clients": "clients", "reminders": "reminders", "help": "help"}
+        self.assertEqual([key for key, *_ in actions if key in ours], ["new", "list", "templates", "clients", "reminders", "help", "resume"])
+        swift = (ROOT / "apps/apple/Vayad/Core/AppSearch.swift").read_text()
+        for key, *words in actions:
+            for kind, text in zip(("title", "detail", "keywords"), words):
+                block = swift[swift.index(f"var {kind}: String"):]
+                block = block[:block.index("\n    }\n")]
+                if text:
+                    self.assertIn(f'case .{ours[key]}: String(localized: "{text}")', block)
+
     def test_small_words_are_those_of_the_web(self):
         web = ROOT / "apps/web/src/features"
         self.assertIn("<dt>Discount</dt>", (web / "invoices/EditorBar.tsx").read_text())
