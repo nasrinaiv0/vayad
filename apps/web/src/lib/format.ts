@@ -40,6 +40,9 @@ export function formatDecimal(currency: string, value: string): string {
   return sign + symbolFor(currency) + group(whole.replace(/^0+(?=\d)/, '')) + cents;
 }
 
+/** Facts on one line with dots between them. A dot stays with the word before it, so no line starts with one. */
+export const dotted = (...facts: ReadonlyArray<string | false | null | undefined>) => facts.filter(Boolean).join('\u00a0· ');
+
 /** "₱128,500.00" still fits beside a name on the narrowest phone. */
 const LONG_AMOUNT = 11;
 /** The `data-long` mark of a list row: its amount needs a line of its own on a phone. */

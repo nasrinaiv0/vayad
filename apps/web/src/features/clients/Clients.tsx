@@ -137,7 +137,7 @@ function PrivateDirectory({owner, onOpen}: {owner: string; onOpen: (route: Route
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [search, page, refresh, owner, paid]);
 
-  return <section className="clients" aria-labelledby="private-clients">
+  return <section className="clients client-directory" aria-labelledby="private-clients">
     <PageHeader title="Clients" subtitle={paid?'Your private client directory':'On this device until you log out'}
       action={<button type="button" className="button primary" onClick={() => setEditing(newCard())}><Icon as={Plus} size={18}/>Add client</button>}/>
     <h2 id="private-clients" className="visually-hidden">Private clients</h2>

@@ -1,6 +1,6 @@
 import {Check} from 'lucide-react';
 import {Icon} from '../../../components/ui/primitives';
-import {formatDate, formatDecimal, localToday} from '../../../lib/format';
+import {dotted, formatDate, formatDecimal, localToday} from '../../../lib/format';
 import type {Missing} from '../../send/links';
 import type {Offer} from './ownPlan';
 
@@ -24,7 +24,7 @@ export const numberOf = ({invoice}: Offer): string => invoice.number || 'No numb
 function Facts({offer}: {offer: Offer}) {
   const {currency, balance, due_date} = offer.invoice, day = formatDate(due_date, 'short');
   return <><strong dir="auto">{nameOf(offer)}</strong>
-    <small>{numberOf(offer)} · {formatDecimal(currency, balance)} · {due_date < localToday() ? `was due ${day}` : `due ${day}`}</small></>;
+    <small>{dotted(numberOf(offer), formatDecimal(currency, balance), due_date < localToday() ? `was due ${day}` : `due ${day}`)}</small></>;
 }
 
 /** One invoice that can start: the days its messages come, and a check to leave it out. */

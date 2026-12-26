@@ -138,20 +138,14 @@
 /* ---- Tools under the map ---- */
 .map-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
 .map-tools, .map-zoom { display: flex; border-radius: var(--radius-pill); background: var(--surface); }
-.map-tool, .map-flow { min-height: 44px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--text); }
+.map-tool, .map-flow { min-height: 44px; border: 0; white-space: nowrap; border-radius: var(--radius-pill); background: transparent; color: var(--text); }
 .map-tool { display: grid; place-items: center; width: 44px; }
 .map-tool:disabled { color: var(--muted); opacity: .45; }
 .map-flow { display: flex; align-items: center; gap: 5px; padding: 0 10px 0 16px; font-size: .88rem; font-weight: var(--weight-action); }
 .map-flow svg { color: var(--muted); }
+@media (max-width: 359px) { .map-flow { gap: 3px; padding: 0 6px 0 12px; } }
 .map-problem { width: fit-content; max-width: 100%; margin: 10px auto 0; padding: 8px 14px; border-radius: var(--radius-md); background: var(--surface); color: var(--danger); font-size: .84rem; line-height: 1.4; text-align: center; }
 @media (hover: hover) { :is(.map-tool, .map-flow):hover:not(:disabled) { background: var(--surface-3); } }
-
-/* The last change, with a way back. It floats above the message bar while the map is on the screen. */
-.undo-note { position: sticky; z-index: 2; bottom: 12px; height: 0; display: flex; align-items: flex-end; justify-content: center; }
-:root[data-glass=on] .undo-note { bottom: calc(var(--bottom-h, 0px) + 12px); }
-.undo-note .toast { flex: none; max-width: 100%; margin: 0; padding-block: 0; padding-inline-end: 6px; min-height: 48px; line-height: 1.35; border-radius: 24px; }
-.undo-note .toast span { padding-block: 8px; min-width: 0; }
-.undo-note button { display: flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font-weight: 700; }
 
 /* ---- The same plan as a list ---- */
 .plan-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; width: min(100%, 38rem); margin: 14px auto 0; }
@@ -182,6 +176,8 @@
 @media (max-width: 380px) {
   .collection-map button:not(.map-plus) { margin-inline: 3px; font-size: .79rem; }
 }
+/* Four columns still fit the smallest phone without moving the map. */
+@media (max-width: 359px) { .collection-map { --col: 3.8rem; } .collection-map button:is(.map-timing .map-step) { margin-inline: 2px; padding-inline: 2px; } }
 @media (forced-colors: active) {
   .map-lines path { stroke: CanvasText; }
   .collection-map button:not(.map-plus), .map-plus > span, .plan-row, .map-tools, .map-zoom { border: 1px solid ButtonText; }

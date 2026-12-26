@@ -48,7 +48,10 @@
 /* ---- Pages ------------------------------------------------------------------------------------------ */
 .settings .panel-stack { gap: var(--space-5); }
 .settings .panel-card { gap: var(--space-3); padding: clamp(14px, 4vw, 20px); }
-.settings .panel-card > .field-hint:empty { display: none; }
+.settings .panel-card > :is(.field-hint, .fine-print):empty { display: none; }
+/* The first and last fact take the card's own space, like any other text. */
+.settings .panel-card > .facts:first-child > div:first-child { padding-block-start: 0; }
+.settings .panel-card > .facts:last-child > div:last-child { padding-block-end: 0; }
 .settings .panel-card > p:not(.fine-print, .field-hint, .field-error) { font-size: .9375rem; line-height: 1.5; }
 .settings-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); scroll-margin-block-start: var(--space-3); }
 .settings-block > .fine-print { padding-inline: 4px; }
@@ -75,7 +78,7 @@
 .authenticator-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 
 /* ---- Appearance -------------------------------------------------------------------------------------- */
-.theme-cards { --glide: var(--selected-surface); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.theme-cards { --glide: var(--selected-surface); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(80px, 5.4rem)), 1fr)); gap: var(--space-2); }
 .theme-card {
   display: grid; gap: var(--space-2); justify-items: stretch; padding: 6px 6px 8px; min-height: var(--control);
   border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text-2);

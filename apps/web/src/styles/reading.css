@@ -130,7 +130,7 @@
   line-height: 1.4;
   padding-inline: 1rem;
 }
-.reader-index summary { min-height: 44px; padding-block: .8rem; cursor: pointer; font-weight: 735; }
+.reader-index summary { min-height: 44px; font-weight: 735; }
 .reader-index ol { margin: 0; padding-inline-start: 1.25rem; }
 .reader :is(.reader-index a,.reader-end a, .reader-index button, .reader-end button) {
   display: inline-flex;
@@ -154,13 +154,14 @@
 .reader-answers details[open] { padding-block-end: 1.1rem; }
 .reader-answers details > * + p, .reader-answers .reader-action { margin-block-start: .7rem; }
 .reader-answers summary + p { margin-block-start: 0; }
-.reader-answers summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 56px; padding-block: .8rem; cursor: pointer; list-style: none; }
-.reader-answers summary::-webkit-details-marker { display: none; }
-.reader-answers summary::after {
+.reader-answers summary { min-height: 56px; }
+:is(.reader-answers, .reader-index) summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .8rem; cursor: pointer; list-style: none; }
+:is(.reader-answers, .reader-index) summary::-webkit-details-marker { display: none; }
+:is(.reader-answers, .reader-index) summary::after {
   content: ''; flex: none; width: .5rem; height: .5rem; margin-inline-end: .2rem;
   border: solid var(--reader-muted); border-width: 0 2px 2px 0; transform: translateY(-.12rem) rotate(45deg);
 }
-.reader-answers [open] > summary::after { transform: translateY(.12rem) rotate(225deg); }
+:is(.reader-answers [open], .reader-index[open]) > summary::after { transform: translateY(.12rem) rotate(225deg); }
 .reader-answers h3 { margin: 0; font-size: 1rem; font-weight: 680; line-height: 1.35; }
 .reader a, .reader :is(.reader-end,.reader-index) button {
   color: var(--reader-link);

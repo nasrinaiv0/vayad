@@ -93,3 +93,44 @@ test('sheets with a box fit on every size', async ({page}) => {
   await look('clients', 'Add client', () => page.getByRole('button', {name: 'Add client', exact: true}).first().click());
   expect(all).toEqual([]);
 });
+
+/** With text twice as large a page may grow longer. No word may break in two, and no button may run out of its box or over another one. */
+const squeezed = (page: Page) => page.evaluate(() => {
+  const main = document.querySelector('main')!, found = new Set<string>(), said = (text: string | null) => `“${(text ?? '').trim().slice(0, 40)}”`;
+  const shown = (el: Element) => el.checkVisibility({opacityProperty: true, visibilityProperty: true});
+  if (main.scrollWidth > main.clientWidth + 1) found.add(`${main.scrollWidth} wide in ${main.clientWidth}`);
+  for (const el of main.querySelectorAll('h1, h2, h3, button, a, strong, label')) {
+    if (!shown(el) || el.closest('.pi, .paper, .collection-map, [aria-hidden=true], .visually-hidden')) continue;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), box = el.getBoundingClientRect();
+    const cut = (node: Node) => { for (let up = node.parentElement; up && up !== el.parentElement; up = up.parentElement) if (up.matches('.visually-hidden') || getComputedStyle(up).overflow === 'hidden') return true; return false; };
+    // An address has no spaces, so it may break. A line that ends in "…" is meant to be cut.
+    for (let node = walk.nextNode(); node; node = walk.nextNode()) if (!cut(node) && !node.textContent?.includes('@')) for (const word of (node.textContent ?? '').matchAll(/\p{L}{2,14}/gu)) {
+      const range = document.createRange();
+      range.setStart(node, word.index);
+      range.setEnd(node, word.index + word[0].length);
+      if (new Set([...range.getClientRects()].map(line => Math.round(line.top))).size > 1) found.add(`broken word ${said(word[0])} in ${said(el.textContent)}`);
+      const right = range.getBoundingClientRect().right;
+      if (el.matches('button, a') && right > box.right + 1) found.add(`${said(el.textContent)} runs out of its button`);
+    }
+  }
+  return [...found];
+});
+
+test('text twice as large never breaks a word or a button', async ({page}) => {
+  test.slow();
+  await ownMap(page, {plans: [plan(4), plan(8, {client: LIA, due_date: inDays(3)})]});
+  await keepBook(page, invoices(6));
+  const all: string[] = [];
+  for (const width of [390, 768]) {
+    await page.setViewportSize({width, height: 844});
+    for (const hash of PAGES) {
+      await page.goto('/#' + hash);
+      await expect(page.locator('main h1').first(), hash).toBeVisible();
+      await page.evaluate(() => { document.documentElement.style.setProperty('font-size', '200%', 'important'); });
+      await expect(page.locator('.skel, .skeleton'), hash).toHaveCount(0);
+      await settled(page);
+      all.push(...(await squeezed(page)).map(fault => `${hash} ${width}: ${fault}`));
+    }
+  }
+  expect(all).toEqual([]);
+});

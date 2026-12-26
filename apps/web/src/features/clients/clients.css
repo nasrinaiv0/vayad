@@ -10,9 +10,11 @@
 
 .client-detail .row:has(> .row-main:first-child) { grid-template-columns: minmax(0, 1fr) auto; }
 .client-detail .row:has(> .row-icon:first-child) { grid-template-columns: auto minmax(0, 1fr) auto; }
+/* A name and an arrow don't need the whole width of a wide screen. */
+.client-directory { width: 100%; max-width: 880px; margin-inline: auto; }
 .client-detail .client-hero > div { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 419px) {
-  .client-detail .segmented { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .client-detail .segmented button { flex-basis: 40%; }
   .client-detail .row:has(> .row-icon:first-child) { grid-template-columns: minmax(0, 1fr) auto; }
   .client-detail .row-icon { display: none; }
 }

@@ -34,7 +34,6 @@ import type {SendNumber} from './useDraftEmail';
 import {useInvoiceFields} from './useInvoiceFields';
 import {useReviewStep} from './useReviewStep';
 import './editor.css';
-import './undoNote.css';
 
 const MOST_LINES = 50;
 type Sheet = 'client' | OptionSheet;

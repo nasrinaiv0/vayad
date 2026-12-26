@@ -38,7 +38,7 @@ export function DeviceExport({owner}: {owner: string}) {
     <h3 id="device-export-title">What is on this device</h3>
     <p>Your open invoice, contacts, chats, preferences and business details, with your bank details. It is for your records: Vayad can’t load this file back.</p>
     <div><button type="button" className="button secondary" disabled={saving} onClick={() => void save()}>Export device data</button></div>
-    {message && <p role="status">{message}</p>}
+    {message && <p className="field-hint" role="status">{message}</p>}
     {error && <p role="alert">{android ? 'Device data could not be read or saved. Check your session and destination.' : 'Device data could not be read.'}</p>}
   </section>;
 }

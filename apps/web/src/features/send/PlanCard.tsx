@@ -2,7 +2,7 @@ import {useState, type ReactNode} from 'react';
 import {Check, Ellipsis, Minus, Pause, Play, Trash} from 'lucide-react';
 import {MenuButton} from '../../components/ui/MenuButton';
 import {Badge, Icon} from '../../components/ui/primitives';
-import {formatDate, localToday} from '../../lib/format';
+import {dotted, formatDate, localToday} from '../../lib/format';
 import {t} from '../../lib/i18n';
 import {channelLabel} from '../automation/channels';
 import {resultText} from '../channels/whyYou';
@@ -30,12 +30,12 @@ function itemOf(step: PlannedMessage, plan: MessagePlan): TimelineItem {
     return step.result === 'accepted' ? {key, title, dot: <Icon as={Check} size={17}/>, tone: 'done', detail} : {key, title, dot: step.position, detail};
   }
   if (step.status === 'sent') {
-    return {key, title, dot: <Icon as={Check} size={17}/>, tone: 'done', detail: `You sent it on ${formatDate(day, 'short')} · ${app}`};
+    return {key, title, dot: <Icon as={Check} size={17}/>, tone: 'done', detail: dotted(`You sent it on ${formatDate(day, 'short')}`, app)};
   }
-  if (step.status === 'skipped') return {key, title, dot: <Icon as={Minus} size={17}/>, detail: `Skipped · ${app}`};
-  if (step.automatic) return {key, title, dot: step.position, detail: `${t('Vayad sends this one')} · ${app}`};
-  return step.position === plan.ready ? {key, title, dot: step.position, tone: 'next', detail: `Ready to send · ${app}`}
-    : {key, title, dot: step.position, detail: `${fromDue(step.send_on, plan.due_date)} · ${app}`};
+  if (step.status === 'skipped') return {key, title, dot: <Icon as={Minus} size={17}/>, detail: dotted('Skipped', app)};
+  if (step.automatic) return {key, title, dot: step.position, detail: dotted(t('Vayad sends this one'), app)};
+  return step.position === plan.ready ? {key, title, dot: step.position, tone: 'next', detail: dotted('Ready to send', app)}
+    : {key, title, dot: step.position, detail: dotted(fromDue(step.send_on, plan.due_date), app)};
 }
 
 /** One plan as it stands: what was sent, what comes next, and how to stop it. */
@@ -53,7 +53,7 @@ export function PlanCard({plan, busy, onPause, onContinue, onRemove, children}: 
   const name = labelOf(plan);
   return <article className="plan-card" aria-label={`Reminders for ${name}`} aria-busy={busy}>
     <header><h3>{name}</h3><Badge tone={tone}>{label}</Badge>
-      <MenuButton label={`More for the reminders of ${name}`} icon={Ellipsis} className="ready-menu" items={[
+      <MenuButton label={`More for the reminders of ${name}`} icon={Ellipsis} className="in-row" items={[
         ...(plan.state === 'running' ? [{label: 'Pause', icon: Pause, act: onPause}] : plan.state === 'paused' ? [{label: 'Continue', icon: Play, act: onContinue}] : []),
         {label: 'Remove', icon: Trash, danger: true, act: onRemove}]}/></header>
     {(all || short.length > 0) && <PlanTimeline label={all ? 'All reminders' : 'Next reminder'} items={all ? items : short}/>}

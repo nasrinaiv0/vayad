@@ -10,10 +10,12 @@ const CHOSEN = '[aria-checked=true], [aria-pressed=true], [aria-current]';
 function place(layer: HTMLElement, group: HTMLElement, button: HTMLElement) {
   // A menu that scrolls is taller than its box, and the layer has to reach its last row.
   if (group.scrollHeight > group.clientHeight) layer.style.height = `${group.scrollHeight}px`;
-  const gap = parseFloat(getComputedStyle(layer).getPropertyValue('--glide-gap')) || 0;
-  const top = button.offsetTop + gap, left = button.offsetLeft + gap;
-  const right = layer.offsetWidth - button.offsetLeft - button.offsetWidth + gap;
-  const bottom = layer.offsetHeight - button.offsetTop - button.offsetHeight + gap;
+  const style = getComputedStyle(layer), gap = parseFloat(style.getPropertyValue('--glide-gap')) || 0;
+  // Buttons that share a row have broken widths. Rounded sizes would put the pill beside its button, and an opening menu is still small.
+  const all = layer.getBoundingClientRect(), one = button.getBoundingClientRect();
+  const scale = all.width / parseFloat(style.width) || 1;
+  const inside = (distance: number) => Math.round(100 * distance / scale) / 100 + gap;
+  const top = inside(one.top - all.top), right = inside(all.right - one.right), bottom = inside(all.bottom - one.bottom), left = inside(one.left - all.left);
   const round = Math.max(0, parseFloat(getComputedStyle(button).borderTopLeftRadius) - gap);
   layer.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px round ${round}px)`;
 }

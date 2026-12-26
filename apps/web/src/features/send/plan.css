@@ -15,11 +15,9 @@
 .plan-card { display: grid; gap: 8px; padding-block: 12px; border-top: var(--line) solid var(--hairline); }
 .plan-card:last-child { padding-block-end: 0; }
 .section-header + .plan-card { padding-block-start: 0; border-top: 0; }
-.plan-card > header { position: relative; display: flex; align-items: center; gap: 8px; }
+.plan-card > header { display: grid; grid-template-columns: minmax(0, max-content) minmax(max-content, 1fr) auto; align-items: center; gap: 0 8px; }
 .plan-card > header h3 { font-size: .9375rem; }
 .plan-card > header .icon-button { margin-inline: auto -10px; background: transparent; color: var(--text-2); }
-.plan-card > header:has(.small-menu) { z-index: 6; }
-.plan-card .ready-menu { inset-inline: auto 0; transform-origin: top right; }
 .plan-card > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: var(--label-size); }
 .plan-card > footer .link-button { flex: none; min-height: 44px; }
 .section-header:has(+ .plan-card) { align-items: center; margin-bottom: 0; }

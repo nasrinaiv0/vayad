@@ -97,10 +97,11 @@ export function OwnPlan({owner, businesses, switchBusiness, onOpen, onOpenInvoic
       {view === 'map' ? <CollectionMap map={map} scope={scope} options={options} whose={whose} busy={false} editable matchedClient={undefined} held={false}
           results={test.results} problems={NONE} on={on}/>
         : <PlanList shape={map.shape} own folders={folderLabel(scope, options, whose)} people={peopleLabel(scope, options, whose)} editable busy={false} problems={NO_WORDS} on={on} onCommand={changes.command}/>}
+      {/* Before the tools, so it stops above them. */}
+      <UndoNote note={changes.note} onUndo={changes.undo} close={changes.closeNote}/>
       <MapControls flow={flowOf(plan)?.label ?? 'Your own flow'} onFlows={() => setSheet({kind: 'flows'})} view={view} setView={setView} history={changes} zoom={map.view} busy={false}/>
       {test.now !== 'unpaid' && <button type="button" className="match-trace" aria-label={`End the test: ${caseLabel(test.now)}`} onClick={() => test.setCase('unpaid')}>
         {caseLabel(test.now)} <Icon as={X} size={15}/></button>}
-      <UndoNote note={changes.note} onUndo={changes.undo} close={changes.closeNote}/>
     </div>
     <aside ref={aside} className="flow-preview" aria-label="Running reminders and test">
       <RunningCard running={running} opening={link.opening} canChange={updates.some(({status}) => status === 'ready')} onInvoice={plan => void link.open(plan)}

@@ -9,8 +9,8 @@
 
 /* The ways to reach them, like the buttons on a contact card */
 .client-ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 2px; margin-block: 8px 10px; }
-@media (max-width: 440px) { .client-ways:has(> :nth-child(6)) { max-width: 200px; } }
-.client-ways a { display: grid; justify-items: center; align-content: start; gap: 5px; width: 63px; min-height: 66px; color: var(--text-2); font-size: var(--caption-size); font-weight: var(--weight-label); line-height: 1.2; text-decoration: none; }
+@media (max-width: 440px) { .client-ways:has(> :nth-child(6)) { max-width: max(200px, 13rem); } }
+.client-ways a { display: grid; justify-items: center; align-content: start; gap: 5px; width: max(63px, 4rem); min-width: min-content; min-height: 66px; color: var(--text-2); font-size: var(--caption-size); font-weight: var(--weight-label); line-height: 1.2; text-decoration: none; }
 .client-ways a > span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); color: var(--text); transition: background-color var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-spring); }
 .client-ways a:hover > span { background: var(--surface-3); }
 .client-ways a:active > span { transform: scale(.94); }

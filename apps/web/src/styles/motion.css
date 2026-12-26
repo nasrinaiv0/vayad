@@ -104,7 +104,7 @@ dialog > .toasts { position: fixed; z-index: 5; top: calc(8px + env(safe-area-in
 @keyframes toast-out { to { opacity: 0; transform: translateY(-10px) scale(.96); } }
 .offline {
   justify-self: center; max-width: 96%;
-  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: var(--radius-pill);
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: var(--radius-lg);
   background: var(--warning-bg); color: var(--warning); font-size: var(--label-size); font-weight: 600; backdrop-filter: blur(12px);
   animation: toast-in 260ms var(--ease-spring) both;
 }

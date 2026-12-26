@@ -29,8 +29,8 @@
 .step-hint { display: flex; gap: 9px; padding: 11px 12px; border-radius: 14px; background: var(--surface-2); font-size: var(--label-size); line-height: 1.45; }
 .step-hint svg { flex: none; margin-top: 1px; color: var(--accent-text); }
 .step-problem { display: grid; gap: 4px; padding: 11px 14px; border-radius: 14px; background: var(--danger-bg); color: var(--danger); font-size: var(--label-size); font-weight: 560; line-height: 1.45; }
-/* Save stays in reach while a long step scrolls. With the keyboard open the sheet needs the room. */
-@media (min-height: 560px) {
+/* Save stays in reach while a long step scrolls. With the keyboard open the sheet needs the room, but not on a phone held sideways. */
+@media (min-height: 560px), (min-height: 320px) and (min-width: 640px) {
   .sheet:has(.sheet-save) { scroll-padding-bottom: calc(5rem + 30px); }
   .sheet-save { position: sticky; z-index: 1; bottom: 0; margin-block-end: -12px; padding-block: 8px 12px; background: var(--surface); }
 }

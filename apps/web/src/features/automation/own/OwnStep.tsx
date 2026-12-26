@@ -40,12 +40,12 @@ export function OwnStep({plan, index, emailNote, save, command, close}: {
         <StepTiming dayOnly value={schedule} onChange={next => { setProblem(''); setSchedule(next); }}/>
         <StepMenu name={step.name} first={index === 0} last={index === plan.rule.steps.length - 1} onCommand={value => command(value, index)}/>
       </div>
-      <div><label className="field">App<select value={app} aria-describedby={app === 'email' && emailNote ? id + 'note' : undefined}
+      <div><label className="field"><span className="field-label">App</span><select value={app} aria-describedby={app === 'email' && emailNote ? id + 'note' : undefined}
         onChange={event => setApp(CHANNELS.find(({value}) => value === event.target.value)?.value ?? app)}>
         {CHANNELS.map(({value, label}) => <option key={value} value={value}>{label}</option>)}</select></label>
         {app === 'email' && emailNote && <p id={id + 'note'} className="field-hint">{emailNote}</p>}
         {others && <SwitchRow label="Use this app for every message" checked={everywhere} onChange={setEverywhere}/>}</div>
-      <label className="field">Message<textarea rows={4} maxLength={LONGEST_STEP} dir="auto" value={words} onChange={event => { setProblem(''); setWritten(event.target.value); }}/></label>
+      <label className="field"><span className="field-label">Message</span><textarea rows={4} maxLength={LONGEST_STEP} dir="auto" value={words} onChange={event => { setProblem(''); setWritten(event.target.value); }}/></label>
       <p className="fine-print">Vayad starts with the client’s name, and adds the amount, the due date and how to pay.</p>
       <div className="sheet-save"><div className="button-row stretch"><button type="button" className="button secondary" onClick={close}>Cancel</button>
         <button type="submit" className="button primary">Save changes</button></div></div>

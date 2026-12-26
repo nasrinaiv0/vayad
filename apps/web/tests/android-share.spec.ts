@@ -26,6 +26,8 @@ test('Another app hands the invoice’s PDF to Android under its own name', asyn
 
 test('only one PDF or a text can be shared, and the page can tell before it asks', async ({page}) => {
   await page.goto('/');
+  // The first page asks for the app itself after it is there.
+  await page.waitForFunction(() => 'share' in navigator);
   const answers = await page.evaluate(async () => {
     const pdf = new File(['%PDF-1.4\n%%EOF'], 'a.pdf', {type: 'application/pdf'});
     const refused = await navigator.share({files: [pdf, pdf]}).catch((error: unknown) => error instanceof Error ? error.name : '');

@@ -116,6 +116,8 @@ html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving
   .film-controls { grid-area: 4 / 1; justify-self: start; max-width: 340px; margin-top: clamp(4px, 2dvh, 20px); }
 }
 @media (max-height: 520px) { .film { row-gap: 4px; padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); } .film-round, .film-next { height: 46px; min-height: 46px; } .film-round { width: 46px; } }
+/* A small phone on its side: six lines of words and both buttons share 260 px. */
+@media (max-height: 340px) { :is(.film-line, .film-text p) { font-size: max(14px, .9375rem); line-height: 1.4; } }
 
 @media (forced-colors: active) { .film-round, .film-next, .film-quiet, .film-skip { outline: 1px solid ButtonText; } }
 @media print { .film { display: none; } }

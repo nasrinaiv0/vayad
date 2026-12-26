@@ -54,7 +54,7 @@ function Choose({owner, sample, search, onSearch, onChoose, onNew}: Pick<ClientS
     if (match) onChoose(match); else onNew(typed);
   }
   return <form className="client-choices" onSubmit={submit}>
-    <SearchField label="Find or add a client" value={search} onChange={onSearch} placeholder="Search or type a new name" autoFocus={typesFirst()}/>
+    <SearchField label="Find or add a client" value={search} onChange={onSearch} placeholder="Search clients" autoFocus={typesFirst()}/>
     <p className="visually-hidden" role="status">{status === 'ready' ? clients.length === 1 ? '1 client found' : `${clients.length} clients found` : ''}</p>
     <ul className="rows" aria-label="Clients">
       {typed && !match && <li className="row-item"><button type="submit" className="row">

@@ -14,14 +14,13 @@ const TONES: ReadonlyArray<{value: TermsBrief['tone']; label: string}> = [{value
 
 /** Three quick choices, then up to three texts written by AI. Nothing is sent before the person allowed AI. */
 export function WriteTerms({owner, writer, value, onUse}: {owner: string; writer: TermsWriter; value: string; onUse: (text: string) => void}) {
-  const {step, choices, setChoices} = writer;
+  const {step, choices, setChoices, nothing} = writer;
   const [reporting, setReporting] = useState(false);
   const section = useRef<HTMLElement>(null);
   // Each step replaces the button that was pressed, so the focus moves to the new step.
   useEffect(() => { section.current?.focus({preventScroll: true}); }, [step.name]);
   const toggle = (subject: TermsBrief['subjects'][number]) => setChoices(all => ({...all,
     subjects: all.subjects.includes(subject) ? all.subjects.filter(one => one !== subject) : [...all.subjects, subject]}));
-  const nothing = choices.deposit === 'none' && choices.subjects.length === 0;
 
   return <section className="write-terms" ref={section} tabIndex={-1} aria-label="Write mine with Aries">
     {step.name === 'choose' && <>
@@ -33,7 +32,6 @@ export function WriteTerms({owner, writer, value, onUse}: {owner: string; writer
       <div className="field"><span className="field-label">How should it sound?</span>
         <Segmented label="How should it sound?" options={TONES} value={choices.tone} onChange={tone => setChoices({...choices, tone})}/></div>
       {step.problem && <p className="field-error" role="alert">{step.problem} The ready-made wording still works.</p>}
-      <button type="button" className="button primary block" disabled={nothing} onClick={writer.start}>Write my terms</button>
       {nothing && <p className="field-hint">Choose a deposit or something to cover.</p>}
     </>}
     {step.name === 'ask' && <><h3>{CONSENT_TITLE}</h3>

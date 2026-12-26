@@ -35,8 +35,8 @@
 @media (pointer: coarse) { .code-camera { display: inline-flex; } }
 
 /* The bank details every plan has, beside the methods that replace them on the page. */
-.payment-bank { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-2); }
-.payment-bank p { display: grid; flex: 1; gap: 2px; min-width: 0; color: var(--text-2); font-size: var(--label-size); line-height: 1.4; overflow-wrap: anywhere; }
+.payment-bank { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-2); }
+.payment-bank p { display: grid; flex: 1 1 9rem; gap: 2px; min-width: 0; color: var(--text-2); font-size: var(--label-size); line-height: 1.4; overflow-wrap: anywhere; }
 .payment-bank strong { color: var(--text); font-weight: var(--weight-action); }
 .payment-bank .button { flex: none; background: var(--surface); }
 .payment-locked p { color: var(--text-2); line-height: 1.5; }

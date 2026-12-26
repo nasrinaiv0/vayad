@@ -72,7 +72,7 @@
 .invoices > .card.list-card + .card, .invoices > .card + .empty { margin-top: 12px; }
 @media (min-width: 768px) { .split { grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr); } }
 @media (min-width: 1024px) {
-  .toolbar { grid-template-columns: minmax(280px, 1fr) auto; align-items: center; }
+  .toolbar:has(> :nth-child(2)) { grid-template-columns: minmax(280px, 1fr) auto; align-items: center; }
 }
 
 /* ---- Editor ------------------------------------------------------------------------------------- */
@@ -148,8 +148,10 @@ button.grouped-row > svg:last-child { color: var(--muted); }
 #root .full-screen .back-header {
   --bar-bleed: var(--gutter);
   position: sticky; top: 0; z-index: 4; margin-inline: calc(-1 * var(--bar-bleed));
-  padding: env(safe-area-inset-top) var(--bar-bleed) 0 calc(var(--bar-bleed) - 8px);
+  padding: env(safe-area-inset-top) var(--bar-bleed) 0;
 }
+/* A full-screen page has no bar until it is loaded. Its placeholders wait where the content comes, so nothing jumps. */
+.full-screen > .view > .skel-stack { padding-block-start: calc(var(--bar) + var(--space-4) + env(safe-area-inset-top)); }
 .full-screen .back-header { background: var(--canvas); }
 :root[data-glass='on'] .full-screen .back-header { background: transparent; isolation: isolate; }
 .panel-body { max-width: 720px; display: grid; gap: 12px; }

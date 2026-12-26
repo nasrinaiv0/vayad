@@ -53,7 +53,7 @@ export const SETTINGS: readonly SettingSection[] = [
     {id: 'connected', label: 'Connected accounts', sub: 'The mailbox you send from', icon: Mail, kind: {type: 'panel', panel: 'connected'},
       keywords: 'email mailbox gmail outlook microsoft yahoo icloud smtp connect disconnect send invoices integrations permissions'},
     {id: 'message-apps', label: 'Message apps', sub: 'Telegram, WhatsApp, LINE and SMS', icon: MessagesSquare, kind: {type: 'panel', panel: 'message-apps'},
-      keywords: 'automatic reminders send for me bot token chat text message sender name semaphore twilio meta connect disconnect'},
+      keywords: 'send for me bot token chat text message sender name semaphore twilio meta connect disconnect'},
     {id: 'routines', label: 'Automation & AI', sub: 'Schedules, reminders and Aries', icon: Workflow, kind: {type: 'panel', panel: 'routines'},
       keywords: 'automatic assistant chat consent data sharing privacy aries artificial intelligence'},
     {id: 'recurring', nested: true, label: 'Recurring invoices', sub: 'Invoices that repeat on a schedule', icon: Repeat, kind: {type: 'panel', panel: 'recurring'},

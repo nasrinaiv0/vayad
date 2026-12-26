@@ -107,7 +107,7 @@ export function SampleInvoices({invoices, asOf, seller, onOpen, address, show, p
           <ul className="rows">{visible.map(invoice => <InvoiceRow key={invoice.id} invoice={invoice} showOutstanding={showOutstanding}
             selected={wide && selected?.id === invoice.id}
             onOpen={() => wide ? setSelectedId(invoice.id) : openInvoice(invoice.id)}
-            trailing={<MenuButton label={'More actions for ' + invoice.number} icon={EllipsisVertical} className="row-actions" items={[
+            trailing={<MenuButton label={'More actions for ' + invoice.number} icon={EllipsisVertical} className="in-row" items={[
               {label: 'Open', icon: Eye, act: () => openInvoice(invoice.id)},
               {label: 'Share', icon: Share2, act: () => setSharing(invoice)},
               {label: 'Copy number', icon: Copy, act: () => void copyNumber(invoice)},
