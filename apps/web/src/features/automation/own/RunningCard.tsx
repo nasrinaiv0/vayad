@@ -4,24 +4,15 @@ import {Dialog} from '../../../components/ui/Dialog';
 import {MenuButton} from '../../../components/ui/MenuButton';
 import {ErrorState, Icon, SectionHeader} from '../../../components/ui/primitives';
 import {LoadingRegion, RowsSkeleton} from '../../../components/ui/Skeletons';
-import {formatDate, formatDecimal, localToday} from '../../../lib/format';
+import {formatDecimal} from '../../../lib/format';
 import type {MessagePlan} from '../../send/plans';
-import {channelLabel} from '../channels';
 import {UndoNote} from '../UndoNote';
+import {isActive, nextOf, stateLine} from './ownState';
 import {canReturn, type useRunning} from './useRunning';
 
 const FIRST = 4;
-const nextOf = (plan: MessagePlan) => plan.steps.find(({position}) => position === plan.ready) ?? plan.steps.find(({status}) => status === 'planned');
 /** What is ready comes first, then what is next. Paused reminders have no next day. */
 const orderOf = (plan: MessagePlan) => plan.state === 'paused' ? '3' : plan.ready === null ? '2' + (nextOf(plan)?.send_on ?? '') : '1';
-
-function stateLine(plan: MessagePlan): string {
-  const next = nextOf(plan);
-  if (plan.state === 'paused' || !next) return 'Paused';
-  const app = channelLabel(next.channel);
-  if (plan.ready !== null) return `Ready to send · ${app}`;
-  return `${next.send_on === localToday() ? 'Today' : `Next on ${formatDate(next.send_on, 'short')}`} · ${app}`;
-}
 
 function Row({plan, busy, act, onInvoice, onClient, onRemove}: {
   plan: MessagePlan; busy: boolean; act: ReturnType<typeof useRunning>; onInvoice: () => void; onClient: (id: string) => void; onRemove: () => void;
@@ -45,7 +36,7 @@ export function RunningCard({running, opening, canChange, onInvoice, onClient, o
   const {plans, busy, note, closeNote, remove, bringBack, reload} = running;
   const [all, setAll] = useState(false);
   const [asking, setAsking] = useState<MessagePlan>();
-  const list = plans.status !== 'ready' ? [] : plans.plans.filter(({state}) => state === 'running' || state === 'paused').sort((a, b) => orderOf(a).localeCompare(orderOf(b)));
+  const list = plans.status !== 'ready' ? [] : plans.plans.filter(isActive).sort((a, b) => orderOf(a).localeCompare(orderOf(b)));
   const undo = <UndoNote note={note} onUndo={bringBack} close={closeNote}/>;
   if (plans.status === 'off' || (plans.status === 'ready' && !list.length)) return undo;
   return <section className="card list-card running-card" aria-labelledby="own-running">

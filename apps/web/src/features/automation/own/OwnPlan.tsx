@@ -34,6 +34,8 @@ import './ownPlan.css';
 
 const NONE: ReadonlySet<number> = new Set(), NO_WORDS: ReadonlyMap<number, readonly string[]> = new Map();
 const nothing = () => undefined;
+/** Email from a connected mailbox is a service of its own, with its own switch on this page. */
+const EMAIL_NOTE = 'You send this email yourself. “Follow up automatically” on this page can send email for you.';
 function savedTimeline(owner: string): Timeline<Working> | undefined {
   const working = savedPlan(owner);
   return working && startOf(working);
@@ -108,7 +110,7 @@ export function OwnPlan({owner, businesses, switchBusiness, onOpen, onOpenInvoic
       <OwnTest test={test} plan={plan}/>
       <p className="fine-print plan-truth">{saved ? 'Your plan is saved on this device.' : 'This device can’t keep your plan. It resets when you close Vayad.'}</p>
     </aside>
-    {sheet && <OwnSheets owner={owner} sheet={sheet} working={working} source={source} emailNote="" show={setSheet} save={changes.change} apply={changes.apply}
+    {sheet && <OwnSheets owner={owner} sheet={sheet} working={working} source={source} emailNote={capabilities?.follow_ups_configured ? EMAIL_NOTE : ''} show={setSheet} save={changes.change} apply={changes.apply}
       command={changes.command} test={path => test.setCase(path === 'paid' ? 'paid' : 'reply')} onOpen={onOpen}/>}
   </div>;
 }

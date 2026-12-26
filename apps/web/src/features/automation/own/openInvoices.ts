@@ -49,10 +49,16 @@ async function cardsOf(owner: string, ids: readonly string[], signal: AbortSigna
 }
 
 export interface OpenInvoice {invoice: ListedInvoice; client: ClientCard | null}
-/** The unpaid invoices of the clients the plan is for, the earliest due date first. */
-export async function openInvoicesFor(owner: string, scope: Scope, signal: AbortSignal): Promise<OpenInvoice[]> {
-  const chosen = new Set(scope.client_ids);
-  const invoices = (await unpaidInvoices(owner, signal)).filter(({client_id}) => scope.all_clients || (client_id !== null && chosen.has(client_id)));
+/** The clients the plan is for, or one invoice by the ID of any of its saves that the list knows. */
+export type Wanted = Pick<Scope, 'all_clients' | 'client_ids'> | {invoice: string};
+function isWanted(wanted: Wanted): (invoice: ListedInvoice) => boolean {
+  if ('invoice' in wanted) return ({id, root_id}) => id === wanted.invoice || root_id === wanted.invoice;
+  const chosen = new Set(wanted.client_ids);
+  return ({client_id}) => wanted.all_clients || (client_id !== null && chosen.has(client_id));
+}
+/** The unpaid invoices that were asked for, the earliest due date first. */
+export async function openInvoicesFor(owner: string, wanted: Wanted, signal: AbortSignal): Promise<OpenInvoice[]> {
+  const invoices = (await unpaidInvoices(owner, signal)).filter(isWanted(wanted));
   const cards = await cardsOf(owner, [...new Set(invoices.flatMap(({client_id}) => client_id ?? []))], signal);
   return invoices.map(invoice => ({invoice, client: cards.get(invoice.client_id ?? '') ?? null}))
     .sort((a, b) => a.invoice.due_date.localeCompare(b.invoice.due_date) || a.invoice.client_name.localeCompare(b.invoice.client_name));

@@ -5,6 +5,18 @@ import {invoice, LIA, ownMap} from './startFixture';
 test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}, reducedMotion: 'reduce'});
 const badge = (page: Page) => page.locator('.flow-title');
 const rows = (page: Page) => page.locator('.running-list > li');
+/** What the service has of the first invoice, and which saves were asked for. */
+async function savedInvoice(page: Page) {
+  const asked: string[] = [];
+  const content = {client_name: 'Dirk', draft_number: 'INV-0101', payment_terms_days: 14,
+    invoice: {currency: 'PHP', issue_date: inDays(-21), due_date: inDays(-7), notes: '', terms: '', items: [{description: 'Website', quantity: '1', unit: '', unit_price: '4000', discount_percent: '0', tax_percent: '0'}]}};
+  const totals = await (await page.request.post('/api/v1/draft/invoice-totals', {data: content.invoice})).json() as unknown;
+  await page.context().route('**/api/v1/personal/drafts/**', route => {
+    asked.push(new URL(route.request().url()).pathname.split('/').at(-1)!);
+    return route.fulfill({json: {status: 'complete', snapshot: {version: 1, content, totals}, next_draft_id: null}});
+  });
+  return asked;
+}
 const more = (page: Page, number: string, name = 'Dirk') => page.getByRole('button', {name: `More for ${name}, ${number}`});
 
 test('the reminders that are on say what comes next, and can pause and continue', async ({page}) => {
@@ -48,15 +60,9 @@ test('removing can be undone while nothing was sent, and is asked first after th
 });
 
 test('a row opens its invoice, and the menu opens the client', async ({page}) => {
-  const running = plan(1, {number: 'INV-0101'}), asked: string[] = [];
+  const running = plan(1, {number: 'INV-0101'});
   await ownMap(page, {plans: [running]});
-  const content = {client_name: 'Dirk', draft_number: 'INV-0101', payment_terms_days: 14,
-    invoice: {currency: 'PHP', issue_date: inDays(-21), due_date: inDays(-7), notes: '', terms: '', items: [{description: 'Website', quantity: '1', unit: '', unit_price: '4000', discount_percent: '0', tax_percent: '0'}]}};
-  const totals = await (await page.request.post('/api/v1/draft/invoice-totals', {data: content.invoice})).json() as unknown;
-  await page.context().route('**/api/v1/personal/drafts/**', route => {
-    asked.push(new URL(route.request().url()).pathname.split('/').at(-1)!);
-    return route.fulfill({json: {status: 'complete', snapshot: {version: 1, content, totals}, next_draft_id: null}});
-  });
+  const asked = await savedInvoice(page);
   await rows(page).getByRole('button', {name: /^Dirk/}).click();
   await expect(page).toHaveURL(/#invoices\/new/);
   expect(asked[0]).toBe(running.estimate_id);
@@ -64,6 +70,29 @@ test('a row opens its invoice, and the menu opens the client', async ({page}) =>
   await more(page, 'INV-0101').click();
   await page.getByRole('menuitem', {name: 'Open client'}).click();
   await expect(page).toHaveURL(new RegExp(`#clients/${DIRK.id}`));
+});
+
+test('an open invoice says how its reminders stand, and starts them for itself alone', async ({page}) => {
+  const own = await ownMap(page, {invoices: [invoice(1, DIRK, -7), invoice(2, DIRK, 14)], plans: [plan(1, {number: 'INV-0101', ready: null, steps: [step(1, 0)]})]});
+  await savedInvoice(page);
+  const reminders = page.getByRole('list', {name: 'After you send it'}).getByRole('button', {name: /^Reminders/}), dialog = page.getByRole('dialog');
+  await rows(page).getByRole('button', {name: /^Dirk/}).click();
+  await expect(reminders).toContainText('Today · WhatsApp');
+  await reminders.click();
+  await expect(page).toHaveURL(new RegExp(`#clients/${DIRK.id}`));
+  await page.goto('/#automation');
+  await more(page, 'INV-0101').click();
+  await page.getByRole('menuitem', {name: 'Remove'}).click();
+  await expect(rows(page)).toHaveCount(0);
+  await page.goto('/#invoices/new');
+  await expect(reminders).toContainText('Plan messages until it’s paid');
+  await reminders.click();
+  await expect(dialog.getByRole('checkbox')).toHaveCount(1);
+  await expect(dialog).not.toContainText('INV-0102');
+  await dialog.getByRole('button', {name: 'Start for 1 invoice'}).click();
+  await dialog.getByRole('button', {name: 'Done'}).click();
+  await expect(reminders).toContainText(/Ready to send|Today|Next on/);
+  expect(own.plans.map(({estimate_id}) => estimate_id)).toEqual([invoice(1, DIRK, -7).root_id]);
 });
 
 test('a changed map reaches running reminders only after a question', async ({page}) => {

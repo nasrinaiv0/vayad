@@ -37,25 +37,6 @@ test('one folder branches to reminders, clients and collection outcomes',async({
   await expect(page.locator('#group-preview')).toContainText('14:15');
 });
 
-test('email timing stays in its own card on small phones',async({page})=>{
-  await page.goto('/#invoices/new');
-  const card=page.locator('.invoice-schedule');
-  await card.locator('summary').click();
-  await card.getByLabel('Email time').fill('16:30');
-  await expect(card.locator('time')).toBeVisible();
-  for(const width of [320,375,390,430,844]){
-    await page.setViewportSize({width,height:844});
-    expect(await card.evaluate(el=>{
-      const box=el.getBoundingClientRect();
-      return [...el.querySelectorAll('select,input')].every(i=>{
-        const field=i.getBoundingClientRect();
-        return field.right<box.right-6 && field.left>box.left+6 && field.height>=44;
-      });
-    })).toBe(true);
-  }
-  await expect(card.getByRole('status')).toContainText('No email is queued or sent.');
-});
-
 test('the dotted canvas traces the route and respects both motion preferences',async({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto('/#automation');

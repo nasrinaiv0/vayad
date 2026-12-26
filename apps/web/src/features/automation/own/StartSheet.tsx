@@ -10,8 +10,8 @@ import {addCard} from '../../clients/clientCards';
 import {ContactDialog} from '../../clients/ContactDialog';
 import {newCard, type ClientCard} from '../../clients/contacts';
 import {usePlans} from '../../send/usePlans';
-import type {Scope} from '../collection';
 import type {Plan} from '../planModel';
+import type {Wanted} from './openInvoices';
 import {mapProblem, offerFor, remindersOf, type Offer} from './ownPlan';
 import {StartDone} from './StartDone';
 import {OfferList, useChoice} from './OfferList';
@@ -22,10 +22,10 @@ const LONGEST_MS = 15_000;
 const onFor = (count: number) => count === 0 ? 'Nothing started' : count === 1 ? 'Reminders are on for 1 invoice' : `Reminders are on for ${count} invoices`;
 const ACTION: Partial<Record<Offer['status'], string>> = {missing: 'Add it', unknown: 'Add client', passed: 'Plan reminders'};
 
-/** Every unpaid invoice of the chosen clients, with its days. Nothing starts before the one button is pressed. */
-export function StartSheet({owner, plan, scope, onClose, onOpen}: {owner: string; plan: Plan; scope: Scope; onClose: () => void; onOpen: (route: Route) => void}) {
+/** The unpaid invoices of the chosen clients, or the one that is open, with their days. Nothing starts before the one button is pressed. */
+export function StartSheet({owner, plan, wanted, onClose, onOpen}: {owner: string; plan: Plan; wanted: Wanted; onClose: () => void; onOpen: (route: Route) => void}) {
   const {plans, reload} = usePlans(owner);
-  const {found, again} = useOpenInvoices(owner, scope);
+  const {found, again} = useOpenInvoices(owner, wanted);
   const {work, start} = useStart(owner);
   const {assertCurrent} = useDeviceRecords();
   const toast = useToast();
@@ -62,7 +62,7 @@ export function StartSheet({owner, plan, scope, onClose, onOpen}: {owner: string
     {found.status === 'error' || plans.status === 'error' ? <ErrorState message="Your invoices couldn’t be loaded." onRetry={retry}/>
       : !offers ? <LoadingRegion label="Loading your unpaid invoices"><RowsSkeleton rows={4} end={false}/></LoadingRegion>
       : !offers.length ? <EmptyState small title="Nothing to collect" action={<button type="button" className="button secondary" onClick={() => { onClose(); onOpen({view: 'invoices'}); }}>Open Invoices</button>}>
-          The clients you chose have no unpaid invoices.</EmptyState>
+          {'invoice' in wanted ? 'Nothing is left to pay on this invoice, so it needs no reminders.' : 'The clients you chose have no unpaid invoices.'}</EmptyState>
       : <div className="start-sheet" inert={busy}>
         {problem && <p role="alert" className="inline-error">{problem}</p>}
         <OfferList choice={choice} heading={ready.length ? 'Not included' : 'Nothing can start yet'} actions={ACTION} disabled={adding} onAct={offer => void act(offer)}/>

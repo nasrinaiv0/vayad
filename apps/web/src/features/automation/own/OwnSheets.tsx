@@ -33,7 +33,7 @@ export function OwnSheets({owner, sheet, working, source, emailNote, show, save,
     case 'info': return <OwnInfo page={sheet.page} close={close} test={path => { close(); test(path); }}/>;
     case 'flows': return <StarterSheet starters={OWN_FLOWS} current={flowOf(plan)?.id} close={close}
       choose={flow => { close(); apply({plan: withFlow(plan, flow)}, `Changed to ${flow.label}.`); }}/>;
-    case 'start': return <StartSheet owner={owner} plan={plan} scope={scope} onClose={close} onOpen={onOpen}/>;
+    case 'start': return <StartSheet owner={owner} plan={plan} wanted={scope} onClose={close} onOpen={onOpen}/>;
     case 'change': return <ChangeSheet owner={owner} changes={sheet.updates} onClose={close} onOpen={onOpen}/>;
   }
 }

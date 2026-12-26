@@ -6,6 +6,7 @@ import type {ClientCard} from '../../clients/contacts';
 import type {Channel} from '../channels';
 import type {Plan} from '../planModel';
 import type {ListedInvoice} from './openInvoices';
+import {isActive} from './ownState';
 
 /** What fits in one step. The service keeps 500 characters, and the greeting with a long name needs its part of them. */
 export const LONGEST_STEP = 360;
@@ -71,7 +72,6 @@ function offerOf(invoice: OfferInvoice, client: ClientCard | null, steps: NewMes
   return {...about, status: 'ready', steps, passed: dated.filter(({send_on}) => send_on < today).length};
 }
 
-const isActive = ({state}: MessagePlan) => state === 'running' || state === 'paused';
 const sameSteps = (a: readonly NewMessage[], b: readonly NewMessage[]) => {
   const plain = (steps: readonly NewMessage[]) => JSON.stringify(steps.map(({send_on, channel, words}) => [send_on, channel, words]));
   return plain(a) === plain(b);

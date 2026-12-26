@@ -108,3 +108,20 @@ test('one reminder takes its own words, and one app can go to every reminder', a
   expect(steps[0]).toEqual({send_on: inDays(9), channel: 'whatsapp', words: 'Hi Dirk,\n\nYour invoice is due on Friday.'});
   expect(steps.map(({channel}) => channel)).toEqual(Array(4).fill('whatsapp'));
 });
+
+test('an email reminder says that the person sends it, where Vayad can also email for them', async ({page}) => {
+  await ownMap(page);
+  const dates = page.getByRole('group', {name: 'Reminder dates'}), dialog = page.getByRole('dialog');
+  await dates.getByRole('button', {name: /^Due today/}).click();
+  await expect(dialog).not.toContainText('You send this email yourself.');
+  await page.context().route('**/api/v1/capabilities', async route => {
+    const response = await route.fetch();
+    await route.fulfill({response, json: {...await response.json(), verified_identity: true, premium_designs: true, complete_drafts_configured: true, personal_summary_configured: true, follow_ups_configured: true}});
+  });
+  await page.context().route(/\/api\/v1\/(mailboxes|follow-ups)$/, route => route.fulfill({status: 503, json: {detail: 'Not in this test'}}));
+  await page.reload();
+  await dates.getByRole('button', {name: /^Due today/}).click();
+  await expect(dialog.getByRole('combobox', {name: 'App'})).toHaveAccessibleDescription(/^You send this email yourself\./);
+  await dialog.getByRole('combobox', {name: 'App'}).selectOption('viber');
+  await expect(dialog).not.toContainText('You send this email yourself.');
+});

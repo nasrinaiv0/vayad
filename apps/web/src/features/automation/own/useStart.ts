@@ -2,8 +2,7 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {ApiError} from '../../../lib/api';
 import {startPlan} from '../../send/plans';
 import {usePlans} from '../../send/usePlans';
-import type {Scope} from '../collection';
-import {openInvoicesFor, type OpenInvoice} from './openInvoices';
+import {openInvoicesFor, type OpenInvoice, type Wanted} from './openInvoices';
 import type {Offer} from './ownPlan';
 
 export type ReadyOffer = Extract<Offer, {status: 'ready'}>;
@@ -12,17 +11,17 @@ export type Work = {at: 'choose'} | {at: 'starting'; done: number; total: number
 type Found = {status: 'loading' | 'error'} | {status: 'ready'; rows: readonly OpenInvoice[]};
 const LONGEST_MS = 20_000;
 
-/** The unpaid invoices of the chosen clients, with a way to look again after something was added. */
-export function useOpenInvoices(owner: string, scope: Scope) {
+/** The unpaid invoices that were asked for, with a way to look again after something was added. */
+export function useOpenInvoices(owner: string, wanted: Wanted) {
   const [found, setFound] = useState<Found>({status: 'loading'});
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    openInvoicesFor(owner, scope, AbortSignal.any([controller.signal, AbortSignal.timeout(LONGEST_MS)]))
+    openInvoicesFor(owner, wanted, AbortSignal.any([controller.signal, AbortSignal.timeout(LONGEST_MS)]))
       .then((rows): Found => ({status: 'ready', rows}), (): Found => ({status: 'error'}))
       .then(next => { if (!controller.signal.aborted) setFound(old => next.status === 'error' && old.status === 'ready' ? old : next); });
     return () => controller.abort();
-  }, [owner, scope, attempt]);
+  }, [owner, wanted, attempt]);
   const again = useCallback(() => { setFound(old => old.status === 'ready' ? old : {status: 'loading'}); setAttempt(n => n + 1); }, []);
   return {found, again};
 }
