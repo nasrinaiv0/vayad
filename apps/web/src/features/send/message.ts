@@ -38,3 +38,7 @@ export function shortReminder(reminder: Reminder, limit = VIBER_LIMIT): string {
   const end = joined([facts(reminder, cut(reminder.label, 40)), cut(reminder.business, 40)]);
   return joined([cut(reminder.words.trim(), limit - end.length - 2), end]);
 }
+
+/** The part that Vayad adds and the person can't change, on its own. */
+export const factsText = (reminder: Omit<Reminder, 'words'>): string => reminderText({...reminder, words: ''});
+export const shortFacts = (reminder: Omit<Reminder, 'words'>): string => shortReminder({...reminder, words: ''});
