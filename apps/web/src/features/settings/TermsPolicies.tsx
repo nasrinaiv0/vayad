@@ -1,5 +1,6 @@
 import {useState, type FormEvent} from 'react';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
+import {SaveButton} from '../../components/ui/SaveButton';
 import {emptyProfile, useProfile, type BusinessProfile} from '../../lib/profile';
 import {TermsPicker} from '../terms/TermsPicker';
 import {TERMS_EXAMPLE} from '../terms/terms';
@@ -24,7 +25,7 @@ function TermsForm({profile}: {profile: BusinessProfile}) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !changed) return;
     setBusy(true);
     const result = await save({...profile, policies: text.trim()});
     setMessage(result === 'saved' ? 'Terms saved.' : 'Saved on this device only. Check your connection and save again.');
@@ -40,7 +41,7 @@ function TermsForm({profile}: {profile: BusinessProfile}) {
           onChange={event => write(event.target.value)}/></label>
       <p className="field-hint" id="terms-length">{text.length} of {MAX} characters. Printed on every new invoice, and you can change them there.</p>
       <div className="button-row">
-        <button type="submit" className="button primary" disabled={busy || !changed}>{busy ? 'Saving…' : 'Save terms'}</button>
+        <SaveButton label="Save terms" changed={changed} busy={busy}/>
         <button type="button" className="button secondary" onClick={() => setChoosing(true)}>Choose ready-made wording</button>
       </div>
       <p className="field-hint" role="status">{message}</p>
