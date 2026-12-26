@@ -28,7 +28,7 @@ export function Home({user, notices, demoActive, onNewInvoice, ...actions}: Pers
     <PageHeader title="Home"/>
     {resume}
     <div className="home-cards">
-      <StartCard action={newButton}>Add a client and what you did, then check the total and share it. Your draft stays on this device.</StartCard>
+      <StartCard action={newButton}>Add a client and what you did, then check the total and share it. Your invoice stays on this device.</StartCard>
       <Shortcuts title="Get started" items={[SET_UP, FROM_DESIGN]} onOpen={onOpen}/>
     </div>
   </section>;

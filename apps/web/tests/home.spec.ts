@@ -29,10 +29,10 @@ async function home(page: Page, {paid = true, alerts = [], saved = 0, setUp = fa
 }
 const headings = (page: Page) => page.locator('main').getByRole('heading', {level: 2}).allTextContents();
 
-test('Home shows what is owed, the totals, the newest invoices, then the shortcuts', async ({page}) => {
+test('Home shows what is owed, the money, the newest invoices, then the shortcuts', async ({page}) => {
   await home(page, {alerts: [alert(102, 'overdue', 'Amihan Studio'), alert(104, 'due_soon', 'Kape Norte')], saved: 6, setUp: true});
   await expect(page.getByRole('heading', {name: 'Recent invoices'})).toBeVisible();
-  expect(await headings(page)).toEqual(['Needs attention', 'Draft totals', 'Recent invoices', 'Shortcuts']);
+  expect(await headings(page)).toEqual(['Needs attention', 'Your money', 'Recent invoices', 'Shortcuts']);
   const owed = page.getByRole('region', {name: 'Needs attention'}).getByRole('listitem');
   await expect(owed).toHaveCount(2);
   await expect(owed.first()).toContainText('Amihan Studio');
@@ -68,7 +68,7 @@ for (const paid of [true, false]) test(`a new ${paid ? 'subscriber' : 'free acco
   await home(page, {paid});
   const main = page.locator('main');
   await expect(main.locator('.button.primary')).toHaveCount(1);
-  await expect(main.getByRole('heading', {name: /Draft totals|Recent invoices|Needs attention/})).toHaveCount(0);
+  await expect(main.getByRole('heading', {name: /Your money|Recent invoices|Needs attention/})).toHaveCount(0);
   expect(await noHorizontalOverflow(page)).toBe(true);
   await main.locator('.button.primary').click();
   await expect(page).toHaveURL(/#invoices\/new/);

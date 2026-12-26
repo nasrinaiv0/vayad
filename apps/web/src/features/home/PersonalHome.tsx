@@ -10,12 +10,12 @@ import {useInvoices} from '../invoices/useInvoices';
 import type {Notices} from '../notifications/useNotices';
 import {usePlans} from '../send/usePlans';
 import {Attention} from './Attention';
-import {DraftSummary} from './DraftSummary';
+import {MoneyCard} from './MoneyCard';
 import {ReadyToSend} from './ReadyToSend';
 import {RecentInvoices} from './RecentInvoices';
 import {FROM_CLIENT, FROM_DESIGN, SET_UP, Shortcuts} from './Shortcuts';
 import {StartCard} from './StartCard';
-import {useDraftTotals, type Period} from './useDraftTotals';
+import {useMoney, type Period} from './useMoney';
 
 export interface PersonalActions {
   onSignIn: () => void;
@@ -35,13 +35,14 @@ export function PersonalHome({user, capabilities, notices, resume, newButton, on
   const [period, setPeriod] = useState<Period>('30d');
   const saved = useInvoices(complete ? user.id : null, {view: 'all'});
   const {plans} = usePlans(complete ? user.id : null);
-  const {totals, retry} = useDraftTotals(summarised ? user.id : null, period);
+  const money = useMoney(summarised ? user.id : null, period);
+  const {owed, invoiced} = money;
   // The cards appear together, so nothing moves while a slower answer arrives. After that each one loads by itself.
-  const waiting = notices.status === 'loading' || plans.status === 'loading' || profile.status === 'loading' || (complete && !saved.read && !saved.failed) || (summarised && totals.status === 'loading');
+  const waiting = notices.status === 'loading' || plans.status === 'loading' || profile.status === 'loading' || (complete && !saved.read && !saved.failed) || (summarised && (owed.status === 'loading' || invoiced.status === 'loading'));
   const [shows, setShows] = useState<'nothing yet' | 'start' | 'work'>('nothing yet');
   if (shows === 'nothing yet' && !waiting) {
-    const empty = saved.read?.rows.length === 0 && (totals.status !== 'ready' || totals.summary.currencies.length === 0);
-    setShows(empty && (!summarised || totals.status === 'ready') ? 'start' : 'work');
+    const empty = (!complete || saved.read?.rows.length === 0) && (!summarised || (invoiced.status === 'ready' && invoiced.data.currencies.length === 0));
+    setShows(empty ? 'start' : 'work');
   }
   const start = shows === 'start' && !dirty;
   return <section className="home">
@@ -50,8 +51,8 @@ export function PersonalHome({user, capabilities, notices, resume, newButton, on
     {shows === 'nothing yet' ? <ListSkeleton label="Loading your overview" rows={4} shape="tile"/> : <div className="home-cards">
       <ReadyToSend owner={user.id} plans={plans} onOpen={onOpen}/>
       <Attention notices={notices} onOpen={onOpen} onAll={onNotices}/>
-      {start && <StartCard action={newButton}>Add a client and what you did, then check the total and share it. Drafts you save stay in your private workspace.</StartCard>}
-      {shows === 'work' && summarised && <DraftSummary period={period} totals={totals} onPeriod={setPeriod} onRetry={retry} onSignIn={onSignIn}/>}
+      {start && <StartCard action={newButton}>Add a client and what you did, then check the total and share it. Every invoice you save waits for you on all your devices.</StartCard>}
+      {shows === 'work' && summarised && <MoneyCard period={period} money={money} onPeriod={setPeriod} onOpen={onOpen} onSignIn={onSignIn}/>}
       {shows === 'work' && complete && <RecentInvoices owner={user.id} list={saved} onAll={() => onOpen({view: 'invoices'})} onOpenSaved={onOpenSaved}/>}
       <Shortcuts title={start ? 'Get started' : 'Shortcuts'} onOpen={onOpen}
         items={[...(profile.status === 'ready' && !profile.profile ? [SET_UP] : []), FROM_CLIENT, FROM_DESIGN]}/>
