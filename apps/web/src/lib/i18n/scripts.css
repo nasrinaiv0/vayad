@@ -1,0 +1,23 @@
+/* Nunito has Latin, Cyrillic and Vietnamese letters. Every other script comes from the device, right after Nunito in the
+   list of typefaces. These rules make room for it. They also hold for one line in another language, like العربية in the
+   list of languages. The rules of a screen are written for Latin letters and know nothing of this, hence !important. */
+
+/* Those typefaces have no in-between weights. */
+:root:is(:lang(ar), :lang(fa), :lang(ur), :lang(hi), :lang(bn), :lang(th), :lang(ja), :lang(ko), :lang(zh)) {
+  --weight-body: 400; --weight-label: 500; --weight-action: 600; --weight-heading: 600; --weight-display: 700;
+}
+
+/* Space between joined letters breaks an Arabic word and the line above a Hindi one. The code of a sign-in is only digits. */
+:is(:lang(ar), :lang(fa), :lang(ur), :lang(hi), :lang(bn), :lang(th), :lang(ja), :lang(ko), :lang(zh)):not(input) { letter-spacing: 0 !important; }
+
+/* Marks above and below the letters touch the next line when lines are as close as in English. Urdu is often set in a
+   slanted hand that needs twice its size. */
+:lang(ja), :lang(ko), :lang(zh) { --script-line: 1.5; }
+:lang(ar), :lang(fa), :lang(hi), :lang(bn), :lang(th) { --script-line: 1.65; }
+:lang(ur) { --script-line: 2; }
+:is(:lang(ar), :lang(fa), :lang(ur), :lang(hi), :lang(bn), :lang(th), :lang(ja), :lang(ko), :lang(zh)):is(h1, h2, h3, h4, p, li, dt, dd, label, legend, summary, button, a, th, td, small, strong, b, span, textarea) {
+  line-height: var(--script-line) !important;
+}
+
+/* Korean has spaces, so a line ends between two words and not inside one. */
+:lang(ko) { word-break: keep-all; overflow-wrap: break-word; }

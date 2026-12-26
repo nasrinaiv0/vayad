@@ -103,9 +103,9 @@ test('file choosers are styled buttons that still accept a keyboard focus and a 
 
 test('the picker opens on its search field with the current choice first', async ({page}) => {
   await page.goto('/#settings/region');
-  await page.getByRole('button', {name: /^Country or territory/}).click();
-  const sheet = page.getByRole('dialog', {name: 'Country or territory'});
-  await expect(sheet.getByRole('searchbox', {name: 'Search country or territory'})).toBeFocused();
+  await page.getByRole('button', {name: /^Country or region/}).click();
+  const sheet = page.getByRole('dialog', {name: 'Country or region'});
+  await expect(sheet.getByRole('searchbox', {name: 'Search country or code'})).toBeFocused();
   await expect(sheet.locator('.picker-option').first()).toContainText('Philippines');
   await expect(sheet.locator('.picker-option').first()).toHaveAttribute('aria-current', 'true');
 });

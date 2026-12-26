@@ -1,71 +1,86 @@
-import {useDeferredValue, useId, useMemo, useState} from 'react';
-import {Check, ChevronDown} from 'lucide-react';
+import {useDeferredValue, useId, useMemo, useState, type KeyboardEvent} from 'react';
+import {ChevronDown} from 'lucide-react';
+import {language, t} from '../../lib/i18n';
 import {Dialog} from './Dialog';
+import {PickerList, walkOptions} from './PickerList';
+import {byLetter, matching, type PickerGroup, type PickerOption} from './pickerOptions';
 import {Icon, SearchField} from './primitives';
+import './picker.css';
 
-export interface PickerOption { code: string; name: string; note?: string; disabled?: boolean }
+export type {PickerOption} from './pickerOptions';
 
-const VISIBLE_LIMIT = 80;
+/** The current choice first, then what the person is likely to look for. */
+function likely(options: readonly PickerOption[], value: string, first: readonly string[]): readonly PickerOption[] {
+  return [...new Set([value, ...first])].flatMap(code => options.find(option => option.code === code) ?? []);
+}
 
 /**
- * A field that opens a searchable list (code and label pairs). Matches code or name, case and accent
- * insensitive. Unavailable entries stay findable but cannot be chosen, with the reason shown.
+ * A field that opens a searchable list. It finds a code or a name, and capitals and accents make no difference.
+ * What can't be chosen stays in the list, with the reason.
  */
-export function SearchPicker({label, value, options, onChange, hint, placeholder = 'Search', disabled = false}: {
-  label: string; value: string; options: readonly PickerOption[]; onChange: (code: string) => void;
-  hint?: string; placeholder?: string; disabled?: boolean;
+export function SearchPicker({label, value, options, onChange, hint, placeholder = t('Search'), disabled = false, first = [], letters = false, codes = true, quiet = false, shown}: {
+  label: string; value: string; onChange: (code: string) => void; hint?: string; placeholder?: string; disabled?: boolean;
+  /** A long list that takes a moment to make can be a function: it runs when the list opens. The field then needs `shown`. */
+  options: readonly PickerOption[] | (() => readonly PickerOption[]);
+  shown?: Pick<PickerOption, 'name' | 'lang'>;
+  /** Codes to offer above the list, the likeliest first. */
+  first?: readonly string[];
+  /** Files the whole list under its first letters. */
+  letters?: boolean;
+  /** Whether people know these by their codes, like PHP. */
+  codes?: boolean;
+  /** For a field whose heading already says what it is. The label is still read out. */
+  quiet?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const deferred = useDeferredValue(query);
-  const listId = useId();
-  const current = options.find(o => o.code === value);
-  const matches = useMemo(() => {
-    const term = fold(deferred.trim());
-    if (!term) {
-      // Nothing typed: the current choice comes first so it is visible without scrolling or searching.
-      const current = options.find(o => o.code === value);
-      return current ? [current, ...options.filter(o => o !== current)] : options;
-    }
-    const found = options.filter(o => fold(o.code).startsWith(term) || fold(o.name).includes(term));
-    // Exact code first, then the rest in catalog order.
-    return [...found].sort((a, b) => Number(fold(b.code) === term) - Number(fold(a.code) === term));
-  }, [options, deferred, value]);
+  const id = useId();
+  const current = shown ?? (typeof options === 'function' ? undefined : options.find(option => option.code === value));
+  const chosen = current?.name ?? value;
 
-  function choose(option: PickerOption) {
-    if (option.disabled) return;
-    onChange(option.code);
+  function choose(code: string) {
+    onChange(code);
     setOpen(false);
-    setQuery('');
   }
-
   return <div className="field">
-    <span className="field-label" id={listId + '-label'}>{label}</span>
-    <button type="button" className="picker-field" aria-haspopup="dialog" aria-labelledby={listId + '-label ' + listId + '-value'}
-      aria-describedby={hint ? listId + '-hint' : undefined} disabled={disabled} onClick={() => setOpen(true)}>
-      <span id={listId + '-value'}>{value ? <><b>{value}</b>{current && current.name !== value ? <span>{current.name}</span> : null}</> : <span>Not set</span>}</span>
+    <span className={quiet ? 'visually-hidden' : 'field-label'} id={id + '-label'}>{label}</span>
+    <button type="button" className="picker-field" aria-haspopup="dialog" aria-labelledby={id + '-label ' + id + '-value'}
+      aria-describedby={hint ? id + '-hint' : undefined} disabled={disabled} onClick={() => setOpen(true)}>
+      <span id={id + '-value'}>{codes && value && <b>{value}</b>}{chosen ? (!codes || chosen !== value) && <span lang={current?.lang}>{chosen}</span> : <span>{t('Not set')}</span>}</span>
       <Icon as={ChevronDown} size={17}/>
     </button>
-    {hint && <span className="field-hint" id={listId + '-hint'}>{hint}</span>}
-    <Dialog open={open} onClose={() => { setOpen(false); setQuery(''); }} title={label} size="sm">
-      <div className="picker">
-        <SearchField label={'Search ' + label.toLowerCase()} value={query} onChange={setQuery} placeholder={placeholder} autoFocus/>
-        <p className="visually-hidden" role="status">{matches.length} {matches.length === 1 ? 'result' : 'results'}</p>
-        {matches.length === 0 ? <p className="muted-note picker-empty">No matches for “{deferred.trim()}”.</p> :
-          <ul className="picker-list" aria-label={label}>{matches.slice(0, VISIBLE_LIMIT).map(option =>
-            <li key={option.code}>
-              <button type="button" className="picker-option" disabled={option.disabled} aria-current={option.code === value || undefined} onClick={() => choose(option)}>
-                <span className="picker-code">{option.code}</span>
-                <span className="picker-name">{option.name}{option.note && <small>{option.note}</small>}</span>
-                {option.code === value && <Icon as={Check} size={17}/>}
-              </button>
-            </li>)}</ul>}
-        {matches.length > VISIBLE_LIMIT && <p className="fine-print">Showing {VISIBLE_LIMIT} of {matches.length}. Type to narrow the list.</p>}
-      </div>
+    {hint && <span className="field-hint" id={id + '-hint'}>{hint}</span>}
+    <Dialog open={open} onClose={() => setOpen(false)} title={label} size="sm">
+      <Picker {...{label, value, options, placeholder, first, letters, codes}} onChoose={choose}/>
     </Dialog>
   </div>;
 }
 
-function fold(text: string): string {
-  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase();
+/** Lives only while the dialog is open, so it always starts without a search. */
+function Picker({label, value, options: given, placeholder, first, letters, codes, onChoose}: {
+  label: string; value: string; options: readonly PickerOption[] | (() => readonly PickerOption[]); placeholder: string; first: readonly string[]; letters: boolean; codes: boolean; onChoose: (code: string) => void;
+}) {
+  const options = useMemo(() => typeof given === 'function' ? given() : given, [given]);
+  const [query, setQuery] = useState('');
+  const typed = useDeferredValue(query).trim();
+  const matches = useMemo(() => matching(options, typed), [options, typed]);
+  const groups = useMemo<readonly PickerGroup[]>(() => {
+    if (typed) return [{title: '', options: matches}];
+    const top = likely(options, value, first);
+    if (letters) return [{title: t('Suggested'), options: top}, ...byLetter(options, language().code)];
+    return [{title: '', options: [...top, ...options.filter(option => !top.includes(option))]}];
+  }, [options, value, first, letters, typed, matches]);
+  function press(event: KeyboardEvent<HTMLElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) { walkOptions(event); return; }
+    event.preventDefault();
+    // Read from what was typed. The list on the screen can be one letter behind a fast hand.
+    const best = query.trim() ? matching(options, query).find(option => !option.disabled) : undefined;
+    if (best) onChoose(best.code);
+  }
+  return <div className={'picker' + (options.length > 8 ? ' picker-long' : '')} onKeyDown={press}>
+    <SearchField label={placeholder} value={query} onChange={setQuery} placeholder={placeholder} autoFocus/>
+    <p className="visually-hidden" role="status">{typed && t('{count, plural, =0 {No matches} one {# result} other {# results}}', {count: matches.length})}</p>
+    {matches.length ? <PickerList key={typed} label={label} value={value} groups={groups} codes={codes} searching={typed !== ''} onChoose={onChoose}/>
+      : <p className="muted-note picker-empty">{t('No matches for “{words}”. Try a shorter word.', {words: typed})}</p>}
+  </div>;
 }

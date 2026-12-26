@@ -1,4 +1,6 @@
 import {useCallback, useLayoutEffect, useSyncExternalStore} from 'react';
+import {language} from './i18n';
+import {BORROWED} from './i18n/languages';
 import {isCountry, isDraftCurrency, isLanguage} from './markets';
 
 /* Device-local display preferences. Nothing here is sent to a server. */
@@ -24,7 +26,10 @@ export interface Preferences {
   glassClarity: number;
   homeCurrency: HomeCurrency;
   country: string;
-  language: string;
+  /** The last countries someone chose, for the top of the list. */
+  recentCountries: readonly string[];
+  /** Whose dates and digits are used. 'app' follows the language of the app. */
+  formatLanguage: string;
   paymentTermsDays: typeof PAYMENT_TERMS[number];
   invoiceRange: InvoiceRange;
   inAppAlerts: boolean;
@@ -42,7 +47,7 @@ export interface Preferences {
   sounds: boolean;
 }
 
-const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', font: 'nunito', glass: true, glassClarity: 50, homeCurrency: 'PHP', country: 'PH', language: 'en', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, overdueAlerts: true, density: 'comfortable', dateFormat: 'auto', corners: 'default', intro: true, reduceMotion:false, sounds: true};
+const DEFAULTS: Preferences = {theme: 'system', textSize: 'default', font: 'nunito', glass: true, glassClarity: 50, homeCurrency: 'PHP', country: 'PH', recentCountries: [], formatLanguage: 'app', paymentTermsDays: 30, invoiceRange: 'all', inAppAlerts: true, paymentReminders: true, showOutstanding: true, overdueAlerts: true, density: 'comfortable', dateFormat: 'auto', corners: 'default', intro: true, reduceMotion:false, sounds: true};
 export const PREFERENCE_DEFAULTS: Readonly<Preferences> = DEFAULTS;
 const THEME_KEY = 'vayad.appearance'; // kept from the previous release so saved themes survive
 const KEY = 'vayad.preferences';
@@ -66,7 +71,10 @@ function read(): Preferences {
         if (typeof s.glassClarity === 'number' && Number.isFinite(s.glassClarity)) result.glassClarity = Math.min(100, Math.max(0, Math.round(s.glassClarity)));
         if (isDraftCurrency(s.homeCurrency)) result.homeCurrency = s.homeCurrency;
         if (isCountry(s.country)) result.country = s.country;
-        if (isLanguage(s.language)) result.language = s.language;
+        if (Array.isArray(s.recentCountries)) result.recentCountries = s.recentCountries.filter(isCountry).slice(0, 4);
+        if (s.formatLanguage === 'app' || isLanguage(s.formatLanguage)) result.formatLanguage = s.formatLanguage;
+        // Its earlier name. English was only what everyone started with, so it becomes "follow the app".
+        else if ('language' in s && isLanguage(s.language) && s.language !== 'en') result.formatLanguage = s.language;
         if (s.paymentTermsDays === 7 || s.paymentTermsDays === 14 || s.paymentTermsDays === 30 || s.paymentTermsDays === 60) result.paymentTermsDays = s.paymentTermsDays;
         if (s.invoiceRange === 'all' || s.invoiceRange === '30' || s.invoiceRange === '90') result.invoiceRange = s.invoiceRange;
         if (typeof s.inAppAlerts === 'boolean') result.inAppAlerts = s.inAppAlerts;
@@ -87,11 +95,17 @@ function read(): Preferences {
 
 let snapshot = read();
 
+const locales = new Map<string, string>();
+/** The language of dates and digits, with the habits of the chosen country: English in Japan writes a date the Japanese way round. */
 export function displayLocale(): string {
-  if (snapshot.language === 'en' && snapshot.country === 'PH') return 'en-US';
-  return Intl.DateTimeFormat.supportedLocalesOf([
-    `${snapshot.language}-${snapshot.country}`, snapshot.language, 'en-US',
-  ])[0] ?? 'en-US';
+  const words = snapshot.formatLanguage === 'app' ? language().code : snapshot.formatLanguage, {country} = snapshot;
+  if (words === 'en' && country === 'PH') return 'en-US';
+  const key = words + ' ' + country, known = locales.get(key);
+  if (known) return known;
+  const spoken = [words, ...BORROWED[words] ?? []];
+  const found = Intl.DateTimeFormat.supportedLocalesOf([...spoken.map(code => new Intl.Locale(code, {region: country}).toString()), ...spoken, 'en-US'])[0] ?? 'en-US';
+  locales.set(key, found);
+  return found;
 }
 
 export function displayDateFormat(): DateFormat {

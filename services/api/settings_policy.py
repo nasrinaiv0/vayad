@@ -47,9 +47,15 @@ class SettingsCatalog(StrictModel):
     countries: list[LocaleChoice]
     languages: list[LocaleChoice]
     currencies: list[CurrencyChoice]
-    ui_translation_languages: list[Literal["en"]]
+    ui_translation_languages: list[str]
 
 
+def translated(folder: Path) -> list[str]:
+    """English, and every language with a finished file. The web app offers exactly these."""
+    return ["en", *sorted(path.stem for path in folder.glob("*.json") if path.stem != "index")]
+
+
+CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 LOCALE_CATALOG = SettingsCatalog.model_validate({
     **CATALOG,
     "currencies": [
@@ -60,12 +66,12 @@ LOCALE_CATALOG = SettingsCatalog.model_validate({
         }
         for item in CATALOG["currencies"]
     ],
-    "ui_translation_languages": ["en"],
+    "ui_translation_languages": translated(CONTRACTS / "languages"),
 })
 
 
 # The same source builds the public no-script pages and powers the native policy reader.
-_PUBLIC = json.loads((Path(__file__).resolve().parents[2] / "contracts/policies/documents.json").read_text("utf-8"))
+_PUBLIC = json.loads((CONTRACTS / "policies/documents.json").read_text("utf-8"))
 DOCUMENTS: dict[DocumentId, PolicyDraft] = {
     key: PolicyDraft.model_validate(_PUBLIC[key]) for key in get_args(DocumentId)
 }
