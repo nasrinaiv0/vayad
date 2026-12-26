@@ -32,8 +32,8 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertIn("Sign in to create an invoice", welcome)
         self.assertIn("Browse templates", welcome)
         templates = (apple / "Features/TemplatesView.swift").read_text()
-        self.assertIn("Sign in to use Standard", templates)
         self.assertNotIn("temporary draft", templates)
+        self.assertIn("Sign in to use this", (apple / "Features/DesignCarousel.swift").read_text())
         app = (apple / "VayadApp.swift").read_text()
         self.assertIn("if let grant = account.grant, let draft = account.draft", app)
         self.assertEqual(app.count("AccountGate {"), 2)
@@ -298,6 +298,20 @@ class NativeReleaseTests(unittest.TestCase):
                 source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
                 captures.append({"suggestedHumanReadableName": f"vayad-{name}_test.png",
                                  "exportedFileName": source.name})
+            invoices = []
+            for test, names in {
+                "testTheListOfDrafts": ("list", "list-dark", "list-free"),
+                "testTheEditorAndItsPages": ("editor-new", "editor", "editor-dark", "line", "client", "sender", "large-text"),
+                "testTheReview": ("review", "review-dark", "review-free"),
+                "testThePaymentMethods": ("payments", "payments-dark", "payments-free", "payment-new", "payment-edit"),
+                "testTheTemplates": ("templates", "templates-dark", "templates-locked", "templates-all", "design", "customise", "customise-text"),
+            }.items():
+                shown = []
+                for name in names:
+                    source = folder / f"invoice-{name}.png"
+                    source.write_bytes(b"\x89PNG\r\n\x1a\n" + name.encode())
+                    shown.append({"suggestedHumanReadableName": f"vayad-invoice-{name}_test.png", "exportedFileName": source.name})
+                invoices.append({"testIdentifier": f"InvoiceScreensTests/{test}()", "attachments": shown})
             manifest = [{"testIdentifier": "ReaderTests/testPublicDocumentsAndReturnToApp()",
                          "attachments": captures[:2] + captures[-1:]},
                         {"testIdentifier": "ChatScreensTests/testChatSheetScreens()", "attachments": captures[2:7] + captures[-1:]},
@@ -305,12 +319,13 @@ class NativeReleaseTests(unittest.TestCase):
                         {"testIdentifier": "PhoneScreensTests/testASentenceIsShownAsAnInvoiceToReview()", "attachments": captures[13:15]},
                         {"testIdentifier": "PhoneScreensTests/testNotificationScreens()", "attachments": captures[15:19]},
                         {"testIdentifier": "IntroScreensTests/testEverySceneHasItsPictureAndWords()", "attachments": captures[19:]},
-                        {"testIdentifier": "AnotherTest", "attachments": captures}]
+                        *invoices, {"testIdentifier": "AnotherTest", "attachments": captures}]
             (folder / "manifest.json").write_text(json.dumps(manifest))
             reader.collect(folder, "iphone")
             self.assertEqual({f.name for f in root.glob("*.png")}, {
                 "iphone-privacy.png", "iphone-help.png", "iphone-chat-bar.png", "iphone-chat-empty.png", "iphone-chat-typing.png",
-                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in phone + intro)})
+                "iphone-chat-talk.png", "iphone-chat-dark.png", *(f"iphone-{n}.png" for n in phone + intro),
+                *("iphone-" + shown["exportedFileName"] for test in invoices for shown in test["attachments"])})
             (folder / "manifest.json").write_text(json.dumps(manifest[:1]))
             with self.assertRaises(ValueError):
                 reader.collect(folder, "ipad")

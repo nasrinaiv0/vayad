@@ -1,0 +1,292 @@
+import XCTest
+@testable import Vayad
+
+/// Answers like the draft service: it stores a revision, refuses a second follower and works out one line.
+final class DraftDesk: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [String: (body: Data, next: String?)] = [:]
+    /// The next save is stored, but its answer gets lost.
+    var losesAnswer = false
+    var refusal: Int?
+    private(set) var saves: [String] = []
+
+    func answer(_ seen: ServiceStub.Seen) throws -> ServiceStub.Answer {
+        lock.lock()
+        defer { lock.unlock() }
+        let url = seen.request.url?.path ?? "", id = seen.request.url?.lastPathComponent ?? "", method = seen.request.httpMethod
+        switch url {
+        case "/api/v1/capabilities": return .init(body: #"{"verified_identity":true,"premium_designs":true,"complete_drafts_configured":true}"#)
+        case "/rest/v1/business_profiles": return .init(body: #"[{"profile":{"use":"business","name":"Luna Studio","tagline":"Design & build","category":"creative","email":"hello@luna.example"}}]"#)
+        case "/api/v1/draft/invoice-totals": return .init(body: Self.totals)
+        case "/api/v1/personal/clients/design": return .init(body: #"{"id":"cc000000-0000-4000-8000-000000000001","name":"River Lane Studio"}"#)
+        default: break
+        }
+        guard url.hasPrefix("/api/v1/personal/drafts/") else { return .init(status: 404) }
+        if method == "GET" {
+            guard let found = stored[id] else { return .init(status: 404) }
+            return .init(body: complete(found.body, next: found.next))
+        }
+        if method == "DELETE" {
+            stored[id] = nil
+            return .init(status: 204, type: "")
+        }
+        saves.append(id)
+        if let refusal { return .init(status: refusal, body: "{}") }
+        let previous = seen.json?["previous_draft_id"] as? String
+        if stored[id] == nil {
+            if let previous, stored[previous]?.next != nil { return .init(status: 409, body: "{}") }
+            stored[id] = (seen.body, nil)
+            if let previous { stored[previous]?.next = id }
+        }
+        if losesAnswer {
+            losesAnswer = false
+            throw URLError(.networkConnectionLost)
+        }
+        return .init(body: complete(seen.body, next: nil))
+    }
+
+    /// Another device saves a newer revision of `id`.
+    func overtake(_ id: UUID, client: String) -> UUID {
+        let new = UUID(), old = id.uuidString.lowercased()
+        lock.withLock {
+            let body = String(decoding: stored[old]?.body ?? Data(), as: UTF8.self).replacingOccurrences(of: "River Lane Studio", with: client)
+            stored[old]?.next = new.uuidString.lowercased()
+            stored[new.uuidString.lowercased()] = (Data(body.utf8), nil)
+        }
+        return new
+    }
+
+    private func complete(_ body: Data, next: String?) -> String {
+        """
+        {"status":"complete","next_draft_id":\(next.map { "\"\($0)\"" } ?? "null"),"snapshot":{"version":1,"content":\(String(decoding: body, as: UTF8.self)),"totals":\(Self.totals)}}
+        """
+    }
+    static let totals = """
+        {"currency":"PHP","kind":"provisional","subtotal":"100.00","discount_total":"0.00","taxable_total":"100.00","tax_total":"0.00","total":"100.00",
+         "lines":[{"gross":"100.00","discount":"0.00","net":"100.00","tax":"0.00","total":"100.00"}]}
+        """
+}
+
+final class DraftKeepingTests: XCTestCase {
+    private let owner = UUID()
+    private let disk = DraftDisk(folder: FileManager.default.temporaryDirectory.appending(path: "vayad-drafts-" + UUID().uuidString))
+    private var grant: AccountService.Grant {
+        .init(access_token: "session", expiresAt: Date().addingTimeInterval(300), user: .init(id: owner, email: nil, factors: nil))
+    }
+    override func tearDown() { disk.eraseAll() }
+
+    @MainActor private func store(_ service: AccountService? = nil) -> DraftStore {
+        DraftStore(grant: grant, service: service ?? ServiceStub.service { _ in .init(status: 500) }, disk: disk)
+    }
+    @MainActor private func until(_ done: () -> Bool) async throws {
+        for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(done())
+    }
+    /// A Premium draft that is typed and calculated.
+    @MainActor private func premium(_ desk: DraftDesk) async throws -> DraftStore {
+        let service = ServiceStub.service { try desk.answer($0) }
+        let draft = store(service)
+        await draft.follow(premium: true, service: service)
+        draft.currency = "PHP"
+        draft.clientName = "River Lane Studio"
+        draft.lines[0].unitPrice = "100.00"
+        try await until { draft.amounts != nil }
+        return draft
+    }
+
+    @MainActor func testWhatIsTypedIsThereAgainAfterTheAppCloses() async throws {
+        let first = store()
+        first.clientName = "Harbor Café"
+        first.notes = "Deliver at the side door"
+        first.lines[0].description = "Menu design"
+        first.lines[0].discountAmount = "5"
+        first.senderName = "Luna Studio"
+        XCTAssertEqual(first.deviceState, .saving)
+        try await until { first.deviceState == .saved }
+
+        let again = store()
+        XCTAssertEqual(again.form, first.form)
+        XCTAssertEqual(again.senderName, "Luna Studio")
+        XCTAssertFalse(again.isBlank)
+        again.startBlank()
+        XCTAssertTrue(store().isBlank)
+        XCTAssertEqual(store().senderName, "Luna Studio", "The name belongs to the person, not to one invoice")
+        again.cancel()
+        XCTAssertNil(disk.read(owner), "Signing out leaves nothing behind")
+    }
+
+    @MainActor func testAnotherPersonNeverFindsTheDraft() throws {
+        let mine = store()
+        mine.clientName = "Harbor Café"
+        mine.flush()
+        let other = AccountService.Grant(access_token: "other", expiresAt: Date().addingTimeInterval(300), user: .init(id: UUID(), email: nil, factors: nil))
+        XCTAssertTrue(DraftStore(grant: other, service: ServiceStub.service { _ in .init(status: 500) }, disk: disk).isBlank)
+        XCTAssertNil(disk.read(owner))
+    }
+
+    @MainActor func testALockKeepsTheDraftAndStopsSharing() {
+        let draft = store()
+        draft.clientName = "Harbor Café"
+        let permit = draft.exportPermit
+        draft.suspend()
+        XCTAssertFalse(permit.isValid)
+        XCTAssertEqual(disk.read(owner)?.form?.client, "Harbor Café")
+        draft.renew(grant)
+        XCTAssertTrue(draft.exportPermit.isValid)
+        XCTAssertEqual(draft.clientName, "Harbor Café")
+    }
+
+    @MainActor func testSavingSendsAnUnchangedDraftOnlyOnce() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk)
+        XCTAssertFalse(draft.isSafeToReplace)
+        await draft.autosave()
+        XCTAssertEqual(draft.cloud, .saved)
+        XCTAssertTrue(draft.isSafeToReplace)
+        await draft.autosave()
+        let repeated = await draft.save()
+        XCTAssertTrue(repeated)
+        XCTAssertEqual(desk.saves.count, 1)
+        XCTAssertEqual(ServiceStub.requests.last { $0.request.httpMethod == "POST" }?.json?["client_name"] as? String, "River Lane Studio")
+
+        // The link to the saved revision survives a restart, so the next save follows it.
+        let service = ServiceStub.service { try desk.answer($0) }
+        let again = store(service)
+        await again.follow(premium: true, service: service)
+        XCTAssertTrue(again.isSaved)
+        again.notes = "Thank you"
+        XCTAssertEqual(again.cloud, .idle)
+        try await until { again.amounts != nil }
+        await again.save()
+        XCTAssertEqual(ServiceStub.requests.last?.json?["previous_draft_id"] as? String, desk.saves[0])
+        let words = await again.keepLookForClient()
+        XCTAssertEqual(words, "New invoices for River Lane Studio start with this design.")
+    }
+
+    @MainActor func testALostAnswerSendsTheSameSaveAgain() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk)
+        desk.losesAnswer = true
+        await draft.save()
+        XCTAssertEqual(draft.cloud, .failed(APIError.offline.localizedDescription))
+        XCTAssertNotNil(disk.read(owner)?.pending, "It is kept before it goes out")
+
+        // The app closed, and something else was typed before the next try.
+        let service = ServiceStub.service { try desk.answer($0) }
+        let again = store(service)
+        await again.follow(premium: true, service: service)
+        again.notes = "Thank you"
+        try await until { again.amounts != nil }
+        let done = await again.save()
+        XCTAssertTrue(done)
+        XCTAssertEqual(desk.saves.count, 3)
+        XCTAssertEqual(desk.saves[0], desk.saves[1], "The service knows it and saves it once")
+        XCTAssertEqual(ServiceStub.requests.last?.json?["previous_draft_id"] as? String, desk.saves[1])
+        XCTAssertNil(disk.read(owner)?.pending)
+    }
+
+    @MainActor func testANewerRevisionIsNeverOverwritten() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk)
+        await draft.save()
+        let first = try XCTUnwrap(draft.saved?.id)
+        let newer = desk.overtake(first, client: "Harbor Café")
+        draft.notes = "My words"
+        await draft.save()
+        XCTAssertEqual(draft.cloud, .conflict)
+        await draft.autosave()
+        XCTAssertEqual(desk.saves.count, 2, "Nothing goes out until the person has looked")
+        XCTAssertEqual(draft.notes, "My words")
+
+        let latest = try await draft.latest()
+        XCTAssertEqual(latest.id, newer)
+        draft.keepMine(over: latest)
+        XCTAssertEqual(draft.clientName, "River Lane Studio")
+        await draft.save()
+        XCTAssertEqual(ServiceStub.requests.last?.json?["previous_draft_id"] as? String, newer.uuidString.lowercased())
+        XCTAssertEqual(draft.cloud, .saved)
+
+        draft.useLatest(latest)
+        XCTAssertEqual(draft.clientName, "Harbor Café")
+        XCTAssertEqual(draft.notes, "")
+        XCTAssertTrue(draft.isSaved)
+    }
+
+    @MainActor func testARefusedSaveStartsFresh() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk)
+        desk.refusal = 422
+        await draft.save()
+        XCTAssertEqual(draft.cloud, .failed(APIError.draftWords(APIError.server(422))))
+        XCTAssertNil(draft.pending)
+        desk.refusal = nil
+        await draft.save()
+        XCTAssertNotEqual(desk.saves[0], desk.saves[1])
+        XCTAssertEqual(draft.cloud, .saved)
+    }
+
+    @MainActor func testOpeningDuplicatingAndDeleting() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk)
+        draft.fields.number = "INV-0042"
+        await draft.save()
+        let id = try XCTUnwrap(draft.saved?.id)
+        draft.startBlank()
+        try await draft.open(id)
+        XCTAssertEqual(draft.clientName, "River Lane Studio")
+        XCTAssertEqual(draft.fields.sender.name, "Luna Studio")
+        XCTAssertTrue(draft.isSaved)
+
+        try await draft.duplicate(id)
+        XCTAssertNil(draft.saved)
+        XCTAssertEqual(draft.fields.number, "", "Two invoices never share a number")
+        XCTAssertEqual(draft.form.issued, Dates.today())
+
+        _ = desk.overtake(id, client: "Harbor Café")
+        try await draft.open(id)
+        XCTAssertNil(draft.saved, "An earlier revision opens as the start of a new draft")
+
+        let latest = try await draft.service.latestDraft(id, grant: grant)
+        try await draft.open(latest.id)
+        try await draft.deleteSaved()
+        XCTAssertTrue(draft.isBlank)
+        do {
+            try await draft.open(latest.id)
+            XCTFail("Deleted")
+        } catch { XCTAssertEqual(error as? APIError, .server(404)) }
+    }
+
+    @MainActor func testANewInvoiceStartsWithTheBusinessAndTheClient() async throws {
+        let desk = DraftDesk(), service = ServiceStub.service { try desk.answer($0) }
+        let draft = store(service)
+        let gold = try XCTUnwrap(PremiumCollection.bundled().first)
+        draft.fill(client: "Dirk", email: "dirk@example.com", design: ClientDesign(design: gold))
+        // The plan and the profile may be known only after the draft was started.
+        await draft.follow(premium: true, service: service)
+        XCTAssertEqual(draft.content.customer?.email, "dirk@example.com")
+        XCTAssertEqual(draft.content.customer?.name, "Dirk")
+        XCTAssertEqual(draft.content.sender?.name, "Luna Studio")
+        XCTAssertEqual(draft.content.presentation?.tagline, "Design & build")
+        XCTAssertEqual(draft.content.presentation?.design, gold)
+        await draft.follow(premium: false, service: service)
+        XCTAssertNil(draft.content.presentation?.design, "Free prints Standard")
+        XCTAssertEqual(draft.fields.look.design, gold, "The draft keeps its design for a later upgrade")
+    }
+
+    @MainActor func testTermsAndLongEntries() {
+        let draft = store()
+        draft.termsDays = 10
+        XCTAssertEqual(draft.termsDays, 14)
+        XCTAssertEqual(draft.askedDays, 10)
+        draft.termsDays = 0
+        XCTAssertNil(draft.askedDays)
+        XCTAssertEqual(draft.content.invoice.terms, "Due on receipt")
+        draft.clientName = String(repeating: "é", count: 130)
+        XCTAssertEqual(draft.clientName.count, 120)
+        draft.lines[0].unitPrice = String(repeating: "9", count: 201)
+        XCTAssertTrue(draft.lines[0].hasLongNumber, "A shortened number would be another price")
+        draft.lines = Array(repeating: DraftLine(), count: 60)
+        XCTAssertEqual(draft.lines.count, 50)
+    }
+
+    func testDays() {
+        XCTAssertEqual(Dates.adding(30, to: "2026-12-25"), "2027-01-24")
+        XCTAssertEqual(Dates.today(Dates.local("2026-12-25")), "2026-12-25")
+        XCTAssertEqual(Dates.saved("2026-12-25T12:00:00.123456+00:00"), Dates.today(Date(timeIntervalSince1970: 1_798_200_000)))
+    }
+}

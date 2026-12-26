@@ -45,7 +45,7 @@ import XCTest
         draft.logo = try InvoiceLogo(picture(width: 40, height: 40))
         XCTAssertTrue(draft.hasMark)
         XCTAssertFalse(permit.isValid, "A new logo must stop an export of the old invoice")
-        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(DownloadContent(draft: draft))) as? [String: Any])
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(draft.content)) as? [String: Any])
         XCTAssertNil(sent["sender"])
         let presentation = try XCTUnwrap(sent["presentation"] as? [String: Any])
         XCTAssertEqual(presentation["logo_png"] as? String, draft.logo?.dataURL)

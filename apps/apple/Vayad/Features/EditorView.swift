@@ -1,202 +1,276 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
-/// Native invoice draft editor. Every total is calculated by the Vayad service; this is a
-/// draft estimate, not an issued invoice.
+/// The invoice being written, in the order people think of it: who, what, when, how to pay and what else to say.
+/// Every total comes from the service. This is a draft estimate, not an issued invoice.
 struct EditorView: View {
+    enum Page: Hashable { case client, line(UUID, fresh: Bool), dates, design, pay, notes, sender, review }
+
     @Environment(DraftStore.self) private var draft
     @Environment(\.dismiss) private var dismiss
-    @Environment(NativeAccount.self) private var account
-    @State private var file: InvoicePDF?
-    @State private var export = false
-    @State private var pending: DraftExportPermit?
-    private var preparing: Bool { pending != nil }
-    @State private var saved = false
-    @State private var error = ""
-    @State private var confirmReset = false
+    @State private var page: Page?
+    @State private var removed: RemovedLine?
+    /// Said once after a client's own design came along.
+    @State private var designedFor: String?
+    @State private var asksName = false
+    @State private var name = ""
 
     var body: some View {
-        @Bindable var draft = draft
-        Form {
-            Section("From") {
-                LogoPicker(logo:$draft.logo)
-                TextField("Business name or your name", text:$draft.senderName)
-            }
-            Section("Bill to") {
-                if !account.premium && !account.contacts.isEmpty {
-                    Menu("Choose a client") {
-                        ForEach(account.contacts) { contact in
-                            Button(contact.name) { draft.clientName = contact.name }
-                        }
-                    }.tint(Color.primary)
+        List {
+            Section { DraftStatus() }
+                .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+            if draft.form.pricesOnly {
+                Section {
+                    Text("This older record contains only the currency, quantities and prices. Review and complete its missing details before saving a new draft.")
+                        .vayadFont(.subheadline).foregroundStyle(Look.inkSoft)
                 }
-                TextField("Client or company name", text: $draft.clientName)
-                    .organizationContentType()
-                DraftCurrencyPicker(selection:$draft.currency)
-                Picker("Payment terms", selection: $draft.termsDays) {
-                    Text("Due on receipt").tag(0)
-                    // Aries can read other terms, such as 10 days, from a message.
-                    ForEach(Set([7, 14, 30, 60, draft.termsDays]).subtracting([0]).sorted(), id: \.self) { Text("Net \($0) days").tag($0) }
-                }
-                DatePicker("Issue date", selection: $draft.issueDate, displayedComponents: .date)
-                LabeledContent("Due", value: draft.dueDate.formatted(date: .abbreviated, time: .omitted))
+                .listRowBackground(Look.surface)
             }
-            Section("Line items") {
-                ForEach($draft.lines) { $line in
-                    NavigationLink { LineEditor(line: $line) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(line.description.isEmpty ? "Untitled item" : line.description)
-                            Text("\(Money.grouped(line.quantity))\(line.unit.isEmpty ? "" : " " + line.unit) × \(Money.grouped(line.unitPrice))").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .onDelete { offsets in if draft.lines.count > offsets.count { draft.lines.remove(atOffsets: offsets) } }
-                Button("Add line item", systemImage: "plus.circle.fill") { draft.lines.append(.empty(currency:draft.currency)) }
-                    .buttonStyle(VayadActionStyle())
-                    .disabled(draft.lines.count >= 50)
-            }
-            Section {
-                switch draft.totals {
-                case .loading: LabeledContent("Draft total") { ProgressView() }
-                case .failed(let message): Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
-                case .empty: EmptyView()
-                case .ready(let totals):
-                    LabeledContent("Subtotal", value: Money.format(string: totals.subtotal, currency: totals.currency))
-                    if totals.discountTotal != Money.zero(currency:totals.currency) { LabeledContent("Discounts", value: "−" + Money.format(string: totals.discountTotal, currency: totals.currency)) }
-                    LabeledContent("Tax", value: Money.format(string: totals.taxTotal, currency: totals.currency))
-                    LabeledContent("Draft total") {
-                        Text(Money.format(string: totals.total, currency: totals.currency))
-                            .font(.title3.weight(.semibold).monospacedDigit())
-                    }
-                }
-            } footer: { Text("Totals are calculated by the Vayad service. Issuing numbered invoices isn't enabled yet.") }
-            .monospacedDigit()
-            Section {
-                if case .ready = draft.totals, draft.exceedsSavedPriceLimit {
-                    Text("Draft PDFs require unit prices below 10,000,000. Your estimate still shows the full amount.")
-                        .font(.callout).foregroundStyle(.secondary)
-                } else if case .ready = draft.totals {
-                    Button(preparing ? "Preparing PDF…" : "Download draft PDF", systemImage:"arrow.down.doc.fill") {
-                        pending = draft.exportPermit
-                    }.buttonStyle(VayadActionStyle(primary:true)).disabled(!draft.hasMark)
-                    if !draft.hasMark {
-                        Text("Add your logo, or your business or personal name, to finish this invoice.")
-                            .font(.callout).foregroundStyle(.secondary)
-                    }
-                    if !account.shareNotice.isEmpty { Text(account.shareNotice).foregroundStyle(.red) }
-                    if !error.isEmpty { Text(error).foregroundStyle(.red) }
-                    if saved {
-                        HStack {
-                            FoxChase(duration:2.8).frame(width:138, height:72)
-                            Label("PDF saved", systemImage:"checkmark.circle.fill")
-                        }
-                    }
-                }
-                Button("Start a new draft", role:.destructive) { confirmReset = true }
-            } footer: {
-                Text("Vayad processes this draft to create your PDF. Save a copy before you log out.")
-            }
+            Section { billTo }.listRowBackground(Look.surface)
+            EditorItems(open: { page = .line($0, fresh: false) }, add: add, remove: remove)
+            Section { TotalParts() }.listRowBackground(Look.surface)
+            EditorOptions { page = $0 }
+            Text("Draft estimate only. Vayad calculates totals online.")
+                .vayadFont(.footnote).foregroundStyle(Look.muted).frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
         }
-        .formStyle(.grouped)
-        .disabled(preparing)
-        .onChange(of:ObjectIdentifier(draft.exportPermit)) {
-            pending = nil
-            file = nil
-            export = false
-            saved = false
-            error = ""
-            account.shareNotice = ""
-        }
-        .task(id:pending.map { ObjectIdentifier($0) }) {
-            guard let permit = pending else { return }
-            defer { if pending === permit { pending = nil } }
-            guard permit.isValid, let grant = account.grant else { return }
-            error = ""
-            saved = false
-            do {
-                let body = try JSONEncoder().encode(DownloadContent(draft:draft))
-                let data = try await AccountService.workspace("/api/v1/templates/VAY-001/draft.pdf", grant:grant,
-                                                               body:body, pdf:true)
-                guard !Task.isCancelled, permit.isValid, account.isOpen(for: grant) else { return }
-                file = InvoicePDF(data, permit:permit)
-                export = true
-            } catch {
-                guard !Task.isCancelled, permit.isValid else { return }
-                self.error = "Couldn’t create a PDF. Check the draft and try again."
-            }
-        }
-        .task(id:saved) {
-            guard saved else { return }
-            do { try await Task.sleep(for:.seconds(3)) } catch { return }
-            saved = false
-        }
-        .fileExporter(isPresented:$export, document:file, contentType:.pdf, defaultFilename:"vayad-draft") { result in
-            defer { file = nil }
-            guard file?.permit.isValid == true, account.grant != nil else { return }
-            switch result {
-            case .success: saved = true
-            case .failure(let problem):
-                if (problem as? CocoaError)?.code != .userCancelled { error = "Couldn’t save the PDF. Try another folder." }
-            }
-        }
-        .alert("Replace the current draft?", isPresented:$confirmReset) {
-            Button("Keep editing", role:.cancel) {}
-            Button("Start new", role:.destructive) { saved = false; error = ""; draft.reset() }
-        } message: { Text("Download a copy before replacing this draft.") }
-        .navigationTitle("New invoice")
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) {
-                if account.premium, draft.hasMark, case .ready(let totals) = draft.totals {
-                    ShareLink(item:EstimateShare(text:estimate(totals), permit:draft.exportPermit,
-                                                 confirm: { [account] in try await account.confirmShare() }),
-                              preview:SharePreview("Vayad draft estimate")) { Label("Share estimate", systemImage: "square.and.arrow.up") }
-                }
-            }
-        }
-    }
-
-    private func estimate(_ totals: InvoiceTotals) -> String {
-        var lines = ["Vayad draft estimate"]
-        if !draft.senderName.isEmpty { lines.append("From: \(draft.senderName)") }
-        if !draft.clientName.isEmpty { lines.append("Bill to: \(draft.clientName)") }
-        for (index, pair) in zip(draft.lines, totals.lines).enumerated() {
-            let (line, amounts) = pair
-            let name = line.description.isEmpty ? "Item \(index + 1)" : line.description
-            let quantity = line.unit.isEmpty ? line.quantity : "\(line.quantity) \(line.unit)"
-            let detail = amounts.estimateDetail(currency:totals.currency)
-            lines.append("\(name) · \(quantity) × \(totals.currency) \(line.unitPrice) · \(detail)")
-        }
-        lines.append("Draft total: \(Money.format(string: totals.total, currency: totals.currency))")
-        lines.append("Draft estimate — not a tax invoice. No payment obligation is created.")
-        return lines.joined(separator: "\n")
-    }
-}
-
-struct LineEditor: View {
-    @Binding var line: DraftLine
-    var body: some View {
-        Form {
-            TextField("Description", text: $line.description)
-            DecimalField("Quantity", value: $line.quantity)
-            TextField("Unit (hr, pc, day)", text: $line.unit)
-            DecimalField("Unit price", value: $line.unitPrice)
-            Section("Adjustments") {
-                DecimalField("Discount %", value: $line.discountPercent)
-                DecimalField("Tax %", value: $line.taxPercent)
-            }
-        }
-        .formStyle(.grouped)
-        .navigationTitle(line.description.isEmpty ? "Line item" : line.description)
-    }
-}
-
-private extension View {
-    @ViewBuilder func organizationContentType() -> some View {
+        .scrollContentBackground(.hidden)
+        .background(Look.canvas)
+        .safeAreaInset(edge: .bottom) { bottom }
+        .navigationTitle(draft.saved == nil ? "New invoice" : "Saved draft")
         #if os(iOS)
-        self.textContentType(.organizationName)
-        #else
-        self
+        .navigationBarTitleDisplayMode(.inline)
         #endif
+        .sheetClose { dismiss() }
+        .navigationDestination(item: $page, destination: destination)
+        .alert("Who is this invoice from?", isPresented: $asksName) {
+            TextField("Business name or your name", text: $name)
+            Button("Continue") { continueWithName() }
+            Button("Add a logo instead") { page = .sender }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Your name tops the invoice when there is no logo.") }
+        .keepsDraft()
+    }
+
+    @ViewBuilder private func destination(_ page: Page) -> some View {
+        switch page {
+        case .client: ClientPage(choose: choose)
+        case .line(let id, let fresh): LineEditor(id, fresh: fresh, remove: remove)
+        case .dates: DatesPage()
+        case .design: DesignPicker()
+        case .pay: PayPage()
+        case .notes: NotesPage()
+        case .sender: SenderPage()
+        case .review: ReviewView()
+        }
+    }
+
+    private var billTo: some View {
+        Button { page = .client } label: {
+            VayadRow(draft.clientName.isEmpty ? Text("Choose a client") : Text(verbatim: draft.clientName), detail: contact, icon: .person, opens: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Bill to")
+    }
+
+    private var contact: Text? {
+        let email = draft.fields.customer.email
+        if !email.isEmpty { return Text(verbatim: email) }
+        return draft.clientName.isEmpty ? Text("Pick one from your list or type a new name") : nil
+    }
+
+    // MARK: The bar
+
+    private var bottom: some View {
+        VStack(spacing: 8) {
+            if let removed {
+                NoteBar(text: removed.words, icon: .trash, undo: { draft.restore(removed.line, at: removed.index); self.removed = nil },
+                        done: { self.removed = nil }).id(removed.line.id)
+            } else if let designedFor {
+                NoteBar(text: String(localized: "This invoice uses the design you saved for \(designedFor)."), icon: .palette) { self.designedFor = nil }
+            }
+            TotalBar { if draft.hasMark { page = .review } else { asksName = true } }
+        }
+        .padding(.horizontal, 16).padding(.bottom, 8)
+    }
+
+    // MARK: Changes
+
+    private func choose(_ client: Contact) {
+        Task { if await draft.choose(client) { designedFor = client.name } }
+    }
+
+    private func add() {
+        guard let id = draft.addLine() else { return }
+        page = .line(id, fresh: true)
+    }
+
+    private func remove(_ id: UUID) { removed = draft.removeLine(id).map { RemovedLine(line: $0.line, index: $0.index) } }
+
+    private func continueWithName() {
+        guard !name.trimmed.isEmpty else { return }
+        draft.nameSender(name.trimmed.fitted(to: 80))
+        page = .review
+    }
+}
+
+private struct RemovedLine {
+    let line: DraftLine
+    let index: Int
+    var words: String { line.description.isEmpty ? String(localized: "Item removed.") : String(localized: "Removed “\(line.description)”.") }
+}
+
+/// What the invoice is for: each item with its amount, and one button to add another.
+private struct EditorItems: View {
+    let open: (UUID) -> Void
+    let add: () -> Void
+    let remove: (UUID) -> Void
+    @Environment(DraftStore.self) private var draft
+
+    var body: some View {
+        Section {
+            ForEach(Array(draft.lines.enumerated()), id: \.element.id) { index, line in
+                Button { open(line.id) } label: { row(line, index) }
+                    .buttonStyle(.plain)
+                    .swipeActions {
+                        if draft.lines.count > 1 {
+                            Button(role: .destructive) { remove(line.id) } label: { Label("Remove", systemSized: .trash) }
+                        }
+                    }
+            }
+            Button(action: add) {
+                Label("Add line item", icon: .add).vayadFont(.callout, .semibold).foregroundStyle(Look.link)
+                    .frame(maxWidth: .infinity, minHeight: Look.control)
+            }
+            .disabled(draft.lines.count >= DraftForm.mostLines)
+        } header: { Text("Items").vayadFont(.headline).foregroundStyle(Look.ink).textCase(nil) }
+        .listRowBackground(Look.surface)
+    }
+
+    private var untouched: Bool { draft.lines.count == 1 && draft.lines[0].isBlank }
+
+    private func row(_ line: DraftLine, _ index: Int) -> some View {
+        VayadRow(title(line, index), detail: untouched ? Text("Add what you provided and its price") : Text(verbatim: line.detail(currency: draft.currency)),
+                 icon: .invoice, opens: true) {
+            Text(verbatim: amount(index)).monospacedDigit().foregroundStyle(Look.ink)
+        }
+    }
+
+    private func title(_ line: DraftLine, _ index: Int) -> Text {
+        if !line.description.isEmpty { return Text(verbatim: line.description) }
+        return untouched ? Text("Your first item") : Text("Item \(index + 1)")
+    }
+
+    private func amount(_ index: Int) -> String {
+        guard let totals = draft.amounts, totals.lines.indices.contains(index) else { return "—" }
+        return Money.format(string: totals.lines[index].total, currency: totals.currency)
+    }
+}
+
+/// How the total is made up. The total itself stands in the bar, so it is never out of sight.
+private struct TotalParts: View {
+    @Environment(DraftStore.self) private var draft
+
+    var body: some View {
+        let included = draft.lines.contains(where: \.taxIncluded)
+        amount(included ? "Quoted subtotal" : "Subtotal", draft.amounts?.subtotal)
+        if let discount = draft.amounts?.discountTotal, discount != Money.zero(currency: draft.currency) { amount("Discounts", discount, less: true) }
+        if included { amount("Subtotal before tax", draft.amounts?.taxableTotal) }
+        amount(included ? "Tax (included where marked)" : "Tax", draft.amounts?.taxTotal)
+    }
+
+    private func amount(_ title: LocalizedStringKey, _ value: String?, less: Bool = false) -> some View {
+        LabeledContent(title) {
+            Text(verbatim: value.map { (less ? "−" : "") + Money.format(string: $0, currency: draft.currency) } ?? "—")
+                .vayadFont(.body, .medium).foregroundStyle(Look.ink).monospacedDigit()
+        }
+    }
+}
+
+/// Everything that is already filled in or may stay empty: closed rows that show what they hold.
+private struct EditorOptions: View {
+    let open: (EditorView.Page) -> Void
+    @Environment(DraftStore.self) private var draft
+
+    var body: some View {
+        Section {
+            row("Dates and currency", when, .calendar, .dates)
+            row("Design", design, .palette, .design)
+            row("How to pay", pay, .card, .pay)
+            row("Notes and terms", said, .terms, .notes)
+            row("Sender and references", from, .person, .sender)
+        }
+        .listRowBackground(Look.surface)
+    }
+
+    private func row(_ title: LocalizedStringKey, _ detail: Text, _ icon: VayadIcon.Name, _ page: EditorView.Page) -> some View {
+        Button { open(page) } label: { VayadRow(Text(title), detail: detail, icon: icon, opens: true) }.buttonStyle(.plain)
+    }
+
+    private func firstLine(_ text: String) -> String { text.trimmed.split(separator: "\n").first.map(String.init) ?? "" }
+
+    private var when: Text {
+        let form = draft.form, terms = form.terms ?? DraftForm.terms(form.days)
+        return form.days == 0 ? Text(verbatim: "\(terms) · \(form.currency)") : Text("Due \(Dates.short(form.due)) · \(terms) · \(form.currency)")
+    }
+
+    private var design: Text {
+        let look = draft.printed.look
+        if let id = look.catalog_template?.id, id != DraftContent.standard { return Text("An earlier design") }
+        return look.design.map { Text(verbatim: $0.name) } ?? Text("Standard")
+    }
+
+    private var pay: Text {
+        let fields = draft.printed
+        let ways = (fields.methods.map(\.name) + [firstLine(fields.extraWords)]).filter { !$0.isEmpty }.joined(separator: ", ")
+        return ways.isEmpty ? Text("Add your payment details") : Text(verbatim: ways)
+    }
+
+    private var said: Text {
+        let words = [firstLine(draft.notes), firstLine(draft.fields.policies)].first { !$0.isEmpty }
+        return words.map { Text(verbatim: $0) } ?? Text("Add a note, terms or policies")
+    }
+
+    private var from: Text {
+        let fields = draft.fields
+        let words = [fields.sender.name, fields.number, fields.reference].filter { !$0.isEmpty }.joined(separator: " · ")
+        return words.isEmpty ? Text("Add your business or your name") : Text(verbatim: words)
+    }
+}
+
+/// The total and the one next step, always in reach. A problem with the total is said here too.
+private struct TotalBar: View {
+    let review: () -> Void
+    @Environment(DraftStore.self) private var draft
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if case .failed(let message) = draft.totals {
+                Beside {
+                    Text(verbatim: message).vayadFont(.footnote).foregroundStyle(Look.late)
+                } trailing: { Button("Retry") { draft.calculate() }.vayadFont(.footnote, .semibold).frame(minHeight: Look.control) }
+            }
+            Beside {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Draft total").vayadFont(.footnote).foregroundStyle(Look.muted)
+                    total.vayadFont(.title3, .semibold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.updatesFrequently)
+            } trailing: {
+                Button("Review", action: review).buttonStyle(.vayadPrimary).disabled(draft.amounts == nil)
+            }
+        }
+        .padding(.leading, 20).padding(.trailing, 10).padding(.vertical, 10)
+        .vayadGlass(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        // The page behind it needs the room at the largest sizes.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    }
+
+    private var total: Text {
+        switch draft.totals {
+        case .ready(let totals): Text(verbatim: Money.format(string: totals.total, currency: totals.currency))
+        case .loading: Text("Calculating…")
+        case .empty, .failed: Text("Not calculated")
+        }
     }
 }
