@@ -7,7 +7,6 @@ struct ChatWelcome: View {
     let hasAI: Bool
     let act: (ChatAct) -> Void
     @ScaledMetric private var fox: CGFloat = 96
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     private struct Idea: Identifiable {
         let id: String
@@ -35,7 +34,6 @@ struct ChatWelcome: View {
             }
             if isDesign { ideas } else { starts }
             SmallPrint("Aries is an AI assistant, not a person. It can make mistakes.")
-            if isDesign, typeSize.isAccessibilitySize { DesignNotice() }
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 20).padding(.vertical, 16)

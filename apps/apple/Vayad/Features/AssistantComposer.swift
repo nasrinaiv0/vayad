@@ -18,8 +18,6 @@ struct MessageBar<Accessory: View>: View {
     @Binding var text: String
     let prompt: LocalizedStringKey
     var limit = ChatQuestion.questionLimit
-    /// What happens to the words, when that has to be said where they are written.
-    var note: LocalizedStringKey?
     /// Takes the place of Send while Aries works.
     var stop: (() -> Void)?
     let onSend: (String) -> Void
@@ -30,15 +28,12 @@ struct MessageBar<Accessory: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            field
-            if let note { SmallPrint(note).padding(.horizontal, 14).padding(.bottom, 10) }
-        }
-        .padding(4)
-        .modifier(ComposerSurface())
-        .padding(.horizontal, 12).padding(.bottom, 6)
-        .onChange(of: text) { if text.utf16.count > limit { text = text.cut(to: limit) } }
-        .sensoryFeedback(.impact(weight: .light), trigger: sent)
+        field
+            .padding(4)
+            .modifier(ComposerSurface())
+            .padding(.horizontal, 12).padding(.bottom, 6)
+            .onChange(of: text) { if text.utf16.count > limit { text = text.cut(to: limit) } }
+            .sensoryFeedback(.impact(weight: .light), trigger: sent)
     }
 
     private var field: some View {

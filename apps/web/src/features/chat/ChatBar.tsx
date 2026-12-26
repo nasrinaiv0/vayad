@@ -5,7 +5,6 @@ import {EdgeBlur} from '../../components/ui/EdgeBlur';
 import {PLAIN_GLASS, useGlass} from '../../components/ui/glass';
 import {Icon} from '../../components/ui/primitives';
 import {useMessageField} from '../../components/ui/useMessageField';
-import {DesignNotice} from './AnswerCard';
 import {MAX_LOOK} from './cards';
 import {MAX_ASK} from './model';
 
@@ -43,6 +42,5 @@ export function ChatBar({chat, design, working, measure, onSend, onStop}: {
       {working ? <button key="stop" type="button" className="composer-round chat-stop" aria-label="Stop" onClick={onStop}><Icon as={Square} size={16}/></button>
         : <button key="send" type="submit" className="composer-round composer-send" aria-label="Send" disabled={empty}><DispatchMark mode="plane"/></button>}
     </form>
-    {design && <DesignNotice/>}
   </div>;
 }

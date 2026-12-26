@@ -128,7 +128,7 @@ What a reviewer is likely to check, and where Vayad stands. **Missing** means do
 | 5.1.1(v), account | Let people in without a login, unless accounts matter | Templates open without one. Tell the reviewer that totals, PDFs and saved records are worked out and kept by our service |
 | 5.1.1(v), deletion | Delete the whole account from inside the app, say how long it takes and confirm it. No email needed | The request, its status and *Cancel* are in the app. The page promises 30 days. **Missing**: online requests are closed in the database until the owner agrees to open them, and one deletion has to be rehearsed from start to end ([details](https://developer.apple.com/support/offering-account-deletion-in-your-app/)) |
 | 5.1.1(v), Sign in with Apple | Withdraw Apple's permission when the account goes | Built in `services/api/apple_revocation.py`, with its database update. **Missing**: the key at Apple and a rehearsal with it |
-| 5.1.2(i) | Name any AI company that gets personal data, and ask first | The policy names OpenRouter. The iPhone app asks before the first message goes to it, and once more before the first design or background. *Automation & AI* in Settings has a switch for each |
+| 5.1.2(i) | Name any AI company that gets personal data, and ask first | The policy names OpenRouter. Every app asks before the first message goes to it, and once more before the first design or background. *Automation & AI* in Settings has a switch for each |
 
 ### Google Play
 

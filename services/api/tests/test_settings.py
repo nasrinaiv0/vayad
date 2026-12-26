@@ -89,7 +89,9 @@ def test_review_policies_disclose_actual_draft_and_provider_boundaries() -> None
     assert "They do not come from a bank, a payment company or a tax authority" in privacy["Personal dashboard"]
     assert "no payment is collected" in terms["Plans and charges"]
     assert "does not delete the account immediately" in retention["Recurring invoices and request history"]
-    assert "Create with AI" in privacy["Optional design generation"]
+    designs = privacy["Optional design generation"]
+    for fact in ("off until you allow them", "the look you describe", "OpenRouter", "turn AI designs off at any time"):
+        assert fact in designs
     assert "bank name, account name and account number" in privacy["Invoices, client records and profiles"]
     assert "United States" in privacy["Hosting and identity providers"]
     assert "Sydney, Australia" in privacy["Hosting and identity providers"]
@@ -122,7 +124,7 @@ PUBLISHED = {
     "privacy-policy": {
         "2026-12-26.1": "3d3b0e623afe03773e9b4bafb2892768b3b161da8816fb8bf4aeb27ea7df4b5c",
         "2026-12-26.2": "60e8a70ed5d50cc86c6eedb4a7dff663c65df3e376ee331ae4d7e80b6c156f51",
-        "2026-12-26.3": "f674d054b4a6e7a84f93be24ceba63486ef8135a22486c16a3b5707f24603339",
+        "2026-12-26.3": "6cc500822a8551ac00b27b43221ada7e02281e5e719dd7858fa64c8c1e9420f8",
     },
     "retention": {
         "2026-12-26.1": "17a87ac4af914657d4474b2b24eccb4de166a72d998c7a89a04afb46788ac1f5",

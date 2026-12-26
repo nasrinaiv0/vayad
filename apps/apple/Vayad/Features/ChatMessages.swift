@@ -11,7 +11,6 @@ struct ChatMessages: View {
     static let widest: CGFloat = 580
     private static let question = "question"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// What decides where the conversation stands.
     private struct Moment: Equatable {
@@ -19,7 +18,6 @@ struct ChatMessages: View {
     }
 
     private var messages: [ChatMessage] { chats.current.messages }
-    private var isDesign: Bool { chats.current.mode == .design && reach.draw != nil }
 
     var body: some View {
         ScrollViewReader { page in
@@ -27,7 +25,6 @@ struct ChatMessages: View {
                 LazyVStack(alignment: .leading, spacing: 24) {
                     ForEach(messages) { message in row(message) }
                     ending
-                    if isDesign, typeSize.isAccessibilitySize { DesignNotice() }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 20)
                 .frame(maxWidth: Self.widest).frame(maxWidth: .infinity)

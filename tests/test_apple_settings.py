@@ -113,11 +113,15 @@ class AppleSettingsTests(unittest.TestCase):
     def test_the_person_reads_what_ai_gets_before_it_gets_it(self):
         web = (WEB.parent / "chat/AriesParts.tsx").read_text()
         swift = (SWIFT / "Features/AiConsentQuestion.swift").read_text()
-        for words in re.findall(r"<dt>([^<]+)</dt><dd>([^<]+)</dd>", web):
+        facts = re.findall(r"\['((?:What|Who) [^']+)', '([^']+)'\]", web)
+        self.assertEqual(len(facts), 5)
+        for words in facts:
             for text in words:
                 self.assertIn(text, swift)
-        self.assertGreaterEqual(len(re.findall(r"<dt>", web)), 3)
-        self.assertIn(re.search(r'"fine-print">(Your choice stays [^<]+)</p>', web)[1], swift)
+        footers = re.findall(r"footer: '([^']+)'", web)
+        self.assertEqual(len(footers), 2)
+        for text in footers:
+            self.assertIn(text, swift)
 
     def test_help_has_the_web_apps_topics_and_words(self):
         library = (SWIFT / "Core/HelpAnswers.swift").read_text()

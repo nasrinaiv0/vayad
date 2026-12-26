@@ -194,3 +194,12 @@ jobs:
               npm run test:browser -- --browser="$4" --timeout=60000 \
               local-entry.spec.ts settings-compact.spec.ts device-records.spec.ts session-validity.spec.ts
           ' bash "$(id -un)" "$HOME" "$PATH" "$ENGINE"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: failure()
+        with:
+          name: browser-evidence-${{ matrix.browser }}
+          path: |
+            test-results/**/*.png
+            test-results/**/*.md
+          if-no-files-found: ignore
+          retention-days: 14

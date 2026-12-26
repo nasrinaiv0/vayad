@@ -4,6 +4,9 @@ import {LockKeyhole, RefreshCw} from 'lucide-react';
 import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {Icon} from '../../components/ui/primitives';
 import type {BusinessProfile} from '../../lib/profile';
+import {useWorkspaceData} from '../../lib/workspace';
+import {AI_QUESTIONS, Consent} from '../chat/AriesParts';
+import {useAiConsent} from '../chat/consent';
 import {PremiumInvoice} from '../design/PremiumInvoice';
 import type {DesignSet, TemplateSpec} from '../design/spec';
 import {previewContent} from './preview';
@@ -52,13 +55,32 @@ export function DesignStep({profile, logoUrl, designs, own, background, chosen, 
         })}
       </div>
       {onAi
-        ? <div className="design-ai">
-          <button type="button" className="button ghost" aria-describedby="design-ai-note" onClick={onAi}><AriesGlyph size={16}/>Create with AI</button>
-          <p id="design-ai-note" className="fine-print">Sends your category, style and logo colours to an AI provider.</p>
-        </div>
+        ? <CreateWithAi onAi={onAi}/>
         : <p className="design-source"><AriesGlyph size={16}/>{designs.set.note}</p>}
     </>}
   </>;
+}
+
+/** AI designs run only after the person allowed them. They are asked once for an account, here or in the chat. */
+function CreateWithAi({onAi}: {onAi: () => void}) {
+  const {owner} = useWorkspaceData();
+  const [allowed, setAllowed] = useAiConsent(owner, 'designs');
+  const [asking, setAsking] = useState(false);
+  const part = useRef<HTMLDivElement>(null);
+  /** The question takes the button's place and the other way round, so the focus goes along. */
+  const show = (question: boolean) => {
+    setAsking(question);
+    requestAnimationFrame(() => part.current?.querySelector<HTMLElement>('[data-first]')?.focus());
+  };
+  return <div className="design-ai" ref={part}>
+    {asking ? <section className="card panel-card" data-first tabIndex={-1} aria-label={AI_QUESTIONS.designs.title}>
+      <h3>{AI_QUESTIONS.designs.title}</h3>
+      <Consent use="designs" onAllow={() => { setAllowed(true); onAi(); }} onLater={() => show(false)}/>
+    </section> : <>
+      <button type="button" className="button ghost" data-first aria-describedby="design-ai-note" onClick={() => { if (allowed) onAi(); else show(true); }}><AriesGlyph size={16}/>Create with AI</button>
+      <p id="design-ai-note" className="fine-print">Sends your category, style and logo colours to an AI provider.</p>
+    </>}
+  </div>;
 }
 
 // Radiogroup keyboard model: one tab stop, arrows move and select (WAI-ARIA radio group pattern).

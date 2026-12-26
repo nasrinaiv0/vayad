@@ -58,7 +58,7 @@ export function ChatSheet({owner, open, request, onClose, currency, knownClients
   const ownClients = useOwnClients(account), sample = knownClients.length > 0;
   const chats = useChats(owner);
   const {chat} = chats;
-  const aries = useAries({chats, currency, knownClients: sample ? knownClients : ownClients.map(client => client.name), canDesign, liveOwner, allowHelp, setAllowHelp,
+  const aries = useAries({owner, chats, currency, knownClients: sample ? knownClients : ownClients.map(client => client.name), canDesign, liveOwner, allowHelp, setAllowHelp,
     profile: state.status === 'ready' ? state.profile : null});
   const [terms, setTerms] = useInvoiceTerms();
   const working = aries.working(chat);

@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 import {Segmented} from '../../components/ui/primitives';
-import {Consent, CONSENT_TITLE, Working, WrittenByAi} from '../chat/AriesParts';
+import {AI_QUESTIONS, Consent, Working, WrittenByAi} from '../chat/AriesParts';
 import {ReportAnswer} from '../chat/ReportAnswer';
 import {TermsOptions} from './TermsOptions';
 import type {TermsBrief} from './termsRequest';
@@ -34,7 +34,7 @@ export function WriteTerms({owner, writer, value, onUse}: {owner: string; writer
       {step.problem && <p className="field-error" role="alert">{step.problem} The ready-made wording still works.</p>}
       {nothing && <p className="field-hint">Choose a deposit or something to cover.</p>}
     </>}
-    {step.name === 'ask' && <><h3>{CONSENT_TITLE}</h3>
+    {step.name === 'ask' && <><h3>{AI_QUESTIONS.answers.title}</h3>
       <Consent onAllow={writer.allow} onLater={writer.toChoices}/></>}
     {step.name === 'write' && <div className="terms-working">
       <Working>Writing your terms…</Working>

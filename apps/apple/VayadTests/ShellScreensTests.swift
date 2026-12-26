@@ -116,7 +116,7 @@ import XCTest
     }
 
     /// What a page does while it scrolls: its title takes the greeting's place in the bar.
-    @MainActor @Observable private final class Scroll { var isSmall = false }
+    @MainActor @Observable fileprivate final class Scroll { var isSmall = false }
 
     /// A main page under the header, without the rest of the app.
     private struct Page: View {

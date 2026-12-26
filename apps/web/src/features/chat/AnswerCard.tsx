@@ -34,12 +34,9 @@ export function AnswerCard({card, latest, busy, actions}: {
       <TermsOptions options={card.options} onUse={actions.onTerms}/>
       <p className="fine-print">General wording, not legal advice. It goes on your open invoice, where you can edit it.</p>
     </>;
-    case 'design': return frame('Invoice design', <p>{card.look}</p>, 'See designs', () => actions.onDesign(card.look), <DesignNotice/>);
+    case 'design': return frame('Invoice design', <p>{card.look}</p>, 'See designs', () => actions.onDesign(card.look));
     case 'reminders': return frame('Reminder plan', <ul className="answer-steps">{card.steps.map(step => <li key={step.when + step.days}>{stepText(step)}</li>)}</ul>,
       'Open Automation', () => actions.onNavigate('automation'), <p className="fine-print">Nothing is scheduled from this chat.</p>);
     case 'page': return <button type="button" className="button secondary answer-page" onClick={() => actions.onNavigate(card.page)}>{NAVIGATE_LABEL[card.page]}</button>;
   }
 }
-
-/** Shown wherever a message can go to the design service. */
-export const DesignNotice = () => <p className="fine-print">Your description, business category and logo colors go to an AI provider. We ask it to keep no copy. Your name, clients and amounts stay in Vayad.</p>;

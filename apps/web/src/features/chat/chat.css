@@ -74,6 +74,7 @@
 .chat-log {
   height: 100%; overflow-y: auto; overscroll-behavior: contain; outline: none;
   padding: calc(var(--top-h, 64px) + 8px) max(16px, env(safe-area-inset-right)) calc(var(--bottom-h, 76px) + 36px) max(16px, env(safe-area-inset-left));
+  scroll-padding-block: calc(var(--top-h, 64px) + 8px) calc(var(--bottom-h, 76px) + 16px);
 }
 .chat-log > * { width: min(100%, 680px); margin-inline: auto; }
 .chat-messages { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; font-size: 1rem; line-height: 1.55; }
@@ -174,8 +175,6 @@
 .chat-stop { grid-area: auto; width: 44px; height: 44px; background: var(--text); color: var(--sheet); }
 .chat-bar .chat-stop:hover:not(:disabled) { background: var(--text-2); }
 .chat-stop rect { fill: currentColor; }
-.chat-foot > .fine-print { max-width: 62ch; text-align: center; }
-:root[data-keyboard='open'] .chat-foot > .fine-print { font-size: var(--caption-size); line-height: 1.3; }
 @media (forced-colors: active) { :is(.chat-bar, .chat-tools, .chat-surface) { border: 1px solid ButtonText; } }
 
 /* ---- The list of chats: beside the conversation, or in its place on a phone ------------------------------ */

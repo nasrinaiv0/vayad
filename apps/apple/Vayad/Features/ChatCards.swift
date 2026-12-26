@@ -16,7 +16,7 @@ struct ChatCardView: View {
         case .design(let look):
             CardFrame(title: "Invoice design", button: "See designs", isLatest: isLatest) { act(.design(look)) } content: {
                 Text(verbatim: look).vayadFont(.body).foregroundStyle(Look.ink).fixedSize(horizontal: false, vertical: true)
-            } note: { DesignNotice() }
+            } note: { EmptyView() }
         case .reminders(let steps):
             CardFrame(title: "Reminder plan", button: "Open Automation", isLatest: isLatest) { act(.leave(.page(.automation))) } content: {
                 ReminderSteps(steps: steps)

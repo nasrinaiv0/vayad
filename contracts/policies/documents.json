@@ -101,7 +101,7 @@
         "sections": [
             {
                 "heading": "In short",
-                "body": "You need an email address to have an account. Everything else you add is your choice, and we use it to run Vayad for you.\n\nWe show no ads, do not track you and do not sell your data. AI answers stay off until you allow them.\n\nYou can download, correct or delete your data. A person reads every request, and we aim to answer within 30 days. The rest of this page gives the details."
+                "body": "You need an email address to have an account. Everything else you add is your choice, and we use it to run Vayad for you.\n\nWe show no ads, do not track you and do not sell your data. AI answers and AI designs stay off until you allow them.\n\nYou can download, correct or delete your data. A person reads every request, and we aim to answer within 30 days. The rest of this page gives the details."
             },
             {
                 "heading": "Who is responsible for your data",
@@ -169,7 +169,7 @@
             },
             {
                 "heading": "Optional design generation",
-                "body": "Aries can design an invoice template and a page background for you. This runs only when you choose Create with AI, See designs or Add a background. Vayad then sends the look you describe, the use type, business category, style and design colours to OpenRouter, which passes them to an AI model provider. Colours can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. An AI model checks that the description is about an invoice before a background is made. Each account can make 10 AI backgrounds in a calendar month. To count them, we keep a scrambled form of your account identifier and the time of each one, and remove it after the month ends. If you use a background, Vayad stores it with your business profile and with invoices that use it."
+                "body": "Aries can design an invoice template and a page background for you. AI designs are off until you allow them, and then run only when you ask for a design or a background. Vayad sends the look you describe, the use type, business category, style and design colours to OpenRouter, which passes them to an AI model provider. Colours can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. An AI model checks that the description is about an invoice before a background is made. Each account can make 10 AI backgrounds in a calendar month. To count them, we keep a scrambled form of your account identifier and the time of each one, and remove it after the month ends. If you use a background, Vayad stores it with your business profile and with invoices that use it.\n\nYou can turn AI designs off at any time in Settings, under Automation & AI."
             },
             {
                 "heading": "Download and privacy requests",
@@ -420,7 +420,7 @@
             {
                 "topic": "Aries",
                 "heading": "What can Aries see?",
-                "body": "Some help works on your device and sends nothing. On iPhones and iPads with Apple Intelligence, Aries reads one sentence on your device and fills in an invoice.\n\nAI answers are off until you allow them. Then Aries sends what you write in that chat, your currency and today’s date to an AI provider. It never adds your client list, saved invoices or bank details. Turn it off in Settings, under Automation & AI."
+                "body": "Some help works on your device and sends nothing. On iPhones and iPads with Apple Intelligence, Aries reads one sentence on your device and fills in an invoice.\n\nAI answers are off until you allow them. Then Aries sends what you write in that chat, your currency and today’s date to an AI provider. It never adds your client list, saved invoices or bank details.\n\nAI designs have their own question. They send the look you describe, your kind of business and your colors. Turn either off in Settings, under Automation & AI."
             },
             {
                 "topic": "Aries",
