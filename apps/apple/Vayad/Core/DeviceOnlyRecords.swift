@@ -6,8 +6,10 @@ struct DeviceOnlyRecords: Equatable, Sendable {
     var openDraft = false
     var clients = 0
     var nameOrLogo = false
+    /// The number of the last invoice that left this device.
+    var lastNumber = ""
     var chats = false
-    /// Premium keeps clients, the business name and the logo in the account.
+    /// Premium keeps clients, the business name, the logo and the numbering in the account.
     var premium = false
 
     var lines: [String] {
@@ -17,6 +19,7 @@ struct DeviceOnlyRecords: Equatable, Sendable {
             if clients == 1 { lines.append(String(localized: "1 client")) }
             if clients > 1 { lines.append(String(localized: "\(clients) clients")) }
             if nameOrLogo { lines.append(String(localized: "Your business name and logo")) }
+            if !lastNumber.isEmpty { lines.append(String(localized: "Your invoice numbering, now at \(lastNumber)")) }
         }
         if chats { lines.append(String(localized: "Your chats with Aries")) }
         return lines

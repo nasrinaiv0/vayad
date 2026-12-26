@@ -62,7 +62,7 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 
 - The service decides. Never add up money, choose a plan or say that something was sent, paid or saved before it answered.
 - Say invoice. "Draft" and "estimate" are names in the code (`DraftStore`, `ClientProfile.Estimate`), never words on a screen, on paper or in a message. Take the title, the name and the file name from `InvoiceWords`, which has the same rules as `invoice_words.py`.
-- Show the next number, but count it as used only after the service has saved the invoice. A number that is taken comes back as 409 with a sentence for the person.
+- Show the next number, but count it as used only after the service has saved the invoice. A number that is taken comes back as 422 with a sentence for the person.
 - Keep what you don't know. `BusinessProfile`, `DraftContent` and `AutomationRule` write back every field, also those of a newer app. Change the value you read, never build a new one over it.
 - Keep a `DraftSave` and a `ReceivedPayment` until the service answered, and send the same one again. A new one counts twice.
 - A capability that is missing is off. An answer card this version doesn't know is left out, and its words stay.

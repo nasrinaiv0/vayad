@@ -62,6 +62,11 @@ import XCTest
         XCTAssertEqual(InvoiceMessage.words(for: "Dirk"), "Hi Dirk,\n\nHere is your invoice. Let me know if you have any questions.")
         XCTAssertEqual(InvoiceMessage.words(for: " "), "Hello,\n\nHere is your invoice. Let me know if you have any questions.")
         XCTAssertEqual(message.subject, "Invoice INV-0104 from NasrinAI Software Development")
+        var titled = message
+        titled.title = "Tax invoice"
+        XCTAssertEqual(titled.subject, "Tax invoice INV-0104 from NasrinAI Software Development")
+        let bare = InvoiceMessage(business: "", label: InvoiceWords.title, currency: "PHP", total: "1.00", dueDate: "2026-12-31", payments: [], title: "Billing statement")
+        XCTAssertEqual(bare.subject, "Billing statement")
         XCTAssertEqual(InvoiceWords.subject("Invoice", from: ""), "Invoice")
         XCTAssertEqual(InvoiceWords.subject("Invoice 7", from: " "), "Invoice 7")
         let client = ClientCard(name: "Dirk", email: "dirk@example.com", phone: "+639170000001")
@@ -103,6 +108,31 @@ import XCTest
         let query = ServiceStub.requests.last?.request.url?.query ?? ""
         XCTAssertTrue(query.contains("name=ilike.Dirk&"), query)
         XCTAssertTrue(query.contains("owner_id=eq.\(grant.user.id.uuidString.lowercased())"), query)
+    }
+
+    func testTheNumberOnTheInvoiceGoesBeforeTheClientsPage() async {
+        let desk = desk(party(phone: "0917 000 0002"))
+        await desk.find(ServiceStub.service { [row = card(phone: "+639170000001")] _ in .init(body: "[\(row)]") }, grant)
+        XCTAssertEqual(desk.client.phone, "+639170000002")
+        XCTAssertEqual(desk.client.instagram, "dirk.v")
+    }
+
+    func testNobodyIsGuessedWhenTwoClientsHaveTheName() async {
+        let rows = [card(email: "dirk@example.com", phone: "+639170000001"), card(email: "other@example.com", phone: "+639170000003")].joined(separator: ",")
+        let service = ServiceStub.service { _ in .init(body: "[\(rows)]") }
+        let desk = desk(party())
+        await desk.find(service, grant)
+        XCTAssertTrue(desk.isKnown)
+        XCTAssertTrue(desk.isShared)
+        XCTAssertEqual(desk.client.phone, "", "The message would open at another person")
+        let kept = await desk.keep(.phone, "+639170000004", service, grant)
+        XCTAssertTrue(kept)
+        XCTAssertEqual(desk.client.phone, "+639170000004")
+        XCTAssertEqual(ServiceStub.requests.filter { $0.request.httpMethod != "GET" }.count, 0, "It counts for this message alone")
+        let settled = self.desk(party(email: "Other@example.com"))
+        await settled.find(service, grant)
+        XCTAssertFalse(settled.isShared)
+        XCTAssertEqual(settled.client.phone, "+639170000003")
     }
 
     func testOnlyTheNewDetailIsKeptOnTheClientsPage() async {

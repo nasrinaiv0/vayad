@@ -17,17 +17,12 @@ final class MessageDesk {
     /// Plans that still have something to send, or that wait for the person.
     var open: [MessagePlan] { plans.filter { $0.state != .finished } }
 
-    /// The plan of an estimate on a client's page. A plan keeps the number of the first copy of its estimate and the
-    /// page shows the newest one, so an estimate that was changed later is known by its facts.
-    func plan(for estimate: ClientProfile.Estimate, of client: UUID) -> MessagePlan? {
-        open.first { $0.estimate_id == estimate.id } ?? open.first {
-            $0.client?.id == client && $0.number == estimate.number && $0.due_date == estimate.due_date
-                && $0.currency == estimate.currency && $0.balance == estimate.balance
-        }
-    }
-    /// The list of invoices knows the first copy too.
-    func plan(for invoice: ListedInvoice, of client: UUID) -> MessagePlan? {
-        open.first { $0.estimate_id == invoice.root_id } ?? plan(for: invoice.estimate, of: client)
+    /// The reminders of an invoice. They follow its first save. The invoice that was just sent knows only its newest
+    /// one, so there its number and its client tell.
+    func plan(for invoice: ClientProfile.Estimate, of client: UUID) -> MessagePlan? {
+        if let root = invoice.root_id { return open.first { $0.estimate_id == root } }
+        let number = invoice.number ?? ""
+        return open.first { $0.estimate_id == invoice.id || (!number.isEmpty && $0.number == number && $0.client?.id == client) }
     }
     func plan(_ id: UUID) -> MessagePlan? { plans.first { $0.id == id } }
 

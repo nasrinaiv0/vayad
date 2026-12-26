@@ -47,6 +47,8 @@ struct ClientProfile: Decodable, Equatable, Sendable {
     struct Estimate: Decodable, Equatable, Identifiable, Sendable {
         enum State: String, Decodable, Sendable { case due, partly_paid, overdue, paid, archived, nothing_to_pay }
         let id: UUID
+        /// The first save. Payments and reminders belong to it, however often the invoice is saved. An older service leaves it out.
+        var root_id: UUID?
         let number: String?
         var issue_date = ""
         let due_date: String

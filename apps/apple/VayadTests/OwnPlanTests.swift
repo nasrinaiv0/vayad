@@ -198,6 +198,7 @@ import XCTest
         away.opted_out = true
         XCTAssertNil(try reason(dirk))
         XCTAssertEqual(try reason(nil), "This client isn’t in your list yet.")
+        XCTAssertEqual(try reason(nil, invoice: invoice("2027-01-20", client: nil, name: " ")), "This invoice has no client yet.")
         XCTAssertEqual(try reason(away), "This client asked for no reminders.")
         XCTAssertEqual(try reason(dirk, due: "2026-12-01"), "Every date of this plan has passed.")
         XCTAssertEqual(try reason(dirk, due: "2030-01-01"), "It’s due more than two years from now.")
@@ -205,6 +206,8 @@ import XCTest
         XCTAssertEqual(try reason(dirk, app: .sms), "No phone number yet.")
         let known = try invoice("2027-01-20")
         XCTAssertEqual(try reason(dirk, plans: [plan(known.root_id, dirk, due: "2027-01-20", state: .paused, [("2027-01-20", .planned, "x")])], invoice: known), "Reminders are on already.")
+        XCTAssertEqual(try reason(away, plans: [plan(known.root_id, away, due: "2027-01-20", state: .opted_out, [("2027-01-20", .planned, "x")])], invoice: known),
+                       "This client asked for no reminders.", "Their reminders sleep, so they aren’t on")
         XCTAssertNil(try reason(dirk, plans: [plan(known.root_id, dirk, due: "2027-01-20", state: .finished, [("2027-01-01", .sent, "x")])], invoice: known))
     }
 

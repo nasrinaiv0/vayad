@@ -63,7 +63,7 @@ struct ListedInvoice: Decodable, Identifiable, Hashable, Sendable {
     }
     /// The same invoice for a payment and for reminders.
     var estimate: ClientProfile.Estimate {
-        .init(id: id, number: number, issue_date: issue_date, due_date: due_date, currency: currency, total: total, balance: balance, state: state)
+        .init(id: id, root_id: root_id, number: number, issue_date: issue_date, due_date: due_date, currency: currency, total: total, balance: balance, state: state)
     }
     fileprivate var isReadable: Bool {
         Dates.day(issue_date) != nil && Dates.day(due_date) != nil && Money.minorDigits[currency] != nil

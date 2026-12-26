@@ -14,7 +14,7 @@ struct ReminderOffer: Identifiable, Equatable, Sendable {
     enum Status: Equatable, Sendable {
         /// `passed` counts the days that are over and left out.
         case ready([Step], passed: Int)
-        case started, optedOut, unknown, passed, far, missing(SendWay.Missing)
+        case started, optedOut, nameless, unknown, passed, far, missing(SendWay.Missing)
     }
     let invoice: Invoice
     let client: ClientCard?
@@ -39,11 +39,12 @@ struct ReminderOffer: Identifiable, Equatable, Sendable {
     init(_ listed: ListedInvoice, client: ClientCard?, reminders: [OwnReminder], plans: [MessagePlan], today: String = Dates.today()) {
         let invoice = Invoice(id: listed.root_id, number: listed.number?.trimmed ?? "", client: client?.name.trimmed ?? listed.client_name.trimmed,
                               currency: listed.currency, balance: listed.balance, due: listed.due_date)
-        if plans.contains(where: { $0.estimate_id == listed.root_id && $0.state != .finished }) {
+        // The reminders of a client who wants none sleep, so they aren't on.
+        if client?.opted_out != true, plans.contains(where: { $0.estimate_id == listed.root_id && $0.state != .finished }) {
             self.init(invoice: invoice, client: client, status: .started)
         } else {
             let dated = Self.dated(reminders, invoice)
-            self.init(invoice: invoice, client: client, status: Self.status(client, Self.ahead(dated, today), dated, today))
+            self.init(invoice: invoice, client: client, status: Self.status(invoice, client, Self.ahead(dated, today), dated, today))
         }
         self.listed = listed
     }
@@ -66,8 +67,8 @@ struct ReminderOffer: Identifiable, Equatable, Sendable {
         steps.filter { $0.send_on >= today && $0.send_on <= lastDay(today) }
     }
 
-    private static func status(_ client: ClientCard?, _ steps: [Step], _ dated: [Step], _ today: String) -> Status {
-        guard let client else { return .unknown }
+    private static func status(_ invoice: Invoice, _ client: ClientCard?, _ steps: [Step], _ dated: [Step], _ today: String) -> Status {
+        guard let client else { return invoice.client.isEmpty ? .nameless : .unknown }
         if client.opted_out { return .optedOut }
         if steps.isEmpty { return (dated.last?.send_on ?? "") < today ? .passed : .far }
         for step in steps {
@@ -90,7 +91,7 @@ struct ReminderOffer: Identifiable, Equatable, Sendable {
             let dated = dated(reminders, invoice).filter { $0.send_on > settled }
             let steps = with(open == nil ? nil : dated.last { $0.send_on < today }, ahead(dated, today), today)
             if steps == with(open, waiting.filter { $0.send_on >= today }, today) { return nil }
-            var status = status(plan.client, steps, dated, today)
+            var status = status(invoice, plan.client, steps, dated, today)
             if case .ready(let steps, _) = status { status = .ready(steps, passed: 0) }
             return ReminderOffer(invoice: invoice, client: plan.client, status: status, replaces: plan.id)
         }

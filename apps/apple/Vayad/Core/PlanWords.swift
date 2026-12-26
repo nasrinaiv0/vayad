@@ -172,6 +172,7 @@ extension ReminderOffer {
         case .ready: nil
         case .started: String(localized: "Reminders are on already.")
         case .optedOut: String(localized: "This client asked for no reminders.")
+        case .nameless: String(localized: "This invoice has no client yet.")
         case .unknown: String(localized: "This client isn’t in your list yet.")
         case .passed: String(localized: "Every date of this plan has passed.")
         case .far: String(localized: "It’s due more than two years from now.")

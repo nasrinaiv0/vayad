@@ -41,7 +41,7 @@ final class DraftDesk: @unchecked Sendable {
         if let refusal { return .init(status: refusal, body: "{}") }
         let previous = seen.json?["previous_draft_id"] as? String
         if let number = seen.json?["draft_number"] as? String, used.contains(number) {
-            return .init(status: 409, body: #"{"detail":"This invoice number is already used. Choose another one."}"#)
+            return .init(status: 422, body: #"{"detail":"This invoice number is already used. Choose another one."}"#)
         }
         if stored[id] == nil {
             if let previous, stored[previous]?.next != nil { return .init(status: 409, body: "{}") }
@@ -242,9 +242,65 @@ final class DraftKeepingTests: XCTestCase {
     }
 
     func testNumbersCountOnInTheWayTheyAreWritten() {
-        let cases = ["INV-0103": "INV-0104", "INV-0999": "INV-1000", "9": "10", "2026/7-A": "2026/8-A", "No. 009 (PH)": "No. 010 (PH)",
-                     "": "INV-0001", "Website": "INV-0001", "1234567890123456": "INV-0001"]
-        for (last, next) in cases { XCTAssertEqual(InvoiceNumber.after(last), next, last) }
+        // The same pairs as in invoice-number.spec.ts and supabase/tests/real-invoices.sql, so all three count alike.
+        let pairs = ["12/2026": "13/2026", "FV 004/2026": "FV 005/2026", "1/12/2026": "2/12/2026", "7.3.2026": "8.3.2026",
+                     "SHOP2-0005-2026": "SHOP2-0006-2026", "INV-2026-2027": "INV-2026-2028", "2026-12-2030": "2026-12-2031", "INV-2026": "INV-2027",
+                     "9/2019": "9/2020", "99/2026 B": "100/2026 B", "INV-0009": "INV-0010", "999999999999999": "1000000000000000",
+                     String(repeating: "9", count: 80): "", "": "INV-0001", "No number": "INV-0001"]
+        let more = ["INV-0103": "INV-0104", "INV-0999": "INV-1000", "9": "10", "2026/7-A": "2026/8-A", "No. 009 (PH)": "No. 010 (PH)",
+                    "1234567890123456": "1234567890123457", "5/13/2026": "5/14/2026", "5/12.2026": "5/13.2026"]
+        for (last, next) in pairs.merging(more, uniquingKeysWith: { one, _ in one }) { XCTAssertEqual(InvoiceNumber.after(last), next, last) }
+    }
+
+    func testTheHigherOfTheTwoCountsWins() {
+        XCTAssertTrue(InvoiceNumber.isHigher("INV-0010", than: "inv-9"))
+        XCTAssertFalse(InvoiceNumber.isHigher("INV-0009", than: "INV-0009"))
+        XCTAssertFalse(InvoiceNumber.isHigher("A-7", than: "B-6"), "They are written in another way")
+        XCTAssertTrue(InvoiceNumber.isHigher("10/2026", than: "9/2026"))
+        XCTAssertFalse(InvoiceNumber.isHigher("1/2027", than: "9/2026"))
+        let cases = [("INV-0001", "", "INV-0001"), ("INV-0001", "A7", "A8"), ("INV-0104", "INV-0110", "INV-0111"),
+                     ("INV-0104", "INV-0002", "INV-0104"), ("INV-0104", "A7", "INV-0104"), ("", "A7", "")]
+        for (counted, last, next) in cases { XCTAssertEqual(InvoiceNumber.nextFree(counted, last: last), next, "\(counted), \(last)") }
+    }
+
+    @MainActor func testNoRoomForANumberIsNoSuggestion() async throws {
+        let desk = DraftDesk()
+        desk.next = ""
+        let draft = try await premium(desk)
+        XCTAssertEqual(draft.nextNumber, "")
+        XCTAssertEqual(draft.printed.number, "")
+        await draft.save()
+        XCTAssertTrue(draft.isSaved, "The invoice is kept all the same")
+        XCTAssertNil(draft.offeredNumber)
+    }
+
+    @MainActor func testAnOlderInvoiceNeverSetsTheCountBack() async throws {
+        let desk = DraftDesk(), draft = try await premium(desk)
+        await draft.save()
+        let older = try XCTUnwrap(draft.saved?.id)
+        desk.next = "INV-0105"
+        draft.duplicate()
+        try await until { draft.nextNumber == "INV-0105" }
+        await draft.save()
+        XCTAssertEqual(draft.lastNumber, "INV-0105")
+        try await draft.open(older)
+        draft.notes = "Thank you"
+        let went = await draft.keepFirst()
+        XCTAssertTrue(went)
+        XCTAssertTrue(draft.isSaved)
+        XCTAssertEqual(draft.lastNumber, "INV-0105")
+        // What went out unsaved is ahead of the account, so the next one counts on from it.
+        desk.next = "INV-0106"
+        draft.startBlank()
+        try await until { draft.nextNumber == "INV-0106" }
+        draft.use(number: "INV-0120")
+        draft.clientName = "Harbor Café"
+        desk.refusal = 503
+        _ = await draft.keepFirst()
+        desk.refusal = nil
+        draft.startBlank()
+        try await until { draft.nextNumber != nil }
+        XCTAssertEqual(draft.nextNumber, "INV-0121")
     }
 
     @MainActor func testANewInvoiceShowsItsNumberAndTakesItWhenItIsSaved() async throws {
@@ -309,9 +365,9 @@ final class DraftKeepingTests: XCTestCase {
         XCTAssertEqual(draft.printed.number, "")
         XCTAssertTrue(draft.isSaved)
         await draft.countInvoices()
-        XCTAssertEqual(draft.offeredNumber, "INV-0104")
+        XCTAssertEqual(draft.offeredNumber, "INV-0105", "INV-0104 went out from this device")
         XCTAssertEqual(draft.printed.number, "", "It gets one only when the person says so")
-        draft.use(number: "INV-0104")
+        draft.use(number: "INV-0105")
         XCTAssertFalse(draft.isSaved)
         // An earlier version becomes a new invoice with a number of its own.
         _ = desk.overtake(id, client: "Harbor Café")

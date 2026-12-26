@@ -100,7 +100,7 @@ private struct InvoiceActions: ViewModifier {
                 notice = WorkNotice("Vayad couldn’t read how to reach this client. Try again.", isProblem: true)
                 return
             }
-            if let plan = desk.plan(for: invoice, of: client) { sheet = .planned(plan.id) }
+            if let plan = desk.plan(for: invoice.estimate, of: client) { sheet = .planned(plan.id) }
             else if card.opted_out { notice = WorkNotice("\(card.name) doesn’t want reminders, so Vayad prepares none.") }
             else { sheet = .plan(invoice, card) }
         }

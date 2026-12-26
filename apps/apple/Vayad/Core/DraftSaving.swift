@@ -152,7 +152,8 @@ extension DraftStore {
     func keepFirst() async -> Bool {
         if canSave, !isSaved { await save() }
         guard !isNumberUsed, cloud != .conflict else { return false }
-        keepNumber()
+        // Saving has counted it. Sending an older invoice again doesn't set the count back.
+        if !savesInAccount || saved == nil { keepNumber() }
         return true
     }
 
@@ -160,12 +161,14 @@ extension DraftStore {
         try await service.commit(save, grant: grant)
         // The person may have opened something else meanwhile. This revision is in the list then.
         guard identity == draft, !ended else { throw CancellationError() }
+        // An older invoice that is saved again doesn't set the count back.
+        let number = save.content.draft_number ?? "", counts = saved == nil || InvoiceNumber.isHigher(number, than: lastNumber)
         saved = SavedLink(id: save.id, content: save.content)
         pending = nil
         counted = nil
         usedNumber = ""
         form.pricesOnly = false
-        count(from: save.content.draft_number ?? "")
+        if counts { count(from: number) }
         flush()
     }
 

@@ -185,6 +185,6 @@ private struct LogOutQuestion: ViewModifier {
         return DeviceOnlyRecords(
             openDraft: draft?.isSafeToReplace == false, clients: account.contacts.count,
             nameOrLogo: draft.map { $0.logo != nil || !$0.senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? false,
-            chats: draft?.chats.history.isEmpty == false, premium: account.premium)
+            lastNumber: draft?.lastNumber ?? "", chats: draft?.chats.history.isEmpty == false, premium: account.premium)
     }
 }

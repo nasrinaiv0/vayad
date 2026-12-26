@@ -152,20 +152,23 @@ import XCTest
         XCTAssertTrue(picked.pick)
     }
 
-    func testFindsThePlanOfAnEstimateThatWasChangedLater() async throws {
+    func testFindsTheRemindersOfAnInvoiceThatWasChangedLater() async throws {
         let service = ServiceStub.service { seen in .init(body: seen.request.url?.path == "/rest/v1/business_profiles" ? "[]" : RoutineWorld.messages) }
         let desk = MessageDesk()
         await desk.load(service, grant)
         let dirk = try XCTUnwrap(UUID(uuidString: "cc000000-0000-4000-8000-000000000002"))
-        func estimate(_ id: UUID, balance: String = "10000.00") -> ClientProfile.Estimate {
-            .init(id: id, number: "INV-0104", due_date: "2027-01-14", currency: "PHP", total: "10000.00", balance: balance, state: .due)
+        func invoice(_ id: UUID = UUID(), root: UUID? = nil, number: String? = "INV-0104") -> ClientProfile.Estimate {
+            .init(id: id, root_id: root, number: number, due_date: "2027-01-14", currency: "PHP", total: "10000.00", balance: "10000.00", state: .due)
         }
         let first = try XCTUnwrap(desk.plans.first)
-        XCTAssertEqual(desk.plan(for: estimate(first.estimate_id), of: dirk)?.id, first.id)
-        // The page shows the newest copy, whose number is another one.
-        XCTAssertEqual(desk.plan(for: estimate(UUID()), of: dirk)?.id, first.id)
-        XCTAssertNil(desk.plan(for: estimate(UUID(), balance: "1.00"), of: dirk))
-        XCTAssertNil(desk.plan(for: estimate(UUID()), of: UUID()))
+        // A plan belongs to the first save. The page shows the newest one, and knows both.
+        XCTAssertEqual(desk.plan(for: invoice(root: first.estimate_id), of: dirk)?.id, first.id)
+        XCTAssertNil(desk.plan(for: invoice(first.estimate_id, root: UUID()), of: dirk), "Another invoice that looks the same has no reminders")
+        // The invoice that was just sent doesn't know its first save.
+        XCTAssertEqual(desk.plan(for: invoice(first.estimate_id), of: dirk)?.id, first.id)
+        XCTAssertEqual(desk.plan(for: invoice(), of: dirk)?.id, first.id)
+        XCTAssertNil(desk.plan(for: invoice(number: nil), of: dirk))
+        XCTAssertNil(desk.plan(for: invoice(), of: UUID()))
     }
 
     func testCountsAsSentOnlyWhenThePersonSaysSo() async throws {

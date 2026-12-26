@@ -117,8 +117,15 @@ extension ClientCard {
 struct InvoiceMessage: Equatable, Sendable {
     let business, label, currency, total, dueDate: String
     let payments: [PaymentMethod]
+    /// "Tax invoice", when the person chose a title of their own.
+    var title: String?
 
-    var subject: String { InvoiceWords.subject(label, from: business) }
+    var subject: String {
+        guard let title else { return InvoiceWords.subject(label, from: business) }
+        // Without a number the label is the word that the title stands for.
+        let name = InvoiceWords.name(title: title, number: label == InvoiceWords.title ? "" : label)
+        return business.isEmpty ? name : name + " from " + business
+    }
 
     /// The first words. The person can change them.
     static func words(for client: String) -> String {
@@ -176,7 +183,7 @@ struct InvoiceMessage: Equatable, Sendable {
         let fields = printed, number = fields.number.trimmed, extra = fields.extraWords.trimmed
         let payments = fields.methods.isEmpty && !extra.isEmpty ? [PaymentMethod(name: "", details: extra)] : fields.methods
         return InvoiceMessage(business: fields.sender.name.trimmed, label: number.isEmpty ? InvoiceWords.title : number,
-                              currency: totals.currency, total: totals.total, dueDate: form.due, payments: payments)
+                              currency: totals.currency, total: totals.total, dueDate: form.due, payments: payments, title: fields.title)
     }
 
     /// The saved invoice that reminders can follow, or nil when there is nothing to pay or something isn't saved.
@@ -199,6 +206,9 @@ final class SendDesk {
     var words: String
     /// The PDF went to the app that the person picked.
     private(set) var handedOver = false
+    /// Two of the person's clients have this name and neither has this address. Nobody is guessed, because the message
+    /// would open at another person.
+    private(set) var isShared = false
     @ObservationIgnored private var card: ClientCard?
     @ObservationIgnored private var unread = false
 
@@ -211,7 +221,13 @@ final class SendDesk {
     func find(_ service: AccountService, _ grant: AccountService.Grant) async {
         guard !isKnown else { return }
         if !client.name.isEmpty {
-            do { card = try await service.card(named: client.name, email: client.email, grant: grant) } catch { unread = true }
+            do {
+                switch try await service.card(named: client.name, email: client.email, grant: grant) {
+                case .one(let found): card = found
+                case .several: isShared = true
+                case .nobody: break
+                }
+            } catch { unread = true }
         }
         guard !Task.isCancelled else { return }
         if var card {
@@ -226,7 +242,8 @@ final class SendDesk {
     /// Keeps a detail that the person just gave, so they are asked only once. False when only this message knows it.
     func keep(_ missing: SendWay.Missing, _ value: String, _ service: AccountService, _ grant: AccountService.Grant) async -> Bool {
         client[missing] = value
-        guard !client.name.isEmpty else { return true }
+        // Nobody knows which of two clients it is for, so it counts for this message alone.
+        guard !client.name.isEmpty, !isShared else { return true }
         // Without an answer they may well have a page, and a second one would split their history.
         guard !unread else { return false }
         do {
@@ -246,16 +263,19 @@ final class SendDesk {
 
     /// Reminders are offered once, for an invoice without any, and only for a client who wants them.
     func offers(_ invoice: ClientProfile.Estimate?, _ plans: MessageDesk) -> Bool {
-        guard let invoice, plans.shape == .ready, !client.opted_out else { return false }
+        guard let invoice, plans.shape == .ready, !isShared, !client.opted_out else { return false }
         return plans.plan(for: invoice, of: client.id) == nil
     }
 }
 
 extension AccountService {
+    enum NamedClient: Equatable, Sendable { case nobody, one(ClientCard), several }
+
     /// The client an invoice is for. It knows them by name, and the email address settles two with the same name.
-    func card(named name: String, email: String, grant: Grant) async throws -> ClientCard? {
+    func card(named name: String, email: String, grant: Grant) async throws -> NamedClient {
         func key(_ name: String) -> String { name.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased() }
         let same = try await cards(named: name.trimmed, grant: grant).filter { key($0.name) == key(name) }
-        return same.first { !email.isEmpty && $0.email.lowercased() == email.lowercased() } ?? same.first
+        if let known = same.first(where: { !email.isEmpty && $0.email.lowercased() == email.lowercased() }) { return .one(known) }
+        return same.count > 1 ? .several : same.first.map { .one($0) } ?? .nobody
     }
 }
