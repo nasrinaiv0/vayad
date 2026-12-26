@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import {settled} from './helpers';
 import {expect, test, type Page} from '@playwright/test';
 import type {components} from '../src/schema';
 
@@ -24,8 +25,7 @@ async function visit(page: Page, first: Partial<Choice> = {}) {
 }
 /** Colours are checked once the page stands still, not while it fades in. */
 const clean = async (page: Page) => {
-  await page.waitForFunction(() => document.getAnimations().every(({playState, timeline, effect}) => playState !== 'running' || timeline !== document.timeline ||
-    effect?.getComputedTiming().iterations === Infinity));
+  await settled(page);
   expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
 };
 
