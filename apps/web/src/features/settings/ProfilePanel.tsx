@@ -1,6 +1,7 @@
 import {useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {LogOut, Users, Wallet} from 'lucide-react';
+import {Address} from '../../components/ui/Address';
 import {Dialog} from '../../components/ui/Dialog';
 import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {useSubscription} from '../../lib/entitlement';
@@ -69,7 +70,7 @@ function ProfileForm({user}: {user: User}) {
   return <form className="card panel-card" onSubmit={event => void save(event)}>
     <label className="field"><span className="field-label">Display name</span>
       <input value={name} maxLength={80} autoComplete="name" onChange={event => { setName(event.target.value); setMessage(''); }}/></label>
-    <dl className="facts"><div><dt>Email</dt><dd>{user.email ?? 'Not shared'}</dd></div></dl>
+    <dl className="facts"><div><dt>Email</dt><dd>{user.email ? <Address email={user.email}/> : 'Not shared'}</dd></div></dl>
     <div><button type="submit" className="button primary" disabled={busy || name.trim() === saved}>{busy ? 'Saving…' : 'Save profile'}</button></div>
     <p className="field-hint" role="status">{message}</p>
   </form>;

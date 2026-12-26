@@ -9,7 +9,7 @@ import type {Route} from '../../../lib/router';
 import {BarAction} from '../../../components/ui/PageBar';
 import {useWorkspaceData} from '../../../lib/workspace';
 import {usePlans} from '../../send/usePlans';
-import {Address} from '../Address';
+import {Address} from '../../../components/ui/Address';
 import {ContactDialog} from '../ContactDialog';
 import {shownPhone} from '../reach';
 import {ClientDesignRow} from './ClientDesignRow';

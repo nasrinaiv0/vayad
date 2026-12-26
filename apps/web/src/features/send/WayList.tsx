@@ -2,7 +2,7 @@ import type {ReactNode} from 'react';
 import {ChevronRight} from 'lucide-react';
 import {Badge, Icon, type IconType} from '../../components/ui/primitives';
 import {channelLabel} from '../automation/channels';
-import {Address} from '../clients/Address';
+import {Address} from '../../components/ui/Address';
 import {shownPhone} from '../clients/reach';
 import {placeIcon, placeName, type Choice} from './apps';
 import type {Channel, Reach} from './links';

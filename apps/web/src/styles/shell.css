@@ -20,7 +20,8 @@
 .back-button:active:not(:disabled) { transform: scale(.97); }
 .back-button:disabled { opacity: .45; }
 .back-button svg:dir(rtl) { transform: scaleX(-1); }
-.passed-title, #root .back-header h1 { font-size: 1.0625rem; font-weight: var(--weight-heading); letter-spacing: -.012em; line-height: 1.2; text-align: center; }
+/* Much larger text stops growing here where a word would break beside Back. */
+.passed-title, #root .back-header h1 { font-size: min(1.0625rem, 8vw); font-weight: var(--weight-heading); letter-spacing: -.012em; line-height: 1.2; text-align: center; }
 /* It keeps its place while hidden, so nothing moves when the large title passes beneath the bar. */
 .passed-title {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transform: translateY(6px);

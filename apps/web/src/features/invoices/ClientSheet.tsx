@@ -4,7 +4,7 @@ import {Dialog} from '../../components/ui/Dialog';
 import {Avatar, Icon, SearchField} from '../../components/ui/primitives';
 import {RowsSkeleton} from '../../components/ui/Skeletons';
 import {emptyParty, type Party, type SnapshotFields} from '../../lib/snapshotFields';
-import {Address} from '../clients/Address';
+import {Address} from '../../components/ui/Address';
 import type {Contact} from '../clients/contacts';
 import {PartyFields} from './PartyFields';
 import {useClientChoices} from './useClientChoices';

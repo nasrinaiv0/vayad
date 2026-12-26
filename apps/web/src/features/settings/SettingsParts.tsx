@@ -63,7 +63,7 @@ export function UnavailableRow({icon, title, sub}: {icon: IconType; title: strin
 
 /** One row that opens something. The line below the label describes it or says the current value, and is read with it. */
 export function LinkRow({icon, title, sub, onClick, id, danger = false, leads = true}: {
-  icon: IconType; title: string; sub?: string | undefined; onClick: () => void; id?: string; danger?: boolean;
+  icon: IconType; title: string; sub?: ReactNode; onClick: () => void; id?: string; danger?: boolean;
   /** Whether the row opens a page. A row that acts in place has no arrow. */
   leads?: boolean;
 }) {

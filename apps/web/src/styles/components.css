@@ -350,7 +350,7 @@ input:placeholder-shown { text-overflow: ellipsis; }
 /* Back is wider than Close. Equal sides keep the title in the middle of the sheet. */
 .sheet-head:has(> .back-button) { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); padding-inline-start: calc(var(--pad) - 10px); }
 .sheet-head > .back-button { justify-self: start; }
-.sheet-head > .back-button + h2 { font-size: 1.0625rem; text-align: center; }
+.sheet-head > .back-button + h2 { font-size: min(1.0625rem, 8vw); text-align: center; }
 /* A soft disc inside the full target, so Close is easy to see and to hit. */
 .sheet-close { position: relative; isolation: isolate; grid-column: 3; margin-inline-start: auto; }
 .sheet-close::before { content: ''; position: absolute; z-index: -1; inset: 5px; border-radius: 50%; background: var(--surface-2); }

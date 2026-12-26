@@ -12,7 +12,7 @@ import type {Route} from '../../lib/router';
 import {useWorkspaceData, type DemoClient} from '../../lib/workspace';
 import {workspace} from '../../utils/supabase/client';
 import {ClientSummary} from './ClientDetail';
-import {Address} from './Address';
+import {Address} from '../../components/ui/Address';
 import {ContactDialog} from './ContactDialog';
 import {cardOf, isContact, localContacts, newCard, type ClientCard} from './contacts';
 import {shownPhone} from './reach';
