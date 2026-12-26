@@ -54,10 +54,12 @@ struct RootView: View {
     }
     /// A page that opens inside a main page, with Back.
     private enum Page: Hashable {
-        case client(UUID, name: String), settings(SettingsPage), notices
+        case client(UUID, name: String, isNew: Bool = false), settings(SettingsPage), notices
     }
     private struct Watching: Equatable { let can: Capabilities?, isActive: Bool }
     @State private var sheet: Sheet?
+    /// What a page that has just closed did.
+    @State private var told: WorkNotice?
     @State private var pages: [AppTab: Page] = [:]
     @State private var start: DraftStart?
     /// What the chat read. It fills the new invoice once that is open.
@@ -78,6 +80,7 @@ struct RootView: View {
             ForEach(AppTab.allCases) { item in
                 NavigationStack {
                     screen(for: item)
+                        .workNotice(item == tab ? $told : .constant(nil))
                         .watchesScroll(after: item.titleLeavesAfter) { isPast in title(of: item, isInBar: isPast) }
                         .toolbar { header(for: item) }
                         .safeAreaInset(edge: .bottom) {
@@ -137,7 +140,7 @@ struct RootView: View {
         case .search: SearchSheet { found in close { open(found) } }
         case .client:
             ClientEditor(card: ClientCard(), isNew: true) { change in
-                if case .saved(let client) = change { pages[tab] = .client(client.id, name: client.name) }
+                if case .saved(let client) = change { pages[tab] = .client(client.id, name: client.name, isNew: true) }
             }
         case .settings: NavigationStack { SettingsView() }
         case .account: AccountSheet()
@@ -198,7 +201,7 @@ struct RootView: View {
 
     @ViewBuilder private func screen(for page: Page) -> some View {
         switch page {
-        case .client(let id, let name): ClientProfileView(id: id, name: name)
+        case .client(let id, let name, let isNew): ClientProfileView(id: id, name: name, isNew: isNew) { told = $0 }
         case .settings(let page): SettingsDestination(page: page)
         case .notices: NoticesView(notices: account.notices, retry: checkNotices, open: follow)
         }

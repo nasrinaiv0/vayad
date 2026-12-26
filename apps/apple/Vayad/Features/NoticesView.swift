@@ -88,7 +88,7 @@ struct NoticesView: View {
                     let row = NoticeLine(title: alert.title, detail: alert.detail, icon: icon, isNew: !before.contains(alert.id),
                                          amount: Money.format(string: alert.balance, currency: alert.currency))
                     if let client = alert.client_id {
-                        NavigationLink { ClientProfileView(id: client, name: alert.title) } label: { row }.buttonStyle(.plain)
+                        NavigationLink { ClientProfileView(id: client, name: alert.title) { told = $0 } } label: { row }.buttonStyle(.plain)
                     } else {
                         Button { open(.page(.invoices)) } label: { row }.buttonStyle(.plain)
                     }

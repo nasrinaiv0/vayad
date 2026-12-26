@@ -57,6 +57,24 @@ class AppleWorkTests(unittest.TestCase):
             self.assertIn(f'"{text}"', swift)
         self.assertIn("onDesign: designs)", (ROOT / "apps/apple/Vayad/RootView.swift").read_text())
 
+    def test_a_client_page_has_what_the_web_shows(self):
+        web = ROOT / "apps/web/src/features/clients"
+        page, reminders = ((FEATURES / name).read_text() for name in ("ClientProfileView.swift", "ClientReminders.swift"))
+        self.assertIn("shownPhone(contact.phone)", (web / "profile/ClientPage.tsx").read_text())
+        self.assertIn("PhoneNumber.shown(card.phone)", page)
+        # What is ready for this client, with the invoice as its name, because every row is about them.
+        self.assertIn("named={false}", (web / "profile/ClientReminders.tsx").read_text())
+        self.assertRegex(reminders, r"ReadyNotices\(plans: ready, desk: desk, named: false")
+        for words in ("doesn’t want reminders, so Vayad prepares none.", "Client settings"):
+            self.assertIn(words, (web / "profile/ClientReminders.tsx").read_text())
+            self.assertIn(words, reminders)
+        # Adding someone opens their page, and deleting them is said on the page behind.
+        self.assertIn("toast('Client added'", (web / "Clients.tsx").read_text())
+        self.assertIn("toast('Client deleted'", (web / "profile/ClientPage.tsx").read_text())
+        self.assertIn('WorkNotice("Client added")', page)
+        self.assertIn('tell(WorkNotice("Client deleted"))', page)
+        self.assertIn("show(Contact(card), isNew: true)", (FEATURES / "ClientsView.swift").read_text())
+
     def test_there_is_one_question_before_reminders_go(self):
         web = (ROOT / "apps/web/src/features/automation/own/RunningCard.tsx").read_text()
         question, words = re.search(r'title="(Remove[^"]+)".*?description="([^"]+)"', web, re.S).groups()

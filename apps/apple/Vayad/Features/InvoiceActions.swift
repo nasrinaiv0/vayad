@@ -42,7 +42,7 @@ private struct InvoiceActions: ViewModifier {
                 begin(next)
             }
             .workNotice($notice)
-            .navigationDestination(item: $client) { ClientProfileView(id: $0.id, name: $0.name) }
+            .navigationDestination(item: $client) { ClientProfileView(id: $0.id, name: $0.name) { notice = $0 } }
             .sheet(item: $sheet) { shown($0).modifier(AppLockPrivacyCover()) }
             .confirmationDialog(question, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 titleVisibility: .visible, presenting: deleting) { invoice in

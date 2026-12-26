@@ -5,6 +5,8 @@ import SwiftUI
 struct ReadyNotices: View {
     let plans: [MessagePlan]
     let desk: MessageDesk
+    /// False on a client's own page, where every row is about them.
+    var named = true
     let tell: (WorkNotice) -> Void
     @Environment(NativeAccount.self) private var account
     @State private var outgoing: OutgoingReminder?
@@ -26,7 +28,7 @@ struct ReadyNotices: View {
     }
 
     private func row(_ plan: MessagePlan, _ step: MessagePlan.Step) -> some View {
-        ReadyLine(plan: plan, step: step, way: plan.way(step, in: step.channel, from: desk.sender), isBusy: desk.isBusy) { wish in
+        ReadyLine(plan: plan, step: step, client: named ? plan.client : nil, way: plan.way(step, in: step.channel, from: desk.sender), isBusy: desk.isBusy, tell: tell) { wish in
             switch wish {
             case .edit: shown = Shown(id: plan.id, edits: true)
             case .otherApp: shown = Shown(id: plan.id, edits: false)
@@ -54,9 +56,12 @@ private struct ReadyLine: View {
     enum Wish { case edit, otherApp, send, sent, skip }
     let plan: MessagePlan
     let step: MessagePlan.Step
+    /// Nil when the row is named after the invoice.
+    let client: ClientCard?
     /// Doesn't open when the app isn't on this device or the client has no address for it. The reminder itself says why.
     let way: SendWay
     let isBusy: Bool
+    let tell: (WorkNotice) -> Void
     let act: (Wish) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -81,16 +86,16 @@ private struct ReadyLine: View {
     }
 
     @ViewBuilder private var person: some View {
-        let row = VayadRow(verbatim: plan.name, detail: detail, icon: step.channel.icon)
-        if let client = plan.client {
-            NavigationLink { ClientProfileView(id: client.id, name: client.name) } label: { row }.buttonStyle(.plain)
+        let row = VayadRow(verbatim: title, detail: detail, icon: step.channel.icon)
+        if let client {
+            NavigationLink { ClientProfileView(id: client.id, name: client.name, tell: tell) } label: { row }.buttonStyle(.plain)
         } else { row }
     }
 
     private var button: some View {
         Button { act(way.opens ? .send : .otherApp) } label: { Text(verbatim: words) }
             .buttonStyle(.vayadQuiet).disabled(isBusy)
-            .accessibilityLabel(Text(verbatim: "\(words), \(plan.name)"))
+            .accessibilityLabel(Text(verbatim: "\(words), \(title)"))
     }
 
     /// People know what a tap does before they tap.
@@ -108,12 +113,14 @@ private struct ReadyLine: View {
             VayadIcon(.more, size: 20).foregroundStyle(Look.muted).frame(minWidth: Look.control, minHeight: Look.control).contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(.plain).disabled(isBusy)
-        .accessibilityLabel(Text("More for \(plan.name)"))
+        .accessibilityLabel(Text("More for \(title)"))
     }
+
+    private var title: String { client?.name ?? plan.label }
 
     private var detail: String {
         let amount = Money.format(string: plan.balance, currency: plan.currency), day = Dates.short(plan.due_date)
         let due = plan.due_date < Dates.today() ? String(localized: "\(amount) · was due \(day)") : String(localized: "\(amount) · due \(day)")
-        return plan.client == nil ? due : [plan.label, due].joined(separator: " · ")
+        return client == nil ? due : [plan.label, due].joined(separator: " · ")
     }
 }

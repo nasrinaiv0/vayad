@@ -96,6 +96,7 @@ private struct MoneyProblem: View {
 struct OwedPage: View {
     let report: Receivables
     var place = String(localized: "Home")
+    @State private var notice: WorkNotice?
 
     var body: some View {
         ScrollView {
@@ -103,7 +104,7 @@ struct OwedPage: View {
                 VStack(alignment: .leading, spacing: 12) { ForEach(report.money, id: \.currency) { OwedAmounts(amount: $0) } }.card()
                 CardRows(rows: report.clients.enumerated().map { Owing(id: $0.offset, client: $0.element) }) { owing in
                     if let id = owing.client.id {
-                        NavigationLink { ClientProfileView(id: id, name: owing.client.name ?? "") } label: { OwingClient(client: owing.client) }
+                        NavigationLink { ClientProfileView(id: id, name: owing.client.name ?? "") { notice = $0 } } label: { OwingClient(client: owing.client) }
                             .buttonStyle(.plain)
                     } else { OwingClient(client: owing.client) }
                 }
@@ -115,6 +116,7 @@ struct OwedPage: View {
         }
         .background(Look.canvas)
         .innerPage("Owed to you", backTo: place)
+        .workNotice($notice)
     }
 
     /// One client can owe in two currencies, so the place in the list tells the rows apart.

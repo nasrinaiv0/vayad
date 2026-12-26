@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The client page's reminders: one line for every estimate that is still open.
+/// The client page's reminders: what is ready now, and one line for every invoice that is still open.
 struct ClientReminders: View {
     let profile: ClientProfile
     let client: ClientCard
+    let settings: () -> Void
     let tell: (WorkNotice) -> Void
     @Environment(NativeAccount.self) private var account
     @State private var desk = MessageDesk()
@@ -16,11 +17,23 @@ struct ClientReminders: View {
 
     private var estimates: [ClientProfile.Estimate] { profile.estimates.filter(\.isOpen) }
 
+    private var ready: [MessagePlan] { MessagePlan.ready(among: desk.plans.filter { $0.client?.id == client.id }) }
+
     var body: some View {
+        VStack(spacing: Look.gap) {
+            if !ready.isEmpty { ReadyNotices(plans: ready, desk: desk, named: false, tell: tell) }
+            plans
+        }
+        .task(id: profile) { await load() }
+        .sheet(item: $sheet) { shown($0).modifier(AppLockPrivacyCover()) }
+    }
+
+    private var plans: some View {
         VStack(alignment: .leading, spacing: 4) {
             SectionHeading("Reminders")
             if client.opted_out {
-                Text("This client wants no reminders, so none are planned.").vayadFont(.subheadline).foregroundStyle(Look.muted)
+                Text("\(client.name) doesn’t want reminders, so Vayad prepares none.").vayadFont(.subheadline).foregroundStyle(Look.muted)
+                Button("Client settings", action: settings).buttonStyle(.vayadQuiet).padding(.top, 6)
             } else {
                 switch desk.shape {
                 case .loading: LoadingLine(label: "Loading reminders")
@@ -32,8 +45,6 @@ struct ClientReminders: View {
             }
         }
         .card()
-        .task(id: profile) { await load() }
-        .sheet(item: $sheet) { shown($0).modifier(AppLockPrivacyCover()) }
     }
 
     @ViewBuilder private func row(_ estimate: ClientProfile.Estimate) -> some View {

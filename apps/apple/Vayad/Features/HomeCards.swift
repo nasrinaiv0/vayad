@@ -55,6 +55,7 @@ struct AttentionCard: View {
     let all: (() -> Void)?
     /// Where a payment goes that belongs to no saved client.
     let invoices: (() -> Void)?
+    let tell: (WorkNotice) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -63,7 +64,7 @@ struct AttentionCard: View {
             }
             CardRows(rows: Array(payments.prefix(Self.shown))) { alert in
                 if let client = alert.client_id {
-                    NavigationLink { ClientProfileView(id: client, name: alert.title) } label: { AlertRow(alert: alert) }.buttonStyle(.plain)
+                    NavigationLink { ClientProfileView(id: client, name: alert.title, tell: tell) } label: { AlertRow(alert: alert) }.buttonStyle(.plain)
                 } else if let invoices {
                     Button(action: invoices) { AlertRow(alert: alert) }.buttonStyle(.plain)
                 } else { AlertRow(alert: alert) }

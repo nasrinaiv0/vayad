@@ -23,8 +23,15 @@ struct ClientProfileView: View {
     @State private var start: DraftStart?
     @State private var removing = false
     @State private var scrolled = false
+    /// Says on the page behind that this client is gone.
+    private let tell: (WorkNotice) -> Void
 
-    init(id: UUID, name: String) { _page = State(initialValue: ClientPage(id: id, name: name)) }
+    /// `isNew` when they were added a moment ago.
+    init(id: UUID, name: String, isNew: Bool = false, tell: @escaping (WorkNotice) -> Void) {
+        _page = State(initialValue: ClientPage(id: id, name: name))
+        _notice = State(initialValue: isNew ? WorkNotice("Client added") : nil)
+        self.tell = tell
+    }
 
     var body: some View {
         ScrollView {
@@ -69,7 +76,9 @@ struct ClientProfileView: View {
 
     @ViewBuilder private func records(_ profile: ClientProfile) -> some View {
         ClientMoney(profile: profile)
-        if page.knowsWays, profile.estimates.contains(where: \.isOpen) { ClientReminders(profile: profile, client: page.card) { notice = $0 } }
+        if page.knowsWays, profile.estimates.contains(where: \.isOpen) {
+            ClientReminders(profile: profile, client: page.card, settings: { sheet = .settings }) { notice = $0 }
+        }
         ClientDesignRow(design: profile.design) { sheet = .design }
         ClientRecords(profile: profile, busy: removing, pay: { sheet = .pay($0) }, remove: { payment in Task { await remove(payment) } })
     }
@@ -97,7 +106,9 @@ struct ClientProfileView: View {
                     page.show(saved: card)
                     notice = WorkNotice("Client saved")
                     Task { await load() }
-                case .deleted: dismiss()
+                case .deleted:
+                    dismiss()
+                    tell(WorkNotice("Client deleted"))
                 }
             }
         case .design:
@@ -146,6 +157,7 @@ private struct ClientHeader: View {
             ClientAvatar(name: card.name, side: 64)
             Text(verbatim: card.name).vayadFont(.title2, .bold).lineLimit(typeSize.isAccessibilitySize ? nil : 4).accessibilityAddTraits(.isHeader).padding(.top, 4)
             if !card.email.isEmpty { Text(verbatim: card.email).vayadFont(.subheadline).foregroundStyle(Look.muted).textSelection(.enabled) }
+            if !card.phone.isEmpty { Text(verbatim: PhoneNumber.shown(card.phone)).vayadFont(.subheadline).foregroundStyle(Look.muted).textSelection(.enabled) }
             if card.opted_out { StatusChip("Wants no reminders") }
             if card.ways.isEmpty {
                 if canEdit { Button("Add a way to reach them", action: edit).buttonStyle(CardLink()) }

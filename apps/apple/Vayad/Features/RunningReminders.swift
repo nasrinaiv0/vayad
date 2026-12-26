@@ -29,7 +29,7 @@ struct RunningReminders: View {
             }
         }
         .sheet(item: $shown) { MessagePlanSheet(id: $0.id, desk: desk, tell: tell).modifier(AppLockPrivacyCover()) }
-        .navigationDestination(item: $client) { ClientProfileView(id: $0.id, name: $0.name) }
+        .navigationDestination(item: $client) { ClientProfileView(id: $0.id, name: $0.name, tell: tell) }
         .removesReminders($removing, desk: desk, tell: tell)
     }
 

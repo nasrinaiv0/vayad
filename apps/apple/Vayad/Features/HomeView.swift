@@ -71,7 +71,7 @@ struct HomeView: View {
         if !messages.ready.isEmpty { ReadyNotices(plans: messages.ready, desk: messages) { told = $0 } }
         let payments = account.notices.late + account.notices.soon
         if !payments.isEmpty {
-            AttentionCard(payments: payments, more: account.notices.more, all: onNotices, invoices: onOpen.map { open in { open(.invoices) } })
+            AttentionCard(payments: payments, more: account.notices.more, all: onNotices, invoices: onOpen.map { open in { open(.invoices) } }) { told = $0 }
         }
     }
 

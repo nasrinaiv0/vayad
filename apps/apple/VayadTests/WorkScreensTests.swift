@@ -69,7 +69,7 @@ import XCTest
         let work = try await WorkWorld()
         defer { work.close() }
         let list = ClientsView(query: .constant(""), opensMatch: .constant(false))
-        let page = ClientProfileView(id: try XCTUnwrap(UUID(uuidString: WorkWorld.dirk)), name: "Dirk")
+        let page = ClientProfileView(id: try XCTUnwrap(UUID(uuidString: WorkWorld.dirk)), name: "Dirk") { _ in }
         try await picture("clients", work.screen(list))
         try await picture("clients-dark", dark: true, work.screen(list))
         try await picture("client", work.screen(page))
