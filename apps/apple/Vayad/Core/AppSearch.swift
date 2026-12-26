@@ -105,7 +105,7 @@ final class SearchDesk {
         let asked = asked
         guard !asked.isEmpty else { return state = .idle }
         let found = clients.filter { $0.name.localizedStandardContains(asked) || $0.email.localizedStandardContains(asked) }
-        state = .ready(Found(clients: found.prefix(Self.most).map { Contact(id: $0.id, name: $0.name, email: $0.email) }))
+        state = .ready(Found(clients: found.prefix(Self.most).map(Contact.init)))
     }
 
     /// The task of the page ends this as soon as the words change.
@@ -156,7 +156,7 @@ extension AccountService {
 
     fileprivate func clients(withWords words: String, in column: String, grant: Grant) async throws -> [Contact] {
         let wanted = Self.inPath(words.replacing(#/[\\_%]/#) { "\\" + $0.output })
-        return try await database(.get, "/rest/v1/workspace_clients?select=id,name,email&workspace_id=is.null"
+        return try await database(.get, "/rest/v1/workspace_clients?select=id,name,email,phone&workspace_id=is.null"
             + "&owner_id=eq.\(grant.user.id.uuidString.lowercased())&\(column)=ilike.%25\(wanted)%25&order=name.asc,id.asc&limit=\(SearchDesk.most)", grant: grant)
     }
 

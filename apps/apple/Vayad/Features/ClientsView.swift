@@ -59,7 +59,7 @@ struct ClientsView: View {
         let words = query.trimmingCharacters(in: .whitespaces)
         let rows = device.all(account).filter { words.isEmpty || $0.name.localizedStandardContains(words) }
         if rows.isEmpty { nothing } else {
-            CardRows(rows: rows.map { Contact(id: $0.id, name: $0.name, email: $0.email) }) { row($0) }.card()
+            CardRows(rows: rows.map(Contact.init)) { row($0) }.card()
         }
     }
 
@@ -75,7 +75,7 @@ struct ClientsView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: contact.name).vayadFont(.body, .medium).lineLimit(3)
                     Group {
-                        if contact.email.isEmpty { Text("No email") } else { Text(verbatim: contact.email) }
+                        if let reach = contact.reach { Text(verbatim: reach) } else { Text("No email or phone yet") }
                     }
                     .vayadFont(.footnote).foregroundStyle(Look.muted)
                 }
@@ -103,7 +103,7 @@ struct ClientsView: View {
 
     private func openLocalMatch() {
         guard opensMatch else { return }
-        open(ClientList.match(query, in: device.all(account).map { Contact(id: $0.id, name: $0.name, email: $0.email) }))
+        open(ClientList.match(query, in: device.all(account).map(Contact.init)))
     }
 
     /// With one match its page opens, and the list behind it is whole again. Without one, the search stays to choose from.

@@ -31,6 +31,21 @@ final class ClientTests: XCTestCase {
         XCTAssertEqual(query.count, 7)
     }
 
+    /// The web app says the same in its list.
+    func testARowSaysHowToReachTheClient() async throws {
+        let rows = """
+        [{"id":"\(UUID())","name":"Dirk","email":"dirk@example.com","phone":"+639170000001"},
+         {"id":"\(UUID())","name":"Haven Interiors","email":"","phone":"+639170000001"},
+         {"id":"\(UUID())","name":"Riverside Books","email":"","phone":""}]
+        """
+        let found = try await ServiceStub.service { _ in .init(body: rows) }.contacts(grant: grant)
+        XCTAssertEqual(found.contacts.map(\.reach), ["dirk@example.com", "+63 917 000 0001", nil])
+        XCTAssertEqual(ServiceStub.requests.last?.request.url?.query?.contains("select=id,name,email,phone&"), true)
+        let card = ClientCard(name: "Dirk", phone: "+639170000001")
+        XCTAssertEqual(Contact(card).reach, "+63 917 000 0001")
+        XCTAssertEqual(Contact(card).id, card.id)
+    }
+
     func testAChangeCountsOnlyWhenTheDatabaseReturnsTheRow() async throws {
         let contact = Contact(id: client, name: "Harbor Café", email: "hello@harbor.example")
         let row = "[{\"id\":\"\(client)\",\"name\":\"Harbor Café\",\"email\":\"hello@harbor.example\"}]"

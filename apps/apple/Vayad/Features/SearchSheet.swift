@@ -121,7 +121,7 @@ private struct SearchRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: contact.name).vayadFont(.body, .medium).foregroundStyle(Look.ink).lineLimit(3)
                 Group {
-                    if contact.email.isEmpty { Text("No email") } else { Text(verbatim: contact.email) }
+                    if let reach = contact.reach { Text(verbatim: reach) } else { Text("No email or phone yet") }
                 }
                 .vayadFont(.footnote).foregroundStyle(Look.muted)
             }

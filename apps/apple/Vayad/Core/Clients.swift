@@ -5,6 +5,17 @@ struct Contact: Codable, Identifiable, Hashable, Sendable {
     var id = UUID()
     var name = ""
     var email = ""
+    var phone: String?
+
+    /// What tells two people with one name apart: the email address, or else the phone number.
+    var reach: String? {
+        if !email.isEmpty { return email }
+        return phone.flatMap { $0.isEmpty ? nil : PhoneNumber.shown($0) }
+    }
+}
+
+extension Contact {
+    init(_ card: ClientCard) { self.init(id: card.id, name: card.name, email: card.email, phone: card.phone) }
 }
 
 struct ContactPage: Sendable {
@@ -107,7 +118,7 @@ extension KeyedDecodingContainer {
 
 /// The directory lives in the account database. Money, designs and activity come from the service. Both need Premium.
 extension AccountService {
-    private static let directory = "/rest/v1/workspace_clients?select=id,name,email&workspace_id=is.null"
+    private static let directory = "/rest/v1/workspace_clients?select=id,name,email,phone&workspace_id=is.null"
 
     private static func path(_ id: UUID, _ rest: String = "") -> String {
         "/api/v1/personal/clients/" + id.uuidString.lowercased() + rest

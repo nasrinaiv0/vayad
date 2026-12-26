@@ -65,7 +65,7 @@ struct ClientChooser: View {
                         Text("No clients yet. Type a name to add one to this invoice.").vayadFont(.subheadline).foregroundStyle(Look.muted)
                     }
                     ForEach(clients) { client in
-                        Button { pick(client) } label: { VayadRow(verbatim: client.name, detail: client.email, icon: .person) }.buttonStyle(.plain)
+                        Button { pick(client) } label: { VayadRow(verbatim: client.name, detail: client.reach, icon: .person) }.buttonStyle(.plain)
                     }
                 }
             }
@@ -86,7 +86,7 @@ struct ClientChooser: View {
     /// Premium keeps clients in the account, and Free keeps them on this device.
     private func load() async {
         guard account.premium, let grant = account.grant else {
-            let own = account.contacts.map { Contact(id: $0.id, name: $0.name, email: $0.email) }
+            let own = DeviceClients.shared.all(account).map(Contact.init)
             clients = .ready(own.filter { typed.isEmpty || $0.name.localizedCaseInsensitiveContains(typed) })
             return
         }
