@@ -17,6 +17,8 @@ final class ChatStore {
     var clients: [String] = []
     /// What someone started to write in a chat, for as long as the app is open.
     var unsent: [Chat.ID: String] = [:]
+    /// What AI painted for the designs in these chats.
+    let pictures = DesignPictures()
     private var opened = Chat()
     private var runs: [Chat.ID: Run] = [:]
     /// The person said "Not now" to the question about AI. It isn't asked again unless they ask for it.
@@ -66,6 +68,7 @@ final class ChatStore {
     /// The person signed out. Their chats leave this device, and nothing is written any more.
     func end() {
         ended = true
+        pictures.forget()
         runs = [:]
         unsent = [:]
         if let owner { try? disk?.erase(owner) }
@@ -106,6 +109,7 @@ final class ChatStore {
     }
 
     func deleteAll() {
+        pictures.forget()
         runs = [:]
         unsent = [:]
         history = []

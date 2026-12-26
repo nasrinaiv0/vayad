@@ -38,7 +38,7 @@ import XCTest
     nonisolated private static func start(_ seen: ServiceStub.Seen) -> ServiceStub.Answer {
         switch seen.request.url?.path ?? "" {
         case "/auth/v1/user": .init(body: "{\"id\":\"\(person)\",\"user_metadata\":{\"display_name\":\"Dirk\"}}")
-        case "/api/v1/capabilities": .init(body: #"{"verified_identity":true,"premium_designs":true,"ai_assistant":true,"ai_designs_configured":true,"complete_drafts_configured":true}"#)
+        case "/api/v1/capabilities": .init(body: #"{"verified_identity":true,"premium_designs":true,"ai_assistant":true,"ai_designs_configured":true,"ai_backgrounds_configured":true,"complete_drafts_configured":true}"#)
         case "/rest/v1/business_profiles": .init(body: #"[{"profile":{"use":"business","name":"NasrinAI Software Development"}}]"#)
         case "/rest/v1/workspace_clients", "/rest/v1/invoice_drafts": .init(body: "[]")
         case "/api/v1/assistant/chat": .init(body: aries(seen))

@@ -175,7 +175,7 @@ private struct AnswerRow: View {
         } else if offersAI, answer.source == .device {
             Button("Ask Aries AI") { act(.askAI) }.buttonStyle(.vayadQuiet)
         }
-        if answer.source == .model { MoreForAnswer(words: answer.words, report: canReport ? { act(.report(.chat, answer.words)) } : nil) }
+        if answer.source == .model { MoreForAnswer(words: answer.words, reports: canReport ? [.init(id: .chat, name: "Report this") { act(.report(.chat, answer.words)) }] : []) }
     }
 }
 
@@ -210,19 +210,23 @@ private struct AnswerWords: View {
 
 /// Copy or report something that AI made.
 struct MoreForAnswer: View {
+    struct Report: Identifiable {
+        let id: AnswerReport.Feature
+        let name: LocalizedStringKey
+        let send: () -> Void
+    }
     var name: LocalizedStringKey = "More for this answer"
     var words: String?
-    var reportName: LocalizedStringKey = "Report this"
-    let report: (() -> Void)?
+    let reports: [Report]
     @State private var copies = 0
     @State private var isCopied = false
 
     var body: some View {
-        if words != nil || report != nil {
+        if words != nil || !reports.isEmpty {
             HStack(spacing: 4) {
                 Menu {
                     if let words { Button { copy(words) } label: { Label("Copy", systemSized: .copy) } }
-                    if let report { Button(action: report) { Label(reportName, systemSized: .flag) } }
+                    ForEach(reports) { report in Button(action: report.send) { Label(report.name, systemSized: .flag) } }
                 } label: {
                     VayadIcon(.more, size: 20).foregroundStyle(Look.muted)
                         .frame(minWidth: Look.control, minHeight: Look.control).contentShape(Rectangle())

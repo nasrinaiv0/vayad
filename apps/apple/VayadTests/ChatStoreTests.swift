@@ -286,6 +286,45 @@ import XCTest
 
     // MARK: Designs
 
+    func testEveryDesignHasItsOwnBackground() async throws {
+        let webp = "data:image/webp;base64," + Data("RIFF0000WEBPVP8 ".utf8).base64EncodedString()
+        let chats = store(), pictures = chats.pictures, message = UUID()
+        let first = DesignPictures.Place(message: message, index: 0), second = DesignPictures.Place(message: message, index: 1)
+        await pictures.paint(first) { PaintedBackground(image: webp, remaining: 9) }
+        XCTAssertEqual(pictures.picture(first)?.address, webp)
+        XCTAssertNil(pictures.picture(second))
+        XCTAssertEqual(pictures.remaining, 9)
+        await pictures.paint(second) { throw APIError.server(429, "You have used all 10 AI backgrounds for this month. You get more on the 1st.") }
+        XCTAssertEqual(pictures.picture(second), .failed("You have used all 10 AI backgrounds for this month. You get more on the 1st."))
+        await pictures.paint(second) { throw APIError.server(0) }
+        XCTAssertEqual(pictures.picture(second), .failed("The background could not be made. Try again."))
+        pictures.erase(first)
+        XCTAssertNil(pictures.picture(first))
+        await pictures.paint(first) {
+            // The person cleared this device while the picture was on its way.
+            await chats.deleteAll()
+            return PaintedBackground(image: webp, remaining: 8)
+        }
+        XCTAssertNil(pictures.picture(first))
+    }
+
+    func testABackgroundKnowsOnlyTheLookAndTheColors() async throws {
+        let design = try XCTUnwrap(PremiumCollection.bundled().first), webp = "data:image/webp;base64," + Data("RIFF0000WEBPVP8 ".utf8).base64EncodedString()
+        let service = ServiceStub.service { _ in .init(body: #"{"image":"\#(webp)","remaining":4}"#) }
+        let grant = AccountService.Grant(access_token: "session", expiresAt: Date().addingTimeInterval(300), user: .init(id: person, email: nil, factors: nil))
+        let made = try await service.paintBackground(BackgroundWish("soft waves", on: design, for: nil), grant: grant)
+        XCTAssertEqual(made, PaintedBackground(image: webp, remaining: 4))
+        let sent = try XCTUnwrap(ServiceStub.requests.last)
+        XCTAssertEqual(sent.request.url?.path, "/api/v1/designs/background")
+        XCTAssertEqual(sent.json?.keys.sorted(), ["category", "description", "palette"])
+        XCTAssertEqual((sent.json?["palette"] as? [String: String])?["primary"], design.palette.primary)
+        let wrong = ServiceStub.service { _ in .init(body: #"{"image":"https://example.com/a.webp","remaining":null}"#) }
+        do {
+            _ = try await wrong.paintBackground(BackgroundWish("soft waves", on: design, for: nil), grant: grant)
+            XCTFail("Only a prepared picture goes behind an invoice")
+        } catch {}
+    }
+
     func testADesignChatSendsOnlyTheLook() async throws {
         let drawn = DesignSet(source: .openrouter, designs: Array(try PremiumCollection.bundled().prefix(3)), note: "Made from your description")
         let looks = Asked()
