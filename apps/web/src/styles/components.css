@@ -633,6 +633,7 @@ input:placeholder-shown { text-overflow: ellipsis; }
   background-size: 5px 5px, 5px 5px;
   background-repeat: no-repeat;
 }
+.field select:dir(rtl) { background-position: 15px 52%, 20px 52%; }
 .field select:disabled { opacity: .6; }
 /* Forced colours drop gradient images: hand the indicator back to the platform. */
 @media (forced-colors: active) { .field select { appearance: auto; -webkit-appearance: auto; background-image: none; } }

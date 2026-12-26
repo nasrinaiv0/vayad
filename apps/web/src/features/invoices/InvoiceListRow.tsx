@@ -12,7 +12,7 @@ export function InvoiceListRow({invoice, today, disabled = false, onOpen}: {
   const amount = invoice.total === null ? null : amountWords(invoice);
   return <button type="button" className="row invoice-row" data-long={longAmount(amount)} disabled={disabled} onClick={onOpen}>
     <span className="row-main"><strong dir="auto">{invoice.client_name || 'No client'}</strong>{' '}
-      <small><span className="invoice-number" dir="auto">{invoice.number || 'No number'}</span> <span>{dueWords(invoice, today)}</span></small></span>{' '}
+      <small><span><span className="invoice-number" dir="auto">{invoice.number || 'No number'}</span></span> <span>{dueWords(invoice, today)}</span></small></span>{' '}
     <span className="row-end">{amount && <strong className="amount">{amount}</strong>} <Badge tone={tone}>{label}</Badge></span>
   </button>;
 }
