@@ -41,7 +41,7 @@ struct ReminderPlanForm: View {
                 Button(action: start) { Text(desk.isBusy ? "Saving…" : "Start reminders").frame(maxWidth: .infinity) }
                     .buttonStyle(.vayadPrimary).disabled(desk.isBusy || draft.problem() != nil)
             }
-            .navigationTitle("Plan reminders")
+            .navigationTitle("Start reminders")
             .sheetClose { dismiss() }
         }
         .interactiveDismissDisabled(desk.isBusy || kind == nil)

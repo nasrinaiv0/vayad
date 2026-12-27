@@ -32,7 +32,7 @@ extension PlanDraft {
     /// The service keeps 500 letters, and the greeting with a long name needs its part of them.
     static let longestWords = 360
     static let mostReminders = 10
-    /// The same three plans as "Plan reminders" on a client's page.
+    /// The same three plans as "Start reminders" on a client’s page.
     static let flows = ReminderDraft.ready
 
     /// One reminder a person sends themselves. The hour is only the place it takes in the plan.
