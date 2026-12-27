@@ -1,3 +1,4 @@
+import re
 import struct
 import tempfile
 import unittest
@@ -79,9 +80,44 @@ class ListingTests(unittest.TestCase):
     def test_everything_in_the_store_folder_can_be_uploaded(self):
         self.assertEqual(store_check.problems(), [])
 
-    def test_only_the_premium_widget_is_called_premium(self):
-        panel = next(line for line in (store_check.STORE / "art/screens.ts").read_text().splitlines() if "'widget-settings'" in line)
-        self.assertIn("note: 'Owed to you: with Vayad Premium'", panel)
+    def test_the_pictures_claim_only_what_every_account_gets(self):
+        panels = (store_check.STORE / "art/screens.ts").read_text()
+        for promise in (store_check.UNAVAILABLE, store_check.OLD_WORDS, re.compile(r"automatic|sends? (it|them)|\bnote:", re.IGNORECASE)):
+            self.assertIsNone(promise.search(panels), promise.pattern)
+
+    def test_the_texts_claim_only_what_every_account_gets(self):
+        listing = store_check.STORE / "listing"
+        texts = {f"{path.parent.name}/{path.stem}": path.read_text(encoding="utf-8") for path in listing.rglob("*.txt")}
+        # QR codes, more designs and sharing from the app come with a subscription.
+        paid = re.compile(r"\bqr\b|template|design|\bshare", re.IGNORECASE)
+        for field, text in texts.items():
+            self.assertIsNone(paid.search(text), field)
+            # The web and Android apps print a logo only for an account with a subscription.
+            if field.startswith("google-play/"):
+                self.assertNotRegex(text.lower(), r"\blogo\b", field)
+        # An account without a subscription downloads the PDF. The person sends it, not the app.
+        for field in ("app-store/name", "app-store/subtitle", "google-play/title", "google-play/short-description"):
+            self.assertNotRegex(texts[field].lower(), r"\bsend", field)
+
+    def test_every_panel_is_a_capture_of_the_free_account(self):
+        panels = (store_check.STORE / "art/screens.ts").read_text()
+        apple = re.findall(r"screen: '([\w-]+)'", panels[panels.index("const APPLE"):panels.index("const PLAY")])
+        # Google Play shows the same panels, without the page that only the iPhone app has.
+        self.assertIn("...APPLE.slice(0, 5), {screen: 'number'", panels)
+        play = [screen for screen in apple if screen != "sender"]
+        listed = re.search(r"for name in ([\w -]+); do", (store_check.STORE / "apple/capture.sh").read_text())
+        self.assertEqual(sorted(apple), sorted(listed[1].split()))
+        steps = (store_check.STORE / "android/screens.spec.ts").read_text()
+        free = re.findall(r"capture\('([\w-]+)'\)|^\s+\['([\w-]+)', /", steps[steps.index("without a subscription"):], re.MULTILINE)
+        self.assertEqual(sorted(play), sorted(first or second for first, second in free))
+
+    def test_the_folding_paper_is_the_invoice_on_the_screens(self):
+        paper = (store_check.STORE / "art/paper.ts").read_text()
+        steps = (store_check.STORE / "android/screens.spec.ts").read_text()
+        for shown in ("INV-0104", "₱10,000.00"):
+            self.assertIn(shown, steps)
+            self.assertIn(shown, paper)
+        self.assertRegex(paper, r"Total due</text>\s*<text[^>]*>₱10,000\.00<")
 
     def test_replacing_an_approved_picture_requires_another_review(self):
         with tempfile.TemporaryDirectory() as folder:

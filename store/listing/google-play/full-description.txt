@@ -6,7 +6,7 @@ WHAT YOU CAN DO
 • Add discounts and tax to any item
 • Let the number count on: INV-0103 is followed by INV-0104
 • Choose the title your client reads, such as Invoice or Billing statement
-• Use your logo, or your business name in its place
+• Print your business name on every invoice
 • Add how your client can pay you
 • Check the whole page before it goes out
 • Save a clean PDF

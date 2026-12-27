@@ -128,6 +128,13 @@ extension AccountTests {
         XCTAssertNil(signIn.consume(returnedState:nil, identity:token, now:now))
     }
 
+    /// The verifier and its challenge from RFC 7636, appendix B. This one needs the system's SHA-256.
+    func testGoogleChallengeIsTheHashOfItsVerifier() {
+        let request = GoogleSignInAttempt.Request(verifier:"dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", created:Date())
+        XCTAssertEqual(request.challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
+        XCTAssertNotNil(GoogleSignInAttempt.address(challenge:request.challenge))
+    }
+
     @MainActor func testOnlyAnUnauthorizedResponseClosesTheAssociatedGrant() async {
         let person = AccountService.Person(id:UUID(), email:nil, factors:nil)
         var count = 0
