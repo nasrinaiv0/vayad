@@ -13,6 +13,9 @@ enum SheetFile {
     static func read(_ place: URL, room: Int) throws -> ItemSheet {
         let isOpen = place.startAccessingSecurityScopedResource()
         defer { if isOpen { place.stopAccessingSecurityScopedResource() } }
+        // The address remembers the size it was asked for before, and the file may have changed since.
+        var place = place
+        place.removeAllCachedResourceValues()
         guard let size = try? place.resourceValues(forKeys: [.fileSizeKey]).fileSize else { throw unreadable }
         guard size <= largest else { throw Problem(words: String(localized: "That file is over 2 MB. Import a smaller sheet.")) }
         guard let data = try? Data(contentsOf: place) else { throw unreadable }
