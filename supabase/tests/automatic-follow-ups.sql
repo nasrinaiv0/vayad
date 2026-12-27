@@ -43,11 +43,11 @@ begin
       perform pg_temp.must(not has_function_privilege(person, fn, 'execute'), person || ' can run ' || fn);
     end loop;
   end loop;
-  -- The job's login can reach these six functions and nothing else that is private.
+  -- The job's login can reach these seven functions and nothing else that is private.
   perform pg_temp.must((select array_agg(p.proname::text order by p.proname) from pg_proc p where p.pronamespace = 'vayad_private'::regnamespace
       and has_function_privilege('vayad_follow_up_runner', p.oid, 'execute')
       and p.proname ~ 'follow_up|mailbox')
-    = array['choose_follow_up_date','decide_follow_up','finish_follow_up','read_follow_up_choice','renew_follow_up_mailbox','take_follow_up'],
+    = array['choose_follow_up_date','decide_follow_up','finish_follow_up','read_follow_up_choice','read_follow_up_invoice','renew_follow_up_mailbox','take_follow_up'],
     'The job can run something else');
   perform pg_temp.must(not has_table_privilege('vayad_follow_up_runner', 'vayad_private.personal_mailboxes', 'select'), 'The job can read all mailboxes');
 end $$;

@@ -34,9 +34,13 @@ from pydantic import AfterValidator, Field, Strict, StringConstraints
 from .auth import Identity, VerifiedPrincipal
 from .domain import StrictModel
 from .draft_snapshots import MAX_SNAPSHOT_BYTES, DraftContent
+from .invoice_summary import Ways, message_head, payment_ways
+from .invoice_summary import seller_of as _seller
 from .invoice_words import amount_of, day_of, file_name, name_of, sums_of
 from .invoicing import InvoiceTotals, compute_totals
 from .mail import valid_email
+from .mail_look import Picture, card, look_of, written
+from .mail_look import message as framed
 from .mailbox_send import OutgoingMail, open_mailbox, send_once
 from .mailbox_store import (
     MailboxSetup,
@@ -61,7 +65,8 @@ SEND_TIMEOUT_S = 15.0
 MAX_REPLY_BYTES = 16_384
 API_KEY = re.compile(r"re_[A-Za-z0-9_-]{8,200}")
 SHOWN_PAGES = 4  # keeps the message small enough for every mail provider; the PDF has every page
-PAGE_PIXELS = 1280  # sharp at the 640-pixel width it is shown at
+SHOWN_WIDTH = 640
+PAGE_PIXELS = 2 * SHOWN_WIDTH  # sharp on every screen
 PNG_LIMIT = 350_000  # a page with a painted background is smaller, and still clear, as a JPEG
 # Apple's private addresses only accept mail from the app they were made for, so a client's reply would be lost.
 PRIVATE_RELAY = "@privaterelay.appleid.com"
@@ -134,11 +139,6 @@ def _plain(value: str) -> str:
     return " ".join("".join(c if c.isprintable() and c not in '"\\<>()[]@,;:' else " " for c in value).split())
 
 
-def _seller(draft: DraftContent) -> str:
-    label = draft.presentation.sender_label if draft.presentation else ""
-    return ((draft.sender.name if draft.sender else "") or label).strip()
-
-
 def envelope(draft: DraftContent, user: VerifiedPrincipal, address: str, *, own_mailbox: bool = False) -> EmailEnvelope:
     """`own_mailbox` is the person's connected mailbox. It takes the replies, and Vayad is not named as the sender."""
     seller = _plain(_seller(draft))[:80]
@@ -187,10 +187,10 @@ def page_pictures(pdf: bytes) -> tuple[list[Page], int]:
     return pages, count - len(pages)
 
 
-INK, MUTED = "#16191D", "#5B636D"
+ON_PDF = "the attached PDF"
 
 
-def _text(draft: DraftContent, message: str, head: EmailEnvelope, closing: str) -> str:
+def _text(draft: DraftContent, message: str, head: EmailEnvelope, closing: str, ways: Ways | None) -> str:
     """The same invoice in words, for mail apps that show text only."""
     invoice = draft.invoice
     totals = compute_totals(invoice)
@@ -198,7 +198,7 @@ def _text(draft: DraftContent, message: str, head: EmailEnvelope, closing: str) 
     rows = [(line.description, amount.total) for line, amount in zip(invoice.items, totals.lines, strict=True)]
     rows.extend((label, "-" + value if label == "Discount" else value) for label, value in sums_of(draft, totals))
     lines = [message, "", _headline(draft, totals), "", *(f"{label}: {amount_of(value, digits)}" for label, value in rows),
-             "", f"The PDF is attached: {head.attachment}", "", closing]
+             *(["", ways.text] if ways else []), "", f"The PDF is attached: {head.attachment}", "", closing]
     return "\n".join(lines).strip() + "\n"
 
 
@@ -208,28 +208,29 @@ def _headline(draft: DraftContent, totals: InvoiceTotals) -> str:
             f"due {day_of(draft.invoice.due_date)}")
 
 
-def compose(draft: DraftContent, message: str, head: EmailEnvelope, *, shown: int, more: int) -> tuple[str, str]:
+class Message(NamedTuple):
+    html: str
+    text: str
+    pictures: list[Picture]  # the logo and the payment codes. The pages are added by whoever made them.
+
+
+def compose(draft: DraftContent, message: str, head: EmailEnvelope, *, shown: int, more: int) -> Message:
     """The HTML and plain-text versions. Everything a person typed is escaped; nothing is loaded from the web."""
-    message = message.strip()
+    message, look = message.strip(), look_of(draft)
     headline = _headline(draft, compute_totals(draft.invoice))
     closing = f"Sent by {_seller(draft)} with Vayad. Reply to this email to reach them at {head.reply_to}."
-    note = (f'<p dir="auto" style="margin:0;padding:0 4px 24px;color:{INK};font-size:16px;line-height:25px;word-break:break-word">'
-            f'{escape(message).replace(chr(10), "<br>")}</p>' if message else "")
+    top, pictures = message_head(draft, look)
     pages = "".join(
-        f'<img src="cid:page-{number}" width="640" alt="{escape(headline if number == 1 else f"Page {number} of the invoice")}" '
-        f'style="display:block;width:100%;max-width:640px;height:auto;margin:0 0 12px;border:0;color:{INK};font-size:16px;line-height:24px">'
+        f'<img src="cid:page-{number}" width="{SHOWN_WIDTH}" alt="{escape(headline if number == 1 else f"Page {number} of the invoice")}" '
+        f'style="display:block;width:100%;max-width:{SHOWN_WIDTH}px;height:auto;margin:0 0 12px;border:0;color:{look.ink};font-size:16px;line-height:24px">'
         for number in range(1, shown + 1))
+    # The pages say how to pay as well, but a page can't be pressed.
+    ways = payment_ways(draft, look, pdf=ON_PDF)
+    pay = card(look, f'<tr><td class="g" style="padding:24px 28px 28px">{ways.html}</td></tr>') if ways else ""
     rest = f"{more} more {'page' if more == 1 else 'pages'} in the attached PDF.<br>" if more else ""
-    html = f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<meta name="color-scheme" content="light"><title>{escape(head.subject)}</title></head>
-<body style="margin:0;padding:0;background:#EEF0F3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-<div style="display:none;max-height:0;overflow:hidden">{escape(headline)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF0F3"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px"><tr><td>{note}{pages}
-<p style="margin:0;padding:8px 4px;color:{MUTED};font-size:13px;line-height:19px;word-break:break-word">{rest}{escape(closing)}</p>
-</td></tr></table></td></tr></table></body></html>"""
-    return html, _text(draft, message, head, closing)
+    html = framed(look, title=head.subject, preheader=headline, content=card(look, top + written(message or headline)) + pages + pay, closing=rest + escape(closing),
+                  width=SHOWN_WIDTH)
+    return Message(html, _text(draft, message, head, closing, ways), pictures + (ways.pictures if ways else []))
 
 
 # ---- Provider --------------------------------------------------------------------------------------
@@ -274,11 +275,11 @@ def _refusal(status: int, body: bytes) -> HTTPException:
     return HTTPException(502, UNCONFIRMED)
 
 
-def _attachments(head: EmailEnvelope, pdf: bytes, pages: list[Page]) -> list[dict[str, str]]:
-    # Mail apps block data: images, so each page travels inside the message and is shown by its ID.
+def _attachments(head: EmailEnvelope, pdf: bytes, pages: list[Page], pictures: list[Picture]) -> list[dict[str, str]]:
+    # Mail apps block data: images, so each picture travels inside the message and is shown by its ID.
     return [{"filename": head.attachment, "content": base64.b64encode(pdf).decode(), "content_type": "application/pdf"}, *(
         {"filename": f"page-{number}.{page.kind}", "content": page.data, "content_type": f"image/{page.kind}", "content_id": f"page-{number}"}
-        for number, page in enumerate(pages, 1))]
+        for number, page in enumerate(pages, 1)), *(picture.file for picture in pictures)]
 
 
 def _pdf(draft: DraftContent, sender: VerifiedPrincipal) -> bytes:
@@ -362,8 +363,8 @@ def send_email(request: EmailRequest, user: Identity) -> EmailReceipt:
     head, by = _origin(request, sender)
     pdf = _pdf(draft, sender)
     pages, more = page_pictures(pdf)
-    html, text = compose(draft, request.message, head, shown=len(pages), more=more)
-    files, digest = _attachments(head, pdf, pages), _digest(sender, request)
+    html, text, pictures = compose(draft, request.message, head, shown=len(pages), more=more)
+    files, digest = _attachments(head, pdf, pages, pictures), _digest(sender, request)
     if isinstance(by, OwnMailbox):
         send_once(by.setup, by.who, by.stored, OutgoingMail(head.sender, head.address, request.to, head.subject, html, text, files), digest)
     else:
