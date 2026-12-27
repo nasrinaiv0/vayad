@@ -8,7 +8,7 @@ struct DatesPage: View {
         @Bindable var draft = draft
         Form {
             Section {
-                DatePicker("Invoice date", selection: $draft.issueDate, displayedComponents: .date).frame(minHeight: Look.control)
+                DatePicker("Invoice date", selection: $draft.issueDate, in: Dates.usable, displayedComponents: .date).frame(minHeight: Look.control)
                 Picker("Payment terms", selection: $draft.termsDays) {
                     ForEach(DraftContent.terms, id: \.self) { days in Text(verbatim: DraftForm.terms(days)).tag(days) }
                 }

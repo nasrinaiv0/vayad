@@ -23,7 +23,7 @@ struct StepForm: View {
         _day = State(initialValue: reminder.day)
         _count = State(initialValue: abs(reminder.day))
         _app = State(initialValue: reminder.app)
-        _written = State(initialValue: plan.words?[reminder.id])
+        _written = State(initialValue: studio.unsavedWords[plan.keys[index]] ?? plan.words?[reminder.id])
     }
 
     private var words: String { written ?? ReminderWords.usual(on: day) }
@@ -39,6 +39,7 @@ struct StepForm: View {
             NamedField(name: "Message", note: Text("Vayad starts with the client’s name, and adds the amount, the due date and how to pay.")) {
                 TextField("Message", text: text, prompt: Text(verbatim: ""), axis: .vertical).lineLimit(4...12).padding(.vertical, 12)
             }
+            if studio.unsavedWords[plan.keys[index]] != nil { Text("You haven’t saved this yet.").vayadFont(.footnote).foregroundStyle(Look.muted) }
         }
         .selectsNumbers()
         .formFoot {
@@ -54,7 +55,11 @@ struct StepForm: View {
             }
         }
         .onChange(of: day) { problem = nil }
-        .onChange(of: written) { problem = nil }
+        .onChange(of: written) {
+            problem = nil
+            // Closing the sheet keeps the words, so looking something up loses nothing.
+            studio.keep(unsaved: written == plan.words?[plan.reminders[index].id] ? nil : written, for: plan.keys[index])
+        }
         .onChange(of: app) { problem = nil }
     }
 
@@ -82,6 +87,7 @@ struct StepForm: View {
         switch plan.changing(index, day: day, app: app, words: own, everywhere: others && everywhere) {
         case .failure(let found): problem = found.words
         case .success(let change):
+            studio.keep(unsaved: nil, for: plan.keys[index])
             studio.apply(.success(change))
             dismiss()
         }

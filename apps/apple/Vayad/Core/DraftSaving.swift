@@ -65,6 +65,16 @@ extension DraftStore {
     var isSaved: Bool { pending == nil && saved != nil && saved?.content == content }
     /// Another draft may take the place of this one without a question.
     var isSafeToReplace: Bool { isBlank || isSaved }
+
+    /// What a client would miss on the page, in the order of the page.
+    var missing: [MissingPart] {
+        let lines = form.lines
+        let items: [MissingPart] = lines.count == 1 && lines[0].isBlank ? [.item]
+            : lines.allSatisfy { Money.decimal(string: $0.unitPrice, digits: 4) ?? 1 == 0 } ? [.price] : []
+        return (clientName.trimmed.isEmpty ? [.client] : []) + items
+    }
+    /// Only an invoice without any item can't go out: something may well cost nothing.
+    var canGoOut: Bool { !missing.contains(.item) }
     var canSave: Bool { savesInAccount && knowsBusiness && amounts != nil && !exceedsSavedPriceLimit && cloud != .saving && cloud != .conflict }
 
     // MARK: Opening
@@ -238,3 +248,6 @@ extension DraftStore {
         startBlank()
     }
 }
+
+/// Something the review found missing on an invoice.
+enum MissingPart: Hashable, Sendable { case client, item, price }

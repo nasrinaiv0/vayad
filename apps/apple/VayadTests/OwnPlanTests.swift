@@ -70,6 +70,18 @@ import XCTest
 
     // MARK: What the device keeps
 
+    /// Own words in a reminder's sheet were gone when the sheet was closed to look something up.
+    func testWordsOfAClosedSheetWaitUntilTheyAreSavedOrTheReminderGoes() {
+        let studio = PlanStudio(owner: grant.user.id, disk: disk)
+        studio.keep(unsaved: "Hi Dirk, my own words.", for: 2)
+        XCTAssertEqual(studio.unsavedWords, [2: "Hi Dirk, my own words."])
+        studio.keep(unsaved: nil, for: 2)
+        XCTAssertEqual(studio.unsavedWords, [:])
+        studio.keep(unsaved: "Again", for: 2)
+        studio.run(.remove, on: 2)
+        XCTAssertEqual(studio.unsavedWords, [:], "A reminder that is gone keeps nothing")
+    }
+
     func testThePlanWaitsOnThisDeviceForItsAccount() throws {
         let me = grant.user.id, dirk = UUID(), studio = PlanStudio(owner: me, disk: disk)
         XCTAssertEqual(studio.now, .first)

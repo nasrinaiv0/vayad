@@ -90,11 +90,18 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
     func testARefusedOrSwappedSignInIsForgotten() async throws {
         for status in [400, 401, 403] {
             keep()
-            let account = try account(renew: { _ in throw APIError.server(status) })
+            try DraftDisk.standard.write(DeviceDraft(form: written), owner: person)
+            let account = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(status) })
             await account.resume()
             XCTAssertFalse(vault.holdsSession)
             XCTAssertFalse(account.awaitsUnlock)
-            XCTAssertFalse(account.message.isEmpty)
+            XCTAssertEqual(account.message, "Your sign-in ended. Sign in again to go on with your invoice.")
+            XCTAssertNil(account.grant)
+            XCTAssertNil(account.draft, "Nothing opens before the same person has signed in")
+            await signIn(account, as: person)
+            XCTAssertEqual(account.draft?.clientName, "River Lane")
+            account.logout()
+            XCTAssertNil(DraftDisk.standard.read(person), "Logging out takes it along")
         }
         keep()
         let other = grant("other", for: UUID())
@@ -102,6 +109,137 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         await account.resume()
         XCTAssertNil(account.grant)
         XCTAssertFalse(vault.holdsSession)
+        XCTAssertEqual(account.message, "Your sign-in ended. Sign in again to go on.")
+    }
+
+    // MARK: A sign-in that ends by itself takes nothing
+
+    private var written: DraftForm {
+        var form = DraftForm(currency: "PHP", days: 30)
+        form.client = "River Lane"
+        return form
+    }
+
+    /// Signs someone in with a code by email. The address starts with the account's number.
+    @Sendable private static func provider(_ seen: ServiceStub.Seen) -> ServiceStub.Answer {
+        switch seen.request.url?.path {
+        case "/auth/v1/verify":
+            let id = (seen.json?["email"] as? String ?? "").prefix { $0 != "@" }
+            return .init(body: "{\"access_token\":\"\(id)\",\"expires_in\":600,\"user\":{\"id\":\"\(id)\"}}")
+        case "/auth/v1/user": return .init(body: "{\"id\":\"\(seen.token?.dropFirst(7) ?? "")\"}")
+        default: return .init(status: 401)
+        }
+    }
+    private func signIn(_ account: NativeAccount, as id: UUID) async {
+        await account.authenticate("/auth/v1/verify", body: ["email": "\(id)@example.test", "token": "123456", "type": "email"])
+    }
+
+    /// The device can't keep the sign-in, so a refusal ends it. Only the same person gets the invoice back.
+    func testARefusalKeepsTheInvoiceForTheSamePersonOnly() async throws {
+        vault.refusesToSave = true
+        let account = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(400) })
+        await signIn(account, as: person)
+        account.draft?.clientName = "River Lane"
+        account.contacts = [LocalContact(name: "Haven Coffee")]
+        let permit = try XCTUnwrap(account.draft?.exportPermit)
+        await account.grant?.checkResponse(401)
+        XCTAssertNil(account.grant)
+        XCTAssertFalse(permit.isValid)
+        XCTAssertEqual(account.message, "Your sign-in has to be renewed. Sign in again to go on. What you were working on waits on this device.")
+        await signIn(account, as: person)
+        XCTAssertEqual(account.draft?.clientName, "River Lane")
+        XCTAssertEqual(account.contacts.map(\.name), ["Haven Coffee"])
+
+        await account.grant?.checkResponse(401)
+        let other = UUID()
+        await signIn(account, as: other)
+        XCTAssertEqual(account.draft?.owner, other)
+        XCTAssertEqual(account.draft?.clientName, "")
+        XCTAssertTrue(account.contacts.isEmpty)
+        XCTAssertNil(DraftDisk.standard.read(person))
+        account.logout()
+    }
+
+    func testTheEndOfTheHourKeepsTheInvoiceWithoutASavedSignIn() async throws {
+        keep()
+        vault.refusesToSave = true
+        let short = grant("short", lasts: 0.5)
+        let account = try account(renew: { _ in short })
+        await account.resume()
+        account.draft?.clientName = "River Lane"
+        try await Task.sleep(for: .seconds(0.7))
+        account.expireIfNeeded()
+        XCTAssertNil(account.grant)
+        XCTAssertFalse(account.awaitsUnlock)
+        XCTAssertEqual(account.message, "Your sign-in ended. Sign in again to go on with your invoice.")
+        XCTAssertEqual(account.draft?.clientName, "River Lane")
+        account.logout()
+    }
+
+    /// Going back from the sign-in page, or to another way to sign in, is not logging out.
+    func testLeavingTheSignInPageTakesNothing() async throws {
+        keep()
+        try DraftDisk.standard.write(DeviceDraft(form: written), owner: person)
+        let account = try account(renew: { _ in throw URLError(.timedOut) })
+        await account.resume()
+        account.endSignIn()
+        XCTAssertFalse(vault.holdsSession)
+        XCTAssertFalse(account.awaitsUnlock)
+        XCTAssertTrue(account.message.isEmpty)
+        XCTAssertEqual(DraftDisk.standard.read(person)?.form?.client, "River Lane")
+        account.signOut()
+        XCTAssertNil(DraftDisk.standard.read(person))
+    }
+
+    /// Free has room for one account. Someone who is turned away takes nothing from the one who was here.
+    func testAnAccountThatFindsNoRoomTakesNothing() async throws {
+        vault.refusesToSave = true
+        let account = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(400) }, paid: { false })
+        await signIn(account, as: person)
+        account.draft?.clientName = "River Lane"
+        await account.grant?.checkResponse(401)
+        await signIn(account, as: UUID())
+        XCTAssertNil(account.grant)
+        XCTAssertTrue(account.message.hasPrefix("Free allows one account on this device."))
+        await signIn(account, as: person)
+        XCTAssertEqual(account.draft?.clientName, "River Lane")
+        account.logout()
+    }
+
+    /// "Sign out other devices" is for a lost phone. While the sign-in there is still good, the provider says that someone
+    /// ended it, and then its records go. The same goes for an account that was deleted.
+    func testASignInEndedFromAnotherDeviceTakesItsRecordsAlong() async throws {
+        for code in [#"{"code":"session_not_found"}"#, #"{"code":403,"error_code":"user_not_found"}"#] {
+            keep()
+            let fresh = grant("fresh", refresh: "second")
+            let service = ServiceStub.service { $0.request.url?.path == "/auth/v1/user" ? .init(status: 403, body: code) : .init(status: 401) }
+            let account = try account(service: service, renew: { token in
+                guard token == "saved" else { throw APIError.server(400) }
+                return fresh
+            })
+            await account.resume()
+            account.draft?.clientName = "River Lane"
+            account.draft?.flush()
+            let open = try XCTUnwrap(account.grant)
+            try? await account.service.vayad(.get, "/api/v1/one", grant: open)
+            XCTAssertNil(account.grant)
+            for _ in 0..<40 where account.draft != nil { try await Task.sleep(for: .milliseconds(50)) }
+            XCTAssertNil(account.draft)
+            XCTAssertNil(DraftDisk.standard.read(person))
+            XCTAssertEqual(account.message, "Your sign-in ended. Sign in again to go on.")
+        }
+    }
+
+    /// One mistyped digit was answered with "Check your connection or try another sign-in method".
+    func testAMistypedCodeSaysToCheckTheDigits() async throws {
+        let refusing = ServiceStub.service { _ in .init(status: 403, body: #"{"code":403,"error_code":"otp_expired","msg":"Token has expired or is invalid"}"#) }
+        let account = try account(service: refusing, renew: { _ in throw APIError.server(400) })
+        await signIn(account, as: person)
+        XCTAssertNil(account.grant)
+        XCTAssertEqual(account.message, "That code didn’t work. Check the digits, or send a new one.")
+        let down = try self.account(service: ServiceStub.service { _ in throw URLError(.notConnectedToInternet) }, renew: { _ in throw APIError.server(400) })
+        await signIn(down, as: person)
+        XCTAssertEqual(down.message, "Couldn’t sign in. Check your connection or try another sign-in method.")
     }
 
     func testAnEnrolledSecondFactorIsStillAsked() async throws {
@@ -157,8 +295,11 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         XCTAssertEqual(account.deviceOnly.lines, [], "Premium keeps the name in the account")
         account.draft?.clientName = "River Lane"
         XCTAssertEqual(account.deviceOnly.lines, ["Your open invoice"])
+        let chat = Chat(messages: [ChatMessage(.person("Invoice River Lane"))])
+        try ChatDisk.standard.write([chat], owner: person)
         account.signOut()
         XCTAssertTrue(account.deviceOnly.isEmpty)
+        XCTAssertFalse(ChatDisk.standard.holdsSomething)
     }
 
     func testItRenewsByItselfWhileOpen() async throws {
@@ -213,8 +354,10 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         account.logout()
     }
 
-    /// What was asked apart from the total, which an open invoice asks for by itself.
-    private var asked: [ServiceStub.Seen] { ServiceStub.requests.filter { $0.request.url?.path != "/api/v1/draft/invoice-totals" } }
+    /// What was asked apart from the total, which an open invoice asks for by itself, and apart from who ended a sign-in.
+    private var asked: [ServiceStub.Seen] {
+        ServiceStub.requests.filter { !["/api/v1/draft/invoice-totals", "/auth/v1/user"].contains($0.request.url?.path) }
+    }
 
     /// The service refuses "fresh" and accepts every other sign-in.
     private func refusingService() -> AccountService {

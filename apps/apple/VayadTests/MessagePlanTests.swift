@@ -216,6 +216,73 @@ import XCTest
         XCTAssertNil(desk.plan(for: invoice(), of: UUID()))
     }
 
+    private func stocked() async -> (MessageDesk, AccountService) {
+        let service = ServiceStub.service { seen in
+            switch (seen.request.httpMethod ?? "", seen.request.url?.path ?? "") {
+            case ("GET", "/api/v1/personal/messages"): .init(body: RoutineWorld.messages)
+            case ("GET", "/rest/v1/business_profiles"): .init(body: "[]")
+            default: .init(body: "[]")
+            }
+        }
+        let desk = MessageDesk()
+        await desk.load(service, grant)
+        return (desk, service)
+    }
+
+    /// Someone writes their own words, closes the sheet to look something up, and finds the old text again.
+    func testOwnWordsStayWithTheReminderUntilItGoesOut() async throws {
+        let (desk, service) = await stocked()
+        let plan = try XCTUnwrap(desk.ready.first), usual = try XCTUnwrap(plan.readyStep).words
+        XCTAssertEqual(desk.readyStep(of: plan)?.words, usual)
+        desk.write("Hi Dirk, these are my own words about the invoice.", for: plan)
+        // The sheet closes and opens again: it asks the same desk.
+        XCTAssertEqual(desk.readyStep(of: plan)?.words, "Hi Dirk, these are my own words about the invoice.")
+        XCTAssertEqual(plan.readyStep?.words, usual, "The plan itself keeps its words")
+        desk.write(usual, for: plan)
+        XCTAssertEqual(desk.readyStep(of: plan)?.words, usual)
+        desk.write("Other words", for: plan)
+        let step = try XCTUnwrap(desk.readyStep(of: plan))
+        let problem = await desk.settle(step, of: plan, in: step.channel, sent: true, service, grant)
+        XCTAssertNil(problem)
+        XCTAssertEqual(ServiceStub.requests.last?.json?["sent"] as? Bool, true)
+    }
+
+    /// Skip this one and Mark as sent acted with one tap and couldn't be taken back.
+    func testASkippedReminderComesBackWithUndo() async throws {
+        let (desk, service) = await stocked()
+        let plan = try XCTUnwrap(desk.ready.first), step = try XCTUnwrap(plan.readyStep)
+        func posts() -> Int { ServiceStub.requests.filter { $0.request.httpMethod == "POST" }.count }
+        var problems = [String]()
+        let undo = desk.putAway(step, of: plan, in: step.channel, sent: false, service, grant, wait: .milliseconds(300)) { problems.append($0) }
+        XCTAssertTrue(desk.ready.isEmpty, "Off the list at once")
+        XCTAssertNil(desk.readyStep(of: plan))
+        XCTAssertEqual(posts(), 0, "The service hears nothing while Undo is there")
+        XCTAssertTrue(undo())
+        XCTAssertEqual(desk.ready.map(\.id), [plan.id])
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertEqual(posts(), 0, "Taken back for good")
+
+        let late = desk.putAway(step, of: plan, in: step.channel, sent: false, service, grant, wait: .milliseconds(100)) { problems.append($0) }
+        for _ in 0..<40 where posts() == 0 { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(posts(), 1)
+        XCTAssertEqual(ServiceStub.requests.last?.json?["sent"] as? Bool, false)
+        for _ in 0..<40 where desk.isBusy { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertFalse(late(), "Too late: the service has it")
+        XCTAssertEqual(problems, [])
+    }
+
+    /// When the service doesn't take it, the reminder is ready again and the person hears why.
+    func testAReminderThatCouldNotBePutAwayIsReadyAgain() async throws {
+        let (desk, _) = await stocked()
+        let plan = try XCTUnwrap(desk.ready.first), step = try XCTUnwrap(plan.readyStep)
+        var problems = [String]()
+        let down = ServiceStub.service { _ in .init(status: 503, body: "{}") }
+        _ = desk.putAway(step, of: plan, in: step.channel, sent: true, down, grant, wait: .milliseconds(50)) { problems.append($0) }
+        for _ in 0..<40 where problems.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(problems.count, 1)
+        XCTAssertEqual(desk.ready.map(\.id), [plan.id])
+    }
+
     func testCountsAsSentOnlyWhenThePersonSaysSo() async throws {
         let service = ServiceStub.service { seen in
             switch (seen.request.httpMethod ?? "", seen.request.url?.path ?? "") {

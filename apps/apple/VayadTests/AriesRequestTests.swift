@@ -142,6 +142,37 @@ final class AriesRequestTests: XCTestCase {
         XCTAssertFalse(answer("Tell me a story").isClear)
     }
 
+    /// On the web "2 days x 1500,50" became an invoice of 300,100. A comma before two digits is cents everywhere.
+    func testADecimalCommaIsNeverReadAsThousands() throws {
+        for (text, price) in [("Invoice for Horizon Studio, 2 days x 1500,50", "1500.5"), ("Invoice for Horizon Studio, 2 days x 1.500,50", "1500.5"),
+                              ("Invoice for Horizon Studio, 2 days x 1,500.50", "1500.5"), ("Invoice for Horizon Studio, 2 days x 1,500", "1500")] {
+            let item = try XCTUnwrap(invoice(text).items.first, text)
+            XCTAssertEqual(item.quantity, "2", text)
+            XCTAssertEqual(item.price.flatMap { Money.decimal(string: $0, digits: 4) }, Money.decimal(string: price, digits: 4), text)
+        }
+        // Nobody can tell 1500 from 1.50 here, so no price is guessed.
+        XCTAssertNil(try invoice("Invoice for Horizon Studio, 2 days x 1.500").items.first?.price)
+    }
+
+    /// "How should I answer a client who says the price is too high?" got "I can take you there." and a button to the clients.
+    func testAQuestionForAdviceIsNotAnsweredWithAPage() {
+        func answer(_ text: String, ai: Bool = true) -> DeviceAnswer { DeviceAnswer(to: text, read(text), ai: ai) }
+        for text in ["How should I answer a client who says the price is too high?", "How do I raise my price with an old client?",
+                     "My customer never pays on time and I am tired of it"] {
+            XCTAssertNil(answer(text).card, text)
+            XCTAssertFalse(answer(text).isClear, text)
+            XCTAssertEqual(answer(text).text, "On this device I can write an invoice from one sentence, offer ready-made terms and open pages. Other questions need Aries AI.")
+        }
+        XCTAssertTrue(answer("Tell me a story", ai: false).text.hasSuffix("Other questions need Aries AI, which isn’t available right now."))
+        // Someone who names a page still gets it.
+        XCTAssertEqual(answer("Overdue invoices").card, .page(.invoices))
+        XCTAssertFalse(answer("Overdue invoices").isClear)
+        XCTAssertEqual(answer("Show my clients").card, .page(.clients))
+        XCTAssertEqual(answer("Where are my templates?").card, .page(.templates))
+        XCTAssertEqual(DeviceAnswer.noDesigns.text, "I can’t make new designs right now. There are ready-made ones in Templates.")
+        XCTAssertEqual(DeviceAnswer.noDesigns.card, .page(.templates))
+    }
+
     func testWhatIsWorthReadingAsAnInvoice() {
         for text in ["Invoice Dirk 3 hours of design at 1,500", "Bill Dirk for the logo", "Please charge Dirk 500 for a template design"] {
             XCTAssertTrue(AriesRequest.isBilling(text), text)

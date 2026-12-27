@@ -178,6 +178,16 @@ extension AccountService {
     /// Sends a request that comes before a sign-in, or ends one.
     func send(_ request: URLRequest) async throws -> Reply { try await accepted(exchange(request)) }
 
+    /// Someone ended this sign-in from another device, or the account is gone. The provider can tell that only while the
+    /// sign-in itself would still be good.
+    func wasEnded(_ grant: Grant) async -> Bool {
+        guard grant.isCurrent, let request = try? databaseRequest(.get, "/auth/v1/user", token: grant.access_token),
+              let reply = try? await exchange(request), reply.status == 403,
+              let answer = try? JSONSerialization.jsonObject(with: reply.data) as? [String: Any] else { return false }
+        let code = answer["error_code"] as? String ?? answer["code"] as? String
+        return code == "session_not_found" || code == "user_not_found"
+    }
+
     private func accepted(_ reply: Reply) throws -> Reply {
         guard (200..<300).contains(reply.status) else { throw APIError.refused(reply.status, reply.data) }
         return reply

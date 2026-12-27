@@ -14,16 +14,16 @@ struct PaymentSheet: View {
             SheetForm {
                 Text("\(name) · \(Money.format(string: form.estimate.balance, currency: form.estimate.currency)) left to pay")
                     .vayadFont(.subheadline).foregroundStyle(Look.muted)
-                NamedField(name: "Amount received (\(form.estimate.currency))", problem: form.problem == .invalid ? Text("Check the amount and the date.") : nil) {
+                NamedField(name: "Amount received (\(form.estimate.currency))", problem: amountProblem) {
                     DecimalField("Amount received (\(form.estimate.currency))", value: $form.amount)
                 }
                 .disabled(form.unsettled != nil)
-                DateField(name: "Date received", day: $form.day, days: Date.distantPast...Date()).disabled(form.unsettled != nil)
+                DateField(name: "Date received", day: $form.day, days: Dates.usable.lowerBound...Date()).disabled(form.unsettled != nil)
                 Text("For your own records. Vayad doesn’t collect or verify payments.").vayadFont(.footnote).foregroundStyle(Look.muted)
             }
             .selectsNumbers()
             .formFoot {
-                if let problem { Text(problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
+                if let problem { problem.vayadFont(.subheadline).foregroundStyle(Look.late) }
                 Button { Task { await send() } } label: { Text(form.busy ? "Saving…" : "Record payment").frame(maxWidth: .infinity) }
                     .buttonStyle(.vayadPrimary).disabled(form.busy)
             }
@@ -39,12 +39,20 @@ struct PaymentSheet: View {
         return number
     }
 
-    private var problem: LocalizedStringKey? {
+    private var amountProblem: Text? {
+        switch form.problem {
+        case .invalid: Text("Check the amount and the date.")
+        case .tooMuch: Text("That is more than the \(Money.format(string: form.estimate.balance, currency: form.estimate.currency)) left to pay.")
+        case nil, .changed, .unknown: nil
+        }
+    }
+
+    private var problem: Text? {
         switch form.problem {
         // The amount says this one itself.
-        case nil, .invalid: nil
-        case .changed: "The balance changed. Close this, check the invoice and try again."
-        case .unknown: "Could not record this payment. Your entries are still here."
+        case nil, .invalid, .tooMuch: nil
+        case .changed: form.refusal.map { Text(verbatim: $0) } ?? Text("This invoice changed. Close this and check the invoice.")
+        case .unknown: Text("Could not record this payment. Your entries are still here.")
         }
     }
 

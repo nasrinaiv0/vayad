@@ -161,30 +161,9 @@ private struct ProfileNameGroup: View {
 // MARK: Logging out
 
 extension View {
-    /// The one question before an account leaves this device. It names what would be lost.
+    /// The one question before an account leaves this device. It names what would be lost. Without `leave`, yes logs out.
     func logOutQuestion(isPresented: Binding<Bool>, leave: (() -> Void)? = nil) -> some View {
         modifier(LogOutQuestion(isPresented: isPresented, leave: leave))
-    }
-}
-
-/// Leaves an account that is locked or half open. The question comes only when this device holds work that would go too.
-struct LeaveButton: View {
-    let title: LocalizedStringKey
-    /// Nil signs out.
-    var leave: (() -> Void)?
-    @Environment(NativeAccount.self) private var account
-    @State private var isAsking = false
-
-    init(_ title: LocalizedStringKey, leave: (() -> Void)? = nil) {
-        self.title = title
-        self.leave = leave
-    }
-
-    var body: some View {
-        Button(title) {
-            if !account.deviceOnly.isEmpty { isAsking = true } else if let leave { leave() } else { account.signOut() }
-        }
-        .logOutQuestion(isPresented: $isAsking, leave: leave)
     }
 }
 

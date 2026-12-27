@@ -189,7 +189,8 @@ struct DeviceAnswer: Equatable, Sendable {
         self.isClear = isClear
     }
 
-    init(to message: String, _ request: AriesRequest) {
+    /// `ai` is whether Aries AI could answer, now or after the person allows it.
+    init(to message: String, _ request: AriesRequest, ai: Bool = true) {
         if let known = Self.known(message) { self = known; return }
         if case .invoice(let idea) = request {
             if idea.isBlank {
@@ -202,14 +203,25 @@ struct DeviceAnswer: Equatable, Sendable {
             self.init(text: String(localized: "Here is some ready-made wording. You can edit it after you add it."), card: .terms(TermsWording.fitting(message)))
         } else if message.has(#"\b(?:remind(?:ers?)?|follow[- ]?ups?|chase)\b"#), !Self.wantsPage(message) {
             self.init(text: String(localized: "These are common times to remind a client."), card: Self.usualReminders)
-        } else if case .page(let page) = request {
+        } else if case .page(let page) = request, Self.namesPage(message) {
             self.init(text: String(localized: "I can take you there."), card: .page(page), isClear: Self.wantsPage(message))
         } else {
-            self.init(text: String(localized: "On this device I can fill in an invoice from one sentence, offer ready-made terms and open pages."))
+            let here = String(localized: "On this device I can write an invoice from one sentence, offer ready-made terms and open pages.")
+            self.init(text: here + " " + (ai ? String(localized: "Other questions need Aries AI.")
+                : String(localized: "Other questions need Aries AI, which isn’t available right now.")))
         }
     }
 
     static var invoiceWords: String { String(localized: "Here is your invoice to check.") }
+    /// For someone who asks for a new design where none can be made.
+    static var noDesigns: DeviceAnswer {
+        DeviceAnswer(text: String(localized: "I can’t make new designs right now. There are ready-made ones in Templates."), card: .page(.templates), isClear: true)
+    }
+
+    /// "Overdue invoices" names a page. "How do I raise my price with an old client?" only mentions one.
+    private static func namesPage(_ message: String) -> Bool {
+        wantsPage(message) || (!message.contains("?") && message.split(whereSeparator: \.isWhitespace).count <= 3)
+    }
 
     private static func wantsPage(_ message: String) -> Bool {
         message.has(#"^\s*(?:please\s+)?(?:show|open|find|go to|take me to|where (?:is|are)|see|browse)\b"#)

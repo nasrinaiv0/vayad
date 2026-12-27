@@ -12,8 +12,6 @@ struct MessagePlanSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// Another app than the planned one, for this message only.
     @State private var other: MessagePlan.App?
-    /// Other words, for this message only.
-    @State private var words: String?
     @State private var outgoing: OutgoingReminder?
     @State private var removing: MessagePlan?
     @State private var notice: WorkNotice?
@@ -44,10 +42,8 @@ struct MessagePlanSheet: View {
 
     /// The message that is ready, with the words and the app chosen here.
     private var next: OutgoingReminder? {
-        guard let plan = desk.plan(id), var step = plan.readyStep else { return nil }
-        let app = other ?? step.channel
-        step.words = words ?? step.words
-        return OutgoingReminder(plan: plan, step: step, app: app)
+        guard let plan = desk.plan(id), let step = desk.readyStep(of: plan) else { return nil }
+        return OutgoingReminder(plan: plan, step: step, app: other ?? step.channel)
     }
 
     @ViewBuilder private func content(_ plan: MessagePlan) -> some View {
@@ -69,12 +65,12 @@ struct MessagePlanSheet: View {
         let plan = next.plan
         return VStack(alignment: .leading, spacing: 14) {
             ChoiceField(name: "Send in", choices: MessagePlan.App.allCases, current: next.app, label: \.label) { other = $0 }
-            MessageLetter(words: Binding(get: { next.step.words }, set: { words = $0 }), message: plan.message(from: desk.sender), app: next.app,
+            MessageLetter(words: Binding(get: { next.step.words }, set: { desk.write($0, for: plan) }), message: plan.message(from: desk.sender), app: next.app,
                           client: plan.recipient, startsTyping: edits)
             Button("Skip this one") { skip(next.step, of: plan, in: next.app) }.buttonStyle(.vayadQuiet)
         }
         .disabled(desk.isBusy)
-        .onChange(of: next.step.position) { (other, words) = (nil, nil) }
+        .onChange(of: next.step.position) { other = nil }
     }
 
     @ViewBuilder private func buttons(_ plan: MessagePlan) -> some View {
@@ -97,10 +93,8 @@ struct MessagePlanSheet: View {
 
     private func skip(_ step: MessagePlan.Step, of plan: MessagePlan, in app: MessagePlan.App) {
         guard let grant = account.grant else { return }
-        Task {
-            let problem = await desk.settle(step, of: plan, in: app, sent: false, account.service, grant)
-            notice = problem.map { WorkNotice(verbatim: $0, isProblem: true) } ?? WorkNotice("Skipped")
-        }
+        let undo = desk.putAway(step, of: plan, in: app, sent: false, account.service, grant) { notice = WorkNotice(verbatim: $0, isProblem: true) }
+        notice = WorkNotice("Skipped") { if !undo() { notice = WorkNotice("This is saved already.") } }
     }
 }
 

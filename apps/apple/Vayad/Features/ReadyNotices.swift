@@ -27,8 +27,10 @@ struct ReadyNotices: View {
         .sheet(item: $shown) { MessagePlanSheet(id: $0.id, desk: desk, edits: $0.edits, tell: tell).modifier(AppLockPrivacyCover()) }
     }
 
-    private func row(_ plan: MessagePlan, _ step: MessagePlan.Step) -> some View {
-        ReadyLine(plan: plan, step: step, client: named ? plan.client : nil, way: plan.way(step, in: step.channel, from: desk.sender), isBusy: desk.isBusy, tell: tell) { wish in
+    private func row(_ plan: MessagePlan, _ planned: MessagePlan.Step) -> some View {
+        // With the person's own words, when they wrote some in the sheet.
+        let step = desk.readyStep(of: plan) ?? planned
+        return ReadyLine(plan: plan, step: step, client: named ? plan.client : nil, way: plan.way(step, in: step.channel, from: desk.sender), isBusy: desk.isBusy, tell: tell) { wish in
             switch wish {
             case .edit: shown = Shown(id: plan.id, edits: true)
             case .otherApp: shown = Shown(id: plan.id, edits: false)
@@ -39,14 +41,12 @@ struct ReadyNotices: View {
         }
     }
 
+    /// The service can't take this back, so it hears of it when Undo is gone.
     private func settle(_ plan: MessagePlan, _ step: MessagePlan.Step, sent: Bool) {
         guard let grant = account.grant else { return }
-        Task {
-            if let problem = await desk.settle(step, of: plan, in: step.channel, sent: sent, account.service, grant) {
-                return tell(WorkNotice(verbatim: problem, isProblem: true))
-            }
-            tell(sent ? WorkNotice(verbatim: plan.said(after: step)) : WorkNotice("Skipped"))
-        }
+        let tell = tell
+        let undo = desk.putAway(step, of: plan, in: step.channel, sent: sent, account.service, grant) { tell(WorkNotice(verbatim: $0, isProblem: true)) }
+        tell(WorkNotice(verbatim: sent ? plan.said(after: step) : String(localized: "Skipped")) { if !undo() { tell(WorkNotice("This is saved already.")) } })
     }
 }
 

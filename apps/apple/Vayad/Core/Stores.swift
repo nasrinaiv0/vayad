@@ -137,7 +137,7 @@ final class DraftStore {
     }
     var issueDate: Date {
         get { Dates.local(form.issued) }
-        set { form.issued = Dates.today(newValue) }
+        set { if Dates.usable.contains(newValue) { form.issued = Dates.today(newValue) } }
     }
     var dueDate: Date { Dates.local(form.due) }
     var termsDays: Int {
@@ -270,8 +270,9 @@ final class DraftStore {
 
     // MARK: Totals
 
+    /// The account and the service keep nine digits before the decimals, which holds an everyday price in rupiah or dong.
     var exceedsSavedPriceLimit: Bool {
-        form.items.contains { $0.unit_price.prefix(while: { $0 != "." }).count > 7 }
+        form.items.contains { $0.unit_price.prefix(while: { $0 != "." }).count > 9 }
     }
     /// The calculated amounts, or nil while they are not there.
     var amounts: InvoiceTotals? { if case .ready(let totals) = totals { totals } else { nil } }

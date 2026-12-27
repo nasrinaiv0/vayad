@@ -22,8 +22,9 @@ struct SignInCode: View {
             if email != nil {
                 Button(wait > 0 ? "Resend code in \(wait) s" : "Resend code", action: resend).buttonStyle(.vayadQuiet).disabled(wait > 0)
             }
-            LeaveButton(email == nil ? "Use another method" : "Use a different email",
-                        leave: account.deletionOnly ? { account.startDeletion() } : nil)
+            Button(email == nil ? "Use another method" : "Use a different email") {
+                if account.deletionOnly { account.startDeletion() } else { account.endSignIn() }
+            }
             .buttonStyle(.plain).vayadFont(.callout, .semibold).foregroundStyle(Look.link).frame(minHeight: Look.control)
         }
         .onAppear { isTyping = true }

@@ -73,7 +73,7 @@ struct EditorView: View {
         case .sender: SenderPage()
         case .reminders: if let saved = draft.saved { InvoiceReminders(invoice: saved.id, desk: desk) { self.page = nil } }
         case .repeats: RecurringView(source: draft.saved?.id)
-        case .review: ReviewView()
+        case .review: ReviewView(fix: fix)
         }
     }
 
@@ -107,6 +107,11 @@ struct EditorView: View {
     }
 
     // MARK: Changes
+
+    /// Leaves the review for the page that holds what it found missing.
+    private func fix(_ part: MissingPart) {
+        page = part == .client ? .client : draft.lines.first.map { .line($0.id, fresh: false) }
+    }
 
     private func choose(_ client: Contact) {
         Task { if await draft.choose(client) { designedFor = client.name } }

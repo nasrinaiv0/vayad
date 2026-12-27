@@ -2,6 +2,8 @@ import SwiftUI
 
 /// The invoice as the client gets it, and everything that can be done with it. The service draws the page.
 struct ReviewView: View {
+    /// Goes to the place in the invoice that holds what is missing.
+    var fix: (MissingPart) -> Void = { _ in }
     @Environment(DraftStore.self) private var draft
     @Environment(NativeAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
@@ -50,7 +52,7 @@ struct ReviewView: View {
 
     @ViewBuilder private var page: some View {
         if draft.exceedsSavedPriceLimit {
-            EmptyState("No PDF for this amount", text: "An invoice with a price of 10,000,000 or more can’t be saved to your account or made into a PDF yet.")
+            EmptyState("No PDF for this amount", text: "The highest price for one item is 999,999,999. Change the price to go on.")
         } else {
             switch paper {
             case .loading, .empty: WaitingPaper()
@@ -93,6 +95,7 @@ struct ReviewView: View {
 
     private var bar: some View {
         VStack(spacing: 10) {
+            StillMissing(missing: draft.missing, fix: fix)
             words
             if draft.cloud == .conflict {
                 Button("See the latest version") { act(compare) }.buttonStyle(.vayadPrimary)
@@ -109,7 +112,7 @@ struct ReviewView: View {
                 }
             } else {
                 Button { act(download) } label: { Label("Download PDF", icon: .download).frame(maxWidth: .infinity) }
-                    .buttonStyle(.vayadPrimary).disabled(file == nil)
+                    .buttonStyle(.vayadPrimary).disabled(file == nil || !draft.canGoOut)
                 NavigationLink("Compare plans") { PlanView() }.vayadFont(.footnote, .semibold).frame(minHeight: Look.control)
             }
         }
@@ -161,12 +164,12 @@ struct ReviewView: View {
 
     private var sendButton: some View {
         Button { act(send) } label: { Label("Send", icon: .paperPlane).frame(maxWidth: .infinity) }
-            .buttonStyle(.vayadPrimary).disabled(file == nil)
+            .buttonStyle(.vayadPrimary).disabled(file == nil || !draft.canGoOut)
     }
 
     private var more: some View {
         Menu {
-            if account.premium {
+            if account.premium, draft.canGoOut {
                 // Apple's share sheet also saves to Files. On a Mac it doesn't, so there the window that saves opens.
                 #if os(iOS)
                 if let file {
@@ -182,7 +185,7 @@ struct ReviewView: View {
             // The copy takes the place of this invoice, so this one has to be in the account first.
             if draft.canSave { Button { act(duplicate) } label: { Label("Duplicate", systemSized: .copy) } }
             Button { picksDesign = true } label: { Label("Change design", systemSized: .palette) }
-            if account.premium, let text = draft.invoiceText {
+            if account.premium, draft.canGoOut, let text = draft.invoiceText {
                 ShareLink(item: EstimateShare(text: text, permit: draft.exportPermit, confirm: letGo(draft.exportPermit)),
                           preview: SharePreview(draft.documentName)) { Label("Send as text", systemSized: .share) }
             }
@@ -280,6 +283,31 @@ struct ReviewView: View {
         case .success: note = String(localized: "PDF saved.")
         case .failure(let problem):
             if (problem as? CocoaError)?.code != .userCancelled { note = String(localized: "The PDF couldn’t be saved. Try another folder.") }
+        }
+    }
+}
+
+/// What a client would miss, each with the way to the place that holds it.
+private struct StillMissing: View {
+    let missing: [MissingPart]
+    let fix: (MissingPart) -> Void
+
+    var body: some View {
+        if !missing.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Still missing").vayadFont(.footnote, .semibold).foregroundStyle(Look.muted).accessibilityAddTraits(.isHeader)
+                ForEach(missing, id: \.self) { part in
+                    Button { fix(part) } label: { row(part) }.buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private func row(_ part: MissingPart) -> some View {
+        switch part {
+        case .client: VayadRow("Choose a client", detail: "The page doesn’t say who it is for", icon: .person, opens: true)
+        case .item: VayadRow("Add an item", detail: "What you provided and its price", icon: .invoice, opens: true)
+        case .price: VayadRow("Add a price", detail: "Every item costs nothing", icon: .receipt, opens: true)
         }
     }
 }

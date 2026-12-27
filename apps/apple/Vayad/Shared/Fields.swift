@@ -55,7 +55,7 @@ extension Text {
 struct DateField: View {
     let name: LocalizedStringKey
     @Binding var day: Date
-    var days: ClosedRange<Date> = Date.distantPast...Date.distantFuture
+    var days: ClosedRange<Date> = Dates.usable
 
     var body: some View {
         NamedField(name: name) { DatePicker(name, selection: $day, in: days, displayedComponents: .date).labelsHidden() }

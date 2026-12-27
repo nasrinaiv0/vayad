@@ -20,7 +20,7 @@ struct DeviceDraft: Codable, Equatable, Sendable {
 }
 
 /// Small files for each account, on this device only. iOS encrypts them while the device is locked, and
-/// they stay out of backups. Signing out erases them.
+/// they stay out of backups. Logging out erases them, and so does someone else who signs in.
 struct DraftDisk: Sendable {
     private let folder: URL
     static let standard = DraftDisk(folder: (FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
@@ -74,6 +74,14 @@ struct DraftDisk: Sendable {
 
     /// There is a file, also while nobody has opened the account yet.
     var holdsSomething: Bool { (try? FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty) == false }
+
+    /// Someone wrote an invoice here, also while nobody has opened the account yet.
+    var holdsInvoice: Bool {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.contains { file in
+            (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(DeviceDraft.self, from: $0) }?.form != nil
+        }
+    }
 
     /// One person is signed in at a time. Whatever someone else left behind goes.
     func eraseAll(except owner: UUID? = nil) {

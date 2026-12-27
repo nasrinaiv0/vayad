@@ -45,7 +45,7 @@ struct RecurringForm: View {
 
     @ViewBuilder private var content: some View {
         if !desk.takesNew {
-            note("New schedules aren’t available right now. You can pause or cancel the ones you have.")
+            note("New schedules aren’t available right now. You can pause or remove the ones you have.")
         } else {
             switch desk.drafts {
             case .loading: LoadingLine(label: "Loading your invoices…")

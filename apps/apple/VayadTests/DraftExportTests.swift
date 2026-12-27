@@ -22,8 +22,10 @@ final class DraftExportTests: XCTestCase {
             XCTAssertEqual(draft.content.invoice.items.first?.unit_price, Money.zero(currency:currency))
         }
         draft.currency = "CLF"
-        draft.lines[0].unitPrice = "123456789.1234"
+        draft.lines[0].unitPrice = "1234567890.1234"
         XCTAssertTrue(draft.exceedsSavedPriceLimit)
+        draft.lines[0].unitPrice = "123456789.1234"
+        XCTAssertFalse(draft.exceedsSavedPriceLimit)
         XCTAssertEqual(draft.content.invoice.items[0].unit_price, "123456789.1234")
         draft.lines[0].unitPrice = "1234567.1234"
         XCTAssertFalse(draft.exceedsSavedPriceLimit)

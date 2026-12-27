@@ -28,6 +28,47 @@ import XCTest
         XCTAssertEqual(fields.payment, "")
     }
 
+    /// An untouched invoice went all the way to Send as "Item 1" for nothing and for nobody.
+    func testTheReviewSaysWhatIsMissingAndAnEmptyInvoiceStays() {
+        let draft = store()
+        XCTAssertEqual(draft.missing, [.client, .item])
+        XCTAssertFalse(draft.canGoOut)
+        draft.clientName = "River Lane"
+        XCTAssertEqual(draft.missing, [.item])
+        draft.lines[0].description = "Research"
+        XCTAssertEqual(draft.missing, [.price])
+        XCTAssertTrue(draft.canGoOut, "Something may well cost nothing")
+        draft.lines[0].unitPrice = "1250"
+        XCTAssertEqual(draft.missing, [])
+    }
+
+    /// A slip in the year, such as 26202, gave a day that nothing could read again.
+    func testAYearThatMakesNoSenseIsNotKept() throws {
+        let draft = store()
+        let before = draft.form.issued
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        for year in [26202, 1899, 2101] {
+            draft.issueDate = try XCTUnwrap(calendar.date(from: DateComponents(year: year, month: 12, day: 12)))
+            XCTAssertEqual(draft.form.issued, before, "\(year)")
+        }
+        draft.issueDate = try XCTUnwrap(calendar.date(from: DateComponents(year: 2100, month: 12, day: 31, hour: 12)))
+        XCTAssertEqual(draft.form.issued, "2100-12-31")
+        draft.issueDate = try XCTUnwrap(calendar.date(from: DateComponents(year: 1900, month: 1, day: 2)))
+        XCTAssertEqual(draft.form.issued, "1900-01-02")
+    }
+
+    /// Rupiah and dong: fifteen million is an everyday price, and the account keeps nine digits.
+    func testAPriceOfTenMillionOrMoreIsKept() {
+        let draft = store()
+        draft.lines[0].unitPrice = "15000000"
+        XCTAssertFalse(draft.exceedsSavedPriceLimit)
+        draft.lines[0].unitPrice = "999999999.9999"
+        XCTAssertFalse(draft.exceedsSavedPriceLimit)
+        draft.lines[0].unitPrice = "1000000000"
+        XCTAssertTrue(draft.exceedsSavedPriceLimit)
+    }
+
     func testItemsTakeThePlaceOfTheEmptyFirstLine() {
         let draft = store()
         XCTAssertEqual(draft.room, 50)

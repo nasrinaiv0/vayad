@@ -160,13 +160,37 @@ class AppleWorkTests(unittest.TestCase):
             if lines:
                 direct[path.stem] = lines
         self.assertEqual(sorted(direct), ["AccountViews", "WelcomeView"])
-        # After a deletion session, which holds nothing, and behind the question about leaving.
-        self.assertEqual(len(direct["WelcomeView"]), 2)
-        welcome = (CORE.parent / "Features/WelcomeView.swift").read_text()
-        self.assertIn(".logOutQuestion(isPresented: $isLeaving, leave: leave)", welcome)
-        self.assertEqual(len(direct["AccountViews"]), 2)
-        accounts = (CORE.parent / "Features/AccountViews.swift").read_text()
-        self.assertIn("if !account.deviceOnly.isEmpty { isAsking = true }", accounts)
+        # After a deletion session, which holds nothing, and behind the question.
+        self.assertEqual((len(direct["WelcomeView"]), len(direct["AccountViews"])), (1, 1))
+        features = CORE.parent / "Features"
+        self.assertIn("if account.deviceOnly.isEmpty { account.startDeletion() } else { isDeleting = true }", (features / "SignInView.swift").read_text())
+        # Leaving a page of the sign-in is not logging out. What waits on this device stays.
+        for page in ("UnlockView", "WelcomeView", "SignInView", "SignInCode"):
+            self.assertIn("account.endSignIn()", (features / f"{page}.swift").read_text(), page)
+
+    def test_a_sign_in_that_ended_speaks_the_web_apps_words(self):
+        web = Path(ROOT / "apps/web/src/lib/leftRecords.ts").read_text(), Path(ROOT / "apps/web/src/main.tsx").read_text()
+        account = (CORE / "NativeAccount.swift").read_text()
+        start, with_invoice, alone = re.search(r"return '([^']+)' \+ \(kinds.includes\('draft'\) \? '([^']+)' : '([^']+)'\)", web[0]).groups()
+        for words in (start + with_invoice, start + alone, re.search(r"denied \? '([^']+)'", web[1])[1]):
+            self.assertIn(words, account)
+        devices = re.search(r'description="(Other devices[^"]+)"', (ROOT / "apps/web/src/features/settings/AccountSessions.tsx").read_text())[1]
+        self.assertIn(devices, (CORE.parent / "Features/SecuritySettings.swift").read_text())
+
+    def test_one_thing_has_one_name_as_in_the_web_app(self):
+        apple = CORE.parent
+        said = {path.name: path.read_text() for path in apple.rglob("*.swift")}
+        # Only the chat's suggestion plans: nothing starts there.
+        plans = sorted(name for name, text in said.items() if '"Plan reminders' in text)
+        self.assertEqual(plans, ["AriesRequest.swift", "ChatWelcome.swift"])
+        web = ROOT / "apps/web/src/features"
+        self.assertIn("title=\"Start reminders\"", (web / "send/PlanSheet.tsx").read_text())
+        self.assertIn('.navigationTitle("Start reminders")', said["ReminderPlanForm.swift"])
+        recurring = (web / "settings/RecurringDrafts.tsx").read_text()
+        for words in ("Remove this schedule?", "Schedule removed.", "You can pause or remove the ones you have."):
+            self.assertIn(words, recurring)
+            self.assertTrue(any(words in text for text in said.values()), words)
+        self.assertFalse([name for name, text in said.items() if "Cancel schedule" in text or "Cancel this schedule" in text])
 
     def test_new_invoice_never_opens_the_old_one(self):
         root = (CORE.parent / "RootView.swift").read_text()
