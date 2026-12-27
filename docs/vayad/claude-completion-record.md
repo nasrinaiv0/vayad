@@ -1,12 +1,12 @@
 # Vayad implementation and verification record
 
-## 27 December 2026 — Publication checks and reviewer access
+## 27 December 2026 — Publication checks
 
 Codex reproduced a release check failure on `3460d6e2`. Both public capability reports include `message_apps` now. The older checker rejected even an empty list. Four tests failed with the current response shape before the correction. The checker now requires the empty list on both routes in preview and production. A contract test compares the fixture's keys to OpenAPI. Missing, enabled and malformed lists still stop the check. No service flag, app behavior or deployment setting changed.
 
 The 12 release checks, 180 repository tests, 56 relevant API tests, Ruff and whitespace checks passed locally. Codex read the three public responses through Vercel and checked the status codes, no-store headers, media types, revision and response data with the updated validator. This was a check of the live replies against the new code, separate from a deployment of that code.
 
-The [main Apple job](https://github.com/nasrinaiv0/vayad/actions/runs/52078634677/job/161029898107) validated and uploaded build 108.1. It predates [password sign-in](https://github.com/nasrinaiv0/vayad/pull/64). A separate privately authorized Free-account test verified password sign-in, a fresh user lookup, personal workspace access, the Free plan, Standard PDF export and local logout against the live services. The example PDF contained the expected amount. No invoice or client was saved. Keep account details out of this file. Verify the actual review build and its processing status before submitting. No store action is part of this code change.
+The [main Apple job](https://github.com/nasrinaiv0/vayad/actions/runs/52078634677/job/161029898107) validated and uploaded build 108.1. It predates [password sign-in](https://github.com/nasrinaiv0/vayad/pull/64). Verify the actual review build and its processing status before submitting. No store action is part of this code change.
 
 ## 27 December 2026 — Invoice models
 
