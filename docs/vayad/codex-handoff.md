@@ -12,6 +12,12 @@ Store captures use one free account and the same INV-0104 and PHP 10,000.00 as t
 
 Read-only comparison with Supabase ended at `20261226010000_real_invoices`. Restoring a disposable PostgreSQL 17.12 database built through that file, then applying all eight newer migrations, passed 22 SQL checks and the concurrent message test. This was synthetic data. No live migration, signing, publication or release.
 
+**27 December 2026 — Codex, existing password accounts on web and Android**
+
+Branch `codex/existing-account-password` starts from `3460d6e2`. See [sign-in](sign-in-and-designs.md) and the [verification record](claude-completion-record.md). The shared form calls the standard password grant. It does not create or recover passwords. Test it with `apps/web/tests/account-password.spec.ts` on the isolated fixture. The emulator checks for both controls offline. Never type credentials in CI. The iOS and iPadOS work is separate on [#64](https://github.com/nasrinaiv0/vayad/pull/64).
+
+Codex should verify CI and inspect the Android emulator capture on the proposed commit, then confirm the approved signed build on a clean device. An approved merge deploys the website and builds a signed Android bundle. It starts no TestFlight upload. Store release remains a separate decision.
+
 **27 December 2026 — Codex, PR #60 follow-up.**
 
 The owner asked to fix the blockers and failed tests against the advanced branch. Starting from `846cf420` and checking against main `e787bf06`. Reproduce the stale store pictures and free-account mismatch, check recent Apple and browser failures, compare the database ledger, rehearse the unapplied changes privately, and check the remaining financial and release risks. Keep this PR unmerged. No live writes, signing, deployment or publication.

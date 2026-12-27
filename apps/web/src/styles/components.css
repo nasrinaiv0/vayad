@@ -535,7 +535,7 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .money-pair small { font-size: var(--caption-size); color: var(--muted); margin-bottom: 3px; }
 .row .avatar { background: hsl(var(--hue) 38% 38%); color: #fff; }
 
-/* ---- Passwordless sign-in ---------------------------------------------------------------------- */
+/* ---- Sign-in ----------------------------------------------------------------------------------- */
 .button.provider { display: inline-flex; justify-content: center; align-items: center; gap: 10px; min-height: 48px; font-weight: var(--weight-action); }
 .provider-apple { background: #000; color: #fff; }
 :root[data-theme='dark'] .provider-apple { background: #fff; color: #000; }

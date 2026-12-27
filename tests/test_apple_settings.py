@@ -98,10 +98,16 @@ class AppleSettingsTests(unittest.TestCase):
         self.assertNotIn("changeBusiness", own)
 
     def test_signing_in_says_that_the_terms_apply(self):
-        line = (WEB / "TermsLine.tsx").read_text().split("signin-fine\">")[1].split("</p>")[0]
+        web = (WEB / "TermsLine.tsx").read_text()
+        apple = (SWIFT / "Features/SignInView.swift").read_text()
+        line = web.split('signin-fine">{introduction} ')[1].split("</p>")[0]
         sentence = re.sub(r"\s+", " ", line).strip()
-        self.assertIn(sentence, (SWIFT / "Features/SignInView.swift").read_text())
-        self.assertIn("Vayad is for people 18 and over.", (SWIFT / "Features/SignInView.swift").read_text())
+        self.assertTrue(sentence.startswith("By continuing you agree to the Terms of Service."))
+        for intro in ("New here? Signing in creates your account.", "Passwords work for existing accounts."):
+            self.assertIn(intro, web)
+            if intro.startswith("New here") or "usingPassword" in apple:
+                self.assertIn(f"{intro} {sentence}", apple)
+        self.assertIn("Vayad is for people 18 and over.", apple)
 
     def test_ready_made_terms_have_the_web_apps_words(self):
         web = (WEB.parent / "terms/terms.ts").read_text()
@@ -140,7 +146,7 @@ class AppleSettingsTests(unittest.TestCase):
         words = [text for pair in re.findall(r"sub: '([^']+)',\s*text: '([^']+)'", ask) for text in pair]
         data = (WEB / "privacyRequestData.ts").read_text()
         for block in ("REQUEST_NAMES", "REQUEST_STATES"):
-            words += re.findall(r": '([^']+)'", re.search(rf"{block}[^=]*= \{{(.*?)\}}", data, re.S)[1])
+            words += re.findall(r": '([^']+)'", re.search(rf"{block}[^=]*= \{{(.*?)\}}", data, re.DOTALL)[1])
         self.assertGreater(len(words), 12)
         for text in words:
             self.assertIn(f'"{text}"', core)

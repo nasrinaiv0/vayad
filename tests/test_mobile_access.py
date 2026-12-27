@@ -94,8 +94,13 @@ class MobileAccessTests(unittest.TestCase):
             result = self.run_check(CONTROLS, str(window), "templates")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout.strip(), "90 140")
-            for valid, content in [(False, ""), (False, node("Continue with Apple")), (False, node("Create an invoice")),
-                                   (True, node("Email me a sign-in code"))]:
+            code, password = node("Email me a sign-in code"), node("Use a password")
+            for valid, content in [
+                (False, ""), (False, code), (False, password),
+                (False, code + node("Use a password", False)), (False, code + node("Use a password", True, False)),
+                (False, code + password + node("Continue with Apple")), (False, code + password + node("Create an invoice")),
+                (True, code + password),
+            ]:
                 window.write_text("<hierarchy>" + node("Sign in to Vayad", False) + content + "</hierarchy>")
                 result = self.run_check(CONTROLS, str(window), "signin")
                 self.assertEqual(result.returncode == 0, valid)
@@ -104,7 +109,7 @@ class MobileAccessTests(unittest.TestCase):
         package = 'package="com.nasrinai.vayad.debug"'
         button = f'<node {package} class="android.widget.Button" clickable="true" enabled="true" bounds="[5,8][21,28]">'
         label = f'<node {package} enabled="true" text="Email me a sign-in code"/>'
-        heading = f'<node {package} text="Sign in to Vayad"/>'
+        heading = f'<node {package} text="Sign in to Vayad"/>' + button + label.replace("Email me a sign-in code", "Use a password") + '</node>'
         with tempfile.TemporaryDirectory() as tmp:
             window = Path(tmp) / "window.xml"
             for valid, action in [

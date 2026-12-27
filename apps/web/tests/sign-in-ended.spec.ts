@@ -12,7 +12,8 @@ async function write(page: Page) {
   const session = await prepare(page);
   await session.login();
   await page.getByText('Skip for now').click();
-  await page.goto('/#invoices/new');
+  // Skipping setup may traverse browser history. Follow the visible Home action once that finishes.
+  await page.getByRole('button', {name: 'New invoice', exact: true}).click();
   await setDetails(page, {client: 'Haven Coffee'});
   await expect.poll(() => page.evaluate(id => localStorage.getItem('vayad.draft.' + id), identity(1))).toContain('Haven Coffee');
   return session;

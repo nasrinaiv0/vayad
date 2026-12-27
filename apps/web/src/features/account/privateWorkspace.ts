@@ -284,13 +284,13 @@ export async function saveDraft(owner: string, id: string, draft: Draft, signal:
   await assertPersonalSession(owner, signal);
 }
 
-/* ---- Passwordless sign-in: Apple, Google, or an emailed code/link ---------------------------------- */
+/* ---- Sign-in: providers, email codes and existing accounts with a password ------------------------- */
 
 export type OAuthProvider = 'apple' | 'google';
 const returnUrl = () => window.location.origin + '/';
 
 export async function signInWithProvider(provider: OAuthProvider): Promise<boolean> {
-  // The WebView has no verified external-browser return channel. Use email codes.
+  // The WebView has no verified external-browser return channel. Use the email form.
   if (!workspace || android) return false;
   const {error} = await workspace.auth.signInWithOAuth({provider, options: {
     redirectTo: returnUrl(), ...(provider === 'apple' ? {scopes: 'name email'} : {queryParams:{prompt:'select_account'}}),
@@ -299,7 +299,8 @@ export async function signInWithProvider(provider: OAuthProvider): Promise<boole
 }
 
 /** Why an email sign-in step failed, from Supabase Auth's error code (never its raw message). */
-export type EmailAuthFailure = 'rate-limited' | 'invalid-address' | 'email-unavailable' | 'disabled' | 'code-wrong' | 'unknown';
+export type EmailAuthFailure = 'rate-limited' | 'invalid-address' | 'email-unavailable' | 'disabled' | 'code-wrong' | 'unknown'
+  | 'password-rejected' | 'password-limited' | 'password-unavailable';
 export type EmailAuthResult = {ok: true} | {ok: false; reason: EmailAuthFailure};
 
 function failureFrom(error: AuthError): EmailAuthFailure {
@@ -338,6 +339,18 @@ export async function verifyEmailCode(email: string, token: string): Promise<Ema
   const {error} = await workspace.auth.verifyOtp({email, token, type: 'email'});
   if (error?.status === 403) return {ok: false, reason: 'code-wrong'};
   return result(error);
+}
+
+/** Never sign up or send a code here. The auth listener verifies the returned identity before opening the workspace. */
+export async function signInWithPassword(email: string, password: string): Promise<EmailAuthResult> {
+  if (!workspace) return {ok: false, reason: 'password-unavailable'};
+  const {data, error} = await workspace.auth.signInWithPassword({email, password});
+  if (!error && data.session && data.user) return {ok: true};
+  if (error?.status === 429 || error?.code === 'over_request_rate_limit') return {ok: false, reason: 'password-limited'};
+  if (error?.code === 'email_provider_disabled') return {ok: false, reason: 'password-unavailable'};
+  // Never identify which part is wrong or echo provider messages.
+  if (error?.status && error.status >= 400 && error.status < 500) return {ok: false, reason: 'password-rejected'};
+  return {ok: false, reason: 'password-unavailable'};
 }
 
 /** Apple, Google and email-link sign-ins come back with ?code= (PKCE). The client does not read URLs

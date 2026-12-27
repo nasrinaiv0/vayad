@@ -1,9 +1,18 @@
-# Passwordless sign-in, onboarding and premium invoice designs
+# Sign-in, onboarding and premium invoice designs
 
-The passwordless onboarding build is deployed from `claude/onboarding-premium-templates`. The integration candidate adds verified identity and a durable quota. The steps marked ★ require owner action in the relevant dashboard.
+## Web and Android sign-in
 
-## What users see
-1. **Sign in** with Apple, Google, or their email (a 6-digit code and a sign-in link are both sent; either works). No passwords. New emails create an account.
+Everyone can view public templates. Sign in before making an invoice. Email codes remain the default and can create a new account. The web app also offers Apple and Google. Android keeps external providers off until return links are verified.
+
+People who already have a password can select **Use a password**, enter their email address and current password, then select **Sign in**. This submits only to Supabase Auth. It never sets a password, creates an account or sends an email. **Use an email code** switches back and clears the password. Deletion verification remains separate.
+
+The account gate still checks the current user, authenticator, plan and device limit. Test with synthetic identities in `apps/web/tests/account-password.spec.ts` and use the [native checklist](native-acceptance.md) before a store release. Never put private access details in Git, fixtures, screenshots or build logs.
+
+## Original onboarding design
+
+The rest of this document describes the earlier `claude/onboarding-premium-templates` candidate. Check the [account release](account-release.md) and [invoice workflows](invoice-workflows.md) for current access. Business workspaces remain off. Previous migration instructions are historical.
+
+1. **Sign in** with Apple, Google or an email code.
 2. **First sign-in → onboarding** (full screen): business or personal → details (logo, business name, type, category, email, contact number, address, website, TIN, optional bank details) → add clients now or **choose later** → pick a premium invoice design.
 3. Invoices are then previewed, reviewed and printed in that design. Users edit only the content (client, items, quantities, prices, notes); the design is locked. Settings › Account › *Business details & invoice design* reopens the flow.
 
@@ -33,5 +42,5 @@ The passwordless onboarding build is deployed from `claude/onboarding-premium-te
 - Limits for each account in 24 hours: 50 emails to at most 20 different people from Vayad's address, and 200 from the person's own mailboxes. They are in `20261225123000_daily_email_limit.sql`.
 - People can also send from their own mailbox. See the variables in the [production runbook](production-runbook.md).
 
-## Verification (this branch)
+## Verification of the original candidate
 `uv run --locked pytest -q` (design generator: privacy of the request, validation of generated output, fallbacks, rate limit); SQL suites on fresh PostgreSQL 16 including `supabase/tests/business-profiles.sql`; Playwright `onboarding.spec.ts`, `settings-fullscreen.spec.ts` and the full suite. Native iPhone/iPad/Mac sign-in is not part of this change (the SwiftUI app still needs Sign in with Apple wired natively).

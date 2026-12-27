@@ -6,6 +6,14 @@ Codex · Independent of the in-progress native work. On main `c908385`, the temp
 
 The initial configuration tests failed on the old implementation. The updated server passed 1,390 API tests with three warnings, Ruff, strict mypy on 145 files and generated contract checks. Provider replies were simulated. The artifact test covers saving the vector design with an inline picture, loading it again and printing the resulting PDF. Vercel confirmed `VAYAD_OPENROUTER_TEMPLATE_MODEL=z-ai/glm-5.3:free` in Production and Preview. No account access, generation quality or actual charge was tested with OpenRouter. The next authorized server release must include this change to use it.
 
+## 27 December 2026 — Password sign-in on web and Android
+
+Codex added **Use a password** to the shared sign-in form for existing accounts. Email codes stay first. The new path uses the installed Supabase client and the same user, MFA, plan and device checks. It cannot register an account. The form clears passwords on submit, method change, leaving the screen and backgrounding. It never stores a password in React state. Deletion keeps its existing verification.
+
+The tests reproduced a missing control, focus staying on the switch, clipped links on short phones and a disabled provider looking like a mistyped password. The Android check also used to accept a screen without the second method. It now requires both enabled buttons in the isolated WebView. In the expired sign-in tests, skipping setup traverses history. The test now follows **New invoice** from Home so a pending Back cannot replace a forced URL.
+
+Local checks include 178 repository tests, all eight mobile access checks, Ruff on the changed Python files and a production bundle with TypeScript. See the pull request for browser results, hosted mobile verification and the commit. Before release, check autofill, keyboard dismissal, backgrounding, sign-out and Back on a clean Android install. No migration, entitlement, secret, native Apple change or new dependency.
+
 ## 22 December 2026 — Android build dependency
 
 Codex · PR #43. The [foundation failure](https://github.com/nasrinaiv0/vayad/actions/runs/50929232095/job/157217064165) at `96a77a7` reproduced on both lockfiles. Keep Capacitor 9.2.0. The scoped Android override selects MIT-licensed `plist` 5.0.1. A clean install, strict npm audit with zero findings, dependency tree, CycloneDX SBOM, CLI version, type check, web build and Capacitor sync passed. The separate `review_mobile_vayad` session verified the lock, SBOM and direct, wrapper and default-import XML checks on Node 24.22.3. The local Gradle run could not recognize the installed SDK 37.2 platform. Use the latest hosted build and emulator receipts before accepting packaging. No product, signing or release configuration changed. The updated [handover](next-agent.md) also records the 176 passing combined Chromium checks in the [verification guide](verification-2026-12-21.md).

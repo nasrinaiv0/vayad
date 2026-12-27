@@ -66,7 +66,8 @@ preview build with the account locked.
 
 GitHub verification runs the emulator and adb in a loopback-only Linux network
 namespace with a synthetic public key. The check requires Standard and a bundled
-Premium design, opens Sign in, verifies the email-code form and stops there.
+Premium design, opens Sign in and checks that both **Email me a sign-in code**
+and **Use a password** are enabled before navigating back. It never enters credentials.
 A real session requires a separate test on an authorized device.
 
 ## Native integration
@@ -87,7 +88,8 @@ service in `contracts/templates/premium-collection.json`. Public templates are
 read-only. Making or changing an invoice requires sign-in.
 The installed web build uses the Keystore bridge for the session and keeps
 temporary auth state in memory. A missing bridge disables sign-in. Email codes
-are the only Android sign-in route until verified return links are tested.
+remain the default. Existing accounts with a password can choose **Use a password**.
+External sign-in providers stay off until verified return links are tested.
 Document exports check session ownership after returning from the system picker.
 Sharing opens Android's own share window. `SharedFiles` lends that one file
 through a `FileProvider`. Files older than an hour go with the next share.

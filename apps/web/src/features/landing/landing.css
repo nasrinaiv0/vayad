@@ -61,6 +61,11 @@
 .access .signin-step, .access .form-stack { gap: 10px; }
 .access .signin-fine { margin-top: 2px; }
 .access .policy-links { justify-content: center; }
+/* Give the second field the illustration's space on short phones. */
+@media (max-width: 819px) and (max-height: 779px) {
+  .access-panel:has(.provider):has(input[type=password]) { padding-top: 56px; }
+  .access-panel:has(.provider):has(input[type=password]) .access-art { display: none; }
+}
 @media (max-width: 819px), (max-height: 559px) {
   .access-panel { padding: 46px clamp(16px,5vw,24px) 14px; gap: 6px; border-radius: 26px; }
   .access-panel:has(.otp-step) { padding-top: 64px; }
@@ -72,6 +77,10 @@
   .access .signin-step, .access .form-stack { gap: 6px; }
   .access .signin .button:not(.ghost) { min-height: 44px; }
   .access-brand { top: 5px; }
+}
+@media (min-width: 320px) and (max-width: 819px) and (max-height: 625px) {
+  .access form:has(input[type=password]) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .access form:has(input[type=password]) > :not(button) { grid-column: 1/-1; }
 }
 @media (min-width:820px) and (min-height:560px) {
   .access-sky .access-aries { width:119%; height:79%; top:19%; }
