@@ -53,7 +53,11 @@ struct GoogleSignIn: View {
         do {
             let returned = try await browser.authenticate(using: address, callbackURLScheme: GoogleSignInAttempt.callbackScheme,
                                                           preferredBrowserSession: .ephemeral)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, trip?.state == state else { return }
+            // The page is closed, and the rest belongs to the account. This button leaves the screen while the account
+            // opens, and that must not stop the work: a stopped plan check would end on "Try again".
+            trip = nil
+            isOpen = false
             await account.completeGoogleSignIn(state: state, returned: returned)
         } catch {
             account.cancelGoogleSignIn(state)
