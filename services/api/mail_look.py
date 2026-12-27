@@ -81,7 +81,8 @@ def _softer(ink: str, *grounds: str) -> str:
 
 def _look(*, paper: str, ink: str, fill: str, line: str, accent: str, banded: bool, table: tuple[str, str, str],
           total: tuple[str, str, str], serif: bool, wide: bool, closing: str) -> Look:
-    ground = _mix(paper, ink, .06)
+    # The ground around the paper is a shade nearer to the ink. Ink that only just reads on the paper keeps the paper there.
+    ground = next((shade for shade in (_mix(paper, ink, .06),) if contrast(ink, shade) >= READABLE), paper)
     return Look(paper, ink, _softer(ink, paper, ground), _mix(paper, ink, .13), ground, accent, fill, on(fill, paper, ink), line, banded,
                 table, total, SERIF if serif else SANS, ".06em" if wide else ".02em", closing)
 
