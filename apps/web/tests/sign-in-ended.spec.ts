@@ -48,8 +48,29 @@ test('it is the same while the page stays open, and someone else finds nothing',
   await page.evaluate(async client => { const {workspace} = await import(client); await workspace.auth.refreshSession(); }, '/apps/web/src/utils/supabase/client.ts');
   await expect(page.getByRole('alert')).toHaveText('Your sign-in ended. Sign in again to go on with your invoice.');
   expect(await kept(page)).toBeGreaterThan(0);
+  // Premium has room for a second account on this device, so this one gets in.
+  session.setPaid(true);
   await session.login(2);
   await expect.poll(() => kept(page)).toBe(0);
+});
+
+test('signing in with the wrong address doesn’t cost the invoice when this device has no place for that account', async ({page}) => {
+  const session = await write(page);
+  await endIt(page);
+  await page.reload();
+  await expect(form(page)).toBeEditable();
+  await page.context().unroute('**/auth/v1/token*');
+  await session.login(2);
+  await expect(page.getByRole('heading', {name: 'Device limit reached'})).toBeVisible();
+  expect(await kept(page)).toBeGreaterThan(0);
+  // That account left nothing here, so going back asks nothing and takes nothing.
+  await page.getByRole('button', {name: 'Use another account'}).click();
+  await expect(form(page)).toBeEditable();
+  await expect(page.getByRole('alert')).toHaveText('Your sign-in ended. Sign in again to go on with your invoice.');
+  await session.login(1);
+  await expect(page.locator('.app-header')).toBeVisible();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to')).toContainText('Haven Coffee');
 });
 
 async function deny(page: Page) {

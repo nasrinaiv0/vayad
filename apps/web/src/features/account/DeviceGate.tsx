@@ -3,10 +3,10 @@ import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {Fox} from '../../components/ui/Fox';
 import {Boot} from '../intro/Intro';
 import {LogoutDialog} from './LogoutDialog';
-import {signOut} from './privateWorkspace';
+import {endSignIn} from './privateWorkspace';
 import {deviceSlot} from './deviceAccounts';
 import {useSubscription} from '../../lib/entitlement';
-import {hasRecords} from '../../lib/leftRecords';
+import {forgetAccounts, hasRecords} from '../../lib/leftRecords';
 import {fixtureWorkspace} from '../../utils/supabase/client';
 import {useWorkspaceData} from '../../lib/workspace';
 
@@ -37,6 +37,8 @@ export function DeviceGate({owner,children,hasCurrentSession}:{owner:string;chil
     window.addEventListener('storage',reset);
     void deviceSlot(owner,paid).then(ok=>{
       if (!current) return;
+      // Only now can this account work here. Someone refused by the limit takes nothing from the person before them.
+      if (ok) forgetAccounts(owner);
       setCheck(ok ? {owner,paid,status:'ready',version:openDeviceRecords(owner)} : {owner,paid,status:'full'});
     }).catch((err:unknown)=>{
       if (!current) return;
@@ -76,8 +78,9 @@ function LeaveButton() {
 
 function DeviceLimit({owner,paid}:{owner:string;paid:boolean}) {
   const [asking,setAsking] = useState(false);
-  // An account that never got a place on this device left nothing here, so there is nothing to ask.
-  const leave = async () => { if (hasRecords(owner) || !await signOut().catch(()=>false)) setAsking(true); };
+  // An account that never got a place on this device left nothing here, so there is nothing to ask and nothing to
+  // clear. What is here belongs to the person before, whose sign-in may have ended by itself.
+  const leave = async () => { if (hasRecords(owner) || !await endSignIn().catch(()=>false)) setAsking(true); };
   return <main className="access-retry">
     <Fox pose="working" size={120}/>
     <h1>Device limit reached</h1>

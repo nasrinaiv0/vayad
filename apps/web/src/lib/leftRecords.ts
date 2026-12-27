@@ -1,4 +1,4 @@
-/* What an account leaves on a device. It goes when the person logs out or someone else signs in. A sign-in that ends by
+/* What an account leaves on a device. It goes when the person logs out or someone else gets a place here. A sign-in that ends by
    itself takes nothing: the records stay locked until the same person signs in again. */
 import {workspace} from '../utils/supabase/client';
 
