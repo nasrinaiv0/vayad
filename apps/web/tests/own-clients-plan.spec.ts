@@ -61,3 +61,20 @@ test('a visitor is told to sign in', async ({page}) => {
   await page.getByRole('group', {name: 'Reminder plan'}).getByRole('button', {name: 'Choose clients'}).click();
   await expect(page.getByRole('dialog')).toContainText('Sign in to choose from your own clients.');
 });
+
+test('Start reminders with nobody chosen keeps asking for a client', async ({page}) => {
+  await openPlan(page);
+  await page.goto('/#automation');
+  await page.locator('main').getByRole('button', {name: 'Start reminders', exact: true}).click();
+  const sheet = page.getByRole('dialog', {name: 'Choose clients'});
+  await sheet.getByRole('button', {name: 'Continue'}).click();
+  // The sheet stays, so nobody can believe that reminders are running.
+  await expect(sheet.getByRole('alert')).toHaveText('Choose at least one client.');
+  await sheet.getByLabel('Dirk', {exact: true}).check();
+  await expect(sheet.getByRole('alert')).toHaveCount(0);
+  await sheet.getByRole('button', {name: 'Continue'}).click();
+  await expect(sheet).toHaveCount(0);
+  // The next sheet shows the invoices before anything starts.
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('group', {name: 'Reminder plan'}).getByRole('button', {name: 'Dirk'})).toBeVisible();
+});
