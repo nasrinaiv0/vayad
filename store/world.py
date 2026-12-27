@@ -123,6 +123,10 @@ def replies(today: date) -> dict[str, object]:
         return {"name": name, "schedule": {"anchor": "due_date", "offset_days": offset, "local_time": "09:00"},
                 "clauses": [{"when": unpaid, "then": then}], "otherwise": "record_activity", **late}
 
+    def item(name: str, count: int, unit: str, price: int) -> dict[str, str]:
+        return {"description": name, "quantity": str(count), "unit": unit, "unit_price": pesos(price),
+                "discount_percent": "0", "tax_percent": "0"}
+
     saved = [{"id": key(invoice.n), "created_at": at(invoice.issued), "currency": "PHP", "archive": [],
               "items": [{"quantity": str(quantity), "unit_price": pesos(price)} for quantity, price in invoice.lines]} for invoice in INVOICES]
     words = [{"draft_id": key(invoice.n), "client": NAMES[invoice.client], "number": invoice.number, "total": pesos(invoice.total)}
@@ -144,7 +148,18 @@ def replies(today: date) -> dict[str, object]:
 
     collection = json.loads((ROOT / "contracts/templates/premium-collection.json").read_text())
     return {
-        "/api/v1/capabilities": {"verified_identity": True, "premium_designs": True, "complete_drafts_configured": True},
+        # Shared by both editors and the service drawing the Standard PDF. The screenshot account has no subscription.
+        "store-invoice": {
+            "client_name": "Dirk", "payment_terms_days": INVOICE_TERMS, "draft_number": "INV-0104",
+            "sender": {"name": "NasrinAI Software Development", "address": "", "email": "", "phone": "", "tax_id": "", "website": ""},
+            "payment_instructions": "Use INV-0104 as your transfer reference.",
+            "invoice": {
+                "currency": "PHP", "issue_date": day(0), "due_date": day(INVOICE_TERMS),
+                "notes": "Thank you for working with us.", "terms": "Net 14 days",
+                "items": [item("Web design", 3, "hr", 1500), item("Landing page", 1, "set", 3500), item("Website care", 2, "mo", 1000)],
+            },
+        },
+        "/api/v1/capabilities": {"verified_identity": True, "premium_designs": False, "complete_drafts_configured": True},
         "/api/v1/personal/invoices": listed(INVOICES),
         "/api/v1/personal/invoices?state=open": listed(OPEN),
         "/api/v1/personal/invoices?state=overdue": listed(LATE),

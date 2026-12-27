@@ -12,6 +12,8 @@ from services.api.automation import group_collection_rule
 from services.api.client_profiles import ClientProfile, invoice_state
 from services.api.collection_decisions import forecast
 from services.api.draft_persistence import PersonalSummary
+from services.api.draft_snapshots import DraftContent
+from services.api.invoicing import compute_totals
 from services.api.message_plans import MessagePlan
 from services.api.personal_invoices import InvoicePage, NextInvoiceNumber
 from services.api.receivables import OwedAlerts, Receivables
@@ -37,6 +39,19 @@ CLIENT, PLANS = "/api/v1/personal/clients/" + WORLD["RIVER"], "/api/v1/personal/
 def answer[T](path: str, kind: type[T]) -> T:
     """The made-up reply, read the way the service writes its own."""
     return TypeAdapter(kind).validate_json(json.dumps(WORLD["replies"](TODAY)[path]))
+
+
+def test_the_store_invoice_needs_no_subscription_and_matches_the_totals() -> None:
+    world = WORLD["replies"](TODAY)
+    assert world["/api/v1/capabilities"]["premium_designs"] is False
+    content = DraftContent.model_validate_json(json.dumps(world["store-invoice"]))
+    assert content.draft_number == answer(NEXT, NextInvoiceNumber).number
+    assert content.invoice.issue_date == TODAY
+    assert content.invoice.due_date == TODAY + timedelta(days=content.payment_terms_days)
+    assert not content.payment_methods and not content.presentation
+    totals = compute_totals(content.invoice)
+    assert totals.total == "10000.00"
+    assert totals.model_dump(mode="json") == world["/api/v1/draft/invoice-totals"]
 
 
 def test_every_pictured_invoice_has_a_number_and_its_real_state() -> None:

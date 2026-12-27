@@ -15,7 +15,8 @@ STORE = Path(__file__).resolve().parents[1] / "store"
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
 SEE_THROUGH = {4, 6}
 # What the pictures are made from: the example business, the captions and drawings, and the steps through the app.
-SOURCES = ("world.py", "art/*.ts", "android/*.ts", "apple/*.swift", "apple/*.py", "apple/*.sh")
+SOURCES = ("world.py", "art/*.ts", "android/*.ts", "apple/*.swift", "apple/*.py", "apple/*.sh",
+           "app-store/**/*.png", "google-play/**/*.png")
 LOOKED_AT = "looked-at.txt"
 
 
@@ -56,6 +57,7 @@ LENGTHS = {
 CLAIMS = re.compile(r"\b(best|top|leading|cheapest|free trial|discounted)\b|#\s?1\b|[₱$€£]\s?\d|\d\s?% off", re.IGNORECASE)
 # Vayad makes invoices: docs/superpowers/specs/2026-12-26-real-invoices-design.md.
 OLD_WORDS = re.compile(r"\b(drafts?|estimates?|quotes?|quotations?)\b", re.IGNORECASE)
+UNAVAILABLE = re.compile(r"\b(premium|aries)\b", re.IGNORECASE)
 OTHER_STORE = {
     "app-store": re.compile(r"\b(android|google play|play store)\b", re.IGNORECASE),
     "google-play": re.compile(r"\b(iphone|ipad|ios|app store|siri|apple)\b", re.IGNORECASE),
@@ -87,6 +89,8 @@ def word_problems(field: str, text: str) -> list[str]:
         found.append(f"has {length} letters, and the store takes {limit}")
     if claim := CLAIMS.search(text):
         found.append(f"makes a claim or names a price: {claim[0]!r}")
+    if unavailable := UNAVAILABLE.search(text):
+        found.append(f"advertises a feature unavailable on the free plan: {unavailable[0]!r}")
     if old := OLD_WORDS.search(text):
         found.append(f"calls an invoice something else: {old[0]!r}")
     if other := OTHER_STORE[field.split("/")[0]].search(text):
@@ -128,7 +132,7 @@ def old_pictures(store: Path = STORE) -> list[str]:
     note = store / LOOKED_AT
     if note.is_file() and note.read_text().strip() == sources(store):
         return []
-    return ["The pictures are older than their captions or example business. Make them again, see store/README.md"]
+    return ["The pictures or their sources have changed since review. Rebuild and review them, see store/README.md"]
 
 
 if __name__ == "__main__":
