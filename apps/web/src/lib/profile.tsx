@@ -151,10 +151,12 @@ export function ProfileProvider({owner, user, children, available=true}: {owner:
   const synced = useRef<BusinessProfile | null>(null);
   const saves = useRef<{count: number; last: Promise<unknown>}>({count: 0, last: Promise.resolve()});
 
-  /** Writes what `next` changes on top of what the account holds by now. Answers null when it didn't get there: the changes wait then. */
+  /** Writes what `next` changes on top of what the account holds by now. Answers null when it didn't get there: the changes go on waiting. */
   const send = useCallback(async (user: User, next: BusinessProfile): Promise<BusinessProfile | null> => {
     const changes = {...readWaiting(owner), ...changedFields(synced.current ?? emptyProfile(next.use), next)};
     const stillHere = () => { try { assertCurrent(); return true; } catch { return false; } };
+    // Kept first, so a page that closes in the middle sends it the next time.
+    try { if (stillHere()) localStorage.setItem(waitingKey(owner), JSON.stringify(changes)); } catch { /* storage unavailable */ }
     try {
       if (!workspace) throw new Error('No storage');
       const remote = await readAccount(user, false);
@@ -165,7 +167,6 @@ export function ProfileProvider({owner, user, children, available=true}: {owner:
       if (stillHere()) localStorage.removeItem(waitingKey(owner));
       return profile;
     } catch {
-      try { if (stillHere()) localStorage.setItem(waitingKey(owner), JSON.stringify(changes)); } catch { /* storage unavailable */ }
       return null;
     }
   }, [owner, assertCurrent]);

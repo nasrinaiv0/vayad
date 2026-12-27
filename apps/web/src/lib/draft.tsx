@@ -2,7 +2,7 @@ import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useM
 import type {components} from '../schema';
 import {ApiError, isAbort, isObject} from './api';
 import {localToday} from './format';
-import {unsavedKey, useDeviceRecords, versionKey} from './deviceRecords';
+import {beforeLock, unsavedKey, useDeviceRecords, versionKey} from './deviceRecords';
 import {usePlanRequest} from './planRequest';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
 import {isDraftLogo} from './draftLogo';
@@ -320,6 +320,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     timer.current = window.setTimeout(flush, 400);
     return () => window.clearTimeout(timer.current);
   }, [draft, settled, owner, flush]);
+  useEffect(() => beforeLock(flush), [flush]);
   useEffect(() => {
     const hidden = () => { if (document.visibilityState === 'hidden') flush(); };
     window.addEventListener('pagehide', flush);

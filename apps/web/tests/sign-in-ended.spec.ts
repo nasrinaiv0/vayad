@@ -92,6 +92,21 @@ test('a sign-in the service refuses is renewed without losing the invoice', asyn
   await expect(page.locator('.bill-to')).toContainText('Haven Coffee');
 });
 
+test('the change that was being typed when the service refused is kept too', async ({page}) => {
+  const session = await write(page);
+  await page.route('**/api/v1/draft/invoice-totals', route => route.fulfill({status: 401, json: {detail: 'Sign in again'}}));
+  await page.getByRole('button', {name: /^Edit line 1:/}).click();
+  await page.getByRole('dialog', {name: 'Line item 1'}).getByLabel('Description 1').fill('Website');
+  await expect(page.getByRole('alert')).toContainText('Sign in again to go on.');
+  expect(await page.evaluate(id => localStorage.getItem('vayad.draft.' + id), identity(1))).toContain('Website');
+  await page.unroute('**/api/v1/draft/invoice-totals');
+  await page.getByRole('button', {name: 'Sign in again'}).click();
+  await session.login();
+  await expect(page.locator('.app-header')).toBeVisible();
+  await page.goto('/#invoices/new');
+  await expect(page.getByRole('button', {name: /^Edit line 1:/})).toContainText('Website');
+});
+
 test('logging out there says what goes, and it goes', async ({page}) => {
   await write(page);
   await deny(page);

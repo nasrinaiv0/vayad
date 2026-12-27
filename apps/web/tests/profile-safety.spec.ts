@@ -82,6 +82,25 @@ test('terms that only reached this device are still there after a reload, and re
   await expect(terms).toHaveValue('Pay within 30 days.');
 });
 
+test('a save that a reload cut off is sent the next time', async ({page}) => {
+  const {kept, login} = await account(page, {use: 'business', name: 'Haven Coffee', policies: 'Pay within 15 days.'});
+  await login();
+  await page.goto('/#settings/terms-policies');
+  await page.getByLabel('Terms and policies on your invoices').fill('Pay within 7 days.');
+  let cut = true;
+  await page.context().route('https://vayad-fixture.supabase.co/rest/v1/business_profiles*', async route => {
+    if (!cut || route.request().method() !== 'POST') return route.fallback();
+    await new Promise(done => setTimeout(done, 2000));
+    return route.abort().catch(() => undefined);
+  });
+  const sending = page.waitForRequest(request => request.method() === 'POST' && request.url().includes('business_profiles'));
+  await page.getByRole('button', {name: 'Save terms'}).click();
+  await sending;
+  cut = false;
+  await page.reload();
+  await expect.poll(() => kept.profile).toMatchObject({name: 'Haven Coffee', policies: 'Pay within 7 days.'});
+});
+
 test('a name saved in one tab is in the other one at once', async ({page, context}) => {
   const {kept, login} = await account(page, {use: 'business', name: 'Haven Coffee', taxId: ''});
   await login();
