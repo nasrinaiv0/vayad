@@ -160,7 +160,7 @@ private struct Workbook {
                 case "inlineStr": inside
                 case "b": value == "1" ? "TRUE" : "FALSE"
                 case "str", "e": value
-                default: plain(value)
+                default: ItemSheet.exact(value)
                 }
             default: break
             }
@@ -173,8 +173,6 @@ private struct Workbook {
         cell.unicodeScalars.prefix { ("A"..."Z").contains($0) }.reduce(0) { min($0, lastColumn + 1) * 26 + Int($1.value) - 64 } - 1
     }
 
-    /// Excel keeps 0.3 as 0.30000000000000004. It shows 15 digits, so this does too.
-    private static func plain(_ value: String) -> String { Double(value).map { String(format: "%.15g", $0) } ?? value }
 }
 
 /// Goes through an XML part from its start to its end. It never loads anything from elsewhere.

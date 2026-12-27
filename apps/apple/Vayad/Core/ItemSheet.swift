@@ -149,22 +149,33 @@ struct ItemSheet: Hashable {
     // MARK: Numbers and cells
 
     /// A number of a sheet as exact text, or nil. It takes currency signs and codes, %, spaces, and both "1,234.50" and "1.234,50".
-    static func number(_ cell: String) -> String? {
+    /// "15.000" is fifteen thousand where the person's own numbers have a dot between thousands, and 15 anywhere else.
+    static func number(_ cell: String, locale: Locale = .current) -> String? {
         var text = cell.filter { !$0.isWhitespace }
-        if let code = text.range(of: "^[A-Za-z]{3}(?=[0-9.,])|[A-Za-z]{3}$", options: .regularExpression) { text.removeSubrange(code) }
+        // Another word beside it, as in "5 mil", is no number.
+        if let code = text.range(of: "^[A-Za-z]{3}(?=[0-9.,])|[A-Za-z]{3}$", options: .regularExpression), Money.minorDigits[text[code].uppercased()] != nil {
+            text.removeSubrange(code)
+        }
         text.removeAll { "%$€£¥₱₹₩₦₫฿₺₴₽¢".contains($0) }
         if let dot = text.lastIndex(of: "."), let comma = text.lastIndex(of: ",") {
             text = text.replacingOccurrences(of: dot > comma ? "," : ".", with: "").replacingOccurrences(of: ",", with: ".")
         } else if text.contains(",") {
             // "1,234,567" has thousands. One comma with other digits behind it is a decimal mark.
             text = text.replacingOccurrences(of: ",", with: text.fits(#"[0-9]{1,3}(,[0-9]{3})+"#) ? "" : text.fits("[0-9]+,[0-9]{1,4}") ? "." : " ")
-        } else if text.fits(#"[0-9]{1,3}(\.[0-9]{3}){2,}"#) {
+        } else if text.fits(#"[0-9]{1,3}(\.[0-9]{3}){2,}"#) || (text.fits(#"[1-9][0-9]{0,2}\.[0-9]{3}"#) && locale.groupingSeparator == ".") {
             text = text.replacingOccurrences(of: ".", with: "")
         }
         guard text.fits(#"[0-9]+(\.[0-9]+)?"#) else { return nil }
         let parts = text.split(separator: ".")
         let whole = parts[0].drop { $0 == "0" }, fraction = parts.count > 1 ? String(parts[1]).replacingOccurrences(of: "0+$", with: "", options: .regularExpression) : ""
         return (whole.isEmpty ? "0" : String(whole)) + (fraction.isEmpty ? "" : "." + fraction)
+    }
+
+    /// A number cell of a workbook as text. Excel keeps 0.3 as 0.30000000000000004 and shows 15 digits, so this does too.
+    /// The number is exact: with a fourth decimal, 2.125 is not taken for two thousand where a dot stands between thousands.
+    static func exact(_ value: String) -> String {
+        guard let text = Double(value).map({ String(format: "%.15g", $0) }) else { return value }
+        return text.fits(#"[0-9]{1,3}\.[0-9]{3}"#) ? text + "0" : text
     }
 
     private static func percent(_ cell: String) -> String? {

@@ -91,7 +91,9 @@ function columnIndex(reference: string): number {
 function numberText(raw: string): string {
   const value = Number(raw);
   if (!Number.isFinite(value)) return raw;
-  return String(Number(value.toPrecision(15)));
+  const text = String(Number(value.toPrecision(15)));
+  // A number of a workbook is exact. With a fourth decimal, 2.125 is not taken for two thousand where a dot stands between thousands.
+  return /^\d{1,3}\.\d{3}$/.test(text) ? text + '0' : text;
 }
 
 export async function readFirstSheet(buffer: ArrayBuffer): Promise<{rows: string[][]; sheet: string}> {

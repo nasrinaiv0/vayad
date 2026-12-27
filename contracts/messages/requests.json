@@ -27,6 +27,12 @@
     {"text": "Invoice Dirk for the website, IDR 15.000.000", "client": "Dirk", "item": "Website", "price": "15000000", "currency": "IDR", "clear": true},
     {"text": "Invoice for Dirk, 3 hours x 1500,20 pages", "client": "Dirk", "price": null, "clear": false},
     {"text": "Invoice for Dirk, 3 hours x 1500, due 15 January", "client": "Dirk", "quantity": "3", "price": "1500", "asks": ["When is it due? I kept your usual payment terms."], "clear": false},
+    {"text": "Invoice Dirk for the website, 28,376,169", "client": "Dirk", "item": "Website", "price": "28376169", "clear": true},
+    {"text": "Invoice for Dirk, 2 days x 7307,2", "client": "Dirk", "quantity": "2", "price": "7307.2", "clear": true},
+    {"text": "Bill Dirk 3.654 PHP for the website", "client": "Dirk", "price": null, "currency": "PHP", "clear": false},
+    {"text": "Invoice Dirk for the website, 55 861", "client": "Dirk", "price": null, "clear": false},
+    {"text": "Invoice for Dirk, 2 days x 64’169", "client": "Dirk", "price": null, "clear": false},
+    {"text": "Charge Dirk 2 145 for a poster", "client": "Dirk", "price": null, "clear": false},
     {"text": "Create an invoice for Dirk", "client": "Dirk", "price": null, "clear": false}
   ],
   "other": ["Show my clients", "Which invoices are overdue", "Design a sage green template with gold lines", "Invoice templates", "How do I raise my prices"]

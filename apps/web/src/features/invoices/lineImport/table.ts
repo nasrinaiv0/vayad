@@ -2,7 +2,10 @@
  * Pure helpers that turn spreadsheet text into draft line items. Nothing here calculates money:
  * values stay decimal strings and the Vayad service still validates and totals every line.
  */
+import {isBetweenThousands} from '../../../lib/amount';
 import type {DraftLine} from '../../../lib/draft';
+import {isDraftCurrency} from '../../../lib/markets';
+import {displayLocale} from '../../../lib/preferences';
 
 export type ImportedLine = Omit<DraftLine, 'id'>;
 export type Field = 'description' | 'quantity' | 'unit' | 'unit_price' | 'discount_percent' | 'tax_percent';
@@ -117,10 +120,11 @@ export function guessMapping(rows: readonly string[][], hasHeader: boolean): Map
 
 /**
  * Read a spreadsheet number as an exact, non-negative decimal string, or null. Accepts currency
- * symbols or codes, %, spaces and either thousands style ("1,234.50" and "1.234,50").
+ * symbols or codes, %, spaces and either thousands style ("1,234.50" and "1.234,50"). Another word beside it,
+ * as in "5 mil", is no number.
  */
-export function decimal(raw: string): string | null {
-  let value = raw.replace(/[\s  ]/g, '').replace(/^[A-Za-z]{3}(?=[\d.,])|[A-Za-z]{3}$/, '').replace(/[%$€£¥₱₹₩₦₫฿₺₴₽¢]/g, '');
+export function decimal(raw: string, locale = displayLocale()): string | null {
+  let value = raw.replace(/[\s  ]/g, '').replace(/^[A-Za-z]{3}(?=[\d.,])|[A-Za-z]{3}$/, word => isDraftCurrency(word.toUpperCase()) ? '' : word).replace(/[%$€£¥₱₹₩₦₫฿₺₴₽¢]/g, '');
   if (value.startsWith('(') || value.startsWith('-')) return null;
   if (!/^[\d.,]+$/.test(value)) return null;
   const lastDot = value.lastIndexOf('.'), lastComma = value.lastIndexOf(',');
@@ -130,7 +134,8 @@ export function decimal(raw: string): string | null {
   } else if (lastComma >= 0) {
     // "1,234" or "1,234,567" are thousands; a single comma with 1-2 digits after it is a decimal mark.
     value = /^\d{1,3}(,\d{3})+$/.test(value) ? value.replace(/,/g, '') : value.split(',').length === 2 && /,\d{1,4}$/.test(value) ? value.replace(',', '.') : '';
-  } else if (/^\d{1,3}(\.\d{3}){2,}$/.test(value)) value = value.replace(/\./g, '');
+  // "15.000" is fifteen thousand where the person's own numbers have a dot between thousands, and 15 anywhere else.
+  } else if (/^\d{1,3}(\.\d{3}){2,}$/.test(value) || (/^[1-9]\d{0,2}\.\d{3}$/.test(value) && isBetweenThousands('.', locale))) value = value.replace(/\./g, '');
   if (!/^\d+(\.\d+)?$/.test(value)) return null;
   const [whole = '0', fraction = ''] = value.split('.');
   const trimmed = fraction.replace(/0+$/, '');

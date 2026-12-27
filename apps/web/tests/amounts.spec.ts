@@ -35,6 +35,47 @@ test('an amount is read and shown with the marks of the person’s own format', 
   for (const locale of ['de-DE', 'en-US', 'ar-EG', 'fr-FR']) expect(read(amountToType('8250.50', locale), locale)).toBe('8250.50');
 });
 
+test('words and marks beside an amount never make it another amount', () => {
+  const read = (text: string, locale = 'en-US', digits = 2) => { const answer = readAmount(text, moneyRule(digits), locale); return 'value' in answer ? answer.value : answer.problem; };
+  // The dot of a short word is not a decimal mark.
+  for (const [typed, locale, value] of [['Rs.500', 'en-IN', '500'], ['Rs. 1,50,000', 'en-IN', '150000'], ['Rp.1500', 'id-ID', '1500'], ['Rp. 15.000', 'id-ID', '15000'], ['kr. 500', 'da-DK', '500'],
+    ['1500 kr.', 'da-DK', '1500'], ['php 1500', 'en-US', '1500'], ['P1,500.50', 'en-US', '1500.50'], ['US$ 1,500', 'en-US', '1500'], ['$.50', 'en-US', '0.50'], ['.5', 'en-US', '0.5'],
+  ] as const) expect(read(typed, locale), typed).toBe(value);
+  // A word for thousands or millions, or any other word, is asked about. So are digits that a space splits in another way than thousands.
+  for (const typed of ['5 mil', '1,5 jt', '15rb', '5 bin', '2 mio', '2 mln', '3 cr', '2 lac', '5k', '5K', '1500abc', 'No1', 'x2', '1500 1500', '5 00', '1 5']) expect(read(typed), typed).toBe('Write this like 1500 or 1500.50.');
+  // Three decimals: the dot between thousands is still the person's own, in Latin and in Arabic digits.
+  expect([read('1.500', 'de-DE', 3), read('1,500', 'de-DE', 3), read('1.500', 'en-US', 3), read('1,500', 'en-US', 3), read('1.500', 'de-DE', 4)]).toEqual(['1500', '1.500', '1.500', '1500', '1500']);
+  expect([read('١٬٢٣٤', 'ar-EG', 3), read('١٬٢٣٤', 'ar-EG'), read('1,234', 'ar-EG'), read('١٫٢٣٤', 'ar-EG', 3), read('۱٬۲۳۴', 'fa-IR', 3)]).toEqual(['1234', '1234', '1234', '1.234', '1234']);
+});
+
+test('every amount in the formats of many countries comes back as itself, or is asked about', () => {
+  const locales = ['en-US', 'de-DE', 'fr-FR', 'id-ID', 'vi-VN', 'es-ES', 'es-MX', 'it-IT', 'tr-TR', 'pt-BR', 'de-CH', 'en-IN', 'ar-EG', 'fa-IR', 'hi-IN', 'th-TH', 'en-ZA', 'nl-NL', 'pl-PL', 'ru-RU', 'sv-SE', 'en-GB'];
+  const money: Record<number, string> = {0: 'VND', 2: 'IDR', 3: 'KWD'};
+  let seed = 7;
+  const next = (below: number) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 2147483648 * below); };
+  const same = (value: string) => value.replace(/^0+(?=\d)/, '').replace(/\.0*$|(\.\d*?)0+$/, '$1');
+  const wrong: string[] = [];
+  let readable = 0;
+  for (const locale of locales) for (const digits of [0, 2, 3]) for (let turn = 0; turn < 150; turn++) {
+    const whole = String(next(10 ** (1 + next(9)))), places = next(digits + 1);
+    const meant = places ? `${whole}.${String(next(10 ** places)).padStart(places, '0')}` : whole;
+    const shape = {minimumFractionDigits: places, maximumFractionDigits: places}, number = Number(meant);
+    const written = [new Intl.NumberFormat(locale, shape).format(number), new Intl.NumberFormat(locale, {...shape, useGrouping: false}).format(number),
+      new Intl.NumberFormat(locale, {...shape, minimumFractionDigits: digits, maximumFractionDigits: digits}).format(number),
+      new Intl.NumberFormat(locale, {...shape, style: 'currency', currency: money[digits] ?? 'PHP'}).format(number),
+      new Intl.NumberFormat(locale, {...shape, style: 'currency', currency: money[digits] ?? 'PHP', currencyDisplay: 'code'}).format(number), amountToType(meant, locale)];
+    for (const typed of written) {
+      const answer = readAmount(typed, moneyRule(digits), locale);
+      if ('problem' in answer) continue;
+      readable++;
+      if (same(answer.value) !== same(meant)) wrong.push(`${typed} in ${locale} with ${digits} decimals: ${answer.value}, not ${meant}`);
+    }
+  }
+  expect(wrong.slice(0, 10)).toEqual([]);
+  // Most of them are understood at once. The rest are numbers such as 1.234, which the person is asked about.
+  expect(readable).toBeGreaterThan(50_000);
+});
+
 test('Aries reads a price and a number of days with a comma', async ({page}) => {
   await page.goto('/');
   await page.getByLabel('Ask AI or create an invoice').fill('Invoice for Horizon Studio, 2,5 days x 1500,50');
@@ -98,5 +139,30 @@ test.describe('a payment', () => {
     await record.click();
     await expect(sheet).toBeHidden();
     expect(amounts).toEqual(['1500.50', '1500.50']);
+  });
+
+  test('of an invoice above a billion can be recorded in full', async ({page}) => {
+    const {login} = await prepare(page, true);
+    const profile = {id: CLIENT, name: 'Amihan Studio', email: 'hello@amihan.example', design: null, estimate_count: 1,
+      money: [{currency: 'IDR', collected: '0.00', due: '5000000000.00', overdue: '0.00'}], activity: [],
+      estimates: [{id: INVOICE, root_id: INVOICE, number: 'INV-0008', issue_date: '2026-12-01', due_date: '2026-12-31', currency: 'IDR', total: '5000000000.00', balance: '5000000000.00', state: 'due'}]};
+    const amounts: string[] = [];
+    await page.route('**/api/v1/personal/clients/**', route => {
+      if (route.request().method() === 'GET') return route.fulfill({json: profile});
+      amounts.push(route.request().postDataJSON().amount);
+      return route.fulfill({json: profile});
+    });
+    await login();
+    await page.getByText('Skip for now').click();
+    await page.goto('/#clients/' + CLIENT);
+    await page.getByRole('button', {name: /Record a payment for INV-0008/}).click();
+    const sheet = page.getByRole('dialog', {name: 'Record a payment'}), amount = sheet.getByLabel(/Amount received/);
+    await expect(amount).toHaveAccessibleDescription('IDR 5,000,000,000.00 will be recorded.');
+    await amount.fill('5,000,000,000.01');
+    await expect(amount).toHaveAccessibleDescription('That is more than the IDR 5,000,000,000.00 left to pay.');
+    await amount.fill('5.000.000.000');
+    await sheet.getByRole('button', {name: 'Record payment'}).click();
+    await expect(sheet).toBeHidden();
+    expect(amounts).toEqual(['5000000000']);
   });
 });
