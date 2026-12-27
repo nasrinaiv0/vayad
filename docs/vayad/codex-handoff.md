@@ -4,6 +4,8 @@
 
 In the rehearsal of `689be920` with `e787bf06`, both branches had added records in the first paragraph of the verification log. Move the PR’s notes to the end to allow Git to keep the main branch’s invoice models and TestFlight checks. No history rewrite. Review the combined source in isolation and rerun hosted checks before considering a release.
 
+**27 December 2026 — Codex, public release check and review access.** Main `3460d6e2` includes #60, #61 and #62. The production validator on this branch requires both copies of `message_apps` to be empty. The updated check passed on current public replies. See [the record](claude-completion-record.md#27-december-2026--publication-checks-and-reviewer-access) and the PR for test evidence. For store review, verify the chosen binary contains [#64](https://github.com/nasrinaiv0/vayad/pull/64). Build 108.1 uses Apple or an emailed code. The password method was verified at the service boundary and inspected in the iPhone and iPad simulator pictures on #64, independently of [#63](https://github.com/nasrinaiv0/vayad/pull/63). Test the signed build on a clean device. Keep sign-in details in the private App Review fields. Never add a fixed email code, a privileged account or a paid-plan exception. No new migration or native build for this release-check patch.
+
 **27 December 2026 — Codex, account switching and free store capture on PR #60**
 
 Codex kept the concurrent `f3381a83` work on PR #60 and extended the shared-computer test through setup. The Firefox failure at `f2f4aa01` reproduced once in 12 runs locally. The new test passed 12 Firefox, 5 Chromium and 5 WebKit runs, with the prior account’s records absent before and after setup. No change to admission, identity or the free device limit.
