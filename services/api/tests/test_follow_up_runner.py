@@ -21,6 +21,7 @@ from services.api.draft_snapshots import DraftContent, create_snapshot
 from services.api.follow_ups import VERSION, choice_token
 from services.api.mail import GMAIL_SCOPES, OUTLOOK_SCOPES
 from services.api.mail_connections import decode_key
+from services.api.mail_look import STANDARD
 from services.api.mail_tokens import READING
 from services.api.mailbox_smtp import SignInRefused, Unreachable
 from services.api.mailbox_store import mailbox_setup
@@ -194,6 +195,11 @@ def saved_invoice(paid: str = "0", balance: str = "250.00") -> str:
     return json.dumps({"snapshot": create_snapshot(content).model_dump(mode="json"), "paid": paid, "balance": balance})
 
 
+def pictures(job: Job) -> list[EmailMessage]:
+    [(_, _, raw)] = job.smtp
+    return [part for part in message_from_bytes(raw, policy=policy.default).walk() if isinstance(part, EmailMessage) and part.get_content_type() == "image/png"]
+
+
 def parts(job: Job) -> tuple[str, str]:
     [(_, _, raw)] = job.smtp
     message = message_from_bytes(raw, policy=policy.default)
@@ -211,14 +217,16 @@ def test_a_reminder_carries_the_saved_invoice_between_the_words_and_the_button(j
     assert asked == item and isinstance(lease, UUID)
     html, text = parts(job)
     for part in (html, text):
-        assert part.index("due text") < part.index("Invoice EST-22") < part.index("Balance due") < part.index("Pay with PayPal") < part.index("Choose when to pay")
+        body = part[part.index("due text"):]  # after the line a mail app shows in its list
+        assert body.index("2 × 125.00") < body.index("Balance due") < body.index("Choose when to pay") < body.index("Pay with PayPal")
         for said in ("2 × 125.00", "PHP 250.00", "-PHP 100.00", "PHP 150.00", "Dirk", "Jan 10, 2027", "https://paypal.example/nasrinai"):
             assert said in part, said
         assert "Invoice EST-22: PHP 224.00" not in part
     assert "Website &lt;design&gt;" in html and "NasrinAI &lt;Software&gt; Development" in html and "<design>" not in html
-    assert "background:#16191D" in html.split("Choose when to pay")[0].rsplit("<a ", 1)[1], "the client's choice stays the one dark button"
+    assert f"background:{STANDARD.fill}" in html.split("Choose when to pay")[0].rsplit("<a ", 1)[1], "the client's choice stays the one filled button"
     assert "background:#FFFFFF" in html.split("Pay with PayPal")[0].rsplit("<a ", 1)[1]
     assert "The code to scan" not in html
+    assert [picture.get("Content-ID") for picture in pictures(job)] == ["<pay-1>"]
 
 
 @pytest.mark.parametrize("invoice", [None, psycopg.OperationalError("down"), "{}", '{"snapshot": {"version": 1}, "paid": "0", "balance": "1"}', "not json"])

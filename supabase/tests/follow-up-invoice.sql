@@ -67,12 +67,13 @@ begin
   select * into t from vayad_private.take_follow_up('v1', '{yahoo}');
   perform pg_temp.must(t.id = item and vayad_private.read_follow_up_invoice(item, gen_random_uuid()) is null, 'Read with another run''s hold');
 
-  -- The stored invoice, what was paid and what is left. The stored pictures stay behind.
+  -- The stored invoice, what was paid and what is left. The logo comes along, the page background stays behind.
   found := vayad_private.read_follow_up_invoice(t.id, t.lease);
   perform pg_temp.must(found #>> '{snapshot,content,draft_number}' = 'INV-0103' and found #>> '{snapshot,totals,total}' = '100.00'
     and found #>> '{snapshot,content,invoice,items,0,description}' = 'Work' and found #>> '{snapshot,content,presentation,sender_label}' = 'Studio'
     and found->>'paid' = '0' and (found->>'balance')::numeric = 100, 'Wrong invoice: ' || found::text);
-  perform pg_temp.must(found::text not like '%base64%', 'The pictures came along');
+  perform pg_temp.must(found #>> '{snapshot,content,presentation,logo_png}' = 'data:image/png;base64,AAAA', 'The logo is missing');
+  perform pg_temp.must(not (found #> '{snapshot,content,presentation}') ? 'background', 'The page background came along');
   perform vayad_private.record_payment(one, s1, 'aal1', gen_random_uuid(), pg_temp.did(1), 40, pg_temp.today());
   found := pg_temp.read();
   perform pg_temp.must((found->>'paid')::numeric = 40 and (found->>'balance')::numeric = 60, 'Wrong balance: ' || found::text);

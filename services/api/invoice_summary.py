@@ -12,31 +12,37 @@ from typing import NamedTuple
 from urllib.parse import urlsplit
 
 from .design_pdf import _details
-from .designs import contrast
 from .draft_snapshots import DraftContent, DraftSnapshot
-from .invoice_words import amount_of, day_of, name_of, sums_of
+from .invoice_words import amount_of, day_of, name_of, sums_of, title_of
 from .invoicing import money
-from .payment_methods import LINK, PaymentMethod, https_url
-from .templates import STANDARD_ID, registry
+from .mail_look import TABLE, Look, Picture, button, code_picture, head, logo_picture, look_of
+from .payment_methods import LINK, MAX_METHODS, PaymentMethod, https_url
 
-INK, MUTED, RULE, SOFT, PAPER = "#16191D", "#5B636D", "#E3E6EA", "#F4F5F7", "#FFFFFF"
 ITEM_PX, TOTAL_PX = 15, 30  # the total due stands about twice as large as an item's amount
-SHOWN_ITEMS = 50  # a saved invoice has no more. With 200 characters each they stay far below what Gmail cuts off (102 KB).
+SHOWN_ITEMS = 50  # a saved invoice has no more. With 200 characters each they stay below what Gmail cuts off (102 KB).
 SHOWN_WORDS = 300
+BESIDE = 26  # letters of the title and the number that fit on one line of a phone
+LONG_AMOUNT = 13
 HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,62})\.)+[a-z][a-z0-9-]{1,23}(?::[0-9]{1,5})?")
-FONT = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
-TABLE = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"'
-
-
-class Summary(NamedTuple):
-    html: str  # one table, to stand inside a white part of a message
-    text: str
+LABEL = "font-size:12px;line-height:16px;font-weight:700;letter-spacing:.07em;text-transform:uppercase"
+STRETCH = '<span style="display:inline-block;width:100%;height:0"></span>'  # justified text only stretches lines that are not the last
+SCAN = "Scan with your phone"
 
 
 class Ways(NamedTuple):
-    html: str
+    html: str  # a heading and one card for each way to pay
     text: str
-    buttons: int  # the first email shows the invoice's own pages, so it adds this part only for its buttons
+    pictures: list[Picture]
+
+
+class Summary(NamedTuple):
+    look: Look
+    head: str
+    html: str  # table rows from edge to edge of the message: the invoice and what is due
+    text: str
+    ways: Ways | None
+    headline: str  # what is due and when, for the list of messages
+    pictures: list[Picture]  # the logo and the payment codes
 
 
 class Owed(NamedTuple):
@@ -47,7 +53,7 @@ class Owed(NamedTuple):
 
 class PayLink(NamedTuple):
     url: str
-    host: str  # shown beside the button, so the client sees where it leads
+    host: str  # shown under the button, so the client sees where it leads
 
 
 def pay_link(code: str | None) -> PayLink | None:
@@ -67,23 +73,14 @@ def pay_link(code: str | None) -> PayLink | None:
     return PayLink(code, host.removesuffix(":443").removeprefix("www."))
 
 
-def accent_of(draft: DraftContent) -> str:
-    """The color of the invoice's own design when it reads on white. The Standard invoice gets Vayad's ink."""
-    look = draft.presentation
-    if look is None:
-        return INK
-    if look.design is not None:
-        choices = [look.design.palette.primary, look.design.palette.ink]
-    elif look.catalog_template is not None and look.catalog_template.id != STANDARD_ID:
-        choices = [registry.designs[look.catalog_template.id].accent]
-    else:
-        choices = []
-    return next((color.upper() for color in choices if contrast(color, PAPER) >= 4.5), INK)
-
-
 def seller_of(draft: DraftContent) -> str:
     label = draft.presentation.sender_label if draft.presentation else ""
     return ((draft.sender.name if draft.sender else "") or label).strip()
+
+
+def message_head(draft: DraftContent, look: Look) -> tuple[str, list[Picture]]:
+    logo = logo_picture(draft, look)
+    return head(look, seller_of(draft), logo), [logo] if logo else []
 
 
 def _short(value: str, limit: int) -> str:
@@ -95,121 +92,148 @@ def _lines(value: str) -> str:
     return escape(value).replace("\n", "<br>")
 
 
-def _row(label: str, value: str, *, strong: bool = False) -> str:
-    weight = "600" if strong else "400"
-    return (f'<tr><td style="padding:3px 12px 3px 0;color:{MUTED};font-size:14px;line-height:20px">{escape(label)}</td>'
-            f'<td align="right" style="padding:3px 0;color:{INK};font-size:{ITEM_PX}px;line-height:20px;font-weight:{weight};white-space:nowrap">'
-            f'{escape(value)}</td></tr>')
+# ---- How to pay ------------------------------------------------------------------------------------
+
+def _link(link: PayLink, name: str, look: Look) -> str:
+    return (f'<div style="padding:12px 0 0">{button(link.url, "Pay with " + name, look)}</div>'
+            f'<div style="padding:6px 0 0;color:{look.muted};font-size:13px;line-height:18px;word-break:break-all">Opens {escape(link.host)}</div>')
 
 
-def _button(link: PayLink, name: str, accent: str) -> str:
-    # Quieter than the message's one dark button: the same shape, with a border instead of a fill.
-    return (f'<div style="padding:10px 0 0"><a href="{escape(link.url)}" rel="noopener noreferrer" style="display:inline-block;padding:10px 18px;'
-            f'border:1.5px solid {accent};border-radius:12px;background:{PAPER};color:{accent};font-size:15px;line-height:22px;font-weight:600;'
-            f'text-decoration:none"><span dir="auto">{escape("Pay with " + name)}</span></a></div>'
-            f'<div style="padding:6px 0 0;color:{MUTED};font-size:13px;line-height:18px;word-break:break-all">Opens {escape(link.host)}</div>')
+def _card(words: str, look: Look, code: Picture | None = None, name: str = "") -> str:
+    if code:
+        # Beside the words where there is room, under them on a phone. Justified text puts the two at the ends of a line.
+        words = (f'<div style="font-size:0;line-height:0;text-align:justify"><div style="display:inline-block;width:100%;max-width:320px;'
+                 f'padding:0 0 16px;vertical-align:top;font-size:14px;line-height:21px;text-align:left">{words}</div> '
+                 f'<div style="display:inline-block;width:{code.width + 2}px;max-width:100%;vertical-align:top">'
+                 f'{code.tag(f"QR code to pay with {name}", look, f"max-width:100%;height:auto;border:1px solid {look.hairline};border-radius:8px;background:#FFFFFF")}'
+                 f'<div style="padding:8px 0 0;color:{look.muted};font-size:12px;line-height:16px;text-align:center">{SCAN}</div></div> '
+                 f'{STRETCH}</div>')
+    return (f'<tr><td style="padding:12px 0 0"><div style="padding:18px;border:1px solid {look.hairline};border-radius:12px">'
+            f'{words}</div></td></tr>')
 
 
-def _method(method: PaymentMethod, accent: str, pdf: str) -> tuple[str, str]:
-    link = pay_link(method.code)
-    details = method.details.strip()
-    html = f'<div dir="auto" style="color:{INK};font-size:15px;line-height:22px;font-weight:600">{escape(method.name)}</div>'
+def _method(method: PaymentMethod, number: int, look: Look, pdf: str) -> tuple[str, str, Picture | None]:
+    link, details = pay_link(method.code), method.details.strip()
+    # A web address that gets no button gets no code here either.
+    code = code_picture(method.code, number) if method.code and (link or not method.code.lower().startswith("http")) else None
+    html = f'<div dir="auto" style="text-align:left;font-size:16px;line-height:22px;font-weight:700;word-break:break-word">{escape(method.name)}</div>'
     text = [method.name + (":" if details else "")]
     if details:
-        html += f'<div dir="auto" style="color:{MUTED};font-size:14px;line-height:21px;word-break:break-word">{_lines(details)}</div>'
+        html += (f'<div dir="auto" style="padding:2px 0 0;text-align:left;color:{look.muted};font-size:14px;line-height:21px;word-break:break-word">'
+                 f'{_lines(details)}</div>')
         text.append(details)
+    note = f"The code to scan for {method.name} is on {pdf}."
     if link:
-        html += _button(link, method.name, accent)
+        html += _link(link, method.name, look)
         text.append(f"Pay with {method.name}: {link.url}")
     elif method.code:
-        note = f"The code to scan for {method.name} is on {pdf}."
-        html += f'<div style="padding:4px 0 0;color:{MUTED};font-size:13px;line-height:18px"><span dir="auto">{escape(note)}</span></div>'
         text.append(note)
-    return html, "\n".join(text)
+        if code is None:
+            html += f'<div dir="auto" style="padding:4px 0 0;text-align:left;color:{look.muted};font-size:13px;line-height:18px">{escape(note)}</div>'
+    return _card(html, look, code, method.name), "\n".join(text), code
 
 
-def payment_ways(draft: DraftContent, *, pdf: str = "the PDF of the invoice") -> Ways | None:
-    """ "How to pay": each saved way with its details, and a button for each one that is a secure link."""
-    accent = accent_of(draft)
+def payment_ways(draft: DraftContent, look: Look, *, pdf: str = "the PDF of the invoice") -> Ways | None:
+    """ "How to pay": a card for each saved way, with a button for a secure link and the code to scan."""
     if draft.payment_methods:
-        blocks = [_method(method, accent, pdf) for method in draft.payment_methods[:3]]
+        cards = [_method(method, number, look, pdf) for number, method in enumerate(draft.payment_methods[:MAX_METHODS], 1)]
     elif words := _short(draft.payment_instructions or "", SHOWN_WORDS):
         found = LINK.search(words)
         link = pay_link(https_url(found[0])) if found else None
-        html = f'<div dir="auto" style="color:{MUTED};font-size:14px;line-height:21px;word-break:break-word">{_lines(words)}</div>'
-        if link:
-            html += _button(link, "this link", accent)
-        blocks = [(html, words)]
+        html = f'<div dir="auto" style="text-align:left;font-size:15px;line-height:23px;word-break:break-word">{_lines(words)}</div>'
+        cards = [(_card(html + (_link(link, "this link", look) if link else ""), look), words, None)]
     else:
         return None
-    cells = "".join(f'<tr><td style="padding:{12 if at else 8}px 0 0">{html}</td></tr>' for at, (html, _) in enumerate(blocks))
-    title = f'<tr><td style="color:{accent};font-size:12px;line-height:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">How to pay</td></tr>'
-    return Ways(f'{TABLE} style="{FONT}">{title}{cells}</table>', "How to pay\n" + "\n\n".join(text for _, text in blocks),
-                sum(html.count("<a ") for html, _ in blocks))
+    title = f'<tr><td style="color:{look.accent};{LABEL}">How to pay</td></tr>'
+    return Ways(f'{TABLE}>{title}{"".join(html for html, _, _ in cards)}</table>', "How to pay\n" + "\n\n".join(text for _, text, _ in cards),
+                [code for _, _, code in cards if code])
 
 
-def _items(snapshot: DraftSnapshot, digits: int) -> tuple[str, list[str]]:
-    invoice, html, text = snapshot.content.invoice, "", []
+# ---- The invoice -----------------------------------------------------------------------------------
+
+def _items(snapshot: DraftSnapshot, look: Look, digits: int) -> tuple[str, list[str]]:
+    invoice, text = snapshot.content.invoice, []
+    ground, ink, line_color = look.table
+    side = f"border-bottom:1px solid {look.hairline};vertical-align:top"
+    top = f'bgcolor="{ground}" style="background:{ground};color:{ink};border-top:1px solid {line_color};border-bottom:1px solid {line_color};{LABEL};'
+    html = (f'<tr><th class="l" scope="col" align="left" {top}padding:11px 12px 11px 28px">Item</th>'
+            f'<th class="r" scope="col" width="1%" align="right" {top}padding:11px 28px 11px 0;white-space:nowrap">Amount ({escape(invoice.currency)})</th></tr>')
     rows = list(zip(invoice.items, snapshot.totals.lines, strict=True))
     for number, (line, total) in enumerate(rows[:SHOWN_ITEMS], 1):
         price, amount = amount_of(line.unit_price, digits), amount_of(total.total, digits)
         detail = ", ".join(filter(None, (f"{line.quantity} × {price}", _details(line, digits))))
-        html += (f'<tr><td dir="auto" style="padding:10px 12px 10px 0;border-bottom:1px solid {RULE};vertical-align:top;word-break:break-word">'
-                 f'<div dir="auto" style="color:{INK};font-size:{ITEM_PX}px;line-height:21px;font-weight:600">{escape(line.description)}</div>'
-                 f'<div style="color:{MUTED};font-size:13px;line-height:19px">{escape(detail)}</div></td>'
-                 f'<td align="right" style="padding:10px 0;border-bottom:1px solid {RULE};vertical-align:top;color:{INK};font-size:{ITEM_PX}px;'
-                 f'line-height:21px;white-space:nowrap">{amount}</td></tr>')
+        small = ";font-size:13px" if len(amount) > LONG_AMOUNT else ""
+        html += (f'<tr><td class="l" style="padding:13px 12px 13px 28px;{side};word-break:break-word">'
+                 f'<div dir="auto" style="text-align:left;font-weight:600">{escape(line.description)}</div>'
+                 f'<div style="color:{look.muted};font-size:13px;line-height:19px">{escape(detail)}</div></td>'
+                 f'<td class="r" align="right" style="padding:13px 28px 13px 0;{side};white-space:nowrap{small}">{amount}</td></tr>')
         text.append(f"{number}. {line.description}: {detail} = {amount}")
     more = len(rows) - SHOWN_ITEMS
     if more > 0:
         note = f"{more} more {'line' if more == 1 else 'lines'} on the invoice."
-        html += f'<tr><td colspan="2" style="padding:10px 0;color:{MUTED};font-size:13px;line-height:19px">{note}</td></tr>'
+        html += f'<tr><td class="g" colspan="2" style="padding:12px 28px;{side};color:{look.muted};font-size:13px;line-height:19px">{note}</td></tr>'
         text.append(note)
-    return html, text
+    return (f'<table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:{ITEM_PX}px;line-height:21px;'
+            f'font-variant-numeric:tabular-nums">{html}</table>'), text
+
+
+def _due(look: Look, label: str, amount: str, day: str) -> str:
+    """The figure that matters, with its date beside it. On a phone the date goes under it."""
+    ground, ink, line = look.total
+    # A longer amount is set smaller, so it stays on one line of a 320-pixel phone.
+    size = next((px for px, room in ((TOTAL_PX, 13), (26, 15), (22, 18)) if len(amount) <= room), 18)
+
+    def part(name: str, value: str, px: int) -> str:
+        return (f'<div style="display:inline-block;vertical-align:baseline;padding:6px 0;text-align:left;font-size:14px"><div style="{LABEL}">{name}</div>'
+                f'<div style="padding:4px 0 0;font-size:{px}px;line-height:{px + 6}px;font-weight:700;white-space:nowrap">{escape(value)}</div></div>')
+    return (f'<tr><td class="g" bgcolor="{ground}" style="padding:14px 28px 12px;background:{ground};color:{ink};border-top:1px solid {line};'
+            f'border-bottom:1px solid {line};font-size:0;line-height:0;text-align:justify;font-variant-numeric:tabular-nums">'
+            f'{part(label, amount, size)} {part("Due date", day, 17)} {STRETCH}</td></tr>')
 
 
 def summarize(snapshot: DraftSnapshot, owed: Owed | None = None, *, pdf: str = "the PDF of the invoice") -> Summary:
     """The saved invoice for a message. `owed` is given when the person recorded a payment."""
     draft, totals = snapshot.content, snapshot.totals
-    invoice, currency, accent = draft.invoice, draft.invoice.currency, accent_of(draft)
+    invoice, currency, look = draft.invoice, draft.invoice.currency, look_of(draft)
     digits = len(totals.total.partition(".")[2])
 
     def of(value: str | Decimal) -> str:
         return f"{currency} {amount_of(str(value), digits)}"
 
     seller, client = seller_of(draft), ((draft.customer.name if draft.customer else "") or draft.client_name).strip()
-    facts = [("Bill to", client)] if client else []
-    facts += [("Invoice date", day_of(invoice.issue_date)), ("Due date", day_of(invoice.due_date))]
+    issued, day = day_of(invoice.issue_date), day_of(invoice.due_date)
     sums = [(label, ("-" if label == "Discount" else "") + of(value)) for label, value in sums_of(draft, totals)]
-    part_paid = owed is not None and owed.paid > 0
-    if owed is not None and part_paid:
+    due_label, due = "Total due", of(totals.total)
+    if owed is not None and owed.paid > 0:
         sums += [("Total", of(totals.total)), ("Paid", "-" + of(money(owed.paid, currency)))]
-    due_label, due = ("Balance due", of(money(owed.balance, currency))) if owed is not None and part_paid else ("Total due", of(totals.total))
-    # A longer amount is set smaller, so it stays on one line of a 320-pixel phone.
-    size = next((px for px, room in ((TOTAL_PX, 13), (26, 15), (22, 18)) if len(due) <= room), 18)
-    items, item_text = _items(snapshot, digits)
-    ways = payment_ways(draft, pdf=pdf)
-    head = (f'<div dir="auto" style="color:{accent};font-size:20px;line-height:26px;font-weight:700;word-break:break-word">{escape(seller)}</div>'
-            if seller else "")
-    fact_rows = "".join(
-        f'<tr><td style="padding:2px 12px 2px 0;color:{MUTED};font-size:14px;line-height:20px;white-space:nowrap;vertical-align:top">{escape(label)}</td>'
-        f'<td dir="auto" align="right" style="padding:2px 0;color:{INK};font-size:14px;line-height:20px;word-break:break-word">{escape(value)}</td></tr>'
-        for label, value in facts)
-    html = f"""{TABLE} style="{FONT};background:{PAPER}">
-<tr><td style="padding:0 0 14px;border-bottom:2px solid {accent}">{head}
-<div dir="auto" style="padding:2px 0 0;color:{MUTED};font-size:14px;line-height:20px;word-break:break-word">{escape(name_of(draft))}</div></td></tr>
-<tr><td style="padding:12px 0 4px">{TABLE}>{fact_rows}</table></td></tr>
-<tr><td style="padding:8px 0 0">{TABLE}>
-<tr><td style="padding:0 0 6px;border-bottom:1px solid {RULE};color:{MUTED};font-size:12px;line-height:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Item</td>
-<td align="right" style="padding:0 0 6px;border-bottom:1px solid {RULE};color:{MUTED};font-size:12px;line-height:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Amount</td></tr>
-{items}</table></td></tr>
-<tr><td style="padding:10px 0 0">{TABLE}>{"".join(_row(label, value) for label, value in sums)}</table></td></tr>
-<tr><td style="padding:12px 0 0">{TABLE} style="background:{SOFT};border-radius:12px"><tr><td style="padding:14px">
-<div style="color:{MUTED};font-size:12px;line-height:16px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">{due_label}</div>
-<div style="color:{INK};font-size:{size}px;line-height:{size + 6}px;font-weight:700">{escape(due)}</div>
-</td></tr></table></td></tr>
-{f'<tr><td style="padding:20px 0 0">{ways.html}</td></tr>' if ways else ""}</table>"""
+        due_label, due = "Balance due", of(money(owed.balance, currency))
+    items, item_text = _items(snapshot, look, digits)
+    top, logo = message_head(draft, look)
+    ways = payment_ways(draft, look, pdf=pdf)
+
+    def fact(label: str, value: str, side: str) -> str:
+        wrap = "word-break:break-word" if side == "left" else "white-space:nowrap"
+        return (f'<td valign="top" align="{side}" style="padding:16px 0 0"><div style="color:{look.muted};font-size:13px;line-height:18px">{label}</div>'
+                f'<div dir="auto" style="text-align:{side};font-size:15px;line-height:21px;font-weight:600;{wrap}">{escape(value)}</div></td>')
+    title, code = title_of(draft), draft.draft_number or ""
+    number = f'<span dir="auto" style="font-size:15px;line-height:21px;font-weight:700;word-break:break-word">{escape(code)}</span>'
+    # A short number stands across from the title. A long one goes under it.
+    beside = bool(code) and len(title) + len(code) <= BESIDE
+    aside, under = (number, "") if beside else ("", f'<tr><td colspan="2" style="padding:4px 0 0">{number}</td></tr>' if code else "")
+    sum_rows = "".join(
+        f'<tr><td align="right" style="padding:4px 0;color:{look.muted};font-size:14px;line-height:20px">{escape(label)}</td>'
+        f'<td align="right" width="1%" style="padding:4px 0 4px 24px;font-size:{13 if len(value) > LONG_AMOUNT + 5 else ITEM_PX}px;line-height:20px;white-space:nowrap">{escape(value)}</td></tr>'
+        for label, value in sums)
+    top_line = f"border-top:1px solid {look.hairline}"
+    html = f"""<tr><td class="g" style="padding:0 28px 20px">{TABLE}><tr>
+<td {'' if beside else 'colspan="2" '}valign="bottom" style="padding:20px 0 0;{top_line};color:{look.accent};font-family:{look.display};font-size:26px;line-height:32px;font-weight:700"><span dir="auto">{escape(title)}</span></td>
+{f'<td align="right" valign="bottom" style="padding:20px 0 3px 16px;{top_line}">{aside}</td>' if beside else ""}</tr>{under}
+<tr>{fact("Bill to", client, "left") if client else "<td></td>"}{fact("Invoice date", issued, "right")}</tr></table></td></tr>
+<tr><td>{items}</td></tr>
+<tr><td class="g" style="padding:12px 28px 16px;font-variant-numeric:tabular-nums">{TABLE}>{sum_rows}</table></td></tr>
+{_due(look, due_label, due, day)}"""
     text = "\n".join([
-        *filter(None, (seller, name_of(draft))), *(f"{label}: {value}" for label, value in facts), "", *item_text, "",
-        *(f"{label}: {value}" for label, value in sums), f"{due_label}: {due}", *(["", ways.text] if ways else [])])
-    return Summary(html, text)
+        *filter(None, (seller, name_of(draft))), *([f"Bill to: {client}"] if client else []), f"Invoice date: {issued}", f"Due date: {day}", "",
+        *item_text, "", *(f"{label}: {value}" for label, value in sums), f"{due_label}: {due}"])
+    return Summary(look, top, html, text, ways, f"{due} due {day}. {name_of(draft)}" + (f" from {seller}" if seller else ""),
+                   logo + (ways.pictures if ways else []))

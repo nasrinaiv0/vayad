@@ -10,6 +10,7 @@ from binascii import crc_hqx
 from collections.abc import Sequence
 from typing import Annotated, NamedTuple
 
+import segno
 from pydantic import Field, StringConstraints, field_validator
 
 from .domain import StrictModel
@@ -48,6 +49,11 @@ def pay_code(text: str) -> str | None:
     if re.match(r"upi://pay\?\S+$", code) or re.match(r"BCD\r?\n00[12]\r?\n", code):
         return code
     return None
+
+
+def qr_code(code: str) -> segno.QRCode:
+    """The code as it is printed on the PDF and shown in an email."""
+    return segno.make_qr(code, error="m")
 
 
 class PaymentMethod(StrictModel):

@@ -1,15 +1,15 @@
--- A reminder shows the saved invoice it is about: its items, total, what was paid and how to pay. Read only. Forward only.
+-- A reminder shows the saved invoice it is about: its logo, items, total, what was paid and how to pay. Read only. Forward only.
 -- The job gets the invoice only for a follow-up it holds right now, and only when it is clearly the same invoice.
 begin;
 set local lock_timeout = '3s';
 set local statement_timeout = '30s';
 
 -- Nothing comes back when the match is not certain, and the reminder then goes out without the summary.
--- Stored pictures are left out: the summary shows none.
+-- The logo comes along, because it tops the message. The page background is large and stays behind.
 create function vayad_private.read_follow_up_invoice(p_id uuid, p_lease uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
-      'snapshot', s.snapshot #- '{content,presentation,logo_png}' #- '{content,presentation,background}',
+      'snapshot', s.snapshot #- '{content,presentation,background}',
       'paid', p.paid::text, 'balance', (e.total - p.paid)::text)
     from vayad_private.follow_ups f
     join vayad_private.client_estimates e on e.owner_id = f.owner_id and e.latest and lower(e.draft_number) = lower(f.label)
