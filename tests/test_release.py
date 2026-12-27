@@ -1,6 +1,7 @@
 """Synthetic release checks only. Never contacts Vercel or the repository."""
 import json
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from tools.release_check import Blocked, check_head, check_status, verify_target
@@ -11,22 +12,28 @@ PREVIEW = "vayad-123abc456-nasrinai-inc.vercel.app"
 
 class ReleaseChecks(unittest.TestCase):
     def setUp(self):
-        self.caps = dict(mode="draft-only", verified_identity=True, ai_assistant=True,
-                         issuance=False, payments_live=False, email_live=False, demo_fixtures=False,
-                         voice_input=False, document_scan=False, premium_designs=False,
-                         complete_drafts_configured=False, draft_privacy_configured=False,
-                         personal_summary_configured=False, group_collection_sandbox_configured=False,
-                         payment_portal_sandbox=False, mail_connections_configured=False,
-                         invoice_email_configured=False, mailboxes_configured=False, follow_ups_configured=False,
-                         ai_designs_configured=True, ai_backgrounds_configured=False)
+        self.caps = {
+            "mode": "draft-only", "verified_identity": True, "ai_assistant": True,
+            "issuance": False, "payments_live": False, "email_live": False, "demo_fixtures": False,
+            "voice_input": False, "document_scan": False, "premium_designs": False,
+            "complete_drafts_configured": False, "draft_privacy_configured": False,
+            "personal_summary_configured": False, "group_collection_sandbox_configured": False,
+            "payment_portal_sandbox": False, "mail_connections_configured": False,
+            "invoice_email_configured": False, "mailboxes_configured": False, "follow_ups_configured": False,
+            "ai_designs_configured": True, "ai_backgrounds_configured": False, "message_apps": [],
+        }
         self.data = {
-            "health": dict(status="ok", mode="draft-only"),
+            "health": {"status": "ok", "mode": "draft-only"},
             "capabilities": self.caps,
-            "settings/status": dict(capabilities=self.caps.copy(), automation_mode="preview-only",
-                                    ai_setup=dict(designs=True, help=True, backgrounds=False),
-                                    providers=[dict(id=name, connection_available=False,
-                                                    kind="email" if name in ("gmail","outlook") else "payment")
-                                               for name in ("gmail","outlook","maya","paymongo")]),
+            "settings/status": {
+                "capabilities": {**self.caps, "message_apps": []},
+                "automation_mode": "preview-only",
+                "ai_setup": {"designs": True, "help": True, "backgrounds": False},
+                "providers": [
+                    {"id": name, "connection_available": False, "kind": kind}
+                    for name, kind in (("gmail", "email"), ("outlook", "email"), ("maya", "payment"), ("paymongo", "payment"))
+                ],
+            },
         }
 
     def production(self):
@@ -47,6 +54,26 @@ class ReleaseChecks(unittest.TestCase):
         for stage, data in (("production", self.data), ("preview", self.production())):
             with self.subTest(stage=stage), self.assertRaises(Blocked):
                 check_status(stage, data)
+
+    def test_the_release_fixture_matches_the_capabilities_contract(self):
+        contract = json.loads((Path(__file__).resolve().parents[1] / "contracts/openapi.json").read_text())
+        fields = contract["components"]["schemas"]["Capabilities"]["properties"]
+        self.assertEqual(set(self.caps), set(fields))
+
+    def test_messaging_must_be_explicitly_off_in_both_responses(self):
+        missing = object()
+        for stage, good in (("preview", self.data), ("production", self.production())):
+            check_status(stage, good)
+            for endpoint in ("capabilities", "settings/status"):
+                for value in (missing, None, "", False, 0, {}, ["sms"], ["telegram", "whatsapp"], ["unknown"]):
+                    data = json.loads(json.dumps(good))
+                    caps = data["capabilities"] if endpoint == "capabilities" else data[endpoint]["capabilities"]
+                    if value is missing:
+                        del caps["message_apps"]
+                    else:
+                        caps["message_apps"] = value
+                    with self.subTest(stage=stage, endpoint=endpoint, value=value), self.assertRaises(Blocked):
+                        check_status(stage, data)
 
     def test_the_owner_can_switch_backgrounds_off_in_production(self):
         data = self.production()
@@ -72,7 +99,8 @@ class ReleaseChecks(unittest.TestCase):
             check_status("preview", self.data)
 
     def test_reject_unexpected_ai_setup(self):
-        for setup in (None, {}, dict(designs=True, help=True, backgrounds=True), dict(designs=1, help=True, backgrounds=False)):
+        for setup in (None, {}, {"designs": True, "help": True, "backgrounds": True},
+                      {"designs": 1, "help": True, "backgrounds": False}):
             self.data["settings/status"]["ai_setup"] = setup
             with self.assertRaises(Blocked):
                 check_status("preview", self.data)

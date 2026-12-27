@@ -14,6 +14,12 @@ Updated 25 December 2026. Codex implementation. Review is specific to each candi
 
 If the build fails, the previous version stays live. If the new version is faulty, use Vercel's rollback to the noted deployment, unless the release notes say that it can't read what the new one saved. Then correct forward. #59 is such a release once somebody has saved an invoice with a title of their own. Vercel stops giving new `main` deployments the live domain after a rollback, until someone promotes one.
 
+## Checking a reviewer build
+
+- Confirm that the binary offers the sign-in method you intend to provide. For a password account, verify **Use a password** on the sign-in page. An email-code-only flow requires an accessible inbox. Keep credentials in the store's private sign-in fields and leave them out of release notes, screenshots and logs.
+- From a clean installation, sign in with a dedicated ordinary account, complete setup with fictional details, open a new Standard invoice, check the total, download the PDF and log out. Reopen the app and confirm account data stays locked. Repeat on every supported device family. The first listing covers Free features. A password for that account does not grant a subscription.
+- Check both public capability reports. The release profile requires `message_apps` to be an empty list. Missing values, other types and enabled messaging channels stop the check. Any change to live delivery requires an approved release profile and separate verification.
+
 ## Releasing real invoices
 
 The release that calls an invoice an invoice has one database update of its own, `20261226010000_real_invoices.sql`. Apply `20261226011000_daily_run_for_everyone.sql` right after it, before the daily job runs at 17:00 UTC: without it one account's number can stop the repeating invoices of everyone. `20261226012000_paid_and_archived_invoices.sql` can go with them: older versions of the apps answer its refusal with "Check the details, the prices and the items, then save again." So can `20261226013000_reminders_wait_while_leaving.sql`, which makes "Reminders and recurring invoices pause now" true for the reminders a person sends themselves. Every step waits for the owner's yes.
