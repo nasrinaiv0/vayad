@@ -312,3 +312,38 @@ def test_artwork_fades_behind_the_content_and_stays_in_the_margins() -> None:
     # The first and last columns of the table are as quiet as the middle of the page.
     for x, y in ((90, 120), (500, 700), (910, 700), (910, 1230), (90, 1230)):
         assert distance(x, y) < margin * 0.25, (x, y)
+
+
+@pytest.mark.parametrize(("model", "size", "count"), [
+    ("google/gemini-3.1-flash-lite-image", True, True),
+    ("google/gemini-3.1-flash-image", True, True),
+    ("google/gemini-3-pro-image", True, True),
+    ("google/gemini-nano-banana-2.1", True, True),
+    ("google/gemini-nano-banana-3", True, True),
+    ("microsoft/mai-image-2.7-flash", False, True),
+    ("krea/krea-2-medium-turbo", True, False),
+])
+def test_artwork_uses_one_compatible_image_request(model: str, size: bool, count: bool) -> None:
+    assert ai_backgrounds_configured(ENV | {"VAYAD_OPENROUTER_IMAGE_MODEL": model})
+    post = MagicMock(return_value=answer(picture()))
+    result = openrouter_background(BackgroundBrief.model_validate(BODY), key="test", model=model, post=post)
+    post.assert_called_once()
+    assert post.call_args.args[0] == OPENROUTER_IMAGES_URL
+    body = json.loads(post.call_args.args[1])
+    assert body["model"] == model and body["aspect_ratio"] == "3:4"
+    assert body["provider"] == {"data_collection": "deny", "zdr": True}
+    assert body["response_format"] == "b64_json"
+    assert body.get("resolution") == ("1K" if size else None)
+    assert body.get("n") == (1 if count else None)
+    assert opened(result).size == PAGE
+    assert valid_background(result) == result
+
+
+def test_an_image_failure_never_retries_with_another_paid_model() -> None:
+    post = MagicMock(side_effect=TimeoutError())
+    with pytest.raises(TimeoutError):
+        openrouter_background(BackgroundBrief.model_validate(BODY), key="test", model="google/gemini-nano-banana-3", post=post)
+    post.assert_called_once()
+    with pytest.raises(ValueError):
+        openrouter_background(BackgroundBrief.model_validate(BODY), key="test", model="z-ai/glm-5.3:free", post=post)
+    post.assert_called_once()
