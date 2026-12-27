@@ -1,5 +1,11 @@
 # Vayad implementation and verification record
 
+## 27 December 2026 — Invoice models
+
+Codex · Independent of the in-progress native work. On main `c908385`, the template generator shared its model setting with chat. A dedicated template setting selects a single approved JSON route. The [model guide](invoice-models.md) lists four layout models and seven image models. The backend checks the response, retains the invoice schema and applies the same ownership, plan, quota and privacy controls. The free route requests zero input, output and request prices. No automatic switch to a paid model is permitted on failure.
+
+The initial configuration tests failed on the old implementation. The updated server passed 1,390 API tests with three warnings, Ruff, strict mypy on 145 files and generated contract checks. Provider replies were simulated. The artifact test covers saving the vector design with an inline picture, loading it again and printing the resulting PDF. Vercel confirmed `VAYAD_OPENROUTER_TEMPLATE_MODEL=z-ai/glm-5.3:free` in Production and Preview. No account access, generation quality or actual charge was tested with OpenRouter. The next authorized server release must include this change to use it.
+
 ## 22 December 2026 — Android build dependency
 
 Codex · PR #43. The [foundation failure](https://github.com/nasrinaiv0/vayad/actions/runs/50929232095/job/157217064165) at `96a77a7` reproduced on both lockfiles. Keep Capacitor 9.2.0. The scoped Android override selects MIT-licensed `plist` 5.0.1. A clean install, strict npm audit with zero findings, dependency tree, CycloneDX SBOM, CLI version, type check, web build and Capacitor sync passed. The separate `review_mobile_vayad` session verified the lock, SBOM and direct, wrapper and default-import XML checks on Node 24.22.3. The local Gradle run could not recognize the installed SDK 37.2 platform. Use the latest hosted build and emulator receipts before accepting packaging. No product, signing or release configuration changed. The updated [handover](next-agent.md) also records the 176 passing combined Chromium checks in the [verification guide](verification-2026-12-21.md).
