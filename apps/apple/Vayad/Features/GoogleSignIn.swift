@@ -74,14 +74,16 @@ extension GoogleSignInAttempt.Request {
 /// so large text makes both grow and Apple's is never the smaller one.
 struct GoogleSignInFace: View {
     static let shape = RoundedRectangle(cornerRadius: 25, style: .continuous)
-    @ScaledMetric(relativeTo: .callout) private var mark: CGFloat = 20
+    /// Apple draws its words at about 0.38 of the button's height in the system's medium weight. The same letters here make the two read as a pair.
+    @ScaledMetric(relativeTo: .body) private var letters: CGFloat = 19
+    @ScaledMetric(relativeTo: .body) private var mark: CGFloat = 18
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             GoogleMark().frame(width: mark, height: mark)
             Text("Continue with Google")
         }
-        .vayadFont(.callout, .semibold)
+        .font(.system(size: letters, weight: .medium))
         .multilineTextAlignment(.center)
         .padding(.horizontal, 18).padding(.vertical, 10)
         .frame(maxWidth: .infinity, minHeight: 50)
