@@ -140,6 +140,16 @@ private struct AppleSignIn: View {
     @State private var expected: String?
 
     var body: some View {
+        // Apple's button fills the room that Google's button takes below, whatever the text size.
+        GoogleSignInFace().hidden().overlay { button }.clipShape(GoogleSignInFace.shape)
+            .onDisappear {
+                if let expected { account.cancelAppleSignIn(expected) }
+                expected = nil
+                isOpen = false
+            }
+    }
+
+    private var button: some View {
         SignInWithAppleButton(.continue) { request in
             let challenge = account.beginAppleSignIn()
             expected = challenge.state
@@ -154,12 +164,6 @@ private struct AppleSignIn: View {
             finish(result, state)
         }
         .appleButtonLook(whileOpen: expected != nil)
-        .frame(height: 50).clipShape(Capsule())
-        .onDisappear {
-            if let expected { account.cancelAppleSignIn(expected) }
-            expected = nil
-            isOpen = false
-        }
     }
 
     private func finish(_ result: Result<ASAuthorization, any Error>, _ state: String) {

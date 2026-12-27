@@ -10,21 +10,15 @@ struct GoogleSignIn: View {
     @State private var trip: (state: String, work: Task<Void, Never>)?
 
     var body: some View {
-        Button(action: open) {
-            HStack(spacing: 10) {
-                GoogleMark().frame(width: 20, height: 20)
-                Text("Continue with Google")
+        Button(action: open) { GoogleSignInFace() }
+            .buttonStyle(GoogleButtonLook())
+            .onDisappear {
+                guard let trip else { return }
+                trip.work.cancel()
+                account.cancelGoogleSignIn(trip.state)
+                self.trip = nil
+                isOpen = false
             }
-            .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(GoogleButtonLook())
-        .onDisappear {
-            guard let trip else { return }
-            trip.work.cancel()
-            account.cancelGoogleSignIn(trip.state)
-            self.trip = nil
-            isOpen = false
-        }
     }
 
     private func open() {
@@ -76,20 +70,34 @@ extension GoogleSignInAttempt.Request {
     var challenge: String { GoogleSignInAttempt.encoded(Data(SHA256.hash(data: Data(verifier.utf8)))) }
 }
 
-/// A capsule as high as Apple's button, on the page's own surface so that Google's four colors stay as they are.
+/// Google's mark and words with the room a button gives them. Apple's button above takes its size from this too,
+/// so large text makes both grow and Apple's is never the smaller one.
+struct GoogleSignInFace: View {
+    static let shape = RoundedRectangle(cornerRadius: 25, style: .continuous)
+    @ScaledMetric(relativeTo: .callout) private var mark: CGFloat = 20
+
+    var body: some View {
+        HStack(spacing: 10) {
+            GoogleMark().frame(width: mark, height: mark)
+            Text("Continue with Google")
+        }
+        .vayadFont(.callout, .semibold)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 18).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, minHeight: 50)
+    }
+}
+
+/// The page's own surface, so that Google's four colors stay as they are.
 private struct GoogleButtonLook: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 25, style: .continuous)
+        let shape = GoogleSignInFace.shape
         configuration.label
-            .vayadFont(.callout, .semibold)
             .foregroundStyle(Look.ink)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 18).padding(.vertical, 10)
-            .frame(minHeight: 50)
             .background(configuration.isPressed ? Look.pressed : Look.surface, in: shape)
             .overlay(shape.strokeBorder(contrast == .increased ? Look.muted : Look.hairlineStrong, lineWidth: 1))
             .contentShape(shape)
