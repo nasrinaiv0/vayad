@@ -4,6 +4,7 @@ import {workspace} from '../utils/supabase/client';
 
 // Every kind of record for an account is kept under `vayad.<kind>.<account>`, also a kind that is added later.
 const RECORD = /^vayad\.([^.]+)\.(?:demo\.)?([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+const NOTE = /^vayad\..+\.([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
 let leaving = false;
 
 /** Whether the person is logging out, or did, and nobody has signed in since. */
@@ -16,6 +17,13 @@ export function forgetAccounts(except?: string): void {
     for (const key of Object.keys(localStorage)) {
       const owner = RECORD.exec(key)?.[2];
       if (owner && owner !== except) localStorage.removeItem(key);
+    }
+  } catch { /* storage unavailable */ }
+  // What a tab notes about an account for one visit ends in the account too.
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      const owner = NOTE.exec(key)?.[1];
+      if (owner && owner !== except) sessionStorage.removeItem(key);
     }
   } catch { /* storage unavailable */ }
 }

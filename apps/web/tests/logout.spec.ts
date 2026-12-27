@@ -49,6 +49,8 @@ test('log out names what only this device holds, and changes nothing until the p
   await expect(page.getByLabel('Email address')).toBeVisible();
   await expect.poll(() => stored(page, 'draft')).toBeNull();
   expect(await stored(page, 'contacts')).toBeNull();
+  // Nothing in this tab names the account anymore.
+  expect(await page.evaluate(id => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter(key => key.includes(id)), identity(1))).toEqual([]);
 });
 
 test('switching to another account asks the same question, and Premium keeps what the account holds', async ({page}) => {
