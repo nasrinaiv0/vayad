@@ -217,6 +217,16 @@ final class NativeAccount {
         deletionOnly = true
     }
 
+    private static let passwordGrant = "/auth/v1/token?grant_type=password"
+
+    /// Existing accounts only. The password goes to Supabase once. The ordinary session checks still apply.
+    func signInWithPassword(email: String, password: String) async {
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !busy, !deletionOnly, !awaitsUnlock, activeGrant == nil, awaitingPlan == nil,
+              pending == nil, codeEmail == nil, EmailAddress.isLikely(address), !password.isEmpty else { return }
+        await authenticate(Self.passwordGrant, body: ["email": address, "password": password])
+    }
+
     func authenticate(_ path: String, body: [String:String]) async {
         guard !busy, grant == nil, awaitingPlan == nil, pending == nil || body["code"] != nil else { return }
         appleLogin = AppleSignInAttempt()
@@ -261,10 +271,17 @@ final class NativeAccount {
         } catch {
             if generation == attempt {
                 if pending == nil { appleCredential = nil }
-                // The provider answers a mistyped code, a used one and an expired one the same way.
-                let wrongCode = path == "/auth/v1/verify" && (error as? APIError)?.status == 403
-                message = wrongCode ? String(localized: "That code didn’t work. Check the digits, or send a new one.")
-                    : String(localized: "Couldn’t sign in. Check your connection or try another sign-in method.")
+                // Never echo a provider response or identify which part of a sign-in was wrong.
+                switch (path, (error as? APIError)?.status) {
+                case (_, 429):
+                    message = String(localized: "Too many attempts. Wait a few minutes before trying again.")
+                case (Self.passwordGrant, 400), (Self.passwordGrant, 401), (Self.passwordGrant, 403), (Self.passwordGrant, 422):
+                    message = String(localized: "Check your email and password, or use an email code.")
+                case ("/auth/v1/verify", 403):
+                    message = String(localized: "That code didn’t work. Check the digits, or send a new one.")
+                default:
+                    message = String(localized: "Couldn’t sign in. Check your connection or try another sign-in method.")
+                }
             }
         }
     }
