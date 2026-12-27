@@ -116,7 +116,7 @@ extension View {
 
     /// The same glass behind words or an amount. The surface in front of it keeps the page that passes below from mixing with them.
     func vayadReadingGlass(in shape: some InsettableShape = Capsule()) -> some View {
-        background(Look.surface.opacity(0.86), in: shape).vayadGlass(in: shape)
+        background(Look.surface.opacity(0.97), in: shape).vayadGlass(in: shape)
     }
 }
 
