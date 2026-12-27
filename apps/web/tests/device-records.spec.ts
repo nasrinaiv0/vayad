@@ -164,7 +164,7 @@ test('Android device export uses the file picker and rechecks account ownership 
   await openSettings(page);
   await page.getByRole('button',{name:/Data & storage/i}).click();
   await action(page,'Export device data').click();
-  await expect(page.getByText('Export cancelled.')).toBeVisible();
+  await expect(page.getByText('Export canceled.')).toBeVisible();
   expect(writes).toHaveLength(0);
   await action(page,'Export device data').click();
   await expect(page.getByText('File saved.')).toBeVisible();

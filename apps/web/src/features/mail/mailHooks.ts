@@ -8,7 +8,7 @@ export type Notice = {tone: 'positive' | 'danger'; text: string} | null;
 
 const WORKSPACE_KEY = 'vayad.mail.workspace';
 export const RETURN_TEXT = {
-  denied: 'The connection was cancelled on the provider’s page. Nothing was connected.',
+  denied: 'The connection was canceled on the provider’s page. Nothing was connected.',
   failed: 'The provider couldn’t complete the connection. Try again.',
   stale: 'That connection link expired or was opened in another tab. Start again.',
 } as const;

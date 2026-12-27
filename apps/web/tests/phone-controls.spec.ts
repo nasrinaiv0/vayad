@@ -63,7 +63,7 @@ test('the header capsule is as tall as the profile button beside it', async ({pa
   for (const button of [search, settings]) await expect(button.locator('svg.soft-icon')).toHaveCount(1);
 });
 
-test('the schedule preview reads as dates, with centred values on iPhone', async ({page}) => {
+test('the schedule preview reads as dates, with centered values on iPhone', async ({page}) => {
   await page.goto('/#automation');
   const preview = page.locator('section[aria-labelledby="group-schedule"]');
   await preview.getByText('Advanced').click();

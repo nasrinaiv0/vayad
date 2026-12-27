@@ -10,7 +10,7 @@ struct PlanView: View {
             Section { top.frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
             SettingsGroup("Compare plans") { PlanComparison() }
             SettingsGroup("Inside Premium", note: "Purchases are unavailable here.") {
-                VayadRow("Your brand on every page", detail: "Pick a design, then change its colours, headings and artwork.", icon: .palette)
+                VayadRow("Your brand on every page", detail: "Pick a design, then change its colors, headings and artwork.", icon: .palette)
                 VayadRow("Up to three ways to pay", detail: "Print QR codes and account details. Clients pay you directly.", icon: .qrCode)
                 VayadRow("Recurring invoices", detail: "Set a schedule. Each invoice waits for your check before you send it.", icon: .calendar)
                 VayadRow("Help from Aries", detail: "Start with a brief description and check the suggested line items.", icon: .aries)
@@ -55,7 +55,7 @@ private struct PlanComparison: View {
         Feature(name: "Accounts per device", free: "1", premium: "Up to 3"),
         Feature(name: "Invoice PDF", free: "Download", premium: "Download & share"),
         Feature(name: "Invoice designs", free: "Standard", premium: "Standard & Premium"),
-        Feature(name: "Customise your template", free: "Not included", premium: "Included", isFree: false),
+        Feature(name: "Customize your template", free: "Not included", premium: "Included", isFree: false),
         Feature(name: "Payment methods and QR codes", free: "Not included", premium: "Up to 3", isFree: false),
         Feature(name: "Storage", free: "Device only", premium: "Device & cloud"),
         Feature(name: "Automation", free: "Not included", premium: "Reminders & repeats", isFree: false),

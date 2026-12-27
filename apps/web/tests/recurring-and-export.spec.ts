@@ -5,7 +5,7 @@ import {expect, test} from '@playwright/test';
 /** A day as Manila has it, counted from today. */
 const localDay = (days: number) => new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Manila'}).format(Date.now() + days * 86_400_000);
 
-test('private schedules can be created, paused and cancelled, and personal records can be exported', async ({page}) => {
+test('private schedules can be created, paused and canceled, and personal records can be exported', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.emulateMedia({colorScheme: 'dark', reducedMotion: 'reduce'});
   const uid = '11111111-1111-4111-8111-111111111111', start = localDay(6);

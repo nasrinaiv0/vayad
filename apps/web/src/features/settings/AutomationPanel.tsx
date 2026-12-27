@@ -43,7 +43,7 @@ function AriesChoice({account, allowHelp, setAllowHelp}: {account: User | null; 
       <div><dt>What is never sent</dt><dd>Your client list, saved invoices and bank details</dd></div>
       <div><dt>Who receives it</dt><dd>An AI provider, through OpenRouter. We ask it to keep no copy.</dd></div>
     </dl>
-    <p className="fine-print">Template designs and page backgrounds are separate. They send the look you describe, your business category and your colours, and only when you choose See designs or Add a background.</p>
+    <p className="fine-print">Template designs and page backgrounds are separate. They send the look you describe, your business category and your colors, and only when you choose See designs or Add a background.</p>
   </section>;
 }
 

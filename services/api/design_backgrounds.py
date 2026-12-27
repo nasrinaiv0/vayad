@@ -117,7 +117,7 @@ def lighten(image: Image.Image, palette: Palette) -> Image.Image:
     step = bisect_left(range(20), True, key=readable)
     if step == 20:
         # The template's own colours are close together: artwork behind the text could only hide it.
-        raise ValueError("Template colours leave no room for a background")
+        raise ValueError("Template colors leave no room for a background")
     return Image.blend(image, Image.new("RGB", image.size, palette.paper), step / 20)
 
 
@@ -155,7 +155,7 @@ def image_prompt(brief: BackgroundBrief) -> str:
     return (
         "A flat, full-page stationery background for a portrait A4 business document, seen straight on and "
         f"filling the frame. Setting: {brief.category}. {look}"
-        f"Colours: page {colours.paper}, main {colours.primary}, second {colours.secondary}, foil {colours.metal}. "
+        f"Colors: page {colours.paper}, main {colours.primary}, second {colours.secondary}, foil {colours.metal}. "
         "Artwork gathers along the edges and corners and fades into an almost empty page in the middle, where "
         "text will be printed later. Soft, pale and low contrast, like fine printed paper. "
         "Do not show any words, letters, numbers, logos, brand marks, signatures, stamps, seals, money, "

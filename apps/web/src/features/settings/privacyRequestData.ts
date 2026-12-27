@@ -4,7 +4,7 @@ import {assertPersonalSession} from '../../lib/personalRecords';
 import {workspace} from '../../utils/supabase/client';
 
 export const REQUEST_NAMES = {access: 'Access my data', rectification: 'Correct my data', erasure: 'Erase or block my data', account_deletion: 'Delete my account'} as const;
-export const REQUEST_STATES = {received: 'Received', in_review: 'In review', completed: 'Done', closed: 'Closed', cancelled: 'Cancelled'} as const;
+export const REQUEST_STATES = {received: 'Received', in_review: 'In review', completed: 'Done', closed: 'Closed', cancelled: 'Canceled'} as const;
 export type RequestKind = keyof typeof REQUEST_NAMES;
 export interface PrivacyRequest {id: string; kind: RequestKind; status: keyof typeof REQUEST_STATES; created_at: string; due_on: string; on_hold: boolean}
 export interface PrivacyRecord {available: boolean; requests: PrivacyRequest[]}

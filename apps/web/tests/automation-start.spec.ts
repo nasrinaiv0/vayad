@@ -143,7 +143,7 @@ test('one reminder takes its own words, and one app can go to every reminder', a
   expect(steps.map(({channel}) => channel)).toEqual(Array(5).fill('whatsapp'));
 });
 
-test('words typed for a reminder wait in its sheet until they are saved or cancelled', async ({page}) => {
+test('words typed for a reminder wait in its sheet until they are saved or canceled', async ({page}) => {
   await ownMap(page, {invoices: [invoice(1, DIRK, 14)]});
   const step = page.getByRole('group', {name: 'Reminder plan'}).getByRole('button', {name: /^3 days before/}), dialog = page.getByRole('dialog');
   const words = dialog.getByRole('textbox', {name: 'Message'});

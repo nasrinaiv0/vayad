@@ -31,7 +31,7 @@ struct PrivacyRecord: Decodable, Sendable, Identifiable {
             case .reviewing: String(localized: "In review")
             case .completed: String(localized: "Done")
             case .closed: String(localized: "Closed")
-            case .cancelled: String(localized: "Cancelled")
+            case .cancelled: String(localized: "Canceled")
             case .withdrawn: String(localized: "Withdrawn")
             }
         }

@@ -16,7 +16,7 @@ export const TERMS: readonly TermsOption[] = [
   {id: 'deposit', title: 'Deposit first', about: /\bdeposits?\b|\bdown ?payments?\b/i, text: 'Work starts after a 50% deposit. The balance is due when the work is delivered.'},
   {id: 'changes', title: 'Changes and extras', about: /\bchanges?\b|\bextras?\b|\brevisions?\b|\bscope\b/i, text: 'The price covers the work listed here. Changes are quoted and agreed in writing before we start them.'},
   {id: 'late', title: 'Late payment', about: /\blate\b|\boverdue\b/i, text: 'If a payment is late, we will send a reminder and agree on a new date with you. Work may pause until the balance is paid.'},
-  {id: 'refunds', title: 'Refunds and cancelling', about: /\brefunds?\b|\bcancel/i, text: 'If you cancel before work starts, we return your deposit. After work starts, you pay for what is done up to that day.'},
+  {id: 'refunds', title: 'Refunds and canceling', about: /\brefunds?\b|\bcancel/i, text: 'If you cancel before work starts, we return your deposit. After work starts, you pay for what is done up to that day.'},
   {id: 'delivery', title: 'Delivery', about: /\bdeliver|\bshipping\b/i, text: 'We deliver on the date we agreed. If something we need from you arrives late, the delivery date moves by the same time.'},
   {id: 'ownership', title: 'Who owns the work', about: /\bown|\bcopyright\b|\brights\b|\busage\b/i, text: 'The finished work is yours once the invoice is paid in full. Until then, please do not publish it or pass it on.'},
 ];

@@ -93,7 +93,7 @@ final class ServiceRequestTests: XCTestCase {
         }
         do {
             try await ServiceStub.service { _ in throw URLError(.cancelled) }.vayad(.get, secret, grant: grant)
-            XCTFail("A cancelled request has no answer")
+            XCTFail("A canceled request has no answer")
         } catch { XCTAssertTrue(error is CancellationError) }
     }
 
@@ -105,7 +105,7 @@ final class ServiceRequestTests: XCTestCase {
         work.cancel()
         do {
             try await work.value
-            XCTFail("The request was cancelled")
+            XCTFail("The request was canceled")
         } catch { XCTAssertTrue(error is CancellationError, "\(error)") }
     }
 

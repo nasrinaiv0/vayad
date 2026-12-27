@@ -60,7 +60,7 @@ test('direct links, Back and Forward retain the draft and current dock selection
   await expect(page.getByRole('button', {name: /^Edit line 1: Item 1\W+3 ×/})).toBeVisible();
 });
 
-test('settings search filters groups and unavailable features are labelled', async ({page}) => {
+test('settings search filters groups and unavailable features are labeled', async ({page}) => {
   await page.goto('/#settings');
   await page.getByRole('searchbox', {name: 'Search settings'}).fill('remind');
   await expect(page.getByRole('button', {name: 'Automated reminders'})).toBeVisible();

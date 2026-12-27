@@ -46,7 +46,7 @@
             },
             {
                 "heading": "Recurring invoices and connections",
-                "body": "When available, a schedule makes a copy of a saved invoice with new dates and the next number, for you to check. Pausing or cancelling a schedule stops future copies. Invoices already made and the history stay available. Making a copy does not send it or collect payment. A test of your reminders does not send a message. Any connected service requires its own authorization and may have separate terms.\n\nWhere automatic follow-ups are available, you can turn them on for an email you sent. You approve the dates and the wording once. Vayad then sends those reminders from your mailbox without asking again, until you pause or remove the follow-up or it ends. Before each reminder, Vayad looks for new emails from that client and may pause, or change the dates, because of what they say.\n\nYou are responsible for the reminders sent in your name. Turn on follow-ups only for people who owe you a reply, keep the wording fair and follow the rules on contacting people about payment where they live. Vayad can misread an email, does not know whether you were paid and cannot promise that a reminder arrives. Check your follow-ups, and turn one off as soon as you are paid or the client disagrees.\n\nA reminder has a link where your client can choose a date to pay. That choice only changes when Vayad reminds them. It does not change the due date, your agreement or any right you have."
+                "body": "When available, a schedule makes a copy of a saved invoice with new dates and the next number, for you to check. Pausing or canceling a schedule stops future copies. Invoices already made and the history stay available. Making a copy does not send it or collect payment. A test of your reminders does not send a message. Any connected service requires its own authorization and may have separate terms.\n\nWhere automatic follow-ups are available, you can turn them on for an email you sent. You approve the dates and the wording once. Vayad then sends those reminders from your mailbox without asking again, until you pause or remove the follow-up or it ends. Before each reminder, Vayad looks for new emails from that client and may pause, or change the dates, because of what they say.\n\nYou are responsible for the reminders sent in your name. Turn on follow-ups only for people who owe you a reply, keep the wording fair and follow the rules on contacting people about payment where they live. Vayad can misread an email, does not know whether you were paid and cannot promise that a reminder arrives. Check your follow-ups, and turn one off as soon as you are paid or the client disagrees.\n\nA reminder has a link where your client can choose a date to pay. That choice only changes when Vayad reminds them. It does not change the due date, your agreement or any right you have."
             },
             {
                 "heading": "Responsible use",
@@ -57,8 +57,8 @@
                 "body": "You can use Vayad without paying. The plan comparison shows what Free and Premium include. Premium is not on sale yet. A preview does not start a subscription, and no payment is collected by opening a plan comparison.\n\nWhen sales open, Premium will be sold monthly and yearly inside the Vayad apps. The app store on your device will take the payment and renew the plan until you cancel. The price is the one the store shows for your country. Before you confirm, the app must show that price, how often you pay, any trial and how to cancel."
             },
             {
-                "heading": "Cancelling and refunds",
-                "body": "When subscriptions are available, cancel in the subscription settings of the app store that sold it to you. Cancelling stops the next renewal. Deleting the app or your Vayad account does not cancel a store subscription.\n\nAsk the app store for a refund first. If that does not help, email support@nasrinai.com. Nothing in these terms takes away a refund or other remedy the law gives you."
+                "heading": "Canceling and refunds",
+                "body": "When subscriptions are available, cancel in the subscription settings of the app store that sold it to you. Canceling stops the next renewal. Deleting the app or your Vayad account does not cancel a store subscription.\n\nAsk the app store for a refund first. If that does not help, email support@nasrinai.com. Nothing in these terms takes away a refund or other remedy the law gives you."
             },
             {
                 "heading": "When Premium ends",
@@ -66,7 +66,7 @@
             },
             {
                 "heading": "Your content and designs",
-                "body": "You keep your rights in the names, logos, records and documents you supply. You give us permission to process, store and show them only as needed for the features you choose, to keep the service secure and to meet legal duties.\n\nVayad, its name, artwork, designs and software belong to us or our licensors. You may use the designs in your own business documents, and change their colours, headings, artwork, closing line and background where your plan includes it. You may not sell or give them away as templates.\n\nUse only logos and pictures you have the right to use. As far as the law allows, you may use what Aries makes for you in your business. We cannot promise that it is unique or that nobody else has rights in it."
+                "body": "You keep your rights in the names, logos, records and documents you supply. You give us permission to process, store and show them only as needed for the features you choose, to keep the service secure and to meet legal duties.\n\nVayad, its name, artwork, designs and software belong to us or our licensors. You may use the designs in your own business documents, and change their colors, headings, artwork, closing line and background where your plan includes it. You may not sell or give them away as templates.\n\nUse only logos and pictures you have the right to use. As far as the law allows, you may use what Aries makes for you in your business. We cannot promise that it is unique or that nobody else has rights in it."
             },
             {
                 "heading": "Service changes and problems",
@@ -153,7 +153,7 @@
             },
             {
                 "heading": "Invoices, client records and profiles",
-                "body": "Signed-in calculations send descriptions, quantities, prices, discounts and tax inputs to the Vayad service. Opening or saving cloud records can involve client and business contacts, addresses, logos, tax identification numbers, bank name, account name and account number, due dates, notes, payment instructions, the title and number you choose, and earlier versions of an invoice.\n\nIf you record a payment, we store its amount and date with that invoice. You type these in. They do not come from a bank or payment company. We also store the design you choose for a client.\n\nIf you add a payment method, we store its name, its details and what its QR code says, and we print them on your invoices. The picture you choose or take is read on your device and is not sent to us. We also store the terms you print and the colours, headings, artwork, closing line and background you choose.\n\nA personal tax identification number can be sensitive information under Philippine law. Add one only if the invoice needs it. Do not enter card numbers, passwords or access codes. An archive keeps the record. It does not erase it."
+                "body": "Signed-in calculations send descriptions, quantities, prices, discounts and tax inputs to the Vayad service. Opening or saving cloud records can involve client and business contacts, addresses, logos, tax identification numbers, bank name, account name and account number, due dates, notes, payment instructions, the title and number you choose, and earlier versions of an invoice.\n\nIf you record a payment, we store its amount and date with that invoice. You type these in. They do not come from a bank or payment company. We also store the design you choose for a client.\n\nIf you add a payment method, we store its name, its details and what its QR code says, and we print them on your invoices. The picture you choose or take is read on your device and is not sent to us. We also store the terms you print and the colors, headings, artwork, closing line and background you choose.\n\nA personal tax identification number can be sensitive information under Philippine law. Add one only if the invoice needs it. Do not enter card numbers, passwords or access codes. An archive keeps the record. It does not erase it."
             },
             {
                 "heading": "PDF export and sharing",
@@ -169,7 +169,7 @@
             },
             {
                 "heading": "Optional design generation",
-                "body": "Aries can design an invoice template and a page background for you. This runs only when you choose Create with AI, See designs or Add a background. Vayad then sends the look you describe, the use type, business category, style and design colours to OpenRouter, which passes them to an AI model provider. Colours can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. An AI model checks that the description is about an invoice before a background is made. Each account can make 10 AI backgrounds in a calendar month. To count them, we keep a scrambled form of your account identifier and the time of each one, and remove it after the month ends. If you use a background, Vayad stores it with your business profile and with invoices that use it."
+                "body": "Aries can design an invoice template and a page background for you. This runs only when you choose Create with AI, See designs or Add a background. Vayad then sends the look you describe, the use type, business category, style and design colors to OpenRouter, which passes them to an AI model provider. Colors can come from your logo. We request routing that keeps no copy.\n\nDescribe the look only. Vayad blocks email addresses, links and long numbers in the description, but it cannot recognize every private detail. It does not add uploaded logos, your saved name, customer records, invoice contents, bank details or sign-in credentials. An AI model checks that the description is about an invoice before a background is made. Each account can make 10 AI backgrounds in a calendar month. To count them, we keep a scrambled form of your account identifier and the time of each one, and remove it after the month ends. If you use a background, Vayad stores it with your business profile and with invoices that use it."
             },
             {
                 "heading": "Download and privacy requests",
@@ -236,7 +236,7 @@
             },
             {
                 "heading": "Recurring invoices and request history",
-                "body": "Cancelling a recurring schedule stops future copies. Invoices already made and the history remain in the account. Where privacy intake is available, an account deletion request starts a review. Submitting the request does not delete the account immediately. Until it is done or you cancel it, reminders and recurring invoices pause."
+                "body": "Canceling a recurring schedule stops future copies. Invoices already made and the history remain in the account. Where privacy intake is available, an account deletion request starts a review. Submitting the request does not delete the account immediately. Until it is done or you cancel it, reminders and recurring invoices pause."
             },
             {
                 "heading": "Deleting a saved invoice",
@@ -335,7 +335,7 @@
             {
                 "topic": "Start",
                 "heading": "What do Free and Premium include?",
-                "body": "Free covers one account on a device, invoices with the Standard design and PDF downloads. Your invoices and contacts stay on that device.\n\nPremium adds the other designs, payment methods with QR codes, your own colours and background, records saved in your account, automation and Aries AI. Premium is not on sale yet."
+                "body": "Free covers one account on a device, invoices with the Standard design and PDF downloads. Your invoices and contacts stay on that device.\n\nPremium adds the other designs, payment methods with QR codes, your own colors and background, records saved in your account, automation and Aries AI. Premium is not on sale yet."
             },
             {
                 "topic": "Start",
@@ -389,8 +389,8 @@
             },
             {
                 "topic": "Templates",
-                "heading": "How do I change the colours or background?",
-                "body": "With Premium, open Templates and choose Customise under a design. Change the colours, headings, artwork, closing line and background, and see the invoice change at once.\n\nThe logo, the items and the total keep their places in every design, so your invoices always read the same way."
+                "heading": "How do I change the colors or background?",
+                "body": "With Premium, open Templates and choose Customize under a design. Change the colors, headings, artwork, closing line and background, and see the invoice change at once.\n\nThe logo, the items and the total keep their places in every design, so your invoices always read the same way."
             },
             {
                 "topic": "Automation",

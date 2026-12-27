@@ -516,7 +516,7 @@ def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default
         succeeded = True
         return DesignSet(source="openrouter", designs=designs,
                          note="Made from your description" if brief.description
-                         else "Generated for your business category and brand colours")
+                         else "Generated for your business category and brand colors")
     except OffTopicError:
         succeeded = True  # the provider answered; declining is not a failure
         raise

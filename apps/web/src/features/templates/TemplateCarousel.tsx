@@ -89,7 +89,7 @@ export function DesignCarousel({premium, designs, start, signedOut = false, curr
     </div>
     <div className="carousel-actions">
       {locked ? <button type="button" className="button primary" onClick={onUnlock}><Icon as={LockKeyhole} size={16}/>{signedOut ? 'Sign in to see plans' : 'Unlock with Premium'}</button> : <>
-        {choice.design && onCustomise && <button type="button" className="button secondary" onClick={() => choice.design && onCustomise(choice.design)}>Customise</button>}
+        {choice.design && onCustomise && <button type="button" className="button secondary" onClick={() => choice.design && onCustomise(choice.design)}>Customize</button>}
         {!used && <button type="button" className="button primary" onClick={use}>{signedOut ? 'Sign in to use this' : 'Use this'}</button>}
         {used && onStart && <button type="button" className="button primary" onClick={onStart}>New invoice</button>}
       </>}

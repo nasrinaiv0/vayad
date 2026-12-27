@@ -74,7 +74,7 @@ final class DeviceAppLock {
             if verified { onSuccess() }
             else { message = String(localized: "That didn’t work. Try again.") }
         } catch {
-            if context === attempt { message = String(localized: "The check was cancelled or isn’t available. Try again.") }
+            if context === attempt { message = String(localized: "The check was canceled or isn’t available. Try again.") }
         }
     }
 }

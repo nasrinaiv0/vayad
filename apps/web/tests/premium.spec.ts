@@ -19,7 +19,7 @@ test('premium opens from Plan & Usage, compares plans and cannot start a purchas
   await expect(plans.getByRole('radio', {name: /Annual/})).toBeChecked();
   const row = (feature: string) => page.getByRole('table', {name: 'Compare plans'}).getByRole('row').filter({has: page.getByRole('rowheader', {name: feature, exact: true})}).getByRole('cell');
   await expect(row('Payment methods and QR codes')).toHaveText(['—Not included', 'Up to 3']);
-  await expect(row('Customise your template')).toHaveText(['—Not included', 'Included']);
+  await expect(row('Customize your template')).toHaveText(['—Not included', 'Included']);
   await expect(page.getByRole('button', {name: /subscribe|subscriptions|start trial/i})).toHaveCount(0);
   await expect(page.getByText('Prices will appear here when subscriptions open.')).toBeVisible();
   // The gallery renders the real built-in premium collection with empty invoice layouts.

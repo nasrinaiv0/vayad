@@ -14,7 +14,7 @@ enum TermsWording {
                text: String(localized: "The price covers the work listed here. Changes are quoted and agreed in writing before we start them.")),
          .init(title: String(localized: "Late payment"),
                text: String(localized: "If a payment is late, we will send a reminder and agree on a new date with you. Work may pause until the balance is paid.")),
-         .init(title: String(localized: "Refunds and cancelling"),
+         .init(title: String(localized: "Refunds and canceling"),
                text: String(localized: "If you cancel before work starts, we return your deposit. After work starts, you pay for what is done up to that day.")),
          .init(title: String(localized: "Delivery"),
                text: String(localized: "We deliver on the date we agreed. If something we need from you arrives late, the delivery date moves by the same time.")),

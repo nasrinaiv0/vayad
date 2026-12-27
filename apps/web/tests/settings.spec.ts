@@ -100,7 +100,7 @@ test('account deletion queues a review, with cancellation and no automatic delet
   await page.getByRole('dialog').getByRole('button', {name: 'Request deletion'}).click();
   await expect(page.getByText('We aim to finish by Jan 6, 2099.', {exact: false})).toBeVisible();
   await page.getByRole('button', {name: 'Cancel request'}).click();
-  await expect(page.getByText('Your request is cancelled.', {exact: true})).toBeVisible();
+  await expect(page.getByText('Your request is canceled.', {exact: true})).toBeVisible();
   await expect(page.getByText('Requests are closed in the app right now.', {exact: false})).toBeVisible();
   await page.getByRole('button', {name: 'Back to settings'}).click(); // Settings is full screen
   await page.getByRole('button', {name: /^Back to (home|invoices|clients|templates|automation)/}).click();

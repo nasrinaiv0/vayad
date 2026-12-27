@@ -5,6 +5,6 @@ With Vayad Premium you can also:
 • plan reminders and send each one with a tap
 • send an invoice with WhatsApp, Viber, email or another app
 • show up to three ways to pay you, each with a QR code
-• change the colours of your design
+• change the colors of your design
 
 Every page now has a Back button, and notifications have a page of their own.

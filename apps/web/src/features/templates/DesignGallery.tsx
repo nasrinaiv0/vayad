@@ -59,7 +59,7 @@ function OwnGallery({premium, profile, onNewInvoice, onUnlock, onSetup, onDesign
   const pictureOf = (base: TemplateSpec) => same(base, current) ? profile?.background ?? '' : '';
   function closeEditor(draft: TemplateSpec | null) {
     setEditing(editing && draft ? {...editing, draft, open: false} : null);
-    if (draft) toast('Not saved yet. Open Customise to go on.');
+    if (draft) toast('Not saved yet. Open Customize to go on.');
   }
 
   return <>

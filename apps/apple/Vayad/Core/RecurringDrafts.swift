@@ -73,7 +73,7 @@ enum RecurringAnswer: Equatable, Sendable {
         case .saved: String(localized: "Schedule saved.")
         case .paused: String(localized: "Schedule paused.")
         case .resumed: String(localized: "Schedule resumed.")
-        case .cancelled: String(localized: "Schedule cancelled.")
+        case .cancelled: String(localized: "Schedule canceled.")
         case .taken: String(localized: "This invoice already has a schedule.")
         case .refused: String(localized: "Check the time zone and choose a start date from today through the next two years.")
         case .failed: String(localized: "The schedule couldn’t be saved.")

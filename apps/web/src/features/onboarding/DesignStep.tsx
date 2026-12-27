@@ -30,12 +30,12 @@ export function DesignStep({profile, logoUrl, designs, own, background, chosen, 
   // Premium designs are a preview unless the plan includes them (owner direction, 14 December).
   const premium = usePremiumDesigns();
   const list = designs.status === 'ready' ? offered(own, designs.set.designs) : [];
-  const made = <>Made for your category{profile.brandColours.length ? ' and logo colours' : ''}.</>;
+  const made = <>Made for your category{profile.brandColours.length ? ' and logo colors' : ''}.</>;
   return <>
     <div className="ob-heading-row">
       <StepHeading title={premium ? 'Your premium design' : 'Premium designs'} lead={premium
-        ? <>{made} Change its colours and artwork any time in Templates.</>
-        : <>{made} They unlock with Premium. Until then your invoices use the standard Vayad design; pick a favourite to keep for later.</>}/>
+        ? <>{made} Change its colors and artwork any time in Templates.</>
+        : <>{made} They unlock with Premium. Until then your invoices use the standard Vayad design; pick a favorite to keep for later.</>}/>
       <button type="button" className="button ghost ob-more" disabled={designs.status === 'loading'} onClick={onMore}><Icon as={RefreshCw} size={16}/>More styles</button>
     </div>
     {designs.status === 'loading' && <DesignsLoading/>}
@@ -54,7 +54,7 @@ export function DesignStep({profile, logoUrl, designs, own, background, chosen, 
       {onAi
         ? <div className="design-ai">
           <button type="button" className="button ghost" aria-describedby="design-ai-note" onClick={onAi}><AriesGlyph size={16}/>Create with AI</button>
-          <p id="design-ai-note" className="fine-print">Sends your category, style and logo colours to an AI provider.</p>
+          <p id="design-ai-note" className="fine-print">Sends your category, style and logo colors to an AI provider.</p>
         </div>
         : <p className="design-source"><AriesGlyph size={16}/>{designs.set.note}</p>}
     </>}

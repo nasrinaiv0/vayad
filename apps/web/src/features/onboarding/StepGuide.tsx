@@ -6,7 +6,7 @@ const instructions = {
   identity: 'Use the name clients will see.',
   contact: 'Add contact details or tap Continue to skip.',
   payment: 'Add payment details and terms, or tap Continue.',
-  design: 'Pick a favourite, then tap Use this design.',
+  design: 'Pick a favorite, then tap Use this design.',
   done: 'Setup complete. Tap Start invoicing.',
 };
 /** For someone who opened the setup again to change their details. */

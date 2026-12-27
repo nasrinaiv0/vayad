@@ -31,7 +31,7 @@ const STEP: Record<string, {label: string; icon: IconType; tone: string}> = {
   delivered: {label: 'Delivered', icon: CircleCheck, tone: 'positive'},
   scheduled: {label: 'Scheduled', icon: CalendarClock, tone: 'accent'},
   retry_scheduled: {label: 'Retrying', icon: Hourglass, tone: 'warning'},
-  cancelled: {label: 'Cancelled', icon: Ban, tone: 'muted'},
+  cancelled: {label: 'Canceled', icon: Ban, tone: 'muted'},
   skipped: {label: 'Skipped', icon: Ban, tone: 'muted'},
   completed: {label: 'Checked, nothing sent', icon: CircleDot, tone: 'muted'},
   unknown: {label: 'Outcome unknown · review', icon: Hourglass, tone: 'warning'},
