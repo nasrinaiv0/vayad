@@ -77,11 +77,13 @@ struct SentenceNumbers {
 
     var leftOver: [String] { found.filter { !$0.used }.map(\.text) }
 
-    /// "1,500" and "1.500,00" mean different things in different places. An unclear one is refused.
+    /// "1.500" is 1500 in one place and 1.50 in another. An unclear one is refused.
     static func decimal(_ text: String, locale: Locale) -> Decimal? {
-        let comma = locale.decimalSeparator == ","
-        let (group, point) = comma ? (#"\."#, ",") : (",", #"\."#)
         func matches(_ pattern: String) -> Bool { text.range(of: "^(?:\(pattern))$", options: .regularExpression) != nil }
+        // 1500,50 and 1.500,50 have cents everywhere, and so have 1500.50 and 1,500.50. The person's own format decides the rest.
+        let comma = matches(#"\d+,\d{1,2}|\d{1,3}(?:\.\d{3})+,\d{1,2}|\d{1,3}(?:\.\d{3}){2,}"#)
+            || (locale.decimalSeparator == "," && !matches(#"\d+\.\d{1,2}|\d{1,3}(?:,\d{3})+\.\d{1,2}|\d{1,3}(?:,\d{3}){2,}"#))
+        let (group, point) = comma ? (#"\."#, ",") : (",", #"\."#)
         guard text.count <= 18, matches(#"\d{1,3}(?:\#(group)\d{3})+(?:\#(point)\d{1,4})?|\d+(?:\#(point)\d{1,4})?"#),
               !matches(#"[1-9]\d{0,2}\#(point)\d{3}"#) else { return nil }
         let plain = text.replacingOccurrences(of: comma ? "." : ",", with: "").replacingOccurrences(of: ",", with: ".")

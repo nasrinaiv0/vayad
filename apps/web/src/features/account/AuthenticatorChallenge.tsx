@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import type {Factor} from '@supabase/supabase-js';
 import {workspace} from '../../utils/supabase/client';
-import {signOut} from './privateWorkspace';
+import {endSignIn} from './privateWorkspace';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 export function AuthenticatorCode({busy, onVerify}: {busy: boolean; onVerify: (code: string) => Promise<void>}) {
@@ -66,7 +66,7 @@ export function AuthenticatorChallenge() {
         </> : <p role="alert">No supported authenticator is available for this account. Contact support for account recovery.</p>}
       <div><button type="button" className="button secondary" disabled={busy} onClick={() => {
         setBusy(true);
-        void signOut().then(ok => { if (!ok) setMessage('Could not sign out. Try again.'); })
+        void endSignIn().then(ok => { if (!ok) setMessage('Could not sign out. Try again.'); })
           .catch(() => setMessage('Could not sign out. Try again.')).finally(() => setBusy(false));
       }}>Sign out</button></div>
       <p role="status" className="field-hint">{message}</p>

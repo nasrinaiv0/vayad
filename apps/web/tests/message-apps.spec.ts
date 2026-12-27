@@ -226,8 +226,8 @@ test('a client’s plan says who sends each reminder, and hands them over from t
   await expect(rows.nth(3)).toContainText('Viber');
   await expect(card.getByText('You sent it')).toHaveCount(0);
   await clean(page);
-  await page.getByRole('button', {name: 'Plan reminders', exact: true}).click();
-  await expect(page.getByRole('dialog', {name: 'Plan reminders'}).getByText('After you start, you can let Vayad send it for you.')).toBeVisible();
+  await page.getByRole('button', {name: 'Start reminders', exact: true}).click();
+  await expect(page.getByRole('dialog', {name: 'Start reminders'}).getByText('After you start, you can let Vayad send it for you.')).toBeVisible();
 });
 
 test('nothing about sending by itself shows on a client while every app is off', async ({page}) => {

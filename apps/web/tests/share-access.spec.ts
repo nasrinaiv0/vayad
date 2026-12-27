@@ -119,7 +119,7 @@ for (const way of WAYS) {
     const {go, nothingLeft} = await openReview(page, way);
     await page.route(plan, route => route.fulfill({status: 401, json: {detail: 'Verified session required'}}));
     await go();
-    await expect(page.getByRole('button', {name: 'Return to sign-in'})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Sign in again'})).toBeVisible();
     await nothingLeft();
   });
 

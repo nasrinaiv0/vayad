@@ -9,10 +9,13 @@ import {useSound} from '../../lib/sound';
 import {useWorkspaceData} from '../../lib/workspace';
 import {fitsWithLogo, useBackgroundUrl} from '../design/background';
 import {isDesignSet, logoColours, type DesignBrief, type TemplateSpec} from '../design/spec';
+import {ProfileFailed} from '../settings/ProfileFailed';
 import {StepGuide, type Step} from './StepGuide';
 import {SetupProgress} from '../account/SignInCelebration';
 import {DesignStep, DoneStep, offered, type Designs} from './DesignStep';
 import {MascotHero, type Mood} from './MascotHero';
+import {useAnswers} from './useAnswers';
+import {useSetupStep} from './useSetupStep';
 import {ContactStep, FORM_ID, IdentityStep, PaymentStep, UseStep} from './steps';
 import './onboarding.css';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
@@ -28,24 +31,27 @@ const ARRIVAL: Record<Step, Mood> = {use: 'welcome', identity: 'think', contact:
 /** The address they signed in with, unless Apple made it up to hide theirs. */
 const signInEmail = (user: User | null) => user?.email && !user.email.endsWith('@privaterelay.appleid.com') ? user.email : '';
 
-interface FlowProps { user: User | null; onDone: () => void }
+interface FlowProps { user: User | null; onDone: () => void; onStart: () => void }
 
 /** Waits for the saved profile so a reload never starts blank and overwrites it. */
 export function Onboarding(props: FlowProps) {
   const {state} = useProfile();
   if (state.status === 'loading') return <section className="onboarding" aria-label="Loading your details"><div className="ob-stage"><PanelSkeleton label="Loading your details" rows={4}/></div></section>;
+  if (state.status === 'failed') return <section className="onboarding" aria-label="Your details">
+    <div className="ob-bar"><BackButton label="Back" onClick={props.onDone}/></div>
+    <div className="ob-stage"><ProfileFailed/></div>
+  </section>;
   return <OnboardingFlow {...props} existing={state.profile}/>;
 }
 
-function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: BusinessProfile | null}) {
+function OnboardingFlow({user, onDone, onStart, existing}: FlowProps & {existing: BusinessProfile | null}) {
   const request = usePlanRequest();
   const {save} = useProfile();
   const toast = useToast();
   const sound = useSound();
-  const [use, setUse] = useState<UseType | null>(existing?.use ?? null);
-  const [step, setStep] = useState<Step>(existing ? 'identity' : 'use');
-  const [direction, setDirection] = useState<1 | -1>(1);
-  const [profile, setProfile] = useState<BusinessProfile>(existing ?? {...emptyProfile('business'), email: signInEmail(user)});
+  const {saved, use, setUse, profile, setProfile, forget} = useAnswers(existing, signInEmail(user));
+  const {step, index, direction, forward: next, back: previous, leave} = useSetupStep({steps: FLOW, first: saved ? 'identity' : 'use',
+    allowed: wanted => wanted === 'use' || (use !== null && (wanted === 'identity' || profile.name.trim() !== ''))});
   const [designs, setDesigns] = useState<Designs>({status: 'idle'});
   const [style, setStyle] = useState(0);
   // Built-in designs by default. AI runs only for the request the person asked for.
@@ -61,7 +67,6 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
   const set = <K extends keyof BusinessProfile>(key: K, value: BusinessProfile[K]) => setProfile(p => ({...p, [key]: value}));
   // The production CSP allows blob: images only, so the stored PNG is shown through an object URL.
   const logoUrl = useDraftLogoUrl(profile.logo);
-  const index = FLOW.indexOf(step);
 
   useEffect(() => {
     if (step !== 'design') return undefined;
@@ -75,14 +80,9 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
     return () => controller.abort();
   }, [step, style, ai, profile.use, profile.category, profile.brandColours, own, sound, request]);
 
-  function go(next: Step | undefined, dir: 1 | -1) {
-    if (!next) return;
-    setDirection(dir);
-    setMessage('');
-    setStep(next);
-  }
-  const forward = () => { sound('advance'); go(FLOW[index + 1], 1); };
-  const back = () => { sound('back'); if (index > 0 && step !== 'done') go(FLOW[index - 1], -1); else onDone(); };
+  const forward = () => { sound('advance'); setMessage(''); next(); };
+  const back = () => { sound('back'); setMessage(''); previous(onDone); };
+  const skip = () => { forget(); leave(onDone); };
   const react = (mood: Mood) => setReaction(r => ({step, mood, n: (r?.n ?? 0) + 1}));
 
   function choose(value: UseType) {
@@ -114,13 +114,14 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
     if (!chosen && designs.status !== 'error') return;
     setBusy(true);
     // A background belongs to the design it was made for.
-    const kept = chosen !== null && chosen === own ? profile.background : '';
-    const result = await save({...profile, design: chosen, background: kept});
+    const picture = chosen !== null && chosen === own ? profile.background : '';
+    const result = await save({...profile, design: chosen, background: picture});
+    forget();
     setBusy(false);
     // The flow ends on the celebration; a device-only save is reported as a toast that outlives it.
     if (result === 'device-only' && user) toast('Saved on this device. Reopen your business profile and save it again when connected.', 'info');
     sound('celebrate');
-    go('done', 1);
+    next();
   }
 
   const footer = (() => {
@@ -129,7 +130,7 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
       case 'design': return designs.status === 'error'
         ? <button type="button" className="button primary ob-continue" disabled={busy} onClick={() => void finish()}>Finish setup</button>
         : <button type="button" className="button primary ob-continue" disabled={!chosen || busy || designs.status !== 'ready'} onClick={() => void finish()}>Use this design</button>;
-      case 'done': return <button type="button" className="button primary ob-continue" onClick={() => { sound('advance'); onDone(); }}>Start invoicing</button>;
+      case 'done': return <button type="button" className="button primary ob-continue" onClick={() => { sound('advance'); leave(saved ? onDone : onStart); }}>{saved ? 'Done' : 'Start invoicing'}</button>;
       default: return <button type="submit" form={FORM_ID} className="button primary ob-continue">Continue</button>;
     }
   })();
@@ -139,7 +140,7 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
     <div className="ob-bar">
       <BackButton disabled={busy} label="Back" onClick={back}/>
       <SetupProgress step={Math.min(index + 1, FLOW.length - 1)} count={FLOW.length - 1}/>
-      {step === 'use' && <button type="button" className="ob-skip" onClick={onDone}>Skip for now</button>}
+      {step === 'use' && <button type="button" className="ob-skip" onClick={skip}>Skip for now</button>}
     </div>
     <MascotHero mood={mood} replay={reaction?.n ?? 0} celebrate={step === 'done'}/>
     <div className="ob-stage" key={step} data-direction={direction > 0 ? 'forward' : 'back'}>
@@ -154,7 +155,7 @@ function OnboardingFlow({user, onDone, existing}: FlowProps & {existing: Busines
       {step === 'done' && <DoneStep profile={profile} design={chosen} background={chosen === own ? background : null} logoUrl={logoUrl}/>}
     </div>
     <div className="ob-footer">
-      <StepGuide step={step} index={index} count={FLOW.length - 1} needsChoice={step === 'use' && !use}
+      <StepGuide step={step === 'done' && saved ? 'saved' : step} index={index} count={FLOW.length - 1} needsChoice={step === 'use' && !use}
         fallback={step === 'design' && designs.status === 'error'}/>
       {footer}
     </div>

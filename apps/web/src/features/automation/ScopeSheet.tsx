@@ -6,15 +6,19 @@ import type {ClientIntent, Recipient} from './MapPeople';
 import {ScopePicker, type ChoiceSource} from './ScopePicker';
 
 export type ScopeView = {kind: 'folders'} | {kind: 'clients'; intent: ClientIntent; recipient?: Recipient | undefined};
+export const hasClients = (scope: Scope) => scope.all_clients || !!scope.client_ids?.length;
 const title = (view: ScopeView) => view.kind === 'folders' ? 'Invoice folders' : view.recipient?.name ??
   (view.intent === 'groups' ? 'Choose groups' : view.intent === 'all' ? 'All clients' : 'Choose clients');
 
 /** Which invoices the plan looks after: the folders they are in, and who they are for. */
-export function ScopeSheet({view, scope: initial, source, editable, action = 'Save changes', save, close}: {
-  view: ScopeView; scope: Scope; source: ChoiceSource; editable: boolean; action?: string; save: (scope: Scope) => void; close: () => void;
+export function ScopeSheet({view, scope: initial, source, editable, action, save, close}: {
+  view: ScopeView; scope: Scope; source: ChoiceSource; editable: boolean;
+  /** The step this choice leads to. It needs at least one client, so the sheet stays open without one. */
+  action?: string; save: (scope: Scope) => void; close: () => void;
 }) {
   const [scope, setScope] = useState<Scope>(() => view.kind === 'clients' && view.intent === 'all' && editable ? {...initial, all_clients: true} : initial);
-  const select = (patch: Partial<Scope>) => setScope({...scope, ...patch});
+  const [nobody, setNobody] = useState(false);
+  const select = (patch: Partial<Scope>) => { setNobody(false); setScope({...scope, ...patch}); };
   // Keep individual choices while All is checked so an accidental toggle
   // can be undone. Only send a single, unambiguous scope to the server.
   const apply = () => save({...scope, ...(scope.all_clients ? {client_ids: [], client_group_ids: []} : {}), ...(scope.all_folders ? {folder_ids: []} : {})});
@@ -24,7 +28,7 @@ export function ScopeSheet({view, scope: initial, source, editable, action = 'Sa
     <div className="button-row stretch"><button type="button" className="button primary" onClick={close}>Done</button></div>
   </Dialog>;
   return <Dialog open size="md" title={title(view)} onClose={close}>
-    <form className="form-stack" onSubmit={event => { event.preventDefault(); if (editable) apply(); }}>
+    <form className="form-stack" onSubmit={event => { event.preventDefault(); if (action && !hasClients(scope)) setNobody(true); else if (editable) apply(); }}>
       <fieldset className="node-fields" disabled={!editable}>
         {view.kind === 'folders' ? <>
           <p>Select folders with issued invoices.</p>
@@ -40,8 +44,9 @@ export function ScopeSheet({view, scope: initial, source, editable, action = 'Sa
         </>}
       </fieldset>
       {editable && <>{source.whose !== 'own' && <p className="fine-print">This changes the plan only. Nothing is sent.</p>}
+        {nobody && <p role="alert" className="inline-error">Choose at least one client.</p>}
         <div className="button-row stretch"><button type="button" className="button secondary" onClick={close}>Cancel</button>
-          <button type="submit" className="button primary">{action}</button></div></>}
+          <button type="submit" className="button primary">{action ?? 'Save changes'}</button></div></>}
     </form>
   </Dialog>;
 }

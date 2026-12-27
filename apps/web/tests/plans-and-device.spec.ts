@@ -1,7 +1,7 @@
 import {invoices, keepBook} from './invoiceBook';
 import {prepare,identity} from './sessionFixture';
 import {expect, test} from '@playwright/test';
-import {answerSender, reviewPage} from './helpers';
+import {answerSender, editLine, reviewPage} from './helpers';
 import AxeBuilder from '@axe-core/playwright';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
@@ -282,11 +282,11 @@ test('a denied session locks the current workspace until a verified retry',async
   await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
   await page.route('**/api/v1/capabilities',r=>r.fulfill({status:401,json:{detail:'Verified session required'}}));
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sign in again'})).toBeVisible();
   await expect(page.locator('.app-header')).toHaveCount(0);
   await expect(page.getByText(/Device limit reached/i)).toHaveCount(0);
   await page.unroute('**/api/v1/capabilities');
-  await page.getByRole('button',{name:'Try again'}).click();
+  await page.reload();
   await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
 });
 
@@ -387,6 +387,7 @@ test('a Free web download celebrates the handoff without claiming that the file 
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
+  await editLine(page,1,{description:'Website'});
   await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
   const review=reviewPage(page);
@@ -419,6 +420,7 @@ test('a Free Android download requires an explicit file selection, including aft
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
+  await editLine(page,1,{description:'Website'});
   await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
   const download=page.getByRole('button',{name:'Download PDF'});
@@ -450,6 +452,7 @@ test('logging out while the file picker is open cancels access to the previous d
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#invoices/new');
+  await editLine(page,1,{description:'Website'});
   await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
   await page.getByRole('button',{name:'Download PDF'}).click();

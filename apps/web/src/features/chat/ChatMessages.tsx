@@ -63,7 +63,7 @@ export function ChatMessages({account, chat, chats, aries, backgrounds, actions}
     <AnswerText text={message.text}/>
     {message.nothingDone && <p className="answer-note">Aries can’t send, issue, pay or delete anything. Nothing was changed.</p>}
     {message.card && <AnswerCard card={message.card} latest={message.id === latest} busy={working !== null} actions={actions}/>}
-    {message.source === 'device' && !message.card && message.id === latest && aries.consent.offered(chat) &&
+    {message.source === 'device' && message.id === latest && aries.consent.offered(chat) &&
       <button type="button" className="button secondary answer-page" onClick={() => aries.consent.open(chat)}>Ask Aries AI</button>}
     {message.source === 'model' && <div className="answer-more"><MenuButton label="More for this answer" icon={Ellipsis} className="answer-menu"
       items={[{label: 'Copy', icon: Copy, act: () => copy(wordsOf(message))},

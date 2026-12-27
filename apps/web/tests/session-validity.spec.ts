@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {answerSender, setDetails} from './helpers';
+import {answerSender, editLine, setDetails} from './helpers';
 import {prepare, identity} from './sessionFixture';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
@@ -181,11 +181,11 @@ test('a rejected totals session closes an open editor and blocks pending writes'
   await page.getByRole('searchbox',{name:'Find or add a client'}).fill('Not for another session');
   await page.keyboard.press('Enter');
   release();
-  await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible({timeout:3500});
+  await expect(page.getByRole('button',{name:'Sign in again'})).toBeVisible({timeout:3500});
   await expect(page.locator('.bill-to,.app-header,[role=dialog]')).toHaveCount(0);
   await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
   expect(await page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),identity(1))).toBeNull();
-  await page.getByRole('button',{name:'Return to sign-in'}).click();
+  await page.getByRole('button',{name:'Sign in again'}).click();
   await expect(page.getByLabel('Email address')).toBeEditable();
 });
 
@@ -211,11 +211,12 @@ for (const status of [401,403] as const) {
     const path='**/templates/VAY-001/draft.pdf*';
     await page.route(path,route=>route.fulfill({status,json:{detail:'No access'}}));
     await page.goto('/#invoices/new');
+    await editLine(page,1,{description:'Website'});
     await page.getByRole('button',{name:'Review',exact:true}).click();
     await answerSender(page);
     await page.getByRole('button',{name:'Download PDF'}).click();
     if (status===401) {
-      await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();
+      await expect(page.getByRole('button',{name:'Sign in again'})).toBeVisible();
       await expect(page.locator('.app-header,.bill-to,[role=dialog]')).toHaveCount(0);
     } else {
       await expect(page.getByText(/Check your account’s access to this design/)).toBeVisible();
@@ -228,11 +229,12 @@ test('a rejected profile read locks the account and explains what signing out cl
   const {login}=await prepare(page,true);
   await page.route('**/rest/v1/business_profiles*',r=>r.fulfill({status:401,json:{message:'Sign in again'}}));
   await login();
-  await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Sign in again'})).toBeVisible();
   await expect(page.getByText(/clears.*invoice.*contacts/i)).toBeVisible();
   await expect(page.locator('.app-header,.step-guide,.bill-to')).toHaveCount(0);
   await page.unroute('**/rest/v1/business_profiles*');
-  await page.getByRole('button',{name:'Try again'}).click();
+  await page.getByRole('button',{name:'Sign in again'}).click();
+  await login();
   await expect(page.getByText('Skip for now')).toBeVisible();
 });
 
@@ -289,11 +291,11 @@ for (const denied of ['new','previous','late plan'] as const) {
     releaseRead();
     await (await rejected).finished();
     if (denied!=='late plan') {
-      await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible({timeout:3000});
+      await expect(page.getByRole('button',{name:'Sign in again'})).toBeVisible({timeout:3000});
       await verify();
     }
     if (denied==='new') {
-      await expect(page.getByRole('button',{name:'Return to sign-in'})).toBeVisible();
+      await expect(page.getByRole('button',{name:'Sign in again'})).toBeVisible();
       await expect(page.locator('.bill-to')).toHaveCount(0);
     } else {
       await expect(page.locator('.bill-to')).toBeVisible();

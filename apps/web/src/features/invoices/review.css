@@ -1,10 +1,11 @@
 /* The review: the page as the client gets it, and the two buttons that act on it. */
 .review-page { width: min(100%, 720px); margin-inline: auto; outline: none; animation: view-in var(--dur-slow) var(--ease-out) backwards; }
+.still-missing { margin-block-end: 16px; }
 .review-page .editor-grid { grid-template-columns: minmax(0, 1fr); }
 .review-page .editor-preview { position: static; }
 .review-page .editor-preview > .pi { box-shadow: none; border-radius: var(--radius-sm); }
 .review-page .editor-preview > .paper { box-shadow: none; }
-.review-page > .fine-print, .review-limit { text-align: center; text-wrap: balance; }
+.review-page > .fine-print { text-align: center; text-wrap: balance; }
 .review-page > .panel-card:focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* On a phone the whole designed page fits between the title and the buttons (owner direction). */
 @media (max-width: 639px) and (min-height: 521px) {
@@ -24,6 +25,7 @@
 :root #root:has(.review-menu) > :is(.offline, .toasts) { z-index: 1; }
 
 @media print {
+  .still-missing { display: none; }
   .review-page .editor-preview { display: block; width: auto; margin: 0; }
   .review-page { width: auto; animation: none; }
 }

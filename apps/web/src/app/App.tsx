@@ -30,6 +30,7 @@ import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDi
 import {dismissSignInNotice, pendingSignInNotice} from '../features/account/signInReturn';
 import {fixtureWorkspace} from '../utils/supabase/client';
 import {privateStorageConfigured, signInRedirect, type SavedDraft} from '../features/account/privateWorkspace';
+import {ChangedElsewhere} from '../features/invoices/ChangedElsewhere';
 import {clientFields, startingFields} from '../features/invoices/startingFields';
 import {snapshotFields} from '../lib/snapshotFields';
 import type {Contact} from '../features/clients/contacts';
@@ -325,6 +326,8 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
 
   const parent = innerParent(route);
 
+  /** Takes the place of the setup, so Back returns to the page the setup was opened from. */
+  const startInvoicing = () => navigate({view: 'invoice-editor'}, {replace: true, retainOrigin: true});
   const locked = (title:string) => <PlanRequired level={1} title={title} onCompare={()=>open({view:'premium'})}/>;
   let view;
   switch (route.view) {
@@ -351,7 +354,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     case 'notifications': view = <NotificationsPage key={draftOwner} notices={notices} paid={paid} onOpen={open}/>; break;
     case 'help': view = <Help onOpen={open}/>; break;
     case 'welcome': view = <FilmGate active={newcomer}>{!paid ? <DeviceSetup onClose={()=>goBack(beforeWelcome.current)}
-      onStart={()=>navigate({view:'invoice-editor'},{replace:true})}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)}/>}</FilmGate>; break;
+      onStart={startInvoicing}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)} onStart={startInvoicing}/>}</FilmGate>; break;
     case 'premium': view = <Premium onClose={() => goBack(beforePremium.current)} onOpen={open}/>; break;
   }
 
@@ -392,6 +395,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
         onNavigate: target => open(target === 'automation' ? {view: 'automation'} : TAB_ROUTE[target === 'invoices' ? 'Invoices' : target === 'clients' ? 'Clients' : 'Templates'])}}/>}
     </Suspense>
     </LoadBoundary>
+    <ChangedElsewhere/>
     <Dialog open={pending !== null} onClose={() => setPending(null)} title={pending !== null && pending !== 'blank' && (pending.cloud || pending.legacy) ? 'Open another invoice?' : 'Start a new invoice?'} size="sm"
       description={paid ? 'This replaces the invoice you have open. Save it first to keep your changes.' : 'This replaces the invoice you have open. Download its PDF first to keep a copy.'}>
       <div className="button-row stretch">

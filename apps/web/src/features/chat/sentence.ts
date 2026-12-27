@@ -6,9 +6,13 @@ import {PAYMENT_TERMS} from '../../lib/preferences';
 
 /** Stands for any currency sign or code once it has been read. */
 export const MONEY = '¤';
-/** A whole number, or nothing. "1.500" and "1,50" mean different things in different places, so they are not guessed. */
-export const NUMBER = String.raw`(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?![\d.,]*\d|\s?%|k\b)`;
-export const plain = (number: string) => number.replace(/,/g, '');
+export const UNITS = 'hours?|hrs?|h|days?|weeks?|months?|pcs?|pieces?|items?|units?|sessions?|pages?';
+/** A whole number, or nothing. 1500,50 and 1.500,50 have cents. "1.500" is 1500 in one place and 1.50 in another, and "1500,20 pages"
+    can be two numbers, so those are not guessed. */
+const COMMAS = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?`, DOTS = String.raw`\d{1,3}(?:\.\d{3})+,\d\d|\d{1,3}(?:\.\d{3}){2,}`;
+export const NUMBER = String.raw`(?!\d+,\d\d\s*(?:${UNITS})\b)(${COMMAS}|${DOTS}|\d+(?:\.\d{1,2}|,\d\d)?)(?![\d.,]*\d|\s?%|k\b)`;
+/** The number as the service reads it: a comma before one or two last digits, and dots between thousands, belong to 1.500,50. */
+export const plain = (number: string) => /,\d{1,2}$|\..*\./.test(number) ? number.replace(/\./g, '').replace(',', '.') : number.replace(/,/g, '');
 
 const ONE_MEANING: ReadonlyMap<string, string> = new Map([['₱', 'PHP'], ['€', 'EUR'], ['£', 'GBP']]);
 const EVERYDAY = ['PHP', 'USD', 'EUR', 'GBP'];

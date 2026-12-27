@@ -66,16 +66,19 @@ export async function keepBook(page: Page, book: Kept[]) {
       const content = request.postDataJSON() as {client_name: string; draft_number?: string | null; previous_draft_id?: string; invoice: {issue_date: string; due_date: string; currency: string; items: unknown[]}} & Record<string, unknown>;
       saved.push(content);
       if (failing) return later(route, {detail: 'Unavailable'}, 503);
+      const totals = await (await page.request.post('/api/v1/draft/invoice-totals', {data: content.invoice})).json() as {total: string};
+      const answer = {status: 'complete', next_draft_id: null, snapshot: {version: 1, totals, content}};
+      // The same request again is the same invoice.
+      if (book.some(kept => kept.id === id)) return later(route, answer);
       const before = book.find(kept => kept.id === content.previous_draft_id), number = content.draft_number?.trim() || null;
       if (number && number.toLowerCase() !== before?.number?.toLowerCase() && book.some(kept => kept !== before && kept.number?.toLowerCase() === number.toLowerCase()))
         return later(route, {detail: 'This invoice number is already used. Choose another one.'}, 422);
       if (before && cents(before.paid) > 0 && content.invoice.currency !== 'PHP')
         return later(route, {detail: 'This invoice has recorded payments. Keep its currency, or remove the payments first.'}, 422);
-      const totals = await (await page.request.post('/api/v1/draft/invoice-totals', {data: content.invoice})).json() as {total: string};
       if (before) book.splice(book.indexOf(before), 1);
       book.unshift({id, root: before?.root ?? id, client: content.client_name, clientId: before?.clientId ?? null, number, issue: content.invoice.issue_date, due: content.invoice.due_date,
         total: totals.total, paid: before?.paid ?? '0.00', saved: new Date().toISOString(), archived: before?.archived ?? false});
-      return later(route, {status: 'complete', next_draft_id: null, snapshot: {version: 1, totals, content}});
+      return later(route, answer);
     }
     const kept = book.find(row => row.id === id);
     if (request.method() === 'DELETE') {

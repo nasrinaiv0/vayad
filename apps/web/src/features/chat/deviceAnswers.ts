@@ -25,15 +25,22 @@ const isPlainDraft = (text: string, {unitPrice, asks = []}: DraftProposal) => Nu
 const WANTS_TERMS = /\b(?:terms|polic(?:y|ies)|refunds?|cancell?ations?|late fees?|deposits?)\b/i;
 const WANTS_REMINDERS = /\b(?:remind(?:ers?)?|follow[- ]?ups?|chase)\b/i;
 const WANTS_PAGE = /^\s*(?:please\s+)?(?:show|open|find|go to|take me to|where (?:is|are)|see|browse)\b/i;
+/** "Overdue invoices" names a page. "How do I raise my price with an old client?" only mentions one. */
+const namesPage = (text: string) => WANTS_PAGE.test(text) || (!text.includes('?') && text.trim().split(/\s+/).length <= 3);
+
+export interface Here { currency: DraftCurrency; knownClients: readonly string[]; /** Whether Aries AI could answer, now or after the person allows it. */ ai: boolean }
 
 /** What Aries can do without the AI service: read a simple invoice, offer ready-made wording, and open pages. */
-export function answerHere(text: string, {currency, knownClients}: {currency: DraftCurrency; knownClients: readonly string[]}): DeviceAnswer {
+export function answerHere(text: string, {currency, knownClients, ai}: Here): DeviceAnswer {
   const known = KNOWN.get(text.trim().toLowerCase());
   if (known) return {...known, clear: true};
   const parsed = parseRequest(text, knownClients, currency);
   if (parsed.kind === 'draft') return {text: 'Here is your invoice. Check it before you use it.', card: {kind: 'draft', proposal: parsed, currency: parsed.currency ?? currency}, clear: isPlainDraft(text, parsed)};
+  // A design chat takes these where new designs can be made.
+  if (parsed.kind === 'design') return {text: 'I can’t make new designs right now. There are ready-made ones in Templates.', card: {kind: 'page', page: 'templates'}, clear: true};
   if (WANTS_TERMS.test(text)) return {text: 'Here is some ready-made wording. You can edit it after you add it.', card: {kind: 'terms', options: readyTerms(text)}, clear: false};
   if (WANTS_REMINDERS.test(text) && !WANTS_PAGE.test(text)) return {text: 'These are common times to remind a client.', card: USUAL_REMINDERS, clear: false};
-  if (parsed.kind === 'navigate') return {text: 'I can take you there.', card: {kind: 'page', page: parsed.target}, clear: WANTS_PAGE.test(text)};
-  return {text: 'On this device I can write an invoice from one sentence, offer ready-made terms and open pages.', clear: false};
+  if (parsed.kind === 'navigate' && namesPage(text)) return {text: 'I can take you there.', card: {kind: 'page', page: parsed.target}, clear: WANTS_PAGE.test(text)};
+  return {text: 'On this device I can write an invoice from one sentence, offer ready-made terms and open pages. '
+    + (ai ? 'Other questions need Aries AI.' : 'Other questions need Aries AI, which isn’t available right now.'), clear: false};
 }

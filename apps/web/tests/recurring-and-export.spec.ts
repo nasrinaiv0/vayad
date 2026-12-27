@@ -2,10 +2,13 @@ import {completeEmailSignIn, emptyAccount} from './helpers';
 import {readFile} from 'node:fs/promises';
 import {expect, test} from '@playwright/test';
 
+/** A day as Manila has it, counted from today. */
+const localDay = (days: number) => new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Manila'}).format(Date.now() + days * 86_400_000);
+
 test('private schedules can be created, paused and canceled, and personal records can be exported', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.emulateMedia({colorScheme: 'dark', reducedMotion: 'reduce'});
-  const uid = '11111111-1111-4111-8111-111111111111';
+  const uid = '11111111-1111-4111-8111-111111111111', start = localDay(6);
   const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
   const source = {id: '81111111-1111-4111-8111-111111111111', currency: 'PHP', created_at: '2026-12-07T00:00:00Z', items: [{quantity: '2', unit_price: '19.75'}]};
   const initial = {id: 'fictional-rule', source_draft_id: source.id, cadence: 'monthly', timezone: 'Asia/Manila',
@@ -54,7 +57,7 @@ test('private schedules can be created, paused and canceled, and personal record
     expect(request.headers().authorization).toBe('Bearer ' + token);
     if (path.pathname === '/rest/v1/invoice_drafts') return route.fulfill({json: [source, legacy]});
     if (path.pathname === '/rest/v1/invoice_draft_snapshots') return route.fulfill({json:
-      path.searchParams.get('select') === 'draft_id' ? [{draft_id: source.id}] : []});
+      path.searchParams.get('select')?.startsWith('draft_id') ? [{draft_id: source.id, client: 'Haven Coffee', number: 'INV-0102', total: '1500.00'}] : []});
     if (path.pathname === '/rest/v1/rpc/recurring_drafts_worker_available') return route.fulfill({json: false});
     if (path.pathname === '/rest/v1/recurring_draft_runs') {
       expect(path.searchParams.get('owner_id')).toBe('eq.' + uid);
@@ -66,7 +69,7 @@ test('private schedules can be created, paused and canceled, and personal record
         return route.fulfill({json: rule ? [rule] : []});
       }
       if (request.method() === 'POST') {
-        expect(request.postDataJSON()).toEqual({source_draft_id: source.id, cadence: 'monthly', timezone: 'Asia/Manila', start_date: '2027-01-01'});
+        expect(request.postDataJSON()).toEqual({source_draft_id: source.id, cadence: 'monthly', timezone: 'Asia/Manila', start_date: start});
         rule = {...initial};
         return route.fulfill({status: 201, body: ''});
       }
@@ -89,20 +92,30 @@ test('private schedules can be created, paused and canceled, and personal record
   await completeEmailSignIn(page);
   await expect(page.getByText('Schedules are waiting', {exact: false})).toBeVisible();
   await expect(page.getByLabel('Invoice to repeat').locator('option')).toHaveCount(2);
-  await page.getByLabel('Invoice to repeat').selectOption(source.id);
-  await page.getByLabel('First run date').fill('2027-01-01');
-  await page.getByLabel('Time zone').fill('Asia/Manila');
+  // People tell their invoices apart by number, client and amount.
+  await page.getByLabel('Invoice to repeat').selectOption({label: 'INV-0102 · Haven Coffee · ₱1,500.00'});
+  await page.getByRole('button', {name: /^Time zone/}).click();
+  await page.getByRole('dialog', {name: 'Time zone'}).getByRole('searchbox').fill('manila');
+  await page.getByRole('dialog', {name: 'Time zone'}).getByRole('button', {name: 'Asia/Manila'}).click();
+  await expect(page.getByRole('button', {name: /^Time zone/})).toContainText('Asia/Manila');
+  const first = page.getByLabel('First run date');
+  await first.fill(localDay(-1));
+  await page.getByRole('button', {name: 'Save schedule'}).click();
+  expect(await first.evaluate((input: HTMLInputElement) => input.validity.rangeUnderflow)).toBe(true);
+  expect(rule).toBeNull();
+  await first.fill(start);
   // The job runs once a day at one moment for the whole world, so the page names no hour.
   await expect(page.getByText('Each copy is made during its day in this time zone.')).toBeVisible();
   await page.getByRole('button', {name: 'Save schedule'}).click();
   await expect(page.getByRole('button', {name: 'Pause', exact: true})).toBeVisible();
+  await expect(page.getByRole('region', {name: 'Saved schedules'})).toContainText('INV-0102 · Haven Coffee · ₱1,500.00');
   await page.screenshot({path: test.info().outputPath('recurring-drafts.png')});
   await page.getByRole('button', {name: 'Pause', exact: true}).click();
   await expect(page.getByText('Paused', {exact: true})).toBeVisible();
   await page.getByRole('button', {name: 'Resume', exact: true}).click();
   await expect(page.getByRole('button', {name: 'Pause', exact: true})).toBeVisible();
-  await page.getByRole('button', {name: 'Cancel schedule', exact: true}).click();
-  await page.getByRole('dialog').getByRole('button', {name: 'Cancel schedule', exact: true}).click();
+  await page.getByRole('button', {name: 'Remove', exact: true}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Remove', exact: true}).click();
   await expect(page.getByText('No saved schedules yet')).toBeVisible();
 
   await page.goto('/#settings/automation-history');

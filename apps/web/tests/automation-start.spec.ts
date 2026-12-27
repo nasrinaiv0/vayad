@@ -36,7 +36,11 @@ test('without chosen clients, the button asks for them first', async ({page}) =>
   await ownMap(page);
   const dialog = page.getByRole('dialog');
   await page.getByRole('button', {name: 'Start reminders'}).click();
+  // Without anyone chosen the sheet stays and says what is missing.
+  await dialog.getByRole('button', {name: 'Continue'}).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Choose at least one client.');
   await dialog.getByLabel('Dirk', {exact: true}).check();
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
   await dialog.getByRole('button', {name: 'Continue'}).click();
   await expect(dialog.getByRole('button', {name: 'Start for 1 invoice'})).toBeEnabled();
   await dialog.getByRole('checkbox').uncheck();
@@ -137,6 +141,21 @@ test('one reminder takes its own words, and one app can go to every reminder', a
   const {steps} = own.sent.at(-1)!.body as {steps: {send_on: string; channel: string; words: string}[]};
   expect(steps[0]).toEqual({send_on: inDays(9), channel: 'whatsapp', words: 'Hi Dirk,\n\nYour invoice is due on Friday.'});
   expect(steps.map(({channel}) => channel)).toEqual(Array(5).fill('whatsapp'));
+});
+
+test('words typed for a reminder wait in its sheet until they are saved or canceled', async ({page}) => {
+  await ownMap(page, {invoices: [invoice(1, DIRK, 14)]});
+  const step = page.getByRole('group', {name: 'Reminder plan'}).getByRole('button', {name: /^3 days before/}), dialog = page.getByRole('dialog');
+  const words = dialog.getByRole('textbox', {name: 'Message'});
+  await step.click();
+  const usual = await words.inputValue();
+  await words.fill('Your invoice is due on Friday.');
+  await dialog.getByRole('button', {name: 'Close'}).click();
+  await step.click();
+  await expect(words).toHaveValue('Your invoice is due on Friday.');
+  await dialog.getByRole('button', {name: 'Cancel'}).click();
+  await step.click();
+  await expect(words).toHaveValue(usual);
 });
 
 test('an email reminder says that the person sends it, where Vayad can also email for them', async ({page}) => {

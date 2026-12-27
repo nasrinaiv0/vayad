@@ -46,6 +46,7 @@ export function useAries({owner, chats, currency, knownClients, canDesign, liveO
   /** A design or background that waits for the person's yes, and the chat it belongs to. */
   const [wish, setWish] = useState<{chat: string; go: () => void} | null>(null);
   const {working, run} = runs;
+  const here = (text: string) => answerHere(text, {currency, knownClients, ai: liveOwner !== null});
 
   const whenDesignsAllowed = (chat: Chat, go: () => void) => { if (designsAllowed) go(); else setWish({chat: chat.id, go}); };
 
@@ -71,8 +72,8 @@ export function useAries({owner, chats, currency, knownClients, canDesign, liveO
         if (!signal.aborted) chats.add(chat, {id: newId(), kind: 'text', text: answer, source: 'model', ...(card ? {card} : {}), ...(nothingDone ? {nothingDone} : {})});
       } catch (error) {
         if (signal.aborted || isAbort(error)) return;
-        const here = answerHere(text, {currency, knownClients}), reason = failureOf(error);
-        chats.add(chat, here.card ? onDevice(here, reason + ' This comes from your device.') : problem(reason, 'ask'));
+        const help = here(text), reason = failureOf(error);
+        chats.add(chat, help.card ? onDevice(help, reason + ' This comes from your device.') : problem(reason, 'ask'));
       }
     });
   }
@@ -95,14 +96,13 @@ export function useAries({owner, chats, currency, knownClients, canDesign, liveO
       describe(chat, refineLook(fresh ? '' : chat.look, fresh ? parsed.description : text));
       return;
     }
-    if (parsed.kind === 'design') {
-      if (canDesign) describe(chat, parsed.description);
-      else chats.add(chat, onDevice({text: 'I can take you there.', card: {kind: 'page', page: 'templates'}}));
+    if (parsed.kind === 'design' && canDesign) {
+      describe(chat, parsed.description);
       return;
     }
-    const here = answerHere(text, {currency, knownClients});
-    if (here.clear || !liveOwner) chats.add(chat, onDevice(here));
-    else if (!allowed) { if (later) chats.add(chat, onDevice(here)); } // Without an answer the question about AI shows.
+    const help = here(text);
+    if (help.clear || !liveOwner) chats.add(chat, onDevice(help));
+    else if (!allowed) { if (later) chats.add(chat, onDevice(help)); } // Without an answer the question about AI shows.
     else if (hasPrivateDetails(text)) chats.add(chat, problem(PRIVATE_DETAILS));
     else ask(chat, messages, text);
   }
@@ -135,8 +135,8 @@ export function useAries({owner, chats, currency, knownClients, canDesign, liveO
     },
     consent: {
       asking: (chat: Chat) => mayAsk(chat) && (waiting(chat) || reopened === chat.id),
-      /** Someone who said not now can still change their mind under an answer from this device. */
-      offered: (chat: Chat) => mayAsk(chat) && later,
+      /** Someone who said not now can still change their mind under an answer that didn't settle their question. */
+      offered: (chat: Chat) => mayAsk(chat) && !here(lastAsked(chat.messages)?.text ?? '').clear,
       open: (chat: Chat) => setReopened(chat.id),
       allow(chat: Chat) {
         setReopened(null);
@@ -147,7 +147,7 @@ export function useAries({owner, chats, currency, knownClients, canDesign, liveO
         setLater(true);
         setReopened(null);
         const last = waiting(chat) ? lastAsked(chat.messages) : null;
-        if (last) chats.add(chat, onDevice(answerHere(last.text, {currency, knownClients})));
+        if (last) chats.add(chat, onDevice(here(last.text)));
       },
     },
     designConsent: {

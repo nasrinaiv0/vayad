@@ -6,7 +6,7 @@ import {answerSender, reviewPage} from './helpers';
 import {prepare} from './sessionFixture';
 
 const ID = 'cc000000-0000-4000-8000-000000000001';
-const read = (text: string, currency = 'PHP') => answerHere(text, {currency, knownClients: shared.clients});
+const read = (text: string, currency = 'PHP') => answerHere(text, {currency, knownClients: shared.clients, ai: true});
 
 for (const one of shared.requests) test(`Aries reads “${one.text}”`, () => {
   const {card, clear} = read(one.text);

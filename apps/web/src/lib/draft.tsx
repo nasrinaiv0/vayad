@@ -1,8 +1,8 @@
-import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
+import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import type {components} from '../schema';
 import {ApiError, isAbort, isObject} from './api';
 import {localToday} from './format';
-import {useDeviceRecords, versionKey} from './deviceRecords';
+import {unsavedKey, useDeviceRecords, versionKey} from './deviceRecords';
 import {usePlanRequest} from './planRequest';
 import {PAYMENT_TERMS, usePreferences, type HomeCurrency, type Preferences} from './preferences';
 import {isDraftLogo} from './draftLogo';
@@ -10,6 +10,7 @@ import {profileKey} from './profile';
 import {chatsKey} from './chatStore';
 import {mapKey} from './reminderMap';
 import {seenKey} from './seenNotices';
+import {wrongAmount} from './lineAmounts';
 import {currencyDigits, isDraftCurrency, LEGACY_DRAFT_CURRENCIES} from './markets';
 import {isDocumentTitle, isSnapshotFields, snapshotFields, type SnapshotFields} from './snapshotFields';
 import {isCatalogTemplate, type CatalogTemplate} from './catalogTemplate';
@@ -55,8 +56,10 @@ export interface PendingDraftSave {
 export const CURRENCIES = LEGACY_DRAFT_CURRENCIES;
 const MAX_LINES = 50;
 
+/** A day that isn't one comes back unchanged, because a page has to survive it. */
 export function addDays(iso: string, days: number): string {
   const value = new Date(iso + 'T00:00:00Z');
+  if (Number.isNaN(value.getTime())) return iso;
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 }
@@ -91,6 +94,13 @@ function isDraftDirty(draft: Draft, currency: DraftCurrency, termsDays: number):
     first.discount_percent !== '0' || first.tax_percent !== '0';
 }
 
+/** An invoice that was edited while it was being saved: the words of `typed`, with the number and the place in the account of `saved`. */
+function withSaveOf({cloud: _cloud, pendingSave: _pending, legacy: _legacy, ...typed}: Draft, saved: Draft): Draft {
+  const snapshot = typed.snapshot ? {...typed.snapshot, draft_number: typed.snapshot.draft_number || saved.snapshot?.draft_number || null} : saved.snapshot;
+  return {...typed, ...(snapshot && {snapshot}), ...(saved.cloud && {cloud: saved.cloud}), ...(saved.pendingSave && {pendingSave: saved.pendingSave}),
+    ...(saved.legacy && {legacy: saved.legacy})};
+}
+
 /* ---- Local persistence (this device only, per account) -------------------------------------- */
 
 export const demoDraftOwner = (owner: string) => 'demo.' + owner;
@@ -101,7 +111,7 @@ const logoKey = (owner: string) => 'vayad.draft-logo.' + owner;
 const lastNumberKey = (owner: string) => 'vayad.last-number.' + owner;
 const titleKey = (owner: string) => 'vayad.invoice-title.' + owner;
 /** What writing invoices leaves on this device for one account. Its business details have their own key. */
-const ownKeys = (owner: string) => [storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), lastNumberKey(owner), titleKey(owner), chatsKey(owner), seenKey(owner), mapKey(owner)];
+const ownKeys = (owner: string) => [storageKey(owner), contactsKey(owner), senderKey(owner), logoKey(owner), lastNumberKey(owner), titleKey(owner), chatsKey(owner), seenKey(owner), mapKey(owner), unsavedKey(owner)];
 const limitCharacters = (text: string, maximum: number) => [...text].slice(0, maximum).join('');
 const cleanLine = (value: string) => value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80);
 
@@ -196,6 +206,8 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'unavailable';
 type DraftDefaults = Pick<Preferences, 'homeCurrency' | 'paymentTermsDays'>;
 
 interface DraftContextValue {
+  /** Whose working records these are on this device. */
+  owner: string;
   draft: Draft;
   /** Something would be lost with this invoice. False for a blank one, and for a saved one that wasn't changed. */
   dirty: boolean;
@@ -213,11 +225,21 @@ interface DraftContextValue {
   restoreLine: (line: DraftLine, index: number) => void;
   replace: (next: Draft) => void;
   remember: (next: Draft) => boolean;
-  /** Remembers the invoice exactly as the account has it. */
-  settle: (next: Draft) => boolean;
+  /** A save is on its way, also after the person left the review. The next one waits for it. */
+  saving: boolean;
+  setSaving: (on: boolean) => void;
+  /**
+   * Puts what a save made of `from` in its place. What was typed meanwhile stays, as changes to the same invoice.
+   * Answers with what is open then and whether this device could keep it, or null when another invoice is open by now.
+   * `settled` says that the account has exactly this.
+   */
+  follow: (from: Draft, next: Draft, settled: boolean) => {open: Draft; kept: boolean} | null;
   forgetCurrentDraft: () => boolean;
   reset: () => void;
   clearDeviceDraft: (defaults: DraftDefaults) => boolean;
+  /** This tab and another one both changed the invoice. Nothing is stored until the person picks one. */
+  changedElsewhere: boolean;
+  pickCopy: (which: 'this' | 'other' | 'later') => void;
   draftSender: string;
   saveDraftSender: (value: string) => boolean;
   draftLogo: string;
@@ -262,6 +284,7 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     } catch { return ''; }
   });
   const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [saving, setSaving] = useState(false);
   const nextId = useRef(draft.lines.reduce((max, line) => Math.max(max, line.id), 0) + 1);
   const initial = useRef(draft);
   const timer = useRef<number>(0);
@@ -271,14 +294,19 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   // is still waiting is finished, never dropped, when the page hides or the provider unmounts, so
   // an edit made just before a reload, tab close or workspace switch is kept.
   const pending = useRef<{owner: string; content: string} | null>(null);
+  const [changedElsewhere, setChangedElsewhere] = useState(false);
   const flush = useCallback(() => {
     window.clearTimeout(timer.current);
     const write = pending.current;
     if (!write) return;
-    pending.current = null;
     try {
       assertDeviceSession();
+      if (localStorage.getItem(storageKey(write.owner)) !== stored.current) {
+        setChangedElsewhere(true);
+        return;
+      }
       localStorage.setItem(storageKey(write.owner), write.content);
+      pending.current = null;
       stored.current = write.content;
       setSaveState('saved');
     } catch {
@@ -303,6 +331,51 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     };
   }, [flush]);
 
+  /** Shows what another tab stored. Every tab writes one and the same invoice, so an old copy must not stay open. */
+  const adopt = useCallback(() => {
+    const other = restore(owner);
+    const next = other ? {...other.draft, lines: other.draft.lines.map(line => ({...line, id: nextId.current++}))} : blankDraft(prefs.homeCurrency, prefs.paymentTermsDays);
+    window.clearTimeout(timer.current);
+    pending.current = null;
+    cleared.current = next;
+    setDraft(next);
+    setSettled(other?.settled ? next : null);
+    setSaveState(other ? 'saved' : 'idle');
+  }, [owner, prefs.homeCurrency, prefs.paymentTermsDays]);
+  /** False when nothing changed, or when the device can't say. */
+  const readStored = useCallback(() => {
+    try {
+      const content = localStorage.getItem(storageKey(owner));
+      if (content === stored.current) return false;
+      stored.current = content;
+      return true;
+    } catch { return false; }
+  }, [owner]);
+  useEffect(() => {
+    const catchUp = () => {
+      if (pending.current) flush();
+      else if (readStored()) adopt();
+    };
+    const changed = (event: StorageEvent) => { if (event.key === storageKey(owner)) catchUp(); };
+    const shown = () => { if (document.visibilityState === 'visible') catchUp(); };
+    window.addEventListener('storage', changed);
+    // A page that was put away hears nothing meanwhile.
+    window.addEventListener('pageshow', catchUp);
+    document.addEventListener('visibilitychange', shown);
+    return () => {
+      window.removeEventListener('storage', changed);
+      window.removeEventListener('pageshow', catchUp);
+      document.removeEventListener('visibilitychange', shown);
+    };
+  }, [owner, flush, readStored, adopt]);
+  const pickCopy = useCallback((which: 'this' | 'other' | 'later') => {
+    setChangedElsewhere(false);
+    if (which === 'later') return;
+    readStored();
+    if (which === 'other') adopt();
+    else flush();
+  }, [readStored, adopt, flush]);
+
   const assertDraftCurrent = useCallback(() => {
     if (localStorage.getItem(storageKey(owner)) !== stored.current) throw new DraftReplacedError('Draft replaced');
   }, [owner]);
@@ -323,14 +396,19 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   const restoreLine = useCallback((line: DraftLine, index: number) => setDraft(old => old.lines.length >= MAX_LINES || old.lines.some(({id}) => id === line.id)
     ? old : {...old, lines: [...old.lines.slice(0, index), line, ...old.lines.slice(index)]}), []);
   const replace = useCallback((next: Draft) => {
-    const made = {...next, lines: next.lines.map(line => ({...line, id: nextId.current++}))};
+    // The same invoice can be opened again while it is being saved. That save must not take the older words for a change.
+    const made = {...next, ...(saving && {draftOrigin: crypto.randomUUID()}), lines: next.lines.map(line => ({...line, id: nextId.current++}))};
     setDraft(made);
     setSettled(next.cloud && !next.pendingSave ? made : null);
-  }, []);
+  }, [saving]);
   const reset = useCallback(() => setDraft({...blankDraft(prefs.homeCurrency, prefs.paymentTermsDays), lines: [blankLine(nextId.current++, prefs.homeCurrency)]}), [prefs.homeCurrency, prefs.paymentTermsDays]);
+  // A save answers after the page may have changed, so it has to see the invoice that is open then.
+  const open = useRef(draft);
+  useLayoutEffect(() => { open.current = draft; }, [draft]);
   const keep = useCallback((next: Draft, asSaved: boolean) => {
     window.clearTimeout(timer.current);
     pending.current = null;
+    open.current = next;
     setDraft(next);
     setSettled(asSaved ? next : null);
     try {
@@ -347,7 +425,14 @@ export function DraftProvider({owner, children}: {owner: string; children: React
     }
   }, [assertDeviceSession, owner]);
   const remember = useCallback((next: Draft) => keep(next, false), [keep]);
-  const settle = useCallback((next: Draft) => keep(next, true), [keep]);
+  const follow = useCallback((from: Draft, next: Draft, asSaved: boolean) => {
+    const now = open.current;
+    if (now === from) return {open: next, kept: keep(next, asSaved)};
+    if (!now.draftOrigin || now.draftOrigin !== from.draftOrigin) return null;
+    if (now.cloud?.id === next.cloud?.id && now.pendingSave?.id === next.pendingSave?.id) return {open: now, kept: true};
+    const typed = withSaveOf(now, next);
+    return {open: typed, kept: keep(typed, false)};
+  }, [keep]);
   const forgetCurrentDraft = useCallback(() => {
     window.clearTimeout(timer.current);
     pending.current = null;
@@ -428,9 +513,9 @@ export function DraftProvider({owner, children}: {owner: string; children: React
   }, [assertDeviceSession, owner]);
 
   const value = useMemo<DraftContextValue>(() => ({
-    draft, dirty: draft !== settled && isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset,
-    assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle,
-  }), [draft, settled, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, settle, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle]);
+    owner, draft, dirty: draft !== settled && isDraftDirty(draft, prefs.homeCurrency, prefs.paymentTermsDays), saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, saving, setSaving, follow, forgetCurrentDraft, reset,
+    assertDeviceSession, assertDraftCurrent, clearDeviceDraft, changedElsewhere, pickCopy, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle,
+  }), [owner, draft, settled, prefs.homeCurrency, prefs.paymentTermsDays, saveState, update, updateLine, addLine, importLines, removeLine, restoreLine, replace, remember, saving, follow, forgetCurrentDraft, reset, assertDeviceSession, assertDraftCurrent, clearDeviceDraft, changedElsewhere, pickCopy, draftSender, saveDraftSender, draftLogo, saveDraftLogo, lastNumber, takeNumber, invoiceTitle, saveInvoiceTitle]);
   return <DraftContext.Provider value={value}>{children}</DraftContext.Provider>;
 }
 
@@ -487,12 +572,6 @@ export function priceAtCurrencyPrecision(price: string, currency: DraftCurrency)
   return minorUnits ? match[1] + '.' + match[2].slice(0, minorUnits) : match[1];
 }
 
-// DraftContent (saved drafts and PDF) uses a seven-digit price projection.
-// Calculation alone permits nine whole digits. Never shorten a financial input.
-export function exceedsSavedPriceLimit(draft: Draft): boolean {
-  return draft.lines.some(line => /^\d{8}/.test(line.unit_price.trim()));
-}
-
 export function draftPayload(draft: Draft) {
   return {
     currency: draft.currency,
@@ -513,7 +592,10 @@ export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => 
   const [attempt, setAttempt] = useState(0);
   const input = useMemo(() => draftPayload(draft), [draft]);
   const payload = JSON.stringify(input);
+  // The service could read a number another way than the person meant it, so an unclear one never leaves.
+  const wrong = wrongAmount(draft.lines, draft.currency);
   useEffect(() => {
+    if (wrong) return;
     const controller = new AbortController();
     const setState=(state:TotalsState)=>setAnswer({payload,state});
     setState({status: 'loading'});
@@ -533,9 +615,9 @@ export function useDraftTotals(draft: Draft): {state: TotalsState; retry: () => 
     }, 300);
     return () => { window.clearTimeout(timer); controller.abort(); };
     // `payload` captures every input that affects totals.
-  }, [payload, attempt, request]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [payload, wrong, attempt, request]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // An old response cannot authorize review of newly edited values, even for one paint.
-  const state: TotalsState = answer?.payload === payload ? answer.state : {status:'loading'};
+  const state = useMemo<TotalsState>(() => wrong ? {status: 'invalid', message: wrong} : answer?.payload === payload ? answer.state : {status: 'loading'}, [wrong, answer, payload]);
   return {state, retry: useCallback(() => setAttempt(n => n + 1), [])};
 }

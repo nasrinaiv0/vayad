@@ -129,11 +129,22 @@ export async function commitCompleteDraft(owner: string, draft: Draft, pending: 
   if (!isContent(request) || (request.previous_draft_id ?? undefined) !== draft.cloud?.id) {
     throw new ApiError('This invoice can’t be saved as it is.', 422);
   }
-  const {previous_draft_id: _previous, ...content} = request;
-  const savedContent = await contentKey(content);
   await personalRequest(owner, draftPath(pending.id), 'POST', isComplete, signal, request);
-  const {legacy: _legacy, pendingSave: _pending, ...committed} = draft;
-  return {...committed, cloud: {id: pending.id, savedContent}};
+  return committed(draft, pending.id, request);
+}
+
+async function committed({legacy: _legacy, pendingSave: _pending, ...draft}: Draft, id: string, {previous_draft_id: _previous, ...content}: Content): Promise<Draft> {
+  return {...draft, cloud: {id, savedContent: await contentKey(content)}};
+}
+
+/** The app closed before the answer to a save came. Asks whether the account has it, and answers with the saved invoice and whether it was changed since. */
+export async function findCutOffSave(owner: string, draft: Draft, signal: AbortSignal): Promise<{draft: Draft; changed: boolean} | null> {
+  const {pendingSave} = draft;
+  if (!pendingSave || !isContent(pendingSave.request)) return null;
+  const read = await readRevision(owner, pendingSave.id, signal);
+  if (read.status !== 'complete') return null;
+  const saved = await committed(draft, pendingSave.id, pendingSave.request);
+  return {draft: saved, changed: await contentKey(contentFor(saved, saved.snapshot ?? {})) !== saved.cloud?.savedContent};
 }
 
 export async function deleteCompleteDraft(owner: string, id: string, signal: AbortSignal): Promise<void> {

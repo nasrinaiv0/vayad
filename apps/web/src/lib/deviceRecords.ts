@@ -5,6 +5,9 @@ import {fixtureWorkspace} from '../utils/supabase/client';
 // Remove it along with the owner's working records at logout.
 export const versionKey = (owner:string) => 'vayad.record-version.' + owner;
 
+/** What was typed on a page and not saved yet, one entry per page. */
+export const unsavedKey = (owner: string) => 'vayad.unsaved.' + owner;
+
 export function openDeviceRecords(owner:string):string {
   const key = versionKey(owner);
   const version = localStorage.getItem(key);

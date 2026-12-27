@@ -29,7 +29,7 @@ test('the list starts with the app the client likes, and the message says exactl
   expect((await outside(page)).opened).toEqual(['https://wa.me/639000000001?text=' + encodeURIComponent('Hi Dirk, here it is.\n\n' + FACTS)]);
   expect(await noHorizontalOverflow(page)).toBe(true);
   await asked.getByRole('button', {name: 'Yes, sent'}).click();
-  await page.getByRole('dialog', {name: 'Plan reminders?'}).getByRole('button', {name: 'Not now'}).click();
+  await page.getByRole('dialog', {name: 'Start reminders?'}).getByRole('button', {name: 'Not now'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -161,7 +161,7 @@ test('after "Yes, sent" the invoice can get reminders, and "Not now" is as easy'
   page.on('request', request => { if (request.method() === 'POST' && request.url().includes('/personal/drafts/')) saved.push(request.url().split('/').at(-1)!); });
   const {sheet, app, asked} = await openSend(page, {cards: [card({phone: '+639000000001', channel: 'whatsapp'})]});
   await page.context().route('**/api/v1/personal/messages?*', route => { if (route.request().method() === 'POST') started.push(route.request().postDataJSON()); return route.fulfill({json: []}); });
-  const review = page.getByRole('region', {name: 'Review', exact: true}), offer = page.getByRole('dialog', {name: 'Plan reminders?'});
+  const review = page.getByRole('region', {name: 'Review', exact: true}), offer = page.getByRole('dialog', {name: 'Start reminders?'});
   const send = async () => {
     await sheet.getByRole('button', {name: /^WhatsApp/}).click();
     await app('WhatsApp').getByRole('button', {name: 'Open WhatsApp'}).click();
@@ -173,8 +173,8 @@ test('after "Yes, sent" the invoice can get reminders, and "Not now" is as easy'
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await review.getByRole('button', {name: 'Send'}).click();
   await send();
-  await offer.getByRole('button', {name: 'Plan reminders'}).click();
-  await page.getByRole('dialog', {name: 'Plan reminders', exact: true}).getByRole('button', {name: 'Start reminders'}).click();
+  await offer.getByRole('button', {name: 'Start reminders'}).click();
+  await page.getByRole('dialog', {name: 'Start reminders', exact: true}).getByRole('button', {name: 'Start reminders'}).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText(/^Reminders planned\./)).toBeVisible();
   expect(saved).toHaveLength(1);

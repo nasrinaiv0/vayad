@@ -3,6 +3,7 @@ import {isAbort} from '../../lib/api';
 import {isTotals, termsLabel, type DraftCurrency, type Totals} from '../../lib/draft';
 import {formatDecimal} from '../../lib/format';
 import {usePlanRequest} from '../../lib/planRequest';
+import {unitFor} from '../invoices/draftText';
 import type {DraftProposal} from './proposal';
 
 type Quote = {status: 'loading'} | {status: 'ready'; subtotal: string} | {status: 'unavailable'};
@@ -28,7 +29,7 @@ export function DraftSummary({proposal, currency}: {proposal: DraftProposal; cur
   const amount = quote.status === 'ready' ? formatDecimal(currency, quote.subtotal) : quote.status === 'loading' ? '…' : '—';
   return <>
     <strong>{client || 'No client yet'}</strong>
-    <div className="answer-line"><span>{description}<small>{quantity}{unit ? ' ' + unit : ''}{priced && <> × {formatDecimal(currency, unitPrice)}</>}</small></span>
+    <div className="answer-line"><span>{description}<small>{quantity}{unit ? ' ' + unitFor(quantity, unit) : ''}{priced && <> × {formatDecimal(currency, unitPrice)}</>}</small></span>
       {priced && <strong className="amount">{amount}</strong>}</div>
     {termsDays !== undefined && <span>{termsLabel(termsDays)}</span>}
     <small>{quote.status === 'unavailable' ? 'The total couldn’t load. The editor works it out again.' : 'Before tax. You can change everything in the editor.'}</small>

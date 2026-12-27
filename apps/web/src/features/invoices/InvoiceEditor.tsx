@@ -11,6 +11,7 @@ import {useWorkspaceData} from '../../lib/workspace';
 import {InvoiceSchedule} from '../automation/InvoiceSchedule';
 import {UndoNote, type Note} from '../automation/UndoNote';
 import type {Contact} from '../clients/contacts';
+import {ProfileMissing} from '../settings/ProfileFailed';
 import {ClientSheet} from './ClientSheet';
 import {DatesSheet} from './DatesSheet';
 import {DesignSheet} from './DesignSheet';
@@ -28,8 +29,10 @@ import {PaySheet} from './PaySheet';
 import {ReviewPage} from './ReviewPage';
 import {SenderDialog} from './SenderDialog';
 import {SenderSheet} from './SenderSheet';
+import type {Missing} from './StillMissing';
 import {TitleSheet} from './TitleSheet';
 import {useClientDesign} from './useClientDesign';
+import {useCutOffSave} from './useCutOffSave';
 import type {SendNumber} from './useDraftEmail';
 import {useInvoiceFields} from './useInvoiceFields';
 import {useReviewStep} from './useReviewStep';
@@ -65,6 +68,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     const number = {current: crypto.randomUUID() as string, next: () => (number.current = crypto.randomUUID())};
     return number;
   });
+  useCutOffSave(user && complete ? user.id : null);
   const designs = premium && user && personalBranding ? user.id : null;
   useClientDesign(designs, draft, edit);
 
@@ -98,6 +102,13 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     const item = draft.lines[editingIndex];
     if (line?.fresh && item && draft.lines.length > 1 && isBlankDraftLine([item])) removeLine(item.id);
     setLine(null);
+  }
+  /** Goes back to the invoice with the sheet open that holds what the review found missing. */
+  function fix(what: Missing) {
+    closeReview();
+    const [first] = draft.lines;
+    if (what === 'client') setSheet('client');
+    else if (first) setLine({id: first.id, fresh: false});
   }
   function removeItem(item: DraftLine) {
     setRemoved({line: item, index: editingIndex});
@@ -142,7 +153,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
   const review = reviewing && (named || draft.cloud !== undefined);
 
   return <>
-    {review && <ReviewPage {...page} user={user} number={sendNumber} named={named} onName={() => setNaming(true)} onEdit={closeReview} onDesign={() => setSheet('design')}
+    {review && <ReviewPage {...page} user={user} number={sendNumber} named={named} onName={() => setNaming(true)} onEdit={closeReview} onFix={fix} onDesign={() => setSheet('design')}
       onNumberUsed={numberUsed} onKeepNumber={keepNumber}/>}
     {/* The editor stays behind the review, so nothing chosen or typed in it is lost on the way there and back. */}
     <Activity mode={review ? 'hidden' : 'visible'}>
@@ -150,6 +161,7 @@ export function InvoiceEditor({user, clientNames, sellerName, personalBranding, 
     <PageHeader title={draft.cloud ? 'Saved invoice' : 'New invoice'} subtitle={<SaveState state={saveState}/>}/>
     <h2 id="editor-title" className="visually-hidden">Your invoice</h2>
     {saveState === 'unavailable' && <p role="alert" className="card panel-card">This device can’t save your changes. Keep this page open until your invoice is sent or saved.</p>}
+    {personalBranding && <ProfileMissing/>}
     {draft.legacy && <p className="card panel-card">This older invoice has only its currency, quantities and prices. Fill in what is missing, then save it.</p>}
     <div className="editor-grid">
       <div className="editor-form">

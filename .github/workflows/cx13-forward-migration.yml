@@ -93,6 +93,7 @@ jobs:
           sql vayad_snapshot_rehearsal supabase/migrations/20261226012000_paid_and_archived_invoices.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261226013000_reminders_wait_while_leaving.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261226020000_message_channels.sql
+          sql vayad_snapshot_rehearsal supabase/migrations/20261226031500_larger_prices.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261226041500_privacy_request_sessions.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261226043000_apple_deletion_grant.sql
           sql vayad_snapshot_rehearsal supabase/tests/upgrade-preservation.sql
@@ -114,6 +115,7 @@ jobs:
             sql "$db" supabase/tests/message-reminders.sql
             sql "$db" supabase/tests/real-invoices.sql
             sql "$db" supabase/tests/message-channels.sql
+            sql "$db" supabase/tests/larger-prices.sql
             sql "$db" supabase/tests/extended-collection-plans.sql
             sql "$db" supabase/tests/privacy-cases.sql
             sql "$db" supabase/tests/privacy-request-sessions.sql

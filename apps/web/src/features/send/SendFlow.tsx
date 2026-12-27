@@ -23,6 +23,8 @@ export interface SendFlowProps {
   known: boolean;
   /** Null while the amount is being worked out. */
   facts: Facts | null; words: string; subject: string;
+  /** Hears every change of the words, for a list that keeps them. */
+  onWords?: (words: string) => void;
   /** Opens with this app when the person already chose it. With `opened`, the app is open and only the question is left. */
   first?: Channel | undefined; opened?: boolean;
   /** The app's address when the browser kept it closed. A tap on a link opens it. */
@@ -43,7 +45,7 @@ export interface SendFlowProps {
 }
 
 /** One message on its way to one client: choose the app, read the message, open the app, and say whether it went out. */
-export function SendFlow({client, to: known, preferred, known: loaded, facts, words: first, subject, first: start, opened = false, closed, onEmail, pdf, note, problem, version, assertDocument, confirm, onKeep, onClose, onSent}: SendFlowProps) {
+export function SendFlow({client, to: known, preferred, known: loaded, facts, words: first, onWords, subject, first: start, opened = false, closed, onEmail, pdf, note, problem, version, assertDocument, confirm, onKeep, onClose, onSent}: SendFlowProps) {
   const form = useId();
   const toast = useToast();
   const body = useRef<HTMLDivElement>(null);
@@ -128,7 +130,7 @@ export function SendFlow({client, to: known, preferred, known: loaded, facts, wo
         extra={typeof navigator.share === 'function' ? {place: 'share', sub: pdf ? 'Sends the PDF' : 'Any app on this device'} : {place: 'copy', sub: 'Paste it in any app'}}/>
         : <LoadingRegion label="Loading the ways to send"><RowsSkeleton rows={6} shape="tile" end={false}/></LoadingRegion>)}
       {step.at === 'ask' && <AskStep key={step.missing} form={form} missing={step.missing} client={client} onDone={value => void answer(step.place, step.missing, value)}/>}
-      {step.at === 'write' && <>{problem ?? <WriteStep place={step.place} to={to} words={words} facts={facts} subject={subject} device={device} onWords={setWords}/>}
+      {step.at === 'write' && <>{problem ?? <WriteStep place={step.place} to={to} words={words} facts={facts} subject={subject} device={device} onWords={text => { setWords(text); onWords?.(text); }}/>}
         {note && <p className="fine-print">{note}</p>}</>}
       {step.at === 'pdf' && pdf && <ShareStep source={pdf} title={subject} share={share} checking={checking} message={message} onOpened={() => setStep({at: 'opened', place: 'share'})}
         copy={facts ? approved => copy(openingOf('copy', to, words, facts, subject, device)?.text ?? '', approved) : undefined}/>}

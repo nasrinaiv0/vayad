@@ -2,15 +2,18 @@ import {useEffect, useRef, useState} from 'react';
 import {FilePicker} from '../../components/ui/FilePicker';
 import {prepareDraftLogo, useDraftLogoUrl} from '../../lib/draftLogo';
 import {useDraft} from '../../lib/draft';
+import {NOT_SAVED, useUnsavedText} from '../../lib/unsaved';
 
 export function DraftSender() {
   const {draftSender, saveDraftSender} = useDraft();
-  const [value, setValue] = useState(draftSender);
-  const [message, setMessage] = useState('');
+  const {text: value, write: setValue, forget, waiting} = useUnsavedText('sender-name', draftSender);
+  const [message, setMessage] = useState(waiting ? NOT_SAVED : '');
   return (
     <form className="card panel-card" onSubmit={event => {
       event.preventDefault();
-      setMessage(saveDraftSender(value) ? 'Sender name saved.' : 'This browser couldn’t save the name. Allow storage and try again.');
+      const saved = saveDraftSender(value);
+      if (saved) forget();
+      setMessage(saved ? 'Sender name saved.' : 'This browser couldn’t save the name. Allow storage and try again.');
     }}>
       <label className="field"><span className="field-label">Sender name</span>
         <input value={value} maxLength={80} onChange={event => {setValue(event.target.value); setMessage('');}} placeholder="Your business"/></label>

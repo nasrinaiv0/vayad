@@ -103,6 +103,33 @@ test('Not now keeps everything on this device, with a way back', async ({page}) 
   expect(sent).toHaveLength(1);
 });
 
+test('advice that needs AI is not answered with a page, and the way to AI stays under every such answer', async ({page}) => {
+  const sent = await chatting(page);
+  const dialog = await ask(page, 'How do I raise my price with an old client?');
+  await dialog.getByRole('button', {name: 'Not now'}).click();
+  await expect(dialog.getByText('Other questions need Aries AI.', {exact: false})).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Show clients'})).toHaveCount(0);
+  const toAi = dialog.getByRole('button', {name: 'Ask Aries AI'});
+  await expect(toAi).toBeVisible();
+  // Ready-made wording is a start, not an answer to the question.
+  await say(dialog, 'Should I ask new clients for a deposit?');
+  await expect(dialog.getByRole('button', {name: /^Use this/})).toHaveCount(3);
+  await expect(toAi).toBeVisible();
+  // What this device does in full needs no AI.
+  await say(dialog, 'Show my clients');
+  await expect(dialog.getByRole('button', {name: 'Show clients'})).toBeVisible();
+  await expect(toAi).toHaveCount(0);
+  await say(dialog, 'Design a sage green template with leaves');
+  await expect(dialog.getByText('I can’t make new designs right now.', {exact: false})).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Browse templates'})).toBeVisible();
+  await expect(toAi).toHaveCount(0);
+  await say(dialog, 'My old client pays late every time');
+  await toAi.click();
+  await dialog.getByRole('button', {name: 'Allow', exact: true}).click();
+  await expect(dialog.getByText('Start with your costs, then add your time.')).toBeVisible();
+  expect(sent).toHaveLength(1);
+});
+
 test('the choice is remembered after a reload, and a slow answer still arrives', async ({page}) => {
   const sent = await chatting(page);
   let dialog = await ask(page, 'What should I charge for a logo?');

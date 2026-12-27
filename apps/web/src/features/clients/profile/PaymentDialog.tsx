@@ -1,12 +1,14 @@
 import {useEffect, useId, useRef, useState, type FormEvent} from 'react';
+import {AmountField} from '../../../components/ui/AmountField';
 import {Dialog} from '../../../components/ui/Dialog';
 import {ApiError} from '../../../lib/api';
+import {isMore, moneyRule, readAmount} from '../../../lib/amount';
 import {formatDecimal, localToday} from '../../../lib/format';
-import {amountExample, amountToType, typedAmount} from '../../../lib/typedAmount';
+import {currencyDigits} from '../../../lib/markets';
 import {recordPayment, type ClientEstimate, type ClientProfile} from './clientProfile';
 
 function failure(error: unknown): string {
-  if (error instanceof ApiError && error.status === 409) return 'The balance changed. Close this, check the invoice and try again.';
+  if (error instanceof ApiError && error.status === 409) return error.message.replace(/\.?$/, '. Close this and check the invoice.');
   if (error instanceof ApiError && error.status === 422) return 'Check the amount and the date.';
   return 'Could not record this payment. Your entries are still here.';
 }
@@ -18,19 +20,20 @@ export function PaymentDialog({owner, clientId, estimate, onClose, onSaved}: {
   // One number for every try, so a repeated request cannot record the payment twice.
   const [payment] = useState(() => crypto.randomUUID());
   const form = useId();
-  const [typed, setTyped] = useState(() => amountToType(estimate.balance));
-  const [unclear, setUnclear] = useState(false);
-  const amount = typedAmount(typed, estimate.currency);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const rule = moneyRule(currencyDigits(estimate.currency) ?? 2, false);
+  const [amount, setAmount] = useState(estimate.balance);
+  const read = readAmount(amount, rule);
+  const problem = 'problem' in read ? read.problem
+    : isMore(read.value, estimate.balance) ? `That is more than the ${formatDecimal(estimate.currency, estimate.balance)} left to pay.` : '';
   const operation = useRef<AbortController | null>(null);
   useEffect(() => () => operation.current?.abort(), []);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (operation.current) return;
-    if (amount === null) {
-      setUnclear(true);
-      event.currentTarget.querySelector('input')?.focus();
+    if (problem || 'problem' in read) {
+      event.currentTarget.querySelector<HTMLElement>('[aria-invalid=true]')?.focus();
       return;
     }
     const fields = new FormData(event.currentTarget);
@@ -40,7 +43,7 @@ export function PaymentDialog({owner, clientId, estimate, onClose, onSaved}: {
     setError('');
     try {
       const next = await recordPayment(owner, clientId, {id: payment, estimate_id: estimate.id,
-        amount, paid_on: String(fields.get('paid_on') ?? '')}, controller.signal);
+        amount: read.value, paid_on: String(fields.get('paid_on') ?? '')}, controller.signal);
       if (!controller.signal.aborted) onSaved(next);
     } catch (reason) {
       if (!controller.signal.aborted) setError(failure(reason));
@@ -53,11 +56,8 @@ export function PaymentDialog({owner, clientId, estimate, onClose, onSaved}: {
     description={`${estimate.number || 'Invoice'} · ${formatDecimal(estimate.currency, estimate.balance)} left to pay`}
     footer={<button type="submit" form={form} className="button primary block" disabled={busy}>{busy ? 'Saving…' : 'Record payment'}</button>}>
     <form id={form} className="form-stack" onSubmit={event => void save(event)}>
-      <label className="field"><span className="field-label">Amount received ({estimate.currency})</span>
-        <input inputMode="decimal" autoComplete="off" required value={typed} data-autofocus aria-invalid={unclear || undefined} aria-describedby={form + '-amount'}
-          onChange={event => { setTyped(event.target.value); setUnclear(false); }}/></label>
-      {unclear ? <p id={form + '-amount'} role="alert" className="inline-error">{`Write the amount like ${amountExample(estimate.currency)}.`}</p>
-        : <p id={form + '-amount'} aria-live="polite" className="field-hint">{amount !== null && `Vayad records ${formatDecimal(estimate.currency, amount)}.`}</p>}
+      <AmountField label={`Amount received (${estimate.currency})`} autoFocus value={amount} rule={rule} problem={problem} onChange={setAmount}
+        hint={'value' in read && `${formatDecimal(estimate.currency, read.value)} will be recorded.`}/>
       <label className="field"><span className="field-label">Date received</span><input name="paid_on" type="date" required max={localToday()} defaultValue={localToday()}/></label>
       {error && <p role="alert" className="inline-error">{error}</p>}
       <p className="fine-print">For your own records. Vayad doesn’t collect or verify payments.</p>

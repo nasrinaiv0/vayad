@@ -12,7 +12,7 @@ import {isActive} from './ownState';
 export const LONGEST_STEP = 360;
 const withoutGreeting = (words: string) => words.slice(words.indexOf('\n\n') + 2);
 
-/** A step without words of its own says the same as "Plan reminders" on a client's page. */
+/** A step without words of its own says the same as "Start reminders" on a client's page. */
 const LONG_AGO = '2000-01-01', DUE = '2000-06-01';
 function ready(kind: 'standard' | 'gentle', day: number): string {
   const days = readyMade(kind, {dueDate: DUE, today: LONG_AGO, client: '', channel: 'email'});

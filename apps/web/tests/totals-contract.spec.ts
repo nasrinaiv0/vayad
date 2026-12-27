@@ -60,8 +60,7 @@ test('a four-place price and fixed discount reach the API intact and excess prec
   await line.getByRole('button',{name:'Done'}).click();
   await page.getByRole('button',{name:'Review',exact:true}).click();
   await answerSender(page);
-  await expect(page.getByText(/10,000,000 or more can’t be saved/)).toBeVisible();
-  await expect(page.getByRole('button',{name:'Download PDF'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Download PDF'})).toBeEnabled();
   await backToEditor(page);
   await page.getByRole('button',{name:/^Edit line 1:/}).click();
   await price.fill('123456789.12345');
@@ -76,6 +75,25 @@ test('a four-place price and fixed discount reach the API intact and excess prec
   await line.getByRole('button',{name:'Done'}).click();
   await page.getByRole('button',{name:'Review',exact:true}).click();
   await expect(page.getByRole('button',{name:'Download PDF'})).toBeEnabled();
+});
+
+test('a price of ten million or more is saved like any other',async({page})=>{
+  const {login}=await prepare(page,true);
+  const saved=page.waitForRequest(r=>r.method()==='POST'&&r.url().includes('/api/v1/personal/drafts/'));
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.goto('/#invoices/new');
+  await setDetails(page,{client:'Haven Coffee',currency:'IDR'});
+  await page.getByRole('button',{name:/^Edit line 1:/}).click();
+  const line=page.getByRole('dialog',{name:'Line item 1'});
+  await line.getByLabel('Unit price 1').fill('15.000.000');
+  await line.getByRole('button',{name:'Done'}).click();
+  await expect(page.getByTestId('quote-total')).toContainText('15,000,000');
+  await page.getByRole('button',{name:'Review',exact:true}).click();
+  await answerSender(page);
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  expect((await saved).postDataJSON().invoice.items[0].unit_price).toBe('15000000');
+  await expect(page.getByRole('button',{name:'Saved',exact:true})).toBeVisible();
 });
 
 test('a fully discounted subtotal beyond safe integer precision stays exact',async({page})=>{

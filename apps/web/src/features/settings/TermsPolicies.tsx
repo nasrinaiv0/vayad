@@ -2,8 +2,10 @@ import {useState, type FormEvent} from 'react';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {SaveButton} from '../../components/ui/SaveButton';
 import {emptyProfile, useProfile, type BusinessProfile} from '../../lib/profile';
+import {NOT_SAVED, useUnsavedText} from '../../lib/unsaved';
 import {TermsPicker} from '../terms/TermsPicker';
 import {TERMS_EXAMPLE} from '../terms/terms';
+import {ProfileFailed} from './ProfileFailed';
 import {ScopeNote} from './SettingsParts';
 
 const MAX = 1000;
@@ -12,26 +14,31 @@ const MAX = 1000;
 export function TermsPolicies() {
   const {state} = useProfile();
   if (state.status === 'loading') return <PanelSkeleton label="Loading your terms" rows={3}/>;
+  if (state.status === 'failed') return <ProfileFailed/>;
   return <TermsForm profile={state.profile ?? emptyProfile('personal')}/>;
 }
 
 function TermsForm({profile}: {profile: BusinessProfile}) {
   const {save} = useProfile();
-  const [text, setText] = useState(profile.policies);
+  /** The wording the account holds. After a save that didn't get there it can be saved again. */
+  const [kept, setKept] = useState(profile.policies);
+  const {text, write: type, forget, waiting} = useUnsavedText('terms', kept);
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const changed = text.trim() !== profile.policies;
+  const [message, setMessage] = useState(waiting ? NOT_SAVED : '');
+  const changed = text.trim() !== kept;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !changed) return;
     setBusy(true);
     const result = await save({...profile, policies: text.trim()});
+    forget();
+    if (result === 'saved') setKept(text.trim());
     setMessage(result === 'saved' ? 'Terms saved.' : 'Saved on this device only. Check your connection and save again.');
     setBusy(false);
   }
-  const write = (next: string) => { setText(next); setMessage(''); };
+  const write = (next: string) => { type(next); setMessage(''); };
 
   return <div className="panel-stack">
     <ScopeNote scope="account"/>

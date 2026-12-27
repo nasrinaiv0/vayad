@@ -13,7 +13,7 @@ export function NotesSheet({notes, policies, onNotes, onPolicies, onPlans, onClo
 }) {
   const [picking, setPicking] = useState(false);
   const [earlier, setEarlier] = useState('');
-  return <Dialog open onClose={onClose} title="Notes and terms" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
+  return <Dialog open live onClose={onClose} title="Notes and terms" size="sm" footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
     <div className="form-stack">
       <label className="field"><span className="field-label">Notes</span>
         <textarea rows={3} value={notes} maxLength={LIMIT} placeholder="Thank you for your business" onChange={event => onNotes(event.target.value)}/></label>

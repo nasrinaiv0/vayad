@@ -1,4 +1,4 @@
-import {hideDigits, MONEY, mentions, NUMBER, plain, readCurrency, readDue} from './sentence';
+import {hideDigits, MONEY, mentions, NUMBER, plain, readCurrency, readDue, UNITS} from './sentence';
 
 /* Offline, rule-based request parser. It only proposes a draft for review; it never issues,
    sends, records payments or changes anything without the owner's explicit approval. */
@@ -32,8 +32,7 @@ export const isNavigateTarget = (value: unknown): value is NavigateTarget => typ
 const WANTS_DESIGN = /^\s*(?:please\s+)?(?:re)?design\b|\b(?:create|make|build|generate|draw|paint|new|want|need)\b[^.]*\b(?:templates?|backgrounds?|letterhead)\b/i;
 const DESIGN_FILLER = /^\s*(?:please\s+)?(?:(?:can|could) you\s+)?(?:i (?:want|need)\s+)?(?:create|make|build|generate|draw|paint|(?:re)?design)?\s*(?:me\s+)?(?:an?|the|my|new)?\s*/i;
 
-const UNITS = 'hours?|hrs?|h|days?|weeks?|months?|pcs?|pieces?|items?|units?|sessions?|pages?';
-const QUANTITY = String.raw`(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d{1,3})?)`;
+const QUANTITY = String.raw`(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d{1,3}|,\d{1,2})?)`;
 const OF_WORK = String.raw`(?:\b\s*of\s+(\p{L}[\p{L}\- ]{1,60}?))?`;
 /** "3 hours of design at 1,500": the quantity, its unit, the work and the price of one. */
 const LINE = new RegExp(String.raw`${QUANTITY}\s*(${UNITS})?${OF_WORK}\s*(?:x|×|\bat\b|@)\s*${MONEY}?\s*${NUMBER}`, 'iu');
