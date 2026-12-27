@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import base64
 import os
-import plistlib
+import re
 import secrets
 import subprocess
 import sys
@@ -20,6 +20,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+from apps.apple.scripts.check_entitlements import BUNDLES, bundles
 from tools import app_release
 from tools.app_release import GUIDE, Json
 
@@ -40,7 +41,18 @@ def openssl(*arguments: str, given: bytes = b"") -> bytes:
 
 
 def signing_key() -> bytes:
-    key = app_release.private_key(os.environ[SECRET], SECRET).encode()
+    pasted = os.environ[SECRET].strip()
+    # Existing distribution keys can be traditional PKCS#1. Accept only the unencrypted
+    # envelope here and let OpenSSL read and convert it. Connect API keys stay separate.
+    legacy = re.fullmatch(r"-----BEGIN RSA PRIVATE KEY-----([A-Za-z0-9+/=\s]+)-----END RSA PRIVATE KEY-----", pasted)
+    if legacy:
+        try:
+            der = base64.b64decode("".join(legacy[1].split()), validate=True)
+        except ValueError:
+            raise SystemExit(f"Check that {SECRET} holds the whole RSA key. {GUIDE}") from None
+        key = openssl("pkcs8", "-topk8", "-nocrypt", "-inform", "DER", "-passin", "pass:", given=der)
+    else:
+        key = app_release.private_key(pasted, SECRET).encode()
     if b"BEGIN PUBLIC KEY" not in openssl("rsa", "-pubout", given=key):
         raise SystemExit(f"{SECRET} must be an RSA key. {GUIDE}")
     return key
@@ -84,7 +96,8 @@ def certificate(key: bytes, bearer: str) -> Json:
             made: Json = app_release.ask("certificates", bearer, method="POST", body={"data": {
                 "type": "certificates", "attributes": {"certificateType": kind, "csrContent": request(key)}}})["data"]
         except app_release.Refused as refused:
-            if refused.status != FULL:
+            # App Store Connect also uses 409 for a malformed request. Only retry a capacity error.
+            if refused.status != FULL or "already have a current" not in str(refused).lower():
                 raise
             print(f"Apple has no place for another {name} certificate.")
             continue
@@ -106,12 +119,8 @@ def report(bearer: str) -> None:
     print(f"Certificates on the Apple team: {summary(valid_certificates(bearer))}")
 
 
-def identifiers(app: Path) -> list[str]:
-    bundles = (app, *sorted(app.glob("PlugIns/*.appex")))
-    return [plistlib.loads((bundle / "Info.plist").read_bytes())["CFBundleIdentifier"] for bundle in bundles]
-
-
-def app_ids(names: list[str], bearer: str) -> dict[str, str]:
+def app_ids(bearer: str) -> dict[str, str]:
+    names = BUNDLES.values()
     known = app_release.ask(f"bundleIds?filter[identifier]={','.join(names)}&limit=200", bearer)["data"]
     found = {item["attributes"]["identifier"]: item["id"] for item in known}
     if missing := [name for name in names if name not in found]:
@@ -122,8 +131,8 @@ def app_ids(names: list[str], bearer: str) -> dict[str, str]:
 def profile(name: str, app_id: str, signer: str, bearer: str) -> bytes:
     """A fresh store profile, so it always matches what the App ID allows today."""
     title = PROFILE + name
-    for old in app_release.ask("profiles?filter[profileType]=IOS_APP_STORE&limit=200", bearer)["data"]:
-        if old["attributes"]["name"] == title:
+    for old in app_release.ask(f"bundleIds/{app_id}/profiles?fields[profiles]=name,profileType&limit=200", bearer)["data"]:
+        if old["attributes"]["name"] == title and old["attributes"]["profileType"] == "IOS_APP_STORE":
             app_release.ask(f"profiles/{old['id']}", bearer, method="DELETE")
     made = app_release.ask("profiles", bearer, method="POST", body={"data": {
         "type": "profiles", "attributes": {"name": title, "profileType": "IOS_APP_STORE"},
@@ -152,10 +161,12 @@ def main(arguments: list[str]) -> None:
     key = signing_key()
     bearer = app_release.token(apple, int(time.time()))
     if arguments == ["certificate"]:
+        app_ids(bearer)
         certificate(key, bearer)
         return
     app, folder = Path(arguments[1]), Path(arguments[2])
-    ids = app_ids(identifiers(app), bearer)
+    bundles(app, os.environ.get("BUILD"))
+    ids = app_ids(bearer)
     signer = certificate(key, bearer)
     for name, app_id in ids.items():
         (folder / f"{name}.mobileprovision").write_bytes(profile(name, app_id, signer["id"], bearer))

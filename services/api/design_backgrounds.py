@@ -48,7 +48,18 @@ from .domain import StrictModel
 log = logging.getLogger("vayad.designs")
 
 # Each model is listed by OpenRouter with a zero-data-retention endpoint.
-IMAGE_MODELS = ("google/gemini-3.1-flash-lite-image", "google/gemini-3.1-flash-image")
+# The Image API accepts different optional arguments per endpoint. Every
+# route supports 3:4, one image from text and no reference image.
+IMAGE_OPTIONS: dict[str, dict[str, object]] = {
+    "google/gemini-3.1-flash-lite-image": {"resolution": "1K", "n": 1},
+    "google/gemini-3.1-flash-image": {"resolution": "1K", "n": 1},
+    "google/gemini-3-pro-image": {"resolution": "1K", "n": 1},
+    "google/gemini-nano-banana-2.1": {"resolution": "1K", "n": 1},
+    "google/gemini-nano-banana-3": {"resolution": "1K", "n": 1},
+    "microsoft/mai-image-2.7-flash": {"n": 1},
+    "krea/krea-2-medium-turbo": {"resolution": "1K"},
+}
+IMAGE_MODELS = tuple(IMAGE_OPTIONS)
 IMAGE_TIMEOUT_S = 20.0  # with the topic check, this stays inside the function limit
 MONTHLY_BACKGROUNDS = 10  # for wording; backgrounds_left() in the database enforces it
 
@@ -184,9 +195,10 @@ def ai_backgrounds_configured(env: dict[str, str] | None = None) -> bool:
 
 def openrouter_background(brief: BackgroundBrief, *, key: str, model: str, post: Post = _default_post) -> str:
     """Ask for one image and return it ready to print on (raises when it cannot be used)."""
+    selected = configured_image_model(model)
     payload = {
-        "model": configured_image_model(model), "prompt": image_prompt(brief), "n": 1,
-        "aspect_ratio": "3:4", "resolution": "1K", "response_format": "b64_json",
+        "model": selected, "prompt": image_prompt(brief), **IMAGE_OPTIONS[selected],
+        "aspect_ratio": "3:4", "response_format": "b64_json",
         "provider": {"data_collection": "deny", "zdr": True},
     }
     raw = post(OPENROUTER_IMAGES_URL, json.dumps(payload).encode(), {

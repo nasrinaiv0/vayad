@@ -329,3 +329,86 @@ def test_owner_switches_are_off_unless_the_database_says_on(
     assert tuple(ai_switches(QUOTA_ENV)) == expected and execute.call_count == calls  # remembered briefly, failures too
     assert "private detail" not in caplog.text
     assert not any(ai_switches({}))
+
+
+FREE = "z-ai/glm-5.3:free"
+TEMPLATE_ENV = QUOTA_ENV | {"VAYAD_OPENROUTER_TEMPLATE_MODEL": FREE, "VAYAD_OPENROUTER_MODELS": "anthropic/claude-sonnet-5.5"}
+
+
+def test_free_templates_request_only_zero_price_json_without_changing_chat_or_images(quota_db: MagicMock) -> None:
+    assert ai_designs_configured(TEMPLATE_ENV)
+    post = MagicMock(return_value=reply([good_design()]))
+    generated = generate(BRIEF, requester=REQUESTER, post=post, env=TEMPLATE_ENV)
+    assert generated.source == "openrouter"
+    post.assert_called_once()
+    body = json.loads(post.call_args.args[1])
+    assert body["models"] == [FREE]
+    assert body["response_format"] == {"type": "json_object"}
+    assert body["reasoning"] == {"effort": "low", "exclude": True}
+    assert body["provider"] == {
+        "data_collection": "deny", "zdr": True, "require_parameters": True,
+        "max_price": {"prompt": 0, "completion": 0, "request": 0},
+    }
+    assert REQUESTER not in str(body)
+    assert quota_db.__exit__.call_count == 2
+    # The template-only route must stay out of Aries and the paid image topic check.
+    with pytest.raises(ValueError):
+        designs.configured_models(FREE)
+    with pytest.raises(ValueError):
+        designs.require_invoice_look("Blue stripes", key="test", models=(FREE,), post=post)
+    post.assert_called_once()
+
+
+@pytest.mark.parametrize("bad", ["z-ai/glm-5.3", "openrouter/free", FREE + ",openai/gpt-4o", "unknown/model", " "])
+def test_invalid_template_route_cannot_spend_or_retry_on_shared_models(quota_db: MagicMock, bad: str) -> None:
+    config = TEMPLATE_ENV | {"VAYAD_OPENROUTER_TEMPLATE_MODEL": bad}
+    post = MagicMock()
+    assert not ai_designs_configured(config)
+    assert generate(BRIEF, requester=REQUESTER, post=post, env=config).source == "built_in"
+    quota_db.__enter__.assert_not_called()
+    post.assert_not_called()
+
+
+@pytest.mark.parametrize("failure", [designs.ProviderLimitError(), TimeoutError(), ValueError()])
+def test_free_template_limits_fall_back_locally_without_paid_requests(quota_db: MagicMock, failure: Exception) -> None:
+    post = MagicMock(side_effect=failure)
+    assert generate(BRIEF, requester=REQUESTER, post=post, env=TEMPLATE_ENV).source == "built_in"
+    post.assert_called_once()
+    assert json.loads(post.call_args.args[1])["models"] == [FREE]
+    assert quota_db.__exit__.call_count == 2
+
+
+def test_empty_template_override_preserves_existing_installations(quota_db: MagicMock) -> None:
+    post = MagicMock(return_value=reply([good_design()]))
+    config = TEMPLATE_ENV | {"VAYAD_OPENROUTER_TEMPLATE_MODEL": ""}
+    assert generate(BRIEF, requester=REQUESTER, post=post, env=config).source == "openrouter"
+    assert json.loads(post.call_args.args[1])["models"] == ["anthropic/claude-sonnet-5.5"]
+
+
+@pytest.mark.parametrize("model", [
+    "mistralai/mistral-nemo", "google/gemini-3.1-flash-lite", "openai/gpt-oss-20b",
+])
+def test_a_selected_model_produces_only_validated_vector_artwork(quota_db: MagicMock, model: str) -> None:
+    config = TEMPLATE_ENV | {"VAYAD_OPENROUTER_TEMPLATE_MODEL": model}
+    assert ai_designs_configured(config)
+    # Data fields only. Reject a markup response, retaining just the safe design.
+    post = MagicMock(return_value=reply([{"html": "<svg/>"}, good_design()]))
+    made = generate(BRIEF, requester=REQUESTER, post=post, env=config)
+    assert made.source == "openrouter" and len(made.designs) == 1
+    assert made.designs[0].shapes[0].zone == "header"
+    post.assert_called_once()
+    body = json.loads(post.call_args.args[1])
+    assert body["models"] == [model]
+    assert body["provider"] == {"data_collection": "deny", "zdr": True, "require_parameters": True}
+    assert body["response_format"] == {"type": "json_object"}
+
+
+def test_non_template_routes_never_spend_a_template_selection(quota_db: MagicMock) -> None:
+    for selected in (FREE, "mistralai/mistral-nemo", "openai/gpt-oss-20b", "google/gemini-3.1-flash-lite"):
+        with pytest.raises(ValueError):
+            designs.configured_models(selected)
+    assert not ai_designs_configured(TEMPLATE_ENV | {"VAYAD_OPENROUTER_TEMPLATE_MODEL": "google/gemini-nano-banana-3"})
+    post = MagicMock()
+    assert generate(BRIEF, requester=None, post=post, env=TEMPLATE_ENV).source == "built_in"
+    quota_db.__enter__.assert_not_called()
+    post.assert_not_called()

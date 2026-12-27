@@ -17,7 +17,7 @@ import json
 import logging
 import os
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import closing, contextmanager
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
@@ -330,6 +330,20 @@ def _default_post(url: str, body: bytes, headers: dict[str, str], timeout: float
 # Leave time for identity, quota reservation and the local fallback inside the function limit.
 GENERATION_TIMEOUT_S = 14.0
 DEFAULT_MODELS = ("anthropic/claude-sonnet-5.5", "openai/gpt-4o")
+# Only the validated vector template generator can use these routes. The free
+# variant is an exact model ID, never a wildcard or an alias to the paid one.
+FREE_TEMPLATE = "z-ai/glm-5.3:free"
+TEMPLATE_MODELS = (FREE_TEMPLATE, "mistralai/mistral-nemo", "google/gemini-3.1-flash-lite", "openai/gpt-oss-20b")
+
+
+def template_models(settings: Mapping[str, str]) -> tuple[str, ...]:
+    """Select one route, or keep the previous shared order on installations without the override."""
+    selected = settings.get("VAYAD_OPENROUTER_TEMPLATE_MODEL", "")
+    if not selected:
+        return configured_models(settings.get("VAYAD_OPENROUTER_MODELS", ""))
+    if selected.strip() not in TEMPLATE_MODELS:
+        raise ValueError("Unknown invoice template model")
+    return (selected.strip(),)
 
 
 def configured_models(value: str) -> tuple[str, ...]:
@@ -342,18 +356,26 @@ def configured_models(value: str) -> tuple[str, ...]:
 
 
 def _chat(system: str, user: str, *, key: str, models: tuple[str, ...], temperature: float, max_tokens: int,
-          timeout: float, post: Post) -> object:
+          timeout: float, post: Post, template: bool = False) -> object:
     """One JSON answer from a text model, with routing that keeps no copy."""
-    if not models or models != configured_models(",".join(models)):
+    dedicated = template and len(models) == 1 and models[0] in TEMPLATE_MODELS
+    if not dedicated and (not models or models != configured_models(",".join(models))):
         raise ValueError("Design model configuration is outside the approved routing")
-    payload = {
+    provider: dict[str, object] = {"data_collection": "deny", "zdr": True}
+    if dedicated:
+        provider["require_parameters"] = True
+    payload: dict[str, object] = {
         "models": list(models),
-        "provider": {"data_collection": "deny", "zdr": True},
+        "provider": provider,
         "temperature": temperature,
         "max_tokens": max_tokens,
         "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
     }
+    if models == (FREE_TEMPLATE,):
+        # If the route starts charging, fail back to the local collection.
+        provider["max_price"] = {"prompt": 0, "completion": 0, "request": 0}
+        payload["reasoning"] = {"effort": "low", "exclude": True}
     raw = post(OPENROUTER_URL, json.dumps(payload).encode(), {
         "Authorization": f"Bearer {key}", "Content-Type": "application/json", "X-Title": "Vayad"}, timeout)
     content = json.loads(raw)["choices"][0]["message"]["content"]
@@ -384,7 +406,7 @@ def openrouter_designs(
         "count": brief.count, "use": brief.use, "category": brief.category,
         "style": brief.style, "palette_hint": brief.palette_hint,
         **({"description": brief.description} if brief.description else {})}),
-        key=key, models=models, temperature=0.9, max_tokens=6000, timeout=GENERATION_TIMEOUT_S, post=post)
+        key=key, models=models, temperature=0.9, max_tokens=6000, timeout=GENERATION_TIMEOUT_S, post=post, template=True)
     if parsed == {"declined": True} and brief.description:
         raise OffTopicError(OFF_TOPIC)
     items = parsed["designs"] if isinstance(parsed, dict) and parsed.keys() == {"designs"} else None
@@ -483,7 +505,7 @@ def ai_designs_configured(env: dict[str, str] | None = None) -> bool:
     """Whether AI designs can be offered. Reads settings only; it does not call the provider or database."""
     settings = os.environ if env is None else env
     try:
-        configured_models(settings.get("VAYAD_OPENROUTER_MODELS", ""))
+        template_models(settings)
     except ValueError:
         return False
     return (settings.get("VAYAD_DESIGN_GENERATION_ENABLED") == "1" and bool(settings.get("VAYAD_OPENROUTER_API_KEY"))
@@ -508,7 +530,7 @@ def generate(brief: DesignBrief, *, requester: str | None, post: Post = _default
     attempt = None
     succeeded = False
     try:
-        models = configured_models(settings.get("VAYAD_OPENROUTER_MODELS", ""))
+        models = template_models(settings)
         _, attempt = reserve_design_attempt(database_url, requester, "designs")
         if attempt is None:
             return DesignSet(source="built_in", designs=built_in(brief), note=unavailable)
