@@ -226,13 +226,13 @@ def card(look: Look, rows: str) -> str:
 
 
 def message(look: Look, *, title: str, preheader: str, content: str, closing: str, width: int = WIDTH) -> str:
-    """`closing` is HTML. The style block only fits margins and the main button to a phone and the name to a
-    wide window. Without it everything still fits."""
+    """`closing` is HTML. The style block only fits margins and the main button to a phone, and the name and
+    a long total to a wide window. Without it everything still fits."""
     return f"""<!DOCTYPE html>
 <html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only"><title>{escape(title)}</title>
 <style>:root{{color-scheme:light only}}@media(max-width:480px){{.g{{padding-left:20px!important;padding-right:20px!important}}.l{{padding-left:20px!important}}.r{{padding-right:20px!important}}.o{{padding:12px 8px!important}}.b{{width:100%!important}}}}
-@media(min-width:600px){{.n{{font-size:20px!important;line-height:27px!important}}}}</style></head>
+@media(min-width:600px){{.n{{font-size:20px!important;line-height:27px!important}}.t{{font-size:30px!important;line-height:36px!important}}}}</style></head>
 <body style="margin:0;padding:0;background:{look.ground};-webkit-text-size-adjust:100%">
 <div style="display:none;max-height:0;overflow:hidden;color:{look.ink}">{escape(preheader)}</div>
 {TABLE} bgcolor="{look.ground}" style="background:{look.ground}"><tr><td class="o" align="center" style="padding:28px 12px">

@@ -217,3 +217,12 @@ def test_choosing_a_date_is_the_one_filled_button_and_every_button_is_large() ->
         room, line = (int(re.findall(rf"{name}:(\d+)px", style)[0]) for name in ("padding", "line-height"))
         assert "display:block" in style and 2 * room + line >= 44
     assert html.index("Choose when to pay") < html.index("How to pay")
+
+
+def test_a_long_total_is_twice_an_item_again_where_the_window_is_wide() -> None:
+    # A phone has no room for it. A wide window has, and the style block says so; without the block the smaller size stays.
+    items = [{"description": "Tower", "quantity": "999", "unit_price": "999999999.99"}]
+    html = reminder(invoice={"currency": "PHP", "issue_date": "2026-12-27", "due_date": "2027-01-26", "items": items}).html
+    assert re.search(r'<div class="t" style="[^"]*font-size:18px[^"]*">PHP 998,999,999,990.01<', html)
+    assert "@media(min-width:600px){" in html and ".t{font-size:30px!important;line-height:36px!important}" in html
+    assert 'class="t"' not in reminder().html, "a short total is large everywhere"

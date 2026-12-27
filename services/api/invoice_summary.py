@@ -180,15 +180,15 @@ def _items(snapshot: DraftSnapshot, look: Look, digits: int) -> tuple[str, list[
 def _due(look: Look, label: str, amount: str, day: str) -> str:
     """The figure that matters, with its date beside it. On a phone the date goes under it."""
     ground, ink, line = look.total
-    # A longer amount is set smaller, so it stays on one line of a 320-pixel phone.
+    # A longer amount is set smaller, so it stays on one line of a 320-pixel phone. A wide window gives it its full size back.
     size = next((px for px, room in ((TOTAL_PX, 13), (26, 15), (22, 18)) if len(amount) <= room), 18)
 
-    def part(name: str, value: str, px: int) -> str:
+    def part(name: str, value: str, px: int, wide: str = "") -> str:
         return (f'<div style="display:inline-block;vertical-align:baseline;padding:6px 0;text-align:left;font-size:14px"><div style="{LABEL}">{name}</div>'
-                f'<div style="padding:4px 0 0;font-size:{px}px;line-height:{px + 6}px;font-weight:700;white-space:nowrap">{escape(value)}</div></div>')
+                f'<div{wide} style="padding:4px 0 0;font-size:{px}px;line-height:{px + 6}px;font-weight:700;white-space:nowrap">{escape(value)}</div></div>')
     return (f'<tr><td class="g" bgcolor="{ground}" style="padding:14px 28px 12px;background:{ground};color:{ink};border-top:1px solid {line};'
             f'border-bottom:1px solid {line};font-size:0;line-height:0;text-align:justify;font-variant-numeric:tabular-nums">'
-            f'{part(label, amount, size)} {part("Due date", day, 17)} {STRETCH}</td></tr>')
+            f'{part(label, amount, size, ' class="t"' if size < TOTAL_PX else "")} {part("Due date", day, 17)} {STRETCH}</td></tr>')
 
 
 def summarize(snapshot: DraftSnapshot, owed: Owed | None = None, *, pdf: str = "the PDF of the invoice") -> Summary:
