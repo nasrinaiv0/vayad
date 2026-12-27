@@ -127,7 +127,7 @@ struct StartReminders: View {
         case .unknown: ("Add client", String(localized: "Add \(offer.name) to your clients"), .client(ClientCard(name: offer.invoice.client), isNew: true))
         case .passed:
             if let invoice = offer.listed, let client = offer.client {
-                ("Plan reminders", String(localized: "Plan reminders for \(offer.name)"), .plan(invoice, client))
+                ("Start reminders", String(localized: "Start reminders for \(offer.name)"), .plan(invoice, client))
             } else { nil }
         default: nil
         }

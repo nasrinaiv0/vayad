@@ -28,6 +28,9 @@ export const NAVIGATE_LABEL: Record<NavigateTarget, string> = {
 };
 export const isNavigateTarget = (value: unknown): value is NavigateTarget => typeof value === 'string' && Object.hasOwn(NAVIGATE_LABEL, value);
 
+/** "How do I write a good invoice?" wants an answer. "Can you write one?" wants the invoice. */
+const WANTS_ANSWER = /^\s*(?:how|what|why|when|where|which|who|should|is|are|do|does|(?:can|could|may) i(?! (?:have|get)\b))\b/i;
+
 /** "Design a sage template" asks for a look. A price or quantity still means an invoice. */
 const WANTS_DESIGN = /^\s*(?:please\s+)?(?:re)?design\b|\b(?:create|make|build|generate|draw|paint|new|want|need)\b[^.]*\b(?:templates?|backgrounds?|letterhead)\b/i;
 const DESIGN_FILLER = /^\s*(?:please\s+)?(?:(?:can|could) you\s+)?(?:i (?:want|need)\s+)?(?:create|make|build|generate|draw|paint|(?:re)?design)?\s*(?:me\s+)?(?:an?|the|my|new)?\s*/i;
@@ -49,11 +52,13 @@ const MARKED = new RegExp(String.raw`${MONEY}\s*${NUMBER}|${NUMBER}\s?${MONEY}`,
 const AT_THE_END = new RegExp(String.raw`(?:^|[,:=–]|\b(?:for|at|is|total|price)\b)\s*${NUMBER}\s*[.!]?\s*$`, 'iu');
 const AFTER_NAME = new RegExp(String.raw`^\s+${NUMBER}(?=\s*(?:[,.;!]|for\b|$))`, 'iu');
 const JOB = /\b(?:an?|the)\s+([\p{L}\- ]{3,40}?)\s+(?:invoice|bill|estimate)\b/iu;
+/** A currency written as a word belongs to several countries, or to another one than the person's own. It is asked about, never guessed. */
+const MONEY_WORD = /\d\s*(?:dollars?|bucks|euros?|pounds?|pesos?|yen|rupees?|dirhams?|riyals?|francs?)\b/i;
 const EVERY_INVOICE = new Set(['new', 'draft', 'quick', 'simple', 'first', 'next', 'blank']);
 
 /** "horizon studio" as "Horizon Studio". Capitals that were typed stay. */
 const titled = (text: string) => text.trim().split(/\s+/).map(word => word.charAt(0).toLocaleUpperCase() + word.slice(1)).join(' ');
-const bare = (work: string | undefined) => work?.replace(/^\s*(?:an?|the|my|our|your|his|her|their|some)\s+/i, '').trim() || undefined;
+const bare = (work: string | undefined) => work?.replace(/^\s*(?:an?|the|my|our|your|his|her|their|some)\s+|\s+(?:and|plus|with)\s*$/gi, '').trim() || undefined;
 const longest = (names: readonly string[]) => [...names].sort((a, b) => b.length - a.length)[0];
 
 /** Who the invoice is for, and the work when the sentence says "for" twice. The person's own clients come first. */
@@ -81,7 +86,7 @@ function readDraft(text: string, knownClients: readonly string[], currency: stri
   // A price that is asked for already says that something is open. Any other number that isn't on the invoice is named.
   const left = priced ? sums.replace((line ?? single)?.[0] ?? '', ' ').match(/(?<![\p{L}\d.,])\d(?:[\d.,]*\d)?/gu) ?? [] : [];
   const unread = left.filter(number => !mentions(client + ' ' + (description ?? ''), number)).slice(0, 3);
-  const asks = [...(priced || !(client || description) ? [] : [`What is the price of one for ${description ?? 'the item'}? I left it blank.`]), ...(unclear ? [WHICH_CURRENCY] : []),
+  const asks = [...(priced || !(client || description) ? [] : [`What is the price of one for ${description ?? 'the item'}? I left it blank.`]), ...(unclear || (!currency && MONEY_WORD.test(rest)) ? [WHICH_CURRENCY] : []),
     ...(due.unclear ? [WHEN_DUE] : []), ...unread.map(number => `I didn’t use ${number}.`)];
   return {
     kind: 'draft', client: client.slice(0, 120), description: titled(description ?? 'Services').slice(0, 200), quantity: plain(amount?.[1] ?? '1'),
@@ -94,10 +99,11 @@ export function parseRequest(input: string, knownClients: readonly string[], hom
   const {text, currency, unclear} = readCurrency(input.replace(/[\u0000-\u001f]/g, ' ').slice(0, 500), home);
   const lower = text.toLocaleLowerCase();
   const line = LINE.test(text), billing = line || LEAD.test(text) || STARTS_WITH_INVOICE.test(text);
-  if (!billing && !MARKED.test(text) && WANTS_DESIGN.test(text)) return {kind: 'design', description: text.replace(DESIGN_FILLER, '').trim().slice(0, 240)};
-  if (billing || (/\b(invoice|bill|estimate|quote|draft)\b/i.test(text) && /\b(create|make|write|draft|new|prepare|bill)\b/i.test(text)))
+  const ordered = MARKED.test(text) || !WANTS_ANSWER.test(text);
+  if (!billing && !MARKED.test(text) && ordered && WANTS_DESIGN.test(text)) return {kind: 'design', description: text.replace(DESIGN_FILLER, '').trim().slice(0, 240)};
+  if (billing || (ordered && /\b(invoice|bill|estimate|quote|draft)\b/i.test(text) && /\b(?:create|make|write|draft|new|prepare|bill|(?:need|want) an?)\b/i.test(text)))
     return readDraft(text, knownClients, currency, unclear);
-  if (/\b(remind|reminder|automat|follow[- ]?up|schedule)\b/i.test(lower)) return {kind: 'navigate', target: 'automation'};
+  if (/\b(?:remind|automat|follow[- ]?up|schedule)/i.test(lower)) return {kind: 'navigate', target: 'automation'};
   if (/\b(overdue|unpaid|outstanding|invoices?)\b/i.test(lower)) return {kind: 'navigate', target: 'invoices'};
   if (/\b(client|customer)s?\b/i.test(lower)) return {kind: 'navigate', target: 'clients'};
   if (/\btemplates?\b/i.test(lower)) return {kind: 'navigate', target: 'templates'};

@@ -57,3 +57,13 @@ test('the page says who it is from before a client is chosen', async ({page}) =>
   await setClient(page, 'Northline Supply');
   await expect(paper).toContainText('Haven Coffee');
 });
+
+test('on a narrow phone the line that says what is missing is read whole', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 568});
+  await editor(page, {use: 'business', name: 'Haven Coffee'});
+  await review(page);
+  const hints = page.getByRole('region', {name: 'Still missing'}).locator('small');
+  await expect(hints).toHaveCount(2);
+  for (const hint of await hints.all()) expect(await hint.evaluate(node => node.scrollWidth <= node.clientWidth), await hint.innerText()).toBe(true);
+  expect(await noHorizontalOverflow(page)).toBe(true);
+});

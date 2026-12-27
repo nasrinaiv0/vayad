@@ -89,3 +89,28 @@ test('an invoice whose save was cut off by a reload opens as the saved one', asy
   await expect(page.getByText('Continue your invoice')).toHaveCount(0);
   expect(saved).toHaveLength(1);
 });
+
+test('a late answer about a save that was cut off leaves a newer save alone', async ({page}) => {
+  const {answer, saved, book, wait} = await saving(page);
+  const ask = page.waitForRequest(request => request.method() === 'GET' && request.url().includes('/personal/drafts/'));
+  let late = () => {};
+  wait(new Promise<void>(done => { late = done; }));
+  await page.reload();
+  await ask;
+  answer();
+  await expect(reviewPage(page)).toBeVisible();
+  await backToEditor(page);
+  const change = async (unit_price: string) => {
+    await editLine(page, 1, {unit_price});
+    await page.getByRole('button', {name: 'Review', exact: true}).click();
+    await save(page).click();
+    await expect(reviewPage(page).getByText('Invoice saved.')).toBeVisible();
+  };
+  await change('950.00');
+  const newer = book[0]!.id;
+  late();
+  await backToEditor(page);
+  await change('975.00');
+  expect(saved.at(-1)!.previous_draft_id).toBe(newer);
+  expect(book.map(kept => kept.total)).toEqual(['975.00', '100.00']);
+});

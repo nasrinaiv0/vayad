@@ -5,11 +5,12 @@ import {EmptyState, ErrorState} from '../../components/ui/primitives';
 import {SearchPicker} from '../../components/ui/SearchPicker';
 import {isObject} from '../../lib/api';
 import {addDays} from '../../lib/draft';
-import {formatDecimal, instantParts} from '../../lib/format';
+import {formatDate, formatDecimal, formatInstant, instantParts} from '../../lib/format';
 import {useWorkspaceData} from '../../lib/workspace';
 import {workspace} from '../../utils/supabase/client';
 import {useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
 import {ZONES} from '../automation/zones';
+import {useScheduleSources, type ScheduleSource} from './scheduleSources';
 import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
@@ -38,21 +39,15 @@ function isDraftRun(value: unknown): value is DraftRun {
     isInstant(value.scheduled_at) && isInstant(value.generated_at);
 }
 
-function describeDraft(draft?: SavedDraft) {
+function describeDraft(draft?: SavedDraft | ScheduleSource) {
   if (!draft) return 'Saved invoice';
   if (draft.summary) return [draft.summary.number, draft.summary.client, formatDecimal(draft.currency, draft.summary.total)].filter(Boolean).join(' · ');
+  if (!('items' in draft)) return 'Saved invoice';
   return `${draft.currency} · ${new Date(draft.created_at).toLocaleString()} · ${draft.items.length} ${draft.items.length === 1 ? 'line' : 'lines'}`;
 }
 
-function formatRunDate(instant: string, timeZone: string) {
-  const date = new Date(instant);
-  try {
-    return new Intl.DateTimeFormat('en-GB', {dateStyle: 'medium', timeStyle: 'short', timeZone}).format(date);
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error;
-    return date.toISOString();
-  }
-}
+/** The day in the schedule's own zone, written like every other date. The job has no hour of its own. */
+const formatRunDay = (instant: string, timeZone: string) => formatDate(instantParts(instant, timeZone).date);
 
 export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSignIn: () => void}) {
   const owner = user?.id;
@@ -79,8 +74,8 @@ export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSi
   return <section className="card panel-card" aria-label="Automation history">
     {runs.length ? <><p className="fine-print">Your 30 newest recurring invoices. Open them from Invoices.</p>
       <ol className="timeline">{runs.map(run => <li key={run.draft_id}><span className="timeline-dot" aria-hidden="true"/>
-        <span className="timeline-body"><strong>Invoice ready to check</strong><small>{formatRunDate(run.generated_at, run.timezone)} · {run.timezone}</small>
-          <small>Scheduled for {formatRunDate(run.scheduled_at, run.timezone)}</small></span></li>)}</ol></> : <EmptyState small title="No recurring invoices yet">Invoices your schedules make are listed here.</EmptyState>}
+        <span className="timeline-body"><strong>Invoice ready to check</strong><small>{formatInstant(run.generated_at, run.timezone)} · {run.timezone}</small>
+          <small>Scheduled for {formatRunDay(run.scheduled_at, run.timezone)}</small></span></li>)}</ol></> : <EmptyState small title="No recurring invoices yet">Invoices your schedules make are listed here.</EmptyState>}
   </section>;
 }
 
@@ -105,6 +100,7 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
   const today = instantParts(new Date().toISOString(), zone).date;
   const saved = drafts.status === 'ready' ? drafts.rows : [];
   const rules = state && state !== 'error' ? state.rules : null;
+  const elsewhere = useScheduleSources(owner, drafts.status === 'ready' ? (rules ?? []).map(rule => rule.source_draft_id).filter(id => !saved.some(draft => draft.id === id)) : []);
   const editorScheduled = rules?.some(rule => rule.source_draft_id === recurringSourceId);
   const missingSource = completeEnabled && !!rules && choice === null && !!recurringSourceId && !editorScheduled &&
     drafts.status === 'ready' && !saved.some(draft => draft.id === recurringSourceId);
@@ -206,9 +202,9 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
     <section className="card panel-card" aria-label="Saved schedules">
       <h2>Saved schedules</h2>
       {state.rules.length ? <ul className="panel-stack">{state.rules.map(rule => <li key={rule.id} className="panel-card">
-        <p><strong>{CADENCES[rule.cadence]}</strong> · {describeDraft(saved.find(draft => draft.id === rule.source_draft_id))}<br/>
-          <small>{!rule.enabled ? 'Paused' : `${state.active ? 'Next run' : 'Due'} ${formatRunDate(rule.next_run_at, rule.timezone)} · ${rule.timezone}`}</small></p>
-        {rule.last_generated_at && <p className="fine-print">Last copy made {formatRunDate(rule.last_generated_at, rule.timezone)}.</p>}
+        <p><strong>{CADENCES[rule.cadence]}</strong> · {describeDraft(saved.find(draft => draft.id === rule.source_draft_id) ?? elsewhere.get(rule.source_draft_id))}<br/>
+          <small>{!rule.enabled ? 'Paused' : `${state.active ? 'Next run' : 'Due'} ${formatRunDay(rule.next_run_at, rule.timezone)} · ${rule.timezone}`}</small></p>
+        {rule.last_generated_at && <p className="fine-print">Last copy made {formatRunDay(rule.last_generated_at, rule.timezone)}.</p>}
         <div className="button-row"><button type="button" className="button secondary" disabled={busy || (!rule.enabled && !completeEnabled)} onClick={() => void mutate(rule)}>{rule.enabled ? 'Pause' : 'Resume'}</button>
           <button type="button" className="button secondary" disabled={busy} onClick={() => setRemoveRule(rule)}>Remove</button></div>
       </li>)}</ul> : <EmptyState small title="No saved schedules yet"/>}

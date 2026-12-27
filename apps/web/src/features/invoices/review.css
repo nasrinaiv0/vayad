@@ -1,6 +1,8 @@
 /* The review: the page as the client gets it, and the two buttons that act on it. */
 .review-page { width: min(100%, 720px); margin-inline: auto; outline: none; animation: view-in var(--dur-slow) var(--ease-out) backwards; }
 .still-missing { margin-block-end: 16px; }
+/* This line says what to do, so it is read whole on a narrow phone too. */
+.still-missing .editor-options .grouped-label small { white-space: normal; }
 .review-page .editor-grid { grid-template-columns: minmax(0, 1fr); }
 .review-page .editor-preview { position: static; }
 .review-page .editor-preview > .pi { box-shadow: none; border-radius: var(--radius-sm); }

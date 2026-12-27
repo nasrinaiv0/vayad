@@ -1,7 +1,8 @@
 import {expect, test, type Page} from '@playwright/test';
 import shared from '../../../contracts/messages/requests.json' with {type: 'json'};
 import {answerHere} from '../src/features/chat/deviceAnswers';
-import {parseRequest} from '../src/features/chat/proposal';
+import {parseRequest, WHICH_CURRENCY} from '../src/features/chat/proposal';
+import {unitFor} from '../src/features/invoices/draftText';
 import {answerSender, reviewPage} from './helpers';
 import {prepare} from './sessionFixture';
 
@@ -22,6 +23,61 @@ for (const one of shared.requests) test(`Aries reads “${one.text}”`, () => {
 
 test('a sentence about something else is not an invoice', () => {
   for (const text of shared.other) expect(parseRequest(text, shared.clients).kind, text).not.toBe('draft');
+});
+
+test('a question about invoices or designs is not taken for an order', () => {
+  for (const text of ['How do I write a good invoice?', 'What should I write in the invoice for a client that never pays?', 'Is it ok to bill a client before the work is done?',
+    'Can I bill a client twice a month', 'How do I draft a contract?', 'How do I make a new template?', 'When should I bill a new client?']) {
+    const {card, clear, text: said} = read(text);
+    expect({card, clear}, text).toEqual({card: undefined, clear: false});
+    expect(said, text).toContain('Other questions need Aries AI.');
+  }
+  // Someone who asks Aries to make it wants the invoice.
+  for (const text of ['Can you make an invoice for Dirk Studio, 2 days x 4000?', 'I need an invoice for Dirk Studio, 2 days x 4000'])
+    expect(read(text).card, text).toMatchObject({kind: 'draft', proposal: {client: 'Dirk Studio', quantity: '2', unitPrice: '4000'}});
+  expect(read('I need an invoice for Dirk Studio, website 12000').card).toMatchObject({kind: 'draft', proposal: {client: 'Dirk Studio', unitPrice: '0', asks: ['What is the price of one for the item? I left it blank.']}});
+});
+
+test('an invoice that says nothing yet is asked about, not shown empty', () => {
+  for (const [text, clear] of [['Create an invoice', true], ['New invoice', true], ['Please make me an invoice.', true], ['Make my invoice blue', false], ['Bill the client every month', false]] as const) {
+    const answer = read(text);
+    expect(answer.text, text).toContain('Tell me who it’s for, what you did and the price.');
+    expect({card: answer.card, clear: answer.clear}, text).toEqual({card: undefined, clear});
+  }
+});
+
+test('a page is offered to someone who asks for it, in their own words', () => {
+  for (const [text, page] of [['Can you show me my unpaid invoices?', 'invoices'], ['Which invoices are overdue', 'invoices'], ['What invoices are overdue?', 'invoices'], ['How many invoices are unpaid?', 'invoices'], ['I want to see my clients', 'clients'],
+    ['Where can I find my templates?', 'templates'], ['Take me to automation', 'automation'], ['Show my reminders', 'automation']] as const) {
+    const {card, clear} = read(text);
+    expect({card, clear}, text).toEqual({card: {kind: 'page', page}, clear: true});
+  }
+  expect(read('What should I say about an overdue invoice?').card).toBeUndefined();
+  expect(read('How do I print an invoice').text).toContain('Print is in the menu');
+});
+
+test('a currency written as a word is asked about, not taken for the person’s own', () => {
+  for (const text of ['Invoice for Dirk, 5 hours at 20 dollars', 'Bill Dirk 300 euros for a poster', 'Invoice Dirk 2 days x 4000 pesos']) {
+    const {card} = read(text);
+    if (card?.kind !== 'draft') throw new Error('Not an invoice: ' + text);
+    expect(card.proposal.asks, text).toContain(WHICH_CURRENCY);
+  }
+  expect(read('Invoice for Dirk, 5 hours at USD 20').card).toMatchObject({currency: 'USD', proposal: {unitPrice: '20'}});
+  expect(read('Invoice for Dirk, 5 hours at 20').card).toMatchObject({currency: 'PHP', proposal: {unitPrice: '20'}});
+});
+
+test('the first of two jobs keeps its own name', () => {
+  expect(read('Invoice Haven Coffee 2,500 for a logo and 1,000 for a poster').card).toMatchObject({kind: 'draft', proposal: {client: 'Haven Coffee', description: 'Logo', unitPrice: '2500', asks: ['I didn’t use 1,000.']}});
+});
+
+test('everything Aries can count has its plural', () => {
+  for (const unit of ['day', 'week', 'month', 'item', 'unit', 'session', 'page', 'piece']) {
+    const {card} = read(`Invoice for Dirk, 2 ${unit}s x 1500`);
+    if (card?.kind !== 'draft') throw new Error('Not an invoice');
+    expect(card.proposal.unit).toBe(unit);
+    expect(unitFor('2', unit)).toBe(unit + 's');
+    expect(unitFor('1', unit)).toBe(unit);
+  }
 });
 
 test('a dollar sign means the usual currency only where that is a dollar', () => {

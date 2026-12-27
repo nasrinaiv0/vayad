@@ -54,7 +54,7 @@ struct SendSheet: View {
         case .pdf: SendPDF(invoice: invoice, sent: sent).innerPage("Another app", backTo: place)
         case .reminders:
             OfferReminders(skip: { dismiss() }) { planning = draft.remindable }
-                .navigationTitle("Plan reminders")
+                .navigationTitle("Start reminders")
                 .navigationBarBackButtonHidden()
         }
     }
@@ -187,7 +187,7 @@ private struct OfferReminders: View {
     var body: some View {
         SheetForm {
             Text("Vayad can have a message ready on the days you choose, until it’s paid. You send each one yourself.").vayadFont(.body)
-            Button(action: plan) { Text("Plan reminders").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)
+            Button(action: plan) { Text("Start reminders").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)
             Button(action: skip) { Text("Not now").frame(maxWidth: .infinity) }.buttonStyle(.vayadQuiet)
         }
     }

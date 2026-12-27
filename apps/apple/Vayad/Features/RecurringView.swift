@@ -24,8 +24,8 @@ struct RecurringView: View {
         .task { await load() }
         .refreshable { await load() }
         .workNotice($notice)
-        .alert("Cancel this schedule?", isPresented: isEnding, presenting: ending) { rule in
-            Button("Cancel schedule", role: .destructive) { cancel(rule) }
+        .alert("Remove this schedule?", isPresented: isEnding, presenting: ending) { rule in
+            Button("Remove", role: .destructive) { cancel(rule) }
             Button("Keep schedule", role: .cancel) {}
         } message: { _ in Text("This stops future copies. Invoices already made stay in Invoices.") }
     }
@@ -76,7 +76,7 @@ private struct SavedSchedules: View {
                 Button(rule.enabled ? "Pause" : "Resume") { toggle(rule) }
                     .buttonStyle(.vayadQuiet).disabled(desk.isBusy || (!rule.enabled && !desk.takesNew))
             } trailing: {
-                Button("Cancel schedule") { end(rule) }.buttonStyle(.vayadQuiet).disabled(desk.isBusy)
+                Button("Remove") { end(rule) }.buttonStyle(.vayadQuiet).disabled(desk.isBusy)
             }
         }
         .padding(.vertical, 4)

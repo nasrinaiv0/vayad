@@ -54,7 +54,7 @@ struct ClientReminders: View {
                 .buttonStyle(.plain)
         } else {
             Button { sheet = .plan(estimate) } label: {
-                VayadRow(verbatim: label, detail: String(localized: "Plan reminders"), icon: .bell, opens: true)
+                VayadRow(verbatim: label, detail: String(localized: "Start reminders"), icon: .bell, opens: true)
             }
             .buttonStyle(.plain)
         }
