@@ -1,5 +1,17 @@
 # Vayad implementation queue
 
+**27 December 2026 — PR #60 is live, and the store pictures were made again for the first release**
+
+The owner approved the eight database updates and the merge. All eight (`20261226011000` to `20261227090000`) are on the live database, its structure matches the rehearsal (1,166 of 1,166 fingerprints) and the data is unchanged. `main` is `3460d6e`, the production deployment is ready, TestFlight run 8 uploaded and `Vayad-android-108.aab` is an artifact of the Android run. Not checked: the build inside App Store Connect, a signed-in invoice on live, real phones.
+
+The store pictures and texts now show only what an account without a subscription can do. One session rebuilt them and a second one reviewed every picture and text. iPhone and iPad screens come from Store pictures run 52050192374 on `56286c6`, whose code equals `3460d6e`. Texts changed: App Store subtitle "Clean invoices, saved as PDF", keywords without "qr" and "template", the Play description names the business name instead of the logo, and the Play release note is written for a first release.
+
+Left open for a decision or a later change:
+- The iPhone Review page shows "Compare plans", and the page behind it describes Premium and Aries although nothing can be bought. App Review can object (2.3.1, 3.1.1). Hiding it needs an app change and new captures.
+- iPhone "How to pay" and Business details show "With Premium" sections to every account.
+- Web and Android Settings, "Sender and logo": an account without a subscription can save a logo that the editor never prints, and the sender block shows twice (`InvoiceDefaults.tsx`).
+- Google's own page for picture sizes could not be read; the sizes come from published guides.
+
 **27 December 2026 — Codex, reconcile the PR #60 verification record**
 
 In the rehearsal of `689be920` with `e787bf06`, both branches had added records in the first paragraph of the verification log. Move the PR’s notes to the end to allow Git to keep the main branch’s invoice models and TestFlight checks. No history rewrite. Review the combined source in isolation and rerun hosted checks before considering a release.
