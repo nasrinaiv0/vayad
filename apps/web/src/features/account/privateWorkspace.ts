@@ -5,6 +5,7 @@ import {fixtureWorkspace, sessionRecordPresent, validSession, workspace} from '.
 import {priceAtCurrencyPrecision, type Draft} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {isObject, observeSessionDenial} from '../../lib/api';
+import {storeBeforeLock} from '../../lib/deviceRecords';
 import {forgetAccounts, leaveForGood} from '../../lib/leftRecords';
 import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {parseSignInReturn, signInFailure, type SignInReturn} from './signInReturn';
@@ -47,6 +48,7 @@ export function useWorkspaceIdentity() {
       }
       window.clearTimeout(expiry);
       denied = token;
+      storeBeforeLock();
       accepted.current = null;
       setUnavailable('denied');
     });
@@ -75,6 +77,7 @@ export function useWorkspaceIdentity() {
       if (!(remaining > 0)) {
         // Preserve the draft while the provider retries a refresh. Only a newly
         // verified, current session may reopen the editor.
+        storeBeforeLock();
         accepted.current = null;
         setUnavailable('network');
         return;

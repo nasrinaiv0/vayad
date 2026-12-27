@@ -52,5 +52,10 @@ test('a sender name that wasn’t saved waits on the page, and goes with the acc
   await page.goto('/#home');
   await page.getByRole('banner').getByRole('button', {name: /Your account/}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Log out'}).click();
+  // Nothing else has these words, so logging out names them first.
+  const question = page.getByRole('dialog', {name: 'Log out and clear device data?'});
+  await expect(question.getByRole('listitem')).toHaveText(['What you wrote and didn’t save yet']);
+  expect(await unsaved(page)).toContain('Haven Coffee');
+  await question.getByRole('button', {name: 'Log out and clear'}).click();
   await expect.poll(() => unsaved(page)).toBe('');
 });

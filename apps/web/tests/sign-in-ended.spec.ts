@@ -48,8 +48,29 @@ test('it is the same while the page stays open, and someone else finds nothing',
   await page.evaluate(async client => { const {workspace} = await import(client); await workspace.auth.refreshSession(); }, '/apps/web/src/utils/supabase/client.ts');
   await expect(page.getByRole('alert')).toHaveText('Your sign-in ended. Sign in again to go on with your invoice.');
   expect(await kept(page)).toBeGreaterThan(0);
+  // Premium has room for a second account on this device, so this one gets in.
+  session.setPaid(true);
   await session.login(2);
   await expect.poll(() => kept(page)).toBe(0);
+});
+
+test('signing in with the wrong address doesn’t cost the invoice when this device has no place for that account', async ({page}) => {
+  const session = await write(page);
+  await endIt(page);
+  await page.reload();
+  await expect(form(page)).toBeEditable();
+  await page.context().unroute('**/auth/v1/token*');
+  await session.login(2);
+  await expect(page.getByRole('heading', {name: 'Device limit reached'})).toBeVisible();
+  expect(await kept(page)).toBeGreaterThan(0);
+  // That account left nothing here, so going back asks nothing and takes nothing.
+  await page.getByRole('button', {name: 'Use another account'}).click();
+  await expect(form(page)).toBeEditable();
+  await expect(page.getByRole('alert')).toHaveText('Your sign-in ended. Sign in again to go on with your invoice.');
+  await session.login(1);
+  await expect(page.locator('.app-header')).toBeVisible();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to')).toContainText('Haven Coffee');
 });
 
 async function deny(page: Page) {
@@ -69,6 +90,21 @@ test('a sign-in the service refuses is renewed without losing the invoice', asyn
   await expect(page.locator('.app-header')).toBeVisible();
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toContainText('Haven Coffee');
+});
+
+test('the change that was being typed when the service refused is kept too', async ({page}) => {
+  const session = await write(page);
+  await page.route('**/api/v1/draft/invoice-totals', route => route.fulfill({status: 401, json: {detail: 'Sign in again'}}));
+  await page.getByRole('button', {name: /^Edit line 1:/}).click();
+  await page.getByRole('dialog', {name: 'Line item 1'}).getByLabel('Description 1').fill('Website');
+  await expect(page.getByRole('alert')).toContainText('Sign in again to go on.');
+  expect(await page.evaluate(id => localStorage.getItem('vayad.draft.' + id), identity(1))).toContain('Website');
+  await page.unroute('**/api/v1/draft/invoice-totals');
+  await page.getByRole('button', {name: 'Sign in again'}).click();
+  await session.login();
+  await expect(page.locator('.app-header')).toBeVisible();
+  await page.goto('/#invoices/new');
+  await expect(page.getByRole('button', {name: /^Edit line 1:/})).toContainText('Website');
 });
 
 test('logging out there says what goes, and it goes', async ({page}) => {

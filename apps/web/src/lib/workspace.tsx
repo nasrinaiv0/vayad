@@ -83,10 +83,11 @@ export function WorkspaceDataProvider({owner,children}: {owner:string|null;child
   // Plan reads can overlap. Order them by when they started, so a slow older grant never replaces a newer downgrade.
   const reads = useRef({started: 0, applied: 0});
 
-  // This account is verified by now. On a shared device, someone else's records may still be here.
+  // This account is verified by now. The sample workspace has no places to give out, so what someone else left goes here.
+  // Everywhere else it goes when this account gets a place on the device.
   useEffect(() => {
     if (!owner) return;
-    forgetAccounts(owner);
+    if (fixtureWorkspace) forgetAccounts(owner);
     void recordTerms(owner);
   }, [owner]);
 

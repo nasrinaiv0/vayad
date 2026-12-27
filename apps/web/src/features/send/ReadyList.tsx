@@ -36,7 +36,7 @@ export function ReadyList({owner, ready, onOpen, named = true}: {owner: string; 
   // The sheet follows the list, so a payment that arrives meanwhile changes the amount there too.
   const shown = open && {...open, ready: ready.find(({plan}) => plan.id === open.ready.plan.id) ?? open.ready};
   return <>
-    <ul className="rows ready-rows">{ready.map(one => <ReadyRow key={one.plan.id + one.step.position} owner={owner} ready={one} words={words(one)} named={named} onOpen={onOpen} onSheet={(at, closed) => setOpen({ready: one, at, closed})}/>)}</ul>
+    <ul className="rows ready-rows">{ready.map(one => <ReadyRow key={one.plan.id + one.step.position} owner={owner} ready={one} words={words(one)} named={named} onOpen={onOpen} onSettled={() => write(one)} onSheet={(at, closed) => setOpen({ready: one, at, closed})}/>)}</ul>
     {shown && <ReadySheet key={shown.ready.plan.id + shown.at} owner={owner} {...shown} words={words(shown.ready)} onWords={text => write(shown.ready, text)} onClose={() => setOpen(null)}/>}
   </>;
 }
@@ -76,14 +76,17 @@ function useReady(owner: string, {plan, step}: Ready, onGone?: () => void) {
     await deliver(() => Promise.reject(new Error('changed')), 'This reminder just changed. Look at it again before you send it.');
   };
   const settle = (channel: Channel, sent: boolean) => change((account, signal) => settleMessage(account, plan.id, step.position, {channel, sent}, signal));
-  const said = (sent: boolean) => {
-    const undo = putAway(owner, plan.id, step.position, sent, () => settle(step.channel, sent).catch(() => toast('Vayad couldn’t save this. Try again.', 'error')));
+  /** `then` follows once the service knows, so Undo still finds everything as it was. */
+  const said = (sent: boolean, then: () => void) => {
+    const undo = putAway(owner, plan.id, step.position, sent, () => settle(step.channel, sent).then(then, () => toast('Vayad couldn’t save this. Try again.', 'error')));
     toast(sent ? 'Marked as sent' : 'Skipped', 'success', () => { if (!undo()) toast('This is saved already.', 'info'); });
   };
   return {confirm, settle, said};
 }
 
-function ReadyRow({owner, ready, words: own, named, onOpen, onSheet}: {owner: string; ready: Ready; words: string; named: boolean; onOpen: (route: Route) => void; onSheet: (at: Open['at'], closed?: string) => void}) {
+function ReadyRow({owner, ready, words: own, named, onOpen, onSettled, onSheet}: {owner: string; ready: Ready; words: string; named: boolean; onOpen: (route: Route) => void;
+  /** The reminder is done with, so the words written for it have nothing to wait for. */
+  onSettled: () => void; onSheet: (at: Open['at'], closed?: string) => void}) {
   const {plan, step} = ready;
   const {client} = plan;
   const {state} = useProfile();
@@ -118,8 +121,8 @@ function ReadyRow({owner, ready, words: own, named, onOpen, onSheet}: {owner: st
     <MenuButton label={`More for ${title}`} icon={Ellipsis} className="in-row" items={[
       {label: 'Edit the message', icon: Pencil, act: () => onSheet('write')},
       {label: 'Choose another app', icon: Share2, act: () => onSheet('choose')},
-      {label: 'Mark as sent', icon: Check, act: () => said(true)},
-      {label: 'Skip this one', icon: SkipForward, act: () => said(false)}]}/>
+      {label: 'Mark as sent', icon: Check, act: () => said(true, onSettled)},
+      {label: 'Skip this one', icon: SkipForward, act: () => said(false, onSettled)}]}/>
     <p role="status" className="ready-status">{message}</p>
   </li>;
 }
