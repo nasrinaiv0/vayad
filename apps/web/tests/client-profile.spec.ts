@@ -110,14 +110,14 @@ test('a person who writes cents after a comma records 100,50 and not 10,050', as
   const dialog = page.getByRole('dialog', {name: 'Record a payment'}), amount = dialog.getByLabel(/Amount received/);
   await expect(amount).toHaveValue('8250,50');
   await amount.fill('1,234');
-  await expect(dialog.getByText(/^Vayad records/)).toHaveCount(0);
+  await expect(dialog.getByText(/will be recorded/)).toHaveCount(0);
   await dialog.getByRole('button', {name: 'Record payment'}).click();
-  await expect(dialog.getByRole('alert')).toHaveText('Write the amount like 1.234,50.');
+  await expect(dialog.getByRole('alert')).toHaveText('Is this 1234 or 1,23? Write it that way.');
   await expect(amount).toBeFocused();
   expect(sent).toHaveLength(0);
   await amount.fill('100,50');
   await expect(dialog.getByRole('alert')).toHaveCount(0);
-  await expect(dialog.getByText('Vayad records ₱100,50.')).toBeVisible();
+  await expect(dialog.getByText('₱100,50 will be recorded.')).toBeVisible();
   await dialog.getByRole('button', {name: 'Record payment'}).click();
   await expect(dialog).toBeHidden();
   expect(sent[0]!.body).toMatchObject({amount: '100.50'});
