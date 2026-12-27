@@ -89,7 +89,7 @@ struct InvoiceSection: View {
         if let client = invoice.client_id {
             if invoice.state.isOpen, book.choice != .archived {
                 Button { act(.pay(invoice, client: client)) } label: { Label("Record payment", systemSized: .wallet) }
-                Button { act(.remind(invoice, client: client)) } label: { Label("Plan reminders", systemSized: .bell) }
+                Button { act(.remind(invoice, client: client)) } label: { Label("Start reminders", systemSized: .bell) }
             }
             Button { act(.open(client: client, name: invoice.client_name)) } label: { Label("Open client", systemSized: .person) }
         } else if !invoice.line.client.isEmpty {

@@ -177,6 +177,21 @@ class AppleWorkTests(unittest.TestCase):
         devices = re.search(r'description="(Other devices[^"]+)"', (ROOT / "apps/web/src/features/settings/AccountSessions.tsx").read_text())[1]
         self.assertIn(devices, (CORE.parent / "Features/SecuritySettings.swift").read_text())
 
+    def test_one_thing_has_one_name_as_in_the_web_app(self):
+        apple = CORE.parent
+        said = {path.name: path.read_text() for path in apple.rglob("*.swift")}
+        # Only the chat's suggestion plans: nothing starts there.
+        plans = sorted(name for name, text in said.items() if '"Plan reminders' in text)
+        self.assertEqual(plans, ["AriesRequest.swift", "ChatWelcome.swift"])
+        web = ROOT / "apps/web/src/features"
+        self.assertIn("title=\"Start reminders\"", (web / "send/PlanSheet.tsx").read_text())
+        self.assertIn('.navigationTitle("Start reminders")', said["ReminderPlanForm.swift"])
+        recurring = (web / "settings/RecurringDrafts.tsx").read_text()
+        for words in ("Remove this schedule?", "Schedule removed.", "You can pause or remove the ones you have."):
+            self.assertIn(words, recurring)
+            self.assertTrue(any(words in text for text in said.values()), words)
+        self.assertFalse([name for name, text in said.items() if "Cancel schedule" in text or "Cancel this schedule" in text])
+
     def test_new_invoice_never_opens_the_old_one(self):
         root = (CORE.parent / "RootView.swift").read_text()
         starts = re.findall(r"onNewInvoice: \{ ([^}]+) \}", root) + re.findall(r"case \.newInvoice: (.+)", root)
