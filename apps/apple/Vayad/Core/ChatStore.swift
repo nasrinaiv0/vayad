@@ -201,7 +201,7 @@ final class ChatStore {
         saidLater = true
         reopened = nil
         guard isWaiting, let text = current.asked?.text else { return }
-        add(here(text, AriesRequest.read(text, clients: clients, usual: reach.currency)), to: opened.id)
+        add(here(text, AriesRequest.read(text, clients: clients, usual: reach.currency), ai: reach.ask != nil), to: opened.id)
     }
 
     // MARK: The question about designs
@@ -240,7 +240,7 @@ final class ChatStore {
         }
         if case .design(let look) = request {
             if reach.draw != nil { return describe(look, in: chat, with: reach) }
-            return add(.answer(.init(text: String(localized: "I can take you there."), card: .page(.templates))), to: id)
+            return add(.answer(.init(text: DeviceAnswer.noDesigns.text, card: DeviceAnswer.noDesigns.card)), to: id)
         }
         // Apple's model on this device comes first for a sentence about an invoice, because then nothing has to be sent.
         if DeviceAnswer.known(text) == nil, AriesRequest.isBilling(text), let reader, reader.isReady {
@@ -258,16 +258,16 @@ final class ChatStore {
         return idea.items.contains { $0.price != nil } || clients.contains(idea.client)
     }
 
-    private func here(_ text: String, _ request: AriesRequest, note: String? = nil) -> ChatMessage.Content {
-        let answer = DeviceAnswer(to: text, request)
+    private func here(_ text: String, _ request: AriesRequest, ai: Bool, note: String? = nil) -> ChatMessage.Content {
+        let answer = DeviceAnswer(to: text, request, ai: ai)
         return .answer(.init(text: answer.text, card: answer.card, note: note))
     }
 
     private func answer(_ text: String, _ request: AriesRequest, in id: Chat.ID, with reach: ChatReach) {
-        guard let ask = reach.ask, !DeviceAnswer(to: text, request).isClear else { return add(here(text, request), to: id) }
+        guard let ask = reach.ask, !DeviceAnswer(to: text, request).isClear else { return add(here(text, request, ai: reach.ask != nil), to: id) }
         guard allowsAI(reach) else {
             // Without an answer, the question about AI shows.
-            if saidLater { add(here(text, request), to: id) }
+            if saidLater { add(here(text, request, ai: true), to: id) }
             return
         }
         let question: ChatQuestion
@@ -287,7 +287,7 @@ final class ChatStore {
                 let reason = APIError.assistantWords(error)
                 let own = DeviceAnswer(to: text, request)
                 store.add(own.card == nil ? .problem(reason, retry: .ask)
-                    : store.here(text, request, note: String(localized: "\(reason) This comes from your device.")), to: id)
+                    : store.here(text, request, ai: true, note: String(localized: "\(reason) This comes from your device.")), to: id)
             }
         }
     }
