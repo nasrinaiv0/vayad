@@ -7,6 +7,7 @@ struct SignInView: View {
     @Environment(NativeAccount.self) private var account
     @State private var policy: PolicyDraftView.Document?
     @State private var isWithApple = false
+    @State private var isDeleting = false
 
     var body: some View {
         ScrollView {
@@ -72,7 +73,7 @@ struct SignInView: View {
             ProgressView("Opening your account…")
         } else {
             Button("Try again") { Task { await account.retryPlan() } }.buttonStyle(.vayadPrimary)
-            LeaveButton("Back to sign-in").buttonStyle(.vayadQuiet)
+            Button("Back to sign-in") { account.endSignIn() }.buttonStyle(.vayadQuiet)
         }
     }
 
@@ -86,7 +87,10 @@ struct SignInView: View {
                 Button("How deletion works") { policy = .deletion }.frame(minHeight: Look.control)
                 Link("Email our privacy team", destination: URL(string: "mailto:dpo@nasrinai.com")!).frame(minHeight: Look.control)
             } else if isAsking && !account.busy {
-                LeaveButton("Delete account") { account.startDeletion() }.frame(minHeight: Look.control)
+                // Work of someone whose sign-in ended may still wait here. It goes before an account is deleted.
+                Button("Delete account") { if account.deviceOnly.isEmpty { account.startDeletion() } else { isDeleting = true } }
+                    .frame(minHeight: Look.control)
+                    .logOutQuestion(isPresented: $isDeleting) { account.startDeletion() }
             }
         }
         .buttonStyle(.plain).vayadFont(.footnote, .semibold).foregroundStyle(Look.link)

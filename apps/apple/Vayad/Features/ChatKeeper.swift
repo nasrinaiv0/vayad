@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Keeps the chats of whoever is signed in on this device, and removes them when that person signs out. It
-/// belongs on the scene and not inside the account, so signing out of a locked app works too.
+/// Keeps the chats of whoever is signed in on this device, and ends them with that person's draft. A sign-in that ends by
+/// itself keeps the draft, so its chats wait too.
 struct ChatKeeper: ViewModifier {
     @Environment(NativeAccount.self) private var account
     @Environment(\.scenePhase) private var phase
@@ -12,9 +12,6 @@ struct ChatKeeper: ViewModifier {
             .onChange(of: account.draft.map { ObjectIdentifier($0) }, initial: true) { follow() }
             // A locked device can refuse to open or write the file. Then it is tried again here.
             .onChange(of: phase) { if phase == .active { follow() } }
-            .onChange(of: account.staysSignedIn) { _, stays in
-                if !stays, account.draft == nil { ChatDisk.standard.eraseAll() }
-            }
     }
 
     private func follow() {

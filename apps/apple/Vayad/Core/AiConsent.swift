@@ -30,6 +30,9 @@ final class AiConsent {
 
     func forget() { Use.allCases.forEach(forget) }
 
+    /// Someone signed in. A choice that another account left behind goes.
+    func keep(only person: UUID) { Use.allCases.filter { !allows(person, $0) }.forEach(forget) }
+
     private func forget(_ use: Use) {
         people[use] = nil
         defaults.removeObject(forKey: use.rawValue)

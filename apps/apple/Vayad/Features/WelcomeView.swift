@@ -4,7 +4,6 @@ import SwiftUI
 struct WelcomeView: View {
     @Environment(NativeAccount.self) private var account
     @State private var signingIn = false
-    @State private var isLeaving = false
 
     var body: some View {
         if let grant = account.deletionGrant {
@@ -18,20 +17,17 @@ struct WelcomeView: View {
                     .onAppear { signingIn = true }
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            BackButton(inBar: true) { if account.deviceOnly.isEmpty { leave() } else { isLeaving = true } }
-                                .disabled(account.busy)
+                            BackButton(inBar: true) {
+                                account.endSignIn()
+                                signingIn = false
+                            }
+                            .disabled(account.busy)
                         }
                     }
-                    .logOutQuestion(isPresented: $isLeaving, leave: leave)
             }
         } else {
             FrontPage { signingIn = true }.modifier(IntroGate())
         }
-    }
-
-    private func leave() {
-        account.signOut()
-        signingIn = false
     }
 }
 
