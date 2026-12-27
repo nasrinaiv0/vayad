@@ -10,11 +10,11 @@ struct DataSettings: View {
         SettingsForm {
             SettingsGroup("Cloud sync") {
                 FactRow("Clients", account.premium ? "Saved in your private workspace" : "On this device until you log out")
-                FactRow("Drafts", account.premium ? "Saved when you choose Save, and open on your other devices" : "On this device until you log out")
+                FactRow("Invoices", account.premium ? "Saved when you choose Save, and open on your other devices" : "On this device until you log out")
             }
             SettingsGroup("Storage on this device", note: "Logging out removes everything here except your preferences.") {
-                FactRow("Contents", "Open draft, contacts, chats, business name, logo and preferences")
-                FactRow("Without a connection", "You can write in your draft. Totals and PDFs need a connection.")
+                FactRow("Contents", "Open invoice, contacts, chats, business details and preferences")
+                FactRow("Without a connection", "You can write in your invoice. Totals and PDFs need a connection.")
             }
             if let grant = account.grant {
                 SettingsGroup("Personal records") {
@@ -24,7 +24,7 @@ struct DataSettings: View {
                 }
             }
             SettingsGroup("Clear records") {
-                SettingsText("Removes the open draft, contacts and chats from this device. What is saved to your account stays there.")
+                SettingsText("Removes the open invoice, contacts, chats and business details from this device. What is saved to your account stays there.")
                 Button("Clear data on this device") { asking = true }.buttonStyle(.vayadDanger).disabled(account.draft == nil)
                 if let answer { SettingsAnswerLine(answer: answer) }
             }
@@ -34,7 +34,7 @@ struct DataSettings: View {
             Button("Cancel", role: .cancel) {}
             Button("Clear", role: .destructive) { clear() }
         } message: {
-            Text("Your open draft, contacts, chats and business details leave this device. You can’t undo this. Take a copy first if you need one.")
+            Text("Your open invoice, contacts, chats and business details leave this device. You can’t undo this. Take a copy first if you need one.")
         }
     }
 
@@ -43,8 +43,8 @@ struct DataSettings: View {
         draft.senderName = ""
         draft.logo = nil
         draft.reset()
-        for chat in draft.chats.history { draft.chats.delete(chat.id) }
-        draft.chats.startNew()
+        draft.chats.deleteAll()
+        AiConsent.shared.forget()
         account.contacts.removeAll()
         answer = SettingsAnswer(words: String(localized: "This device is clear."))
     }

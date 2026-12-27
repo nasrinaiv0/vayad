@@ -88,14 +88,27 @@ export function parse(text: string): readonly Part[] {
   return parts('');
 }
 
-/** Fills in the values. Without `tags` the result is one string, with them a list in which each tag became an element. */
-export function format(parts: readonly Part[], values: Values, language: string): string;
-export function format<Element>(parts: readonly Part[], values: Values, language: string,
+const rules = new Map<string, {number: Intl.NumberFormat; plural: Intl.PluralRules}>();
+/** Making these is slow and a page asks for them often, so each language gets them once. */
+function rulesFor(language: string | string[]) {
+  const key = String(language), known = rules.get(key);
+  if (known) return known;
+  const made = {number: new Intl.NumberFormat(language), plural: new Intl.PluralRules(language)};
+  rules.set(key, made);
+  return made;
+}
+
+/**
+ * Fills in the values. Without `tags` the result is one string, with them a list in which each tag became an element.
+ * More than one language means: the first one the browser knows.
+ */
+export function format(parts: readonly Part[], values: Values, language: string | string[]): string;
+export function format<Element>(parts: readonly Part[], values: Values, language: string | string[],
   tags: Readonly<Record<string, (inner: ReadonlyArray<string | Element>) => Element>>): ReadonlyArray<string | Element>;
-export function format<Element>(parts: readonly Part[], values: Values, language: string,
+export function format<Element>(parts: readonly Part[], values: Values, language: string | string[],
   tags?: Readonly<Record<string, (inner: ReadonlyArray<string | Element>) => Element>>): string | ReadonlyArray<string | Element> {
   const value = (name: string) => values[name] ?? missing(name);
-  const number = (count: number) => new Intl.NumberFormat(language).format(count);
+  const number = (count: number) => rulesFor(language).number.format(count);
 
   function fill(inside: readonly Part[], count: number | null): Array<string | Element> {
     const out: Array<string | Element> = [];
@@ -113,7 +126,7 @@ export function format<Element>(parts: readonly Part[], values: Values, language
       } else {
         const given = value(part.name);
         const chosen = part.by === 'select' ? part.forms.get(String(given)) : typeof given === 'number'
-          ? part.forms.get('=' + given) ?? part.forms.get(new Intl.PluralRules(language).select(given)) : missing(part.name);
+          ? part.forms.get('=' + given) ?? part.forms.get(rulesFor(language).plural.select(given)) : missing(part.name);
         fill(chosen ?? part.forms.get('other') ?? [], part.by === 'plural' && typeof given === 'number' ? given : count).forEach(add);
       }
     }

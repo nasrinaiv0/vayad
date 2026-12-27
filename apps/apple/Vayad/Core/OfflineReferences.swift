@@ -17,7 +17,7 @@ struct ReaderPage: Decodable {
     let status: String?
     let version: String?
     let sections: [Section]
-    static let bundled = reference("documents", as: [String: ReaderPage].self)
+    static let bundled = PlatformWords.documents.flatMap { try? JSONDecoder().decode([String: ReaderPage].self, from: $0) }
 }
 
 struct LocalCurrency: Identifiable {
@@ -41,4 +41,12 @@ struct LocalCurrency: Identifiable {
             return LocalCurrency(code: entry.code, name: entry.name, digits: digits)
         }
     }()
+
+    private struct Region: Decodable { let currencies: [String] }
+    private static let regions = reference("regions", as: [String: Region].self) ?? [:]
+
+    /// What people in a country pay with most, when Vayad can count with it.
+    static func used(in country: String) -> LocalCurrency? {
+        (regions[country]?.currencies ?? []).lazy.compactMap { code in available.first { $0.code == code } }.first
+    }
 }

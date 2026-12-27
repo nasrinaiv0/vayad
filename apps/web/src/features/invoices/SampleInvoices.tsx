@@ -87,7 +87,7 @@ export function SampleInvoices({invoices, asOf, seller, onOpen, address, show, p
 
   return <>
     <div className="toolbar">
-      <div className="search-row"><SearchField label="Search invoices" value={query} onChange={setQuery} placeholder="Find invoices"/></div>
+      <div className="search-row"><SearchField label="Search invoices" value={query} onChange={setQuery} placeholder="Search invoices"/></div>
       <div className="invoice-filters">
         <Choice<Filter> label="Invoice status" value={status} options={options} onChange={value => show({status: value === 'all' ? undefined : value})}/>
         <Choice label="Invoice date range" value={range} options={RANGES} onChange={value => show({range: value})}/>
@@ -107,7 +107,7 @@ export function SampleInvoices({invoices, asOf, seller, onOpen, address, show, p
           <ul className="rows">{visible.map(invoice => <InvoiceRow key={invoice.id} invoice={invoice} showOutstanding={showOutstanding}
             selected={wide && selected?.id === invoice.id}
             onOpen={() => wide ? setSelectedId(invoice.id) : openInvoice(invoice.id)}
-            trailing={<MenuButton label={'More actions for ' + invoice.number} icon={EllipsisVertical} className="row-actions" items={[
+            trailing={<MenuButton label={'More actions for ' + invoice.number} icon={EllipsisVertical} className="in-row" items={[
               {label: 'Open', icon: Eye, act: () => openInvoice(invoice.id)},
               {label: 'Share', icon: Share2, act: () => setSharing(invoice)},
               {label: 'Copy number', icon: Copy, act: () => void copyNumber(invoice)},

@@ -13,6 +13,14 @@ Exactly five dock tabs (Home / Invoices / Templates / Automation / Clients) on e
 
 Use shared responsive tokens: 4/8/12/16/24/32 spacing scale, 12-16 mobile page gutters, approximately 16-22 card and 24-28 dialog radii, readable 14-17 body and 22-28 headings, tabular financial numerals. Validate contrast, localization, RTL, high contrast, Dynamic Type/text scaling and reduced motion/transparency. Minimum platform-appropriate touch target (aim 44pt iOS / 48dp Android). Progressive glass fallback must preserve hierarchy and legibility. Dock/composer must never obscure last list item, action, focus or keyboard.
 
+### Boxes, placeholders and sizes (owner, 26 December 2026)
+
+- **Text.** Reading text is 15 px, buttons and labels 13 to 14, second lines 13, and nothing is under 12. The papers, their small pictures and the film have sizes of their own. In CSS use `--action-size`, `--label-size` and `--caption-size`, not a number.
+- **One look for every box.** A text field, picker, date and search field have the same height (44 px or more), corner, fill and inner space, and no border. Each has a label above it, unless it is a search box.
+- **Placeholders.** A search box says "Search" and what, without dots: "Search invoices". Any other placeholder is an example of an answer, not an instruction and not the label again. It fits a screen 320 px wide.
+- **Long content.** A long name wraps, a long invoice number may take two lines, and a list row marked with `longAmount()` puts its amount on a line of its own on a phone. No page scrolls sideways.
+- **Proof.** `sizes.spec.ts` opens 20 pages and five sheets with the longest names, numbers and amounts at five screen sizes. Add a new page or sheet to its lists.
+
 ## Screen matrix
 Home, invoices, invoice details, editor, templates, template preview, clients, client details, settings, help, centered account switcher, share panel and AI panel. Render all 13 in mobile 390x844, tablet 834x1194 and desktop 1440x1024 reference viewports, light and dark; also test 320px width, landscape, foldable/split-screen, keyboard, text zoom and native safe areas. Use the static concept archive as reference only: visual QA requires actual runtime screenshots at the exact head, not concept images. Earlier generated boards with sidebars are explicitly nonconforming. The reference archive is not published in this public repository.
 

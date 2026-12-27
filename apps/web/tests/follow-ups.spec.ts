@@ -125,6 +125,16 @@ test('each answer is explained, and pausing, continuing and removing work', asyn
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test('a client who wants no reminders stays paused, and the person hears why', async ({page}) => {
+  const {world, section} = await open(page, {boxes: [box(1, 'yahoo', 'studio@yahoo.com', {reads_version: VERSION})], items: [item(1, {status: 'paused', reason: 'stop'})]});
+  await section.getByRole('button', {name: /client1@/}).click();
+  const dialog = page.getByRole('dialog', {name: 'EST-1'});
+  await expect(dialog).toContainText('They don’t want reminders. Continue only if they told you they changed their mind.');
+  world.refuse = {status: 409, detail: 'This client wants no reminders, so Vayad doesn’t email them either.'};
+  await dialog.getByRole('button', {name: 'Continue'}).click();
+  await expect(dialog.getByRole('alert')).toHaveText('This client wants no reminders, so Vayad doesn’t email them either.');
+});
+
 test('a mailbox that stopped working holds its reminders and asks for a new password before the page to accept', async ({page}) => {
   const {section} = await open(page, {boxes: [box(1, 'yahoo', 'studio@yahoo.com', {ready: false, reads_version: VERSION})], items: [item(1)]});
   await expect(section).toContainText('Reminders from studio@yahoo.com are waiting.');

@@ -26,7 +26,7 @@ from services.api.invoice_email import (
 )
 from services.api.tests.mailbox_fixtures import SESSION, SUBJECT, Tables
 from services.api.tests.test_design_pdf import body as invoice
-from services.api.tests.test_design_pdf import content
+from services.api.tests.test_design_pdf import content, solid_logo
 
 ENV = {"VAYAD_INVOICE_EMAIL_ENABLED": "1", "VAYAD_RESEND_API_KEY": "re_test_key_0000",
        "VAYAD_INVOICE_EMAIL_FROM": "invoices@example.test",
@@ -121,6 +121,30 @@ def test_the_message_adds_no_second_layout_of_the_invoice(mail: Mail) -> None:
     [alt] = [attributes["alt"] for tag, attributes in words.seen if tag == "img"]
     assert alt and "PHP 224.00" in alt and "Altavera Studio" in alt  # read aloud, or shown when pictures are off
     assert "Service 1" in mail.sent[0].mail["text"]
+
+
+def test_each_payment_link_is_a_button_under_the_pages(mail: Mail) -> None:
+    ways = [{"name": "PayPal", "details": "pay@example.test", "code": "https://paypal.example/altavera"},
+            {"name": "Bank <transfer>", "details": "Example Bank 0000 1111"}, {"name": "GCash", "details": "", "code": "upi://pay?pa=altavera@example"}]
+    mail.post(draft=invoice(SPEC, payment_methods=ways))
+    message = mail.sent[0].mail
+    html, text = message["html"], message["text"]
+    assert html.index("cid:page-1") < html.index("How to pay") < html.index("Sent by Altavera Studio")
+    assert html.count("<a ") == 1 and 'href="https://paypal.example/altavera"' in html and "Opens paypal.example" in html
+    assert "Pay with PayPal" in html and "Bank &lt;transfer&gt;" in html and "<transfer>" not in html and "upi://" not in html + text
+    assert "Scan with your phone" in html and "The code to scan for GCash is on the attached PDF." in text
+    assert [file["content_id"] for file in message["attachments"][1:]] == ["page-1", "pay-1", "pay-3"]
+    assert "How to pay\nPayPal:\npay@example.test\nPay with PayPal: https://paypal.example/altavera" in text
+
+
+def test_the_logo_tops_the_first_email_too(mail: Mail) -> None:
+    draft = invoice(SPEC)
+    draft["presentation"]["logo_png"] = solid_logo()  # type: ignore[index]
+    mail.post(draft=draft)
+    message = mail.sent[0].mail
+    assert message["html"].index('src="cid:logo"') < message["html"].index("Here is the invoice.") < message["html"].index("cid:page-1")
+    [logo] = [file for file in message["attachments"] if file.get("content_id") == "logo"]
+    assert logo["content_type"] == "image/png" and base64.b64decode(logo["content"]).startswith(b"\x89PNG")
 
 
 def test_the_preview_is_the_same_picture_the_client_gets(mail: Mail) -> None:

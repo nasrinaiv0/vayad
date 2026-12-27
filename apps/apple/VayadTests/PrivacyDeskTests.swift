@@ -32,8 +32,8 @@ import XCTest
         let desk = PrivacyDesk()
         await desk.load(service(states.map { Self.row(UUID(), $0) }), grant)
         XCTAssertEqual(desk.phase, .ready)
-        XCTAssertEqual(desk.requests.map(\.badge), ["Received", "In review", "Done", "Closed", "Cancelled", "Withdrawn"])
-        XCTAssertEqual(desk.earlier.map(\.badge), ["Done", "Closed", "Cancelled", "Withdrawn"])
+        XCTAssertEqual(desk.requests.map(\.badge), ["Received", "In review", "Done", "Closed", "Canceled", "Withdrawn"])
+        XCTAssertEqual(desk.earlier.map(\.badge), ["Done", "Closed", "Canceled", "Withdrawn"])
         XCTAssertEqual(desk.requests.map(\.canBeCancelled), [true, false, false, false, false, false])
     }
 
@@ -61,10 +61,10 @@ import XCTest
         await desk.load(service([Self.row(request, "received")]), grant)
         let open = try XCTUnwrap(desk.open(.deletion))
         await desk.cancel(open, service([Self.row(request, "in_review")], change: .init(body: "[]")), grant)
-        XCTAssertEqual(desk.said, .init(words: "It can’t be cancelled any more. A person has started on it.", isProblem: true))
+        XCTAssertEqual(desk.said, .init(words: "It can’t be canceled any more. A person has started on it.", isProblem: true))
         XCTAssertEqual(desk.open(.deletion)?.badge, "In review")
         await desk.cancel(open, service([Self.row(request, "cancelled")], change: .init(body: Self.saved(request, person, "cancelled"))), grant)
-        XCTAssertEqual(desk.said, .init(words: "Your request is cancelled."))
+        XCTAssertEqual(desk.said, .init(words: "Your request is canceled."))
         XCTAssertNil(desk.open(.deletion))
     }
 
@@ -101,5 +101,48 @@ import XCTest
             XCTAssertThrowsError(try PersonalRecords.file(Data(broken.utf8)))
         }
         XCTAssertTrue(PersonalRecords.problem(APIError.server(413)).contains("dpo@nasrinai.com"))
+    }
+
+    /// A copy that is too large for one answer is read in parts, and holds the same things under the same names.
+    func testALargeCopyIsReadInParts() async throws {
+        let first = UUID(), second = UUID()
+        func service(parts: Bool = true, wrong: Bool = false) -> AccountService {
+            ServiceStub.service { seen in
+                let url = try XCTUnwrap(seen.request.url), section = url.lastPathComponent
+                func page(_ records: String, next: UUID? = nil) -> ServiceStub.Answer {
+                    .init(body: "{\"version\":2,\"section\":\"\(section)\",\"records\":[\(records)],\"next_after\":\(next.map { "\"\($0.uuidString.lowercased())\"" } ?? "null")}")
+                }
+                switch url.path {
+                case "/rest/v1/rpc/export_personal_records": return .init(status: 413, body: #"{"code":"54000"}"#)
+                case "/api/v1/capabilities":
+                    return .init(body: "{\"verified_identity\":true,\"premium_designs\":true,\"draft_privacy_configured\":\(parts)}")
+                case "/api/v1/personal/records/clients":
+                    guard url.query == nil else {
+                        XCTAssertEqual(url.query, "after=\(first.uuidString.lowercased())")
+                        return page("{\"section\":\"clients\",\"id\":\"\(second)\",\"name\":\"River Lane Studio\"}")
+                    }
+                    return page("{\"section\":\"\(wrong ? "drafts" : "clients")\",\"id\":\"\(first)\",\"name\":\"Dirk\"}", next: first)
+                case "/api/v1/personal/records/recorded_payments":
+                    return page(#"{"section":"recorded_payments","id":"1","record":{"amount":"500.00"}}"#)
+                case "/api/v1/personal/records/account": return page(#"{"section":"account","id":"1","record":{"plan":{"premium":true}}}"#)
+                default: return page("")
+                }
+            }
+        }
+        let file = try JSONDecoder().decode(JSONValue.self, from: await service().personalRecords(grant))
+        let record = try XCTUnwrap(file.object)
+        XCTAssertEqual(record["clients"]?.list?.compactMap { $0.object?["name"]?.text }, ["Dirk", "River Lane Studio"])
+        XCTAssertEqual(record["recorded_payments"]?.list?.first?.object, ["amount": .text("500.00")])
+        XCTAssertEqual(record["plan"]?.object, ["premium": .flag(true)])
+        XCTAssertNil(record["account"])
+        XCTAssertEqual(record["version"], .number(2))
+        XCTAssertEqual(record["drafts"]?.list, [])
+        // Where parts are not offered, a person sends the copy. An answer about something else is never put in the file.
+        for (parts, wrong, status) in [(false, false, 413), (true, true, nil)] {
+            do {
+                _ = try await service(parts: parts, wrong: wrong).personalRecords(grant)
+                XCTFail("No file")
+            } catch { XCTAssertEqual((error as? APIError)?.status, status) }
+        }
     }
 }

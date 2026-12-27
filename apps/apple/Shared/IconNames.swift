@@ -206,6 +206,8 @@ extension VayadIcon {
         case palette
         /// Type
         case type
+        /// Hash
+        case number
         /// LayoutGrid
         case grid
         /// LayoutTemplate

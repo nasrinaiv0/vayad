@@ -116,7 +116,7 @@ export async function saveAndroidJson(filename: string, content: string, verify:
       new Blob([content]).size > 12 * 1024 * 1024) throw new Error('Use the web workspace for this export.');
   // Never pass financial data into the picker or Android's activity state.
   const {ticket, cancelled} = await picker.choose({filename});
-  if (cancelled) return 'Export cancelled.';
+  if (cancelled) return 'Export canceled.';
   if (!ticket || typeof ticket !== 'string') throw new Error('Choose a destination again.');
   await verify();
   await picker.save({ticket, content});

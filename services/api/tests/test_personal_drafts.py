@@ -4,7 +4,12 @@ from unittest.mock import Mock
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from psycopg.errors import ForeignKeyViolation, InsufficientPrivilege, UniqueViolation
+from psycopg.errors import (
+    CheckViolation,
+    ForeignKeyViolation,
+    InsufficientPrivilege,
+    UniqueViolation,
+)
 from pydantic import ValidationError
 from starlette.datastructures import State
 
@@ -150,6 +155,13 @@ def test_authoritative_save_and_non_disclosing_lookup(
     save.side_effect = type("Used", (UniqueViolation,), {"diag": used.diag})("private database detail")
     taken = client.post(PATH, json=payload(), headers=headers)
     assert (taken.status_code, taken.json()) == (422, {"detail": "This invoice number is already used. Choose another one."})
+    paid = type("Paid", (CheckViolation,), {"diag": Mock(constraint_name="invoice_currency_paid")})
+    save.side_effect = paid("private database detail")
+    other_currency = client.post(PATH, json=payload(), headers=headers)
+    assert (other_currency.status_code, other_currency.json()) == (422, {
+        "detail": "This invoice has recorded payments. Keep its currency, or remove the payments first."})
+    save.side_effect = type("Other", (CheckViolation,), {"diag": Mock(constraint_name="complete_draft_shape")})()
+    assert client.post(PATH, json=payload(), headers=headers).status_code == 503
     save.side_effect = ForeignKeyViolation("private database detail")
     missing_predecessor = client.post(PATH, json=payload() | {
         "previous_draft_id": "93000000-0000-4000-8000-000000000002",

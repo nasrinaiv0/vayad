@@ -10,7 +10,7 @@ export function useBarInset(name: '--top-h' | '--bottom-h' | '--error-h', bars: 
     const shown = [first, second].filter(bar => bar !== null);
     if (!shown.length) return undefined;
     const {style} = target ?? document.documentElement;
-    const measure = () => style.setProperty(name, shown.reduce((sum, bar) => sum + bar.offsetHeight, 0) + 'px');
+    const measure = () => style.setProperty(name, shown.reduce((sum, bar) => sum + Math.ceil(bar.getBoundingClientRect().height), 0) + 'px');
     measure();
     const observer = new ResizeObserver(measure);
     shown.forEach(bar => observer.observe(bar));

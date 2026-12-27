@@ -1,6 +1,7 @@
 #if os(iOS)
 import LocalAuthentication
 import ObjectiveC
+import PDFKit
 import SwiftUI
 import XCTest
 @testable import Vayad
@@ -9,10 +10,11 @@ import XCTest
 /// The script copies this file into the test target. It isn't part of the app or of its usual checks.
 @MainActor final class StoreScreensTests: XCTestCase {
     private struct Vault: SessionVault {
+        let person: UUID
         let holdsSession = true
         func save(_ session: SavedSession) -> Bool { true }
         func open(_ context: LAContext?) async throws -> SavedSession? {
-            SavedSession(refreshToken: "store", person: StoreScreensTests.person, appleIdentifier: nil)
+            SavedSession(refreshToken: "store", person: person, appleIdentifier: nil)
         }
         func erase() {}
     }
@@ -27,30 +29,33 @@ import XCTest
     /// The made-up figures did not load: a request found another way out than `Replies`.
     private struct NoFigures: Error {}
 
-    private nonisolated static let person = UUID()
+    private let person = UUID()
     private var folder: URL!
     private var account: NativeAccount!
     private var draft: DraftStore!
     private let suite = "vayad-store." + UUID().uuidString
 
-    override func setUp() async throws {
+    private func signIn(premium: Bool) async throws {
         let path = try XCTUnwrap(ProcessInfo.processInfo.environment["STORE_FOLDER"], "Run this with store/apple/capture.sh")
         folder = URL(fileURLWithPath: path)
-        try Replies.answerEverything(from: folder.appending(path: "world.json"))
+        try Replies.answerEverything(in: folder, premium: premium)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let grant = AccountService.Grant(access_token: "store", expiresAt: Date().addingTimeInterval(3600),
-                                         user: .init(id: Self.person, email: "hello@luna.example", factors: nil), refresh_token: "store")
+                                         user: .init(id: person, email: "hello@example.com", factors: nil), refresh_token: "store")
         let owed = OwedStore(file: OwedFile(folder: nil), defaults: defaults)
         owed.showsAmounts = true
-        account = NativeAccount(vault: Vault(), slots: AccountSlots(defaults: defaults),
-                                checks: .init(renew: { _, _ in grant }, validate: { _, grant in grant }, subscribed: { _, _ in true }),
+        account = NativeAccount(vault: Vault(person: person), slots: AccountSlots(defaults: defaults),
+                                checks: .init(renew: { _, _ in grant }, validate: { _, grant in grant }, subscribed: { _, _ in premium }),
                                 owed: owed, notices: NoticeStore(defaults: defaults))
         await account.resume()
         XCTAssertNotNil(account.grant)
         account.setupOffered = true
-        await account.refreshOwed()
-        await account.refreshNotices()
-        guard case .ready = account.owed.state, case .ready = account.notices.state else { throw NoFigures() }
+        XCTAssertEqual(account.premium, premium)
+        if premium {
+            await account.refreshOwed()
+            await account.refreshNotices()
+            guard case .ready = account.owed.state, case .ready = account.notices.state else { throw NoFigures() }
+        }
         draft = DraftStore(grant: grant, chats: ChatStore(reader: Reader()))
         draft.senderName = "NasrinAI Software Development"
     }
@@ -61,29 +66,50 @@ import XCTest
     }
 
     func testStoreScreens() async throws {
+        try await signIn(premium: false)
+        let file = try Data(contentsOf: folder.appending(path: "invoice.json"))
+        let invoice = try JSONDecoder().decode(DraftContent.self, from: file)
+        draft.replace(with: DraftForm(invoice))
+        let id = try XCTUnwrap(draft.lines.first?.id)
+        XCTAssertFalse(draft.premium)
+        XCTAssertEqual(draft.content.draft_number, "INV-0104")
+        try await photograph("invoice", NavigationStack { EditorView() }, needs: "/api/v1/draft/invoice-totals")
+        guard case .ready(let totals) = draft.totals else { throw NoFigures() }
+        XCTAssertEqual(totals.total, "10000.00")
+        try await photograph("preview", NavigationStack { ReviewView() }, needs: "/api/v1/templates/VAY-001/draft.pdf")
+        try await photograph("line", NavigationStack { LineEditor(id, fresh: false) { _ in } })
+        try await photograph("dates", NavigationStack { DatesPage() })
+        try await photograph("import", NavigationStack { ImportItems { _ in } })
+        try await photograph("number", NavigationStack { NumberPage() })
+        try await photograph("sender", NavigationStack { SenderPage() })
+        try await photograph("invoice-dark", dark: true, NavigationStack { EditorView() })
+    }
+
+    // Exercise the existing Premium journeys too. Their pictures stay out of the store listing.
+    func testPremiumJourneys() async throws {
+        try await signIn(premium: true)
         try await writeTheInvoice()
-        // A widget opens a locked app in this order: the request, the lock, then the app.
+        // Resume the populated invoice after unlocking. Starting another invoice
+        // deliberately offers to replace it, which would cover the next pictures too.
         // Pictures that need a request come first and share one window: a closed window can still take the next request.
-        AppRouter.shared.open(.newInvoice)
+        AppRouter.shared.open(.openInvoice)
         let window = try show(ready(Unlocking { self.app }))
         try await shoot("invoice-after-unlock", window, needsSheet: true)
         AppRouter.shared.open(.notices)
         try await shoot("notices", window)
         AppRouter.shared.open(.client("River Lane Studio"))
         try await shoot("client", window, needs: "/api/v1/personal/clients/")
-        AppRouter.shared.open(.newInvoice)
+        AppRouter.shared.open(.openInvoice)
         try await Task.sleep(for: .seconds(2.5))
         try Self.scrollToEnd(XCTUnwrap(window.rootViewController?.presentedViewController?.view))
-        try await shoot("invoice", window, needsSheet: true)
+        try await shoot("premium-invoice", window, needsSheet: true)
         close(window)
 
         try await photograph("home", app)
         try await photograph("home-dark", dark: true, app)
         try await photograph("designs", app) { window in try Self.select(tab: 2, in: window) }
-        // Vayad asks for the dates only while it is in front, and a window made by a test never says so.
-        try await photograph("automation", app.environment(\.scenePhase, .active), needs: "/api/v1/automation/preview") { window in
-            try Self.select(tab: 3, in: window)
-        }
+        // Vayad reads the reminders again only while it is in front, and a window made by a test never says so.
+        try await photograph("automation", app.environment(\.scenePhase, .active)) { window in try Self.select(tab: 3, in: window) }
         try await photograph("widget-settings", app.sheet(isPresented: .constant(true)) {
             NavigationStack { WidgetSettingsView(owed: self.account.owed, premium: true) }
         })
@@ -129,7 +155,25 @@ import XCTest
     private func shoot(_ name: String, _ window: UIWindow, needs path: String? = nil, needsSheet: Bool = false) async throws {
         if let path { for _ in 0..<80 where !Replies.wasAsked(for: path) { try await Task.sleep(for: .milliseconds(250)) } }
         try await Task.sleep(for: .seconds(4))
-        if needsSheet { XCTAssertNotNil(window.rootViewController?.presentedViewController, "\(name) shows no form") }
+        let presented = window.rootViewController?.presentedViewController
+        if !account.premium {
+            XCTAssertNil(presented, "A sheet covers the free screen")
+            if name == "preview" {
+                func page(in view: UIView) -> PDFView? {
+                    view as? PDFView ?? view.subviews.lazy.compactMap { page(in: $0) }.first
+                }
+                let root = try XCTUnwrap(window.rootViewController?.view)
+                let document = try XCTUnwrap(page(in: root)?.document, "The Standard PDF did not appear")
+                XCTAssertEqual(document.pageCount, 1)
+            }
+        }
+        if needsSheet {
+            let editor = try XCTUnwrap(presented, "\(name) shows no form")
+            XCTAssertFalse(editor is UIAlertController, "\(name) shows a confirmation instead of the invoice")
+            XCTAssertEqual(draft.lines.count, 3, "\(name) lost the invoice being photographed")
+        } else if name == "notices" || name == "client" {
+            XCTAssertNil(presented, "\(name) is covered by a sheet or alert")
+        }
         if let path { XCTAssertTrue(Replies.wasAsked(for: path), "\(name) shows another screen") }
         try Data().write(to: folder.appending(path: name + ".ready"))
         let taken = folder.appending(path: name + ".taken")
@@ -200,9 +244,17 @@ private final class Replies: URLProtocol, @unchecked Sendable {
 
     static func wasAsked(for path: String) -> Bool { lock.withLock { asked.contains { $0.hasPrefix(path) } } }
 
-    static func answerEverything(from file: URL) throws {
-        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
-        world = try object.mapValues { try JSONSerialization.data(withJSONObject: $0, options: .fragmentsAllowed) }
+    static func answerEverything(in folder: URL, premium: Bool) throws {
+        let file = folder.appending(path: "world.json")
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        if premium {
+            var caps = try XCTUnwrap(object["/api/v1/capabilities"] as? [String: Bool])
+            caps["premium_designs"] = true
+            object["/api/v1/capabilities"] = caps
+        }
+        var replies = try object.mapValues { try JSONSerialization.data(withJSONObject: $0, options: .fragmentsAllowed) }
+        replies["/api/v1/templates/VAY-001/draft.pdf"] = try Data(contentsOf: folder.appending(path: "invoice.pdf"))
+        lock.withLock { world = replies; asked = [] }
         _ = swapped
     }
 
@@ -219,13 +271,15 @@ private final class Replies: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
     override func startLoading() {
         guard let url = request.url else { return }
-        Self.lock.withLock { _ = Self.asked.insert(url.path) }
-        // A question about one column of a table has its own reply.
-        let column = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "select" }?.value ?? ""
-        let body = Self.world[url.path + "?select=" + column] ?? Self.world[url.path]
+        // A question about one column, or about invoices in one state, has its own reply.
+        let about = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { ["select", "state"].contains($0.name) }
+        let body = Self.lock.withLock {
+            Self.asked.insert(url.path)
+            return about.flatMap { Self.world["\(url.path)?\($0.name)=\($0.value ?? "")"] } ?? Self.world[url.path]
+        }
         if body == nil { print("No made-up reply for \(url.path)") }
         let response = HTTPURLResponse(url: url, statusCode: body == nil ? 404 : 200, httpVersion: nil,
-                                       headerFields: ["Content-Type": "application/json"])!
+                                       headerFields: ["Content-Type": url.path.hasSuffix(".pdf") ? "application/pdf" : "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body ?? Data("{}".utf8))
         client?.urlProtocolDidFinishLoading(self)

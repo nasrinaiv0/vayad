@@ -55,8 +55,8 @@ async function personalWorkspace(page: Page) {
           id, created_at: '2026-12-08T00:00:00Z', currency: 'PHP', items: [{quantity: '1', unit_price: '175.00'}],
         }))});
       }
-      if (pathname === '/rest/v1/invoice_draft_snapshots' && searchParams.get('select') === 'draft_id') {
-        return route.fulfill({json: ids.filter(id => searchParams.get('draft_id')?.includes(id)).map(draft_id => ({draft_id}))});
+      if (pathname === '/rest/v1/invoice_draft_snapshots' && searchParams.get('select')?.startsWith('draft_id')) {
+        return route.fulfill({json: ids.filter(id => searchParams.get('draft_id')?.includes(id)).map(draft_id => ({draft_id, client: 'Sample Studio', number: 'INV-0001', total: '175.00'}))});
       }
     }
     return route.fulfill({json: []});
@@ -93,7 +93,8 @@ test('a saved invoice offers reminders and becomes the exact recurring source', 
   await expect(page).toHaveURL(/#settings\/recurring$/);
   const source = page.getByLabel('Invoice to repeat');
   await expect(source).toHaveValue(saved.id);
-  await expect(source.locator('option:checked')).toHaveText('The invoice you came from');
+  await expect(source.locator('option:checked')).toHaveText('INV-0001 · Sample Studio · ₱175.00');
+  await expect(page.getByText('The invoice you came from.', {exact: true})).toBeVisible();
   await expect(page.getByText('You check it and send it yourself.', {exact: false})).toBeVisible();
   await source.selectOption('');
   await expect(page.getByRole('button', {name: 'Save schedule'})).toBeDisabled();

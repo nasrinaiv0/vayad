@@ -1,6 +1,18 @@
 # Vayad handover for the next coding agent
 
-**22 December 2026 · Codex · Two open draft PRs. Production approval is outstanding.**
+**Written on 22 December 2026 by Codex, with a note of 26 December on top.**
+
+## Since this page was written
+
+**26 December 2026.** The two pull requests below have been merged, and `main` goes live by itself. The [implementation queue](codex-handoff.md) has the newest work. What changed for the product:
+
+- **Invoices are real.** Every invoice has a number, a title the person chooses and a true state. No screen, paper or message says "draft" or "estimate". See [what an invoice is today](invoice-workflows.md#what-an-invoice-is-today).
+- **Reminders start for real.** Automation makes a plan for each chosen invoice. Vayad gets each reminder ready, and the person sends it. Automatic sending stays off.
+- **iPhone and iPad follow Android**, see [the base of the app](iphone-base.md).
+
+"Draft" in the rest of this page is the code's name for an invoice, or describes 22 December.
+
+## The 22 December handover
 
 Read [AGENTS.md](../../AGENTS.md) first. Use the [checkout instructions](continue.md) and compare the current GitHub revisions with this record. [Change map](change-map.md) gives feature paths and commit history. [Verification](verification-2026-12-21.md) gives commands, evidence and failed attempts. Older progress documents reflect their dates. This handover records the latest owner decisions for this checkout.
 
@@ -62,12 +74,12 @@ The earlier local work matched the public trees at `6ebacf2` and `6ff6f90`. Whil
 
 ## Product rules to preserve
 
-- **Entry and exit.** Require a verified, non-anonymous sign-in before any draft can be created, edited or restored. Offer public help, policies, deletion entry and read-only templates. Treat an old device record, account slot or callback as insufficient evidence of identity. No sample people, invoices or guest creation in production.
+- **Entry and exit.** Require a verified, non-anonymous sign-in before any invoice can be made, changed or restored. Offer public help, policies, deletion entry and read-only templates. Treat an old device record, account slot or callback as insufficient evidence of identity. No sample people, invoices or guest creation in production.
 - **Free.** One signed-in identity per installation, personal records on that device, Standard PDF download. Exclude automation, invoice sharing, premium output, AI, paid support, business profiles, cloud records and archives. Keep help, recovery and privacy actions available. Show the owner a clear warning before removing local records. A re-login must never silently restore another user's data.
 - **Subscriptions.** Monthly and annual plan previews describe up to three separately authenticated identities. The service checks capabilities at use time. Plan comparison grants no privileges. Recheck the current owner, exact revision and permission immediately before printing, sharing or writing a file.
 - **Visual decisions.** Use the original paper plane and gold fold. Show transparent black or light in-app marks and a white field on launcher icons and favicons. Keep Home, Invoices, Templates, Automation and Clients in order with flat selection, refraction and hold zoom. Keep clear Back controls, visible keyboard focus, iOS-style toggles, scrolling without visible rails and no trailing arrow on Compare plans. Show eight desaturated Premium previews with a small flat lock beside the word Premium while locked.
 - **Setup and motion.** One step points to one control with optional fixed narration. Preserve the orange fox in yellow and black chasing the plane on the hero and compact sheets. Respect system and app reduced motion. Weather requires consent and a neutral fallback. Never include personal invoice details in narration or diagnostics.
-- **Automation.** Preserve the dotted glow and connected editable boxes. Invoice folders branch to dates and client choices, then payment and response checks. Trace eligible actions only. Use plain-language custom rules and center Add condition. Explain preview, approval, activation and history separately. Saving a schedule or recurring draft alone cannot send an email.
+- **Automation.** Preserve the dotted glow and connected editable boxes. Invoice folders branch to dates and client choices, then payment and response checks. Trace eligible actions only. Use plain-language custom rules and center Add condition. Explain preview, approval, activation and history separately. Saving a schedule or a recurring invoice alone cannot send anything. Reminders the person started are only made ready, and the person sends them.
 
 ## Missing work in recommended order
 
@@ -88,7 +100,7 @@ The earlier local work matched the public trees at `6ebacf2` and `6ff6f90`. Whil
 ## One end-to-end acceptance scenario
 
 1. Launch with blank storage. Inspect public designs and follow a direct editor link. Verify it reaches sign-in with no saved invoice. Cancel and retry. Enter setup with a test identity. Verify confirmation, progress, optional narration, Skip and Back.
-2. On Free, import a small local file into a personal draft, inspect totals and download Standard. Check every paid entry point, including direct URLs. Verify no paid operation can be invoked. Log out with a picker pending, press Back, reopen, and try another identity. Inspect the absence of the first owner's content.
+2. On Free, import a small local file into an invoice, inspect totals and download Standard. Check every paid entry point, including direct URLs. Verify no paid operation can be invoked. Log out with a picker pending, press Back, reopen, and try another identity. Inspect the absence of the first owner's content.
 3. In a separate approved paid test workspace, select folders and clients. Test a three-days-before notice, due-day reminder, day 7 and day 30. Change one time in its sheet. Check the new preview and confirm the older approval stays unchanged. Include a dispute, proof pending, recorded reply, partial payment, full payment and a missed run. Rehearse pause, resume and history in isolation.
 4. On Apple, cancel a reminder edit, then apply a change to the preview. Refresh across the missed-run boundary and switch accounts during a request. Verify no source invoice, enrollment or outbound delivery changed.
 

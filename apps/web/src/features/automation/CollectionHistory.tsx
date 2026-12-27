@@ -102,7 +102,7 @@ function ManagedCollections({owner}:{owner:string}) {
   if(busy || !choices)return <p role="status">Checking workspace access…</p>;
   if(!choices.length)return <p>Collection history is available to business owners and admins.</p>;
   return <>
-    <label className="field">History workspace<select value={member?.id??''} onChange={e=>setChoice(e.target.value)}>
+    <label className="field"><span className="field-label">History workspace</span><select value={member?.id??''} onChange={e=>setChoice(e.target.value)}>
       {choices.length>1 && <option value="">Choose a business</option>}
       {choices.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
     </select></label>
@@ -129,7 +129,7 @@ export default function CollectionHistory({owner,children}:{owner:string;childre
     <Segmented label="History type" value={tab} onChange={setTab}
       options={[{value:'collections',label:'Collections'},{value:'drafts',label:'Recurring invoices'}]}/>
     {visible && (tab==='collections'?<>
-      <p className="fine-print">Sandbox records · No live emails are sent.</p>
+      <p className="fine-print">Practice records. No emails are sent.</p>
       <ManagedCollections owner={owner}/>
     </>:children)}
   </div>;

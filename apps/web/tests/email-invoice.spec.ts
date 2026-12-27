@@ -69,7 +69,7 @@ test('a reviewed draft is emailed once, after the person confirms it', async ({p
 
   // Done starts a new message; it is a separate, deliberate send.
   await done.getByRole('button', {name: 'Done'}).click();
-  await page.getByRole('dialog', {name: 'Plan reminders?'}).getByRole('button', {name: 'Not now'}).click();
+  await page.getByRole('dialog', {name: 'Start reminders?'}).getByRole('button', {name: 'Not now'}).click();
   await page.getByRole('button', {name: 'Send', exact: true}).click();
   await start(page);
   await send(page).click();
@@ -242,3 +242,19 @@ for (const [width, height, scheme] of [[320, 640, 'light'], [390, 844, 'dark'], 
     if (process.env.SHOTS) { await sheet.getByRole('img').scrollIntoViewIfNeeded(); await sheet.evaluate(node => node.scrollTo(0, node.scrollHeight)); await page.waitForTimeout(400); await page.screenshot({path: `${process.env.SHOTS}/email-sheet-${width}-${scheme}-end.png`}); }
   });
 }
+
+test('the focus stays in the sheet while the email is sent, when that fails and when it is on its way', async ({page}) => {
+  const {sheet, share, reply} = await open(page);
+  await share.getByRole('button', {name: /^Email/}).press('Enter');
+  const send = sheet.getByRole('button', {name: 'Send email'}), works = reply.with;
+  await expect(send).toBeEnabled();
+  reply.with = route => route.fulfill({status: 502, json: {detail: 'Could not send'}});
+  await send.press('Enter');
+  await expect(sheet.getByRole('alert')).toBeVisible();
+  await expect(send).toBeFocused();
+  reply.with = works;
+  await send.press('Enter');
+  const done = page.getByRole('dialog').locator('[data-autofocus]');
+  await expect(send).toHaveCount(0);
+  await expect(done).toBeFocused();
+});

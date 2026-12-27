@@ -46,9 +46,11 @@ struct SentenceNumbers {
             let next = String(after.drop { $0 == " " }.prefix { $0.isLetter })
 
             if let first = before.firstIndex(where: { ["due", "net", "within", "payable", "terms"].contains($0) }),
-               before[(first + 1)...].allSatisfy({ ["in", "within", "the", "next"].contains($0) }),
-               next.isEmpty || Self.span(next) != nil || Self.joining.contains(next) {
-                setTerms(value, Self.span(next) ?? .day, today: today)
+               before[(first + 1)...].allSatisfy({ ["in", "within", "the", "next", "on", "by"].contains($0) || Self.isMonth($0) }),
+               next.isEmpty || Self.isMonth(next) || Self.span(next) != nil || Self.joining.contains(next) {
+                // "Due 15 January" is a day and not a number of days, so the person says how long.
+                let isDate = Self.isMonth(next) || before[(first + 1)...].contains { ["on", "by"].contains($0) || Self.isMonth($0) }
+                setTerms(isDate ? nil : value, Self.span(next) ?? .day, today: today)
                 continue
             }
             let rest = after.drop { $0 == " " }
@@ -75,16 +77,21 @@ struct SentenceNumbers {
 
     var leftOver: [String] { found.filter { !$0.used }.map(\.text) }
 
-    /// "1,500" and "1.500,00" mean different things in different places. An unclear one is refused.
+    /// "1.500" is 1500 in one place and 1.50 in another. An unclear one is refused.
     static func decimal(_ text: String, locale: Locale) -> Decimal? {
-        let comma = locale.decimalSeparator == ","
-        let (group, point) = comma ? (#"\."#, ",") : (",", #"\."#)
         func matches(_ pattern: String) -> Bool { text.range(of: "^(?:\(pattern))$", options: .regularExpression) != nil }
+        // 1500,50 and 1.500,50 have cents everywhere, and so have 1500.50 and 1,500.50. The person's own format decides the rest.
+        let comma = matches(#"\d+,\d{1,2}|\d{1,3}(?:\.\d{3})+,\d{1,2}|\d{1,3}(?:\.\d{3}){2,}"#)
+            || (locale.decimalSeparator == "," && !matches(#"\d+\.\d{1,2}|\d{1,3}(?:,\d{3})+\.\d{1,2}|\d{1,3}(?:,\d{3}){2,}"#))
+        let (group, point) = comma ? (#"\."#, ",") : (",", #"\."#)
         guard text.count <= 18, matches(#"\d{1,3}(?:\#(group)\d{3})+(?:\#(point)\d{1,4})?|\d+(?:\#(point)\d{1,4})?"#),
               !matches(#"[1-9]\d{0,2}\#(point)\d{3}"#) else { return nil }
         let plain = text.replacingOccurrences(of: comma ? "." : ",", with: "").replacingOccurrences(of: ",", with: ".")
         return Money.decimal(string: plain, digits: 4)
     }
+
+    private static let months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
+    private static func isMonth(_ word: String) -> Bool { word.count >= 3 && months.contains { $0.hasPrefix(word) } || word == "sept" }
 
     private static func span(_ word: String) -> Calendar.Component? {
         switch word {

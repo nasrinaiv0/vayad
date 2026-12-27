@@ -34,7 +34,9 @@ export function DesignedPaper({source: draft, branded, ...paper}: PaperProps & {
   const background = useBackgroundUrl((design && (snapshot ? presentation?.background : profile?.background)) || '');
   const party = snapshot?.sender;
   const number = snapshot?.draft_number || paper.number;
-  const seller = snapshot ? party?.name || presentation?.sender_label || 'Your business' : paper.seller;
+  // Until a client is chosen the invoice has no copy of its own, and the fields hold the details from the profile.
+  const from = snapshot ?? paper.fields;
+  const seller = from?.sender?.name || from?.presentation?.sender_label || (snapshot ? 'Your business' : paper.seller);
   const terms = draft.printedTerms ?? termsLabel(draft.termsDays);
   const {template} = catalogTemplateFor(draft, useSubscription());
   if (template) {

@@ -1,11 +1,14 @@
 import {useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {LogOut, Users, Wallet} from 'lucide-react';
+import {Address} from '../../components/ui/Address';
 import {Dialog} from '../../components/ui/Dialog';
 import {SignInPrompt} from '../../components/ui/SignInPrompt';
+import {SaveButton} from '../../components/ui/SaveButton';
 import {useSubscription} from '../../lib/entitlement';
 import {assertPersonalSession} from '../../lib/personalRecords';
 import type {Route} from '../../lib/router';
+import {NOT_SAVED, useUnsavedText} from '../../lib/unsaved';
 import {fixtureWorkspace, workspace} from '../../utils/supabase/client';
 import {deviceSlot} from '../account/deviceAccounts';
 import {signOut} from '../account/privateWorkspace';
@@ -42,13 +45,13 @@ export function ProfilePanel({user, demoActive, onOpen, onSignIn}: {
 
 function ProfileForm({user}: {user: User}) {
   const [saved, setSaved] = useState(typeof user.user_metadata.display_name === 'string' ? user.user_metadata.display_name : '');
-  const [name, setName] = useState(saved);
-  const [message, setMessage] = useState('');
+  const {text: name, write: setName, forget, waiting} = useUnsavedText('display-name', saved);
+  const [message, setMessage] = useState(waiting ? NOT_SAVED : '');
   const [busy, setBusy] = useState(false);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!workspace || busy) return;
+    if (!workspace || busy || name.trim() === saved) return;
     setBusy(true);
     setMessage('');
     try {
@@ -57,6 +60,7 @@ function ProfileForm({user}: {user: User}) {
       const {error, data} = await workspace.auth.updateUser({data: {display_name: name.trim()}});
       await assertPersonalSession(user.id, signal);
       if (error || data.user?.id !== user.id) throw new Error('Not saved');
+      forget();
       setSaved(name.trim());
       setMessage('Profile saved.');
     } catch {
@@ -69,8 +73,8 @@ function ProfileForm({user}: {user: User}) {
   return <form className="card panel-card" onSubmit={event => void save(event)}>
     <label className="field"><span className="field-label">Display name</span>
       <input value={name} maxLength={80} autoComplete="name" onChange={event => { setName(event.target.value); setMessage(''); }}/></label>
-    <dl className="facts"><div><dt>Email</dt><dd>{user.email ?? 'Not shared'}</dd></div></dl>
-    <div><button type="submit" className="button primary" disabled={busy || name.trim() === saved}>{busy ? 'Saving…' : 'Save profile'}</button></div>
+    <dl className="facts"><div><dt>Email</dt><dd>{user.email ? <Address email={user.email}/> : 'Not shared'}</dd></div></dl>
+    <div><SaveButton label="Save profile" changed={name.trim() !== saved} busy={busy}/></div>
     <p className="field-hint" role="status">{message}</p>
   </form>;
 }

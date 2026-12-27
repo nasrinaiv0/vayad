@@ -65,6 +65,9 @@ svg.brand-mark { color: var(--brand-wing); flex: none; }
 }
 @keyframes boot-load { from { transform: translateX(0); } to { transform: translateX(150%); } }
 
+/* Stands where the introduction film will be. The film's own styles arrive together with the film. */
+.film-wait { position: fixed; inset: 0; z-index: 60; }
+
 .intro { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .intro-skip {
   grid-row: 3;

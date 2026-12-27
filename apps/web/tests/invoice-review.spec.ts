@@ -130,3 +130,20 @@ for (const [width, height] of [[320, 640], [390, 844], [1440, 900]] as const) {
     expect((await new AxeBuilder({page}).analyze()).violations).toEqual([]);
   });
 }
+
+test('Save keeps the focus while it works, when it fails and when the invoice is saved', async ({page}) => {
+  await open(page);
+  const save = page.getByRole('button', {name: 'Save', exact: true}), saved = page.getByRole('button', {name: 'Saved', exact: true});
+  let failing = true;
+  await page.route('**/api/v1/personal/drafts/*', route => failing ? route.fulfill({status: 503, json: {detail: 'Unavailable'}}) : route.fallback());
+  await save.press('Enter');
+  await expect(page.locator('.review-status')).toContainText('can’t be reached right now');
+  await expect(save).toBeFocused();
+  failing = false;
+  await save.press('Enter');
+  await expect(saved).toBeDisabled();
+  await expect(saved).toBeFocused();
+  // It has nothing left to do, so another press changes nothing.
+  await page.keyboard.press('Enter');
+  await expect(saved).toBeFocused();
+});

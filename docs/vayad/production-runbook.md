@@ -1,6 +1,6 @@
 # Vayad production runbook
 
-The web app serves the approved draft-only build. Consult the current [Codex release record](codex-readiness.md) for the deployment SHA, database history and release blockers. Steps marked ★ require separate owner authorization.
+The web app serves personal accounts and their [invoices](invoice-workflows.md#what-an-invoice-is-today). Business workspaces, their issuing of invoices and payment collection are switched off. The health answer still calls that `draft-only`. Consult the current [Codex release record](codex-readiness.md) for the deployment SHA, database history and release blockers. Steps marked ★ require separate owner authorization.
 
 ## 1. Release gates (all must be true)
 
@@ -103,16 +103,20 @@ hosting require separate acceptance.
 | `VAYAD_MAILBOXES_ENABLED=1`, `VAYAD_MAILBOX_DATABASE_URL` | API server | A person's own mailboxes. Default off. The dedicated `vayad_mailbox_login` assumes only the `vayad_mailbox_api` role over verified TLS. Emails from Vayad's own address need this database login too: every email is claimed and counted there before it is sent. |
 | `VAYAD_MAIL_CREDENTIAL_KEYS`, `VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY`, `VAYAD_MAIL_STATE_KEY` | API server | Encrypt mailbox access and sign the OAuth state. Losing a credential key means that everyone connects again. Keep old keys in the list while rotating. |
 | `VAYAD_GMAIL_CLIENT_ID`, `VAYAD_GMAIL_CLIENT_SECRET`, `VAYAD_OUTLOOK_CLIENT_ID`, `VAYAD_OUTLOOK_CLIENT_SECRET` | API server | Optional. Without them Gmail and Outlook show “Not available yet”. Redirect: `VAYAD_PUBLIC_ORIGIN` + `/api/v1/mail/oauth/{gmail or outlook}/callback` |
-| `VAYAD_FOLLOW_UPS_ENABLED=1`, `VAYAD_FOLLOW_UP_DATABASE_URL` | API server | Automatic follow-ups. Default off. Needs the mailbox variables. The dedicated `vayad_follow_up_login` is `noinherit` and may only set the role `vayad_follow_up_runner`. |
+| `VAYAD_FOLLOW_UPS_ENABLED=1`, `VAYAD_FOLLOW_UP_DATABASE_URL` | API server | Automatic follow-ups. Default off. Needs the mailbox variables. The dedicated `vayad_follow_up_login` is `noinherit` and may only set the role `vayad_follow_up_runner`. First add a rate limit for `/api/v1/pay-date/` in Vercel's firewall. The service itself allows an address 60 tries a minute, but each running copy counts alone. |
 | `CRON_SECRET` | API server | At least 32 random characters. Vercel sends it with the scheduled run every 15 minutes. Without it no reminder goes out. |
 | `VAYAD_GMAIL_READING_ENABLED=1` | API server | Only after Google has approved `gmail.readonly` for this app. Until then follow-ups are not offered for Gmail. |
+| `VAYAD_MESSAGES_ENABLED=1`, `VAYAD_MESSAGES_DATABASE_URL` | API server | Automatic reminders through a business's own Telegram, LINE, WhatsApp or SMS account. Default off. The dedicated `vayad_message_login` is `noinherit` and may only set the role `vayad_message_runner`. Needs the mail keys, `VAYAD_PUBLIC_ORIGIN` and `CRON_SECRET`. First add the same firewall rate limit for `/api/v1/reminders/`. |
+| `VAYAD_TELEGRAM_ENABLED=1`, `VAYAD_LINE_ENABLED=1`, `VAYAD_WHATSAPP_ENABLED=1`, `VAYAD_SEMAPHORE_ENABLED=1`, `VAYAD_TWILIO_ENABLED=1` | API server | One switch for each way to send. Only the value `1` counts. Add the way's sentences to the policies first, see [message channels](message-channels.md). |
 | Webhook signing secrets (2 for rotation) | Worker/API env | ≥ 32 bytes; rotate by adding the new one first |
 | OAuth client IDs/secrets | Worker env (secret manager) | Refresh tokens stored as `vault://` references only |
 | iOS signing assets | Codemagic signing | The manual `apple-ios-archive` workflow exports a signed IPA |
 
 `VAYAD_DEMO_FIXTURES` must be unset in production (the API also refuses it when `VERCEL_ENV=production`).
 
-### Complete personal drafts ★
+### Saved invoices ★
+
+The code calls a saved invoice a complete draft.
 
 After the migration and backup gates, verify that `vayad_draft_login` has no application table access and can assume only `vayad_draft_api`. Avoid granting the API role to browser or provider roles. Every server connection checks the hostname and trusts only Supabase's published authority, `services/api/supabase-ca.crt`, which expires on 26 April 2031. A test fails 180 days before that.
 
@@ -145,7 +149,8 @@ must be applied first. One request is carried out like this:
 2. Look: `uv run --locked python -m tools.delete_account REQUEST_ID --live`. It changes
    nothing. It lists what goes, what stays and why, and what stops the deletion.
 3. Delete: the same command with `--carry-out`, then type the words it shows. It
-   withdraws Apple's and Google's access first. Everything in the database, with the
+   withdraws Apple's and Google's access first, and asks Telegram to stop passing on
+   what clients write to a connected bot. Everything in the database, with the
    sign-in account, goes in one transaction: all of it, or nothing.
 4. If it stops or fails, fix what it names and run it again. A second run after it
    worked changes nothing.
@@ -168,8 +173,8 @@ Rehearse with a test account before the first real request.
 After restoring a backup, run the command again for every deletion completed since that
 backup. The request numbers and dates stay for this. Note them before you restore.
 
-Apple disconnection stays off until all of these are in place: the reviewed
-[grant SQL](../../supabase/proposals/apple-deletion-grant.sql), the draft
+Apple disconnection stays off until all of these are in place: the migration
+[20261226043000_apple_deletion_grant.sql](../../supabase/migrations/20261226043000_apple_deletion_grant.sql), the draft
 connection above, and the server secrets `VAYAD_APPLE_TEAM_ID`,
 `VAYAD_APPLE_KEY_ID`, `VAYAD_APPLE_PRIVATE_KEY` (the Sign in with Apple key) and
 `VAYAD_APPLE_GRANT_KEY` (32 random bytes, base64url). Losing the grant key makes

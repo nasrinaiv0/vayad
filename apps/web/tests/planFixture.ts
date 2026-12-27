@@ -22,7 +22,7 @@ export const estimate = (n: number, more: Partial<Estimate> = {}): Estimate => (
 
 /** A small copy of the service: it keeps the plans, and answers every change with the whole list. */
 export async function world(page: Page, {plans = [] as Plan[], estimates = [] as Estimate[], client = DIRK, share = true, broken = false} = {}) {
-  const state = {plans, estimates, sent: [] as Array<{path: string; body: unknown}>, failing: 0, broken};
+  const state = {plans, estimates, sent: [] as Array<{path: string; body: unknown}>, failing: 0, broken, leaving: false};
   await watchOutside(page, {share});
   const session = await prepare(page, true);
   await page.context().route('https://vayad-fixture.supabase.co/rest/v1/business_profiles*', route => route.fulfill({json: [{profile: {use: 'business', name: 'NasrinAI Software Development',
@@ -41,6 +41,7 @@ export async function world(page: Page, {plans = [] as Plan[], estimates = [] as
     const body = request.postDataJSON() as Record<string, unknown> | null;
     state.sent.push({path, body});
     const [, planId, action, position] = path.split('/');
+    if (state.leaving && (!planId || action === 'continue')) return route.fulfill({status: 409, json: {detail: 'Reminders wait because you asked us to delete your account'}});
     if (!planId) {
       const started = body as unknown as components['schemas']['NewMessagePlan'];
       const steps = started.steps.map((one, i) => ({...one, position: i + 1, status: 'planned' as const, settled_at: null}));

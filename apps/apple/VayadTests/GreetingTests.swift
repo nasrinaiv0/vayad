@@ -6,6 +6,14 @@ import XCTest
         try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 26, hour: hour, minute: minute)))
     }
 
+    /// The tools need 155 points on every phone. The narrowest ones keep the name alone.
+    func testTheGreetingTakesTheRoomTheToolsLeave() {
+        XCTAssertEqual([320, 375, 393, 440, 744, 1366].map { Welcome.room(onPage: $0) }, [70, 125, 140, 140, 240, 240])
+        XCTAssertLessThan(Welcome.room(onPage: 320), Welcome.roomToGreet)
+        XCTAssertGreaterThan(Welcome.room(onPage: 375), Welcome.roomToGreet)
+        XCTAssertEqual(Welcome.room(onPage: 0), 0)
+    }
+
     func testTheGreetingFollowsTheClock() throws {
         XCTAssertEqual(try [0, 4, 5, 11, 12, 17, 18, 23].map { Greeting(at: try at($0)) },
                        [.evening, .evening, .morning, .morning, .afternoon, .afternoon, .evening, .evening])

@@ -16,6 +16,47 @@ final class AriesRequestTests: XCTestCase {
         return idea
     }
 
+    /// The sentences that the web app reads too (contracts/messages/requests.json).
+    private struct Shared: Decodable {
+        struct Request: Decodable {
+            let text, client: String
+            let item, quantity, price, currency: String?
+            let terms: Int?
+            let asks: [String]?
+            let clear: Bool
+        }
+        let clients: [String]
+        let requests: [Request]
+        let other: [String]
+    }
+
+    func testTheSharedSentencesMeanTheSameHere() throws {
+        let url = try XCTUnwrap(Bundle(for: AriesRequestTests.self).url(forResource: "requests", withExtension: "json"))
+        let shared = try JSONDecoder().decode(Shared.self, from: Data(contentsOf: url))
+        XCTAssertGreaterThan(shared.requests.count, 15)
+        func request(_ text: String) -> AriesRequest {
+            AriesRequest.read(text, clients: shared.clients, today: Dates.day("2026-12-24")!, locale: english)
+        }
+        for one in shared.requests {
+            let found = request(one.text)
+            guard case .invoice(let idea) = found else { XCTFail("Not an invoice: \(one.text)"); continue }
+            let item = idea.items.first
+            XCTAssertEqual(idea.client, one.client, one.text)
+            XCTAssertEqual(item?.price, one.price, one.text)
+            // A currency that is the usual one doesn't have to be said.
+            XCTAssertEqual(idea.currency ?? "PHP", one.currency ?? "PHP", one.text)
+            XCTAssertEqual(idea.termsDays, one.terms, one.text)
+            if let wanted = one.item { XCTAssertEqual(item?.description, wanted, one.text) }
+            if let wanted = one.quantity { XCTAssertEqual(item?.quantity, wanted, one.text) }
+            XCTAssertEqual(DeviceAnswer(to: one.text, found).isClear, one.clear, one.text)
+            if let asks = one.asks { XCTAssertEqual(idea.checks.map(\.question), asks, one.text) }
+            else { XCTAssertEqual(idea.checks.filter { $0 != .client }.isEmpty, one.clear, "\(one.text): \(idea.checks)") }
+        }
+        for text in shared.other {
+            if case .invoice = request(text) { XCTFail("This is no invoice: \(text)") }
+        }
+    }
+
     func testAnInvoiceIsReadFromOneSentence() throws {
         let example = try invoice("Invoice for Horizon Studio, 3 hours x 1500")
         XCTAssertEqual(example.client, "Horizon Studio")
@@ -41,7 +82,7 @@ final class AriesRequestTests: XCTestCase {
     }
 
     func testAClientOfTheirOwnIsRecognised() throws {
-        XCTAssertEqual(try invoice("invoice river lane studio 2 days x 4000", clients: ["Lane", "River Lane Studio"]).client, "Lane")
+        XCTAssertEqual(try invoice("invoice river lane studio 2 days x 4000", clients: ["Lane", "River Lane Studio"]).client, "River Lane Studio", "The whole name comes before a part of it")
         XCTAssertEqual(try invoice("invoice river lane studio 2 days x 4000", clients: ["River Lane Studio"]).client, "River Lane Studio")
         XCTAssertEqual(try invoice("Start an invoice, 2 days x 4000", clients: ["Art"]).client, "", "Half a word is not a name")
     }
@@ -93,12 +134,43 @@ final class AriesRequestTests: XCTestCase {
         XCTAssertFalse(answer("Is an invoice for Dirk of 3 hours x 1500 fair?").isClear, "A question wants an answer")
         guard case .terms(let options) = answer("Write me a refund policy").card else { return XCTFail("No terms") }
         XCTAssertEqual(options.count, 3)
-        XCTAssertEqual(options[0].title, "Refunds and cancelling")
+        XCTAssertEqual(options[0].title, "Refunds and canceling")
         XCTAssertEqual(answer("How should I follow up with a client").card, DeviceAnswer.usualReminders)
         XCTAssertEqual(answer("Show my reminders").card, .page(.automation))
         XCTAssertTrue(answer("Show my reminders").isClear)
         XCTAssertNil(answer("Tell me a story").card)
         XCTAssertFalse(answer("Tell me a story").isClear)
+    }
+
+    /// On the web "2 days x 1500,50" became an invoice of 300,100. A comma before two digits is cents everywhere.
+    func testADecimalCommaIsNeverReadAsThousands() throws {
+        for (text, price) in [("Invoice for Horizon Studio, 2 days x 1500,50", "1500.5"), ("Invoice for Horizon Studio, 2 days x 1.500,50", "1500.5"),
+                              ("Invoice for Horizon Studio, 2 days x 1,500.50", "1500.5"), ("Invoice for Horizon Studio, 2 days x 1,500", "1500")] {
+            let item = try XCTUnwrap(invoice(text).items.first, text)
+            XCTAssertEqual(item.quantity, "2", text)
+            XCTAssertEqual(item.price.flatMap { Money.decimal(string: $0, digits: 4) }, Money.decimal(string: price, digits: 4), text)
+        }
+        // Nobody can tell 1500 from 1.50 here, so no price is guessed.
+        XCTAssertNil(try invoice("Invoice for Horizon Studio, 2 days x 1.500").items.first?.price)
+    }
+
+    /// "How should I answer a client who says the price is too high?" got "I can take you there." and a button to the clients.
+    func testAQuestionForAdviceIsNotAnsweredWithAPage() {
+        func answer(_ text: String, ai: Bool = true) -> DeviceAnswer { DeviceAnswer(to: text, read(text), ai: ai) }
+        for text in ["How should I answer a client who says the price is too high?", "How do I raise my price with an old client?",
+                     "My customer never pays on time and I am tired of it"] {
+            XCTAssertNil(answer(text).card, text)
+            XCTAssertFalse(answer(text).isClear, text)
+            XCTAssertEqual(answer(text).text, "On this device I can write an invoice from one sentence, offer ready-made terms and open pages. Other questions need Aries AI.")
+        }
+        XCTAssertTrue(answer("Tell me a story", ai: false).text.hasSuffix("Other questions need Aries AI, which isn’t available right now."))
+        // Someone who names a page still gets it.
+        XCTAssertEqual(answer("Overdue invoices").card, .page(.invoices))
+        XCTAssertFalse(answer("Overdue invoices").isClear)
+        XCTAssertEqual(answer("Show my clients").card, .page(.clients))
+        XCTAssertEqual(answer("Where are my templates?").card, .page(.templates))
+        XCTAssertEqual(DeviceAnswer.noDesigns.text, "I can’t make new designs right now. There are ready-made ones in Templates.")
+        XCTAssertEqual(DeviceAnswer.noDesigns.card, .page(.templates))
     }
 
     func testWhatIsWorthReadingAsAnInvoice() {

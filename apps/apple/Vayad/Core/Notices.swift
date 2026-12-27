@@ -101,16 +101,10 @@ final class NoticeStore {
     /// Payments that the service left out of the list.
     var more: Int { isOn(.all) ? report?.more ?? 0 : 0 }
 
-    /// The reminders to send now, the oldest payment first. Someone with two open invoices gets one reminder at a time.
-    var reminders: [MessagePlan] {
-        var served = Set<UUID>()
-        return messages.ready.sorted { $0.due_date < $1.due_date }.filter { served.insert($0.client?.id ?? $0.id).inserted }
-    }
-
     /// Everything that can be new, the most useful first. Seeing it doesn't change it, so the page can wait for it.
     var ids: [String] {
         guard isOn(.all) else { return [] }
-        let ready = reminders.map { ["ready", $0.id.uuidString.lowercased(), String($0.ready ?? 0)].joined(separator: ":") }
+        let ready = messages.ready.map { ["ready", $0.id.uuidString.lowercased(), String($0.ready ?? 0)].joined(separator: ":") }
         return ready + (late + soon).map(\.id) + replies.map(\.id)
     }
     /// How many the person has not seen yet. The bell shows a badge while there are any.

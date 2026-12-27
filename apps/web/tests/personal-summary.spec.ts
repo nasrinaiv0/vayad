@@ -82,7 +82,7 @@ test('Home says what is due, late and invoiced, keeps every currency exact, and 
 test('personal Home respects capability and keeps an unconfigured account free of sample amounts', async ({page}) => {
   let requests = 0;
   await personalHome(page, async route => { requests++; await route.fulfill({json: summary}); }, false);
-  await expect(page.getByText('Your invoices, organised')).toBeVisible();
+  await expect(page.getByText('Your invoices, organized')).toBeVisible();
   await expect(page.locator('main')).not.toContainText('Total collected');
   expect(requests).toBe(0);
 });

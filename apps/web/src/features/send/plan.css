@@ -1,13 +1,13 @@
 /* A plan of reminders, in a sheet or on the client's page */
 .send-plan { width: 100%; margin-block: 0; }
-.send-plan .plan-item, .send-plan .plan-row { background: var(--surface-2); }
+.send-plan .plan-item { background: var(--surface-2); }
 .send-plan button.plan-row { grid-template-columns: 32px minmax(0, 1fr) auto; }
 .send-plan button.plan-row > svg { color: var(--muted); }
 .send-plan button.plan-row > svg:dir(rtl) { transform: scaleX(-1); }
 .send-plan .plan-dot { background: var(--surface); }
 .send-plan .plan-dot[data-tone=done] { color: var(--positive); }
 .send-plan .plan-dot[data-tone=next] { background: var(--accent); color: var(--on-accent); }
-.send-plan div.plan-row:hover { background: var(--surface-2); }
+.send-plan div.plan-row:hover { background: none; }
 .plan-sheet { display: grid; gap: 12px; }
 .plan-hint { text-align: center; }
 .plan-more { justify-self: center; }
@@ -15,12 +15,12 @@
 .plan-card { display: grid; gap: 8px; padding-block: 12px; border-top: var(--line) solid var(--hairline); }
 .plan-card:last-child { padding-block-end: 0; }
 .section-header + .plan-card { padding-block-start: 0; border-top: 0; }
-.plan-card > header { position: relative; display: flex; align-items: center; gap: 8px; }
+.plan-card > header { display: grid; grid-template-columns: minmax(0, max-content) minmax(max-content, 1fr) auto; align-items: center; gap: 0 8px; }
 .plan-card > header h3 { font-size: .9375rem; }
+/* The open choices leave the columns above them as they were. */
+.plan-card > header > .small-menu { contain: inline-size; }
 .plan-card > header .icon-button { margin-inline: auto -10px; background: transparent; color: var(--text-2); }
-.plan-card > header:has(.small-menu) { z-index: 6; }
-.plan-card .ready-menu { inset-inline: auto 0; transform-origin: top right; }
 .plan-card > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: var(--label-size); }
 .plan-card > footer .link-button { flex: none; min-height: 44px; }
-.section-header:has(+ .plan-card) { align-items: center; margin-bottom: 0; }
+.section-header:has(+ .plan-card) { flex-wrap: wrap; align-items: center; margin-bottom: 0; }
 .plan-start { display: grid; justify-items: start; gap: 12px; padding-block-end: 6px; color: var(--text-2); }

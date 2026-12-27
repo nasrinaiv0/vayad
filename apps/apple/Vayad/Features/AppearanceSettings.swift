@@ -15,7 +15,10 @@ struct AppearanceSettings: View {
             SettingsGroup("Introduction film") {
                 IntroReplay().buttonStyle(.vayadQuiet)
             }
-            SettingsGroup(note: "Text size, bold text, contrast and transparency follow your device’s settings.") {}
+            SettingsGroup(note: "Text size, bold text, contrast and transparency follow your device’s settings.") {
+                Button("Reset appearance") { (theme, lessMotion) = ("system", false) }
+                    .buttonStyle(.vayadQuiet).disabled(theme == "system" && !lessMotion)
+            }
         }
         .innerPage("Appearance", backTo: String(localized: "Settings"))
     }
@@ -54,10 +57,10 @@ private struct ThemeChoice: View {
                 .padding(8).background(choice.id == "dark" ? Color.black : Color.white, in: Circle())
                 .frame(maxWidth: .infinity, minHeight: 60)
                 .background { ThemeSwatch(theme: choice.id) }
-            HStack(spacing: 4) {
-                Text(choice.name).vayadFont(.subheadline, isChosen ? .semibold : .medium)
-                if isChosen { VayadIcon(.check, size: 16) }
-            }
+                .overlay(alignment: .topTrailing) {
+                    if isChosen { VayadIcon(.check, size: 14).foregroundStyle(Look.canvas).padding(3).background(Look.ink, in: Circle()).padding(5) }
+                }
+            Text(choice.name).vayadFont(.subheadline, isChosen ? .semibold : .medium).lineLimit(1).minimumScaleFactor(0.8)
         }
         .padding(8)
         .background(isChosen ? Look.accent.opacity(0.22) : Color.clear, in: RoundedRectangle(cornerRadius: 18, style: .continuous))

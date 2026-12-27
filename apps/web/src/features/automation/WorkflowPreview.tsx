@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react';
 import {Badge, Segmented} from '../../components/ui/primitives';
 import {LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
 import {ApiError, isAbort} from '../../lib/api';
+import {FIRST_DAY, LAST_DAY} from '../../components/ui/DateField';
 import {addDays, useDraft} from '../../lib/draft';
 import type {Example} from './example';
 import {Occurrences} from './Occurrences';
@@ -103,8 +104,8 @@ export function PreviewPanels({preview,example}:{preview:Preview;example:Example
         <span className="muted-note">{rule.timezone}</span>
       </div>
       <div className="date-rows">
-        <label><span>Issue date</span><input type="date" value={issue} onChange={e=>e.target.value && setIssue(e.target.value)}/></label>
-        <label><span>Due date</span><input type="date" value={due} onChange={e=>e.target.value && setDue(e.target.value)}/></label>
+        <label><span>Issue date</span><input type="date" min={FIRST_DAY} max={LAST_DAY} value={issue} onChange={e=>e.target.value && setIssue(e.target.value)}/></label>
+        <label><span>Due date</span><input type="date" min={FIRST_DAY} max={LAST_DAY} value={due} onChange={e=>e.target.value && setDue(e.target.value)}/></label>
       </div>
       {error && <p role="alert" className="inline-error">{error}
         {error==='Preview unavailable' && <button type="button" className="link-button" onClick={retry}>Retry</button>}

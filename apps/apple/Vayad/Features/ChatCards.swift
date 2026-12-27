@@ -16,7 +16,7 @@ struct ChatCardView: View {
         case .design(let look):
             CardFrame(title: "Invoice design", button: "See designs", isLatest: isLatest) { act(.design(look)) } content: {
                 Text(verbatim: look).vayadFont(.body).foregroundStyle(Look.ink).fixedSize(horizontal: false, vertical: true)
-            } note: { DesignNotice() }
+            } note: { EmptyView() }
         case .reminders(let steps):
             CardFrame(title: "Reminder plan", button: "Open Automation", isLatest: isLatest) { act(.leave(.page(.automation))) } content: {
                 ReminderSteps(steps: steps)
@@ -95,12 +95,12 @@ private struct InvoiceCard: View {
     private var client: Text { idea.client.isEmpty ? Text("No client yet") : Text(verbatim: idea.client) }
 
     private func line(_ item: InvoiceIdea.Item) -> some View {
-        Beside(alignment: .firstTextBaseline) {
+        BalanceRow {
             VStack(alignment: .leading, spacing: 2) {
                 if !item.description.isEmpty { Text(verbatim: item.description).vayadFont(.body, .medium).foregroundStyle(Look.ink) }
                 Text(verbatim: idea.sum(of: item, usual: draft.currency)).vayadFont(.footnote).foregroundStyle(Look.muted)
             }
-        } trailing: { total }
+        } balance: { total }
         .accessibilityElement(children: .combine)
     }
 

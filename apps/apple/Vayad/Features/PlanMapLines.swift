@@ -64,7 +64,7 @@ struct MapLines: View {
     }
 
     private var wires: [MapWire] {
-        var wires = MapWire.all(shape.links(people: people, editable: true), in: boxes)
+        var wires = MapWire.all(shape.links(people: people, editable: true, answers: false), in: boxes)
         if let first = shape.dates.first, let last = shape.dates.last, let start = boxes[.addFirst], let end = boxes[.addDate],
            let left = boxes[.step(first.id)], let right = boxes[.step(last.id)] {
             wires.append(.shoulder(.init(part: .end, index: 100), plus: start, card: left))

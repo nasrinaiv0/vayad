@@ -13,7 +13,7 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   const snapshots = new Map<string, Complete>();
   const saves: string[] = [];
   const deleted: string[] = [];
-  let lost = true;
+  let lost = true, outOfReach = false;
   await page.route('**/api/v1/capabilities', async route => {
     const response = await route.fetch();
     await route.fulfill({response, json: {...await response.json(), complete_drafts_configured: true, draft_privacy_configured: true}});
@@ -78,6 +78,7 @@ test('a complete draft survives a lost response, reload, conflicting revision an
       return route.fulfill({json: assigned});
     }
     if (!assigned) return route.fulfill({status: 404, json: {detail: 'Unavailable'}});
+    if (outOfReach) return route.abort();
     if (request.method() === 'DELETE') {
       if (assigned.next_draft_id) return route.fulfill({status: 409});
       deleted.push(id);
@@ -127,6 +128,8 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await saveButton.click();
   await expect(page.getByText('Your invoices can’t be reached right now.', {exact: false})).toBeVisible();
   // The review has its own address: a reload stays there, and Back still leads to the editor.
+  // The app can't ask whether the first save arrived, so the next one repeats it.
+  outOfReach = true;
   await page.reload();
   await expect(reviewPage(page)).toBeVisible();
   await backToEditor(page);
@@ -134,6 +137,7 @@ test('a complete draft survives a lost response, reload, conflicting revision an
   await setDetails(page, {currency: 'JPY'});
   await save(page);
   await expect(page.getByRole('status').filter({hasText: 'Invoice saved'})).toBeVisible();
+  outOfReach = false;
   expect(saves[0]).toBe(saves[1]);
   const first = snapshots.get(saves[0]!)!;
   const committed = saves[2]!;

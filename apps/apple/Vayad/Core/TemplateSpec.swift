@@ -84,7 +84,7 @@ extension TemplateSpec.Palette {
         func colour(_ key: CodingKeys) throws -> String {
             let hex = try record.decode(String.self, forKey: key)
             guard HexColour.isValid(hex) else {
-                throw DecodingError.dataCorruptedError(forKey: key, in: record, debugDescription: "Not a colour")
+                throw DecodingError.dataCorruptedError(forKey: key, in: record, debugDescription: "Not a color")
             }
             return hex
         }

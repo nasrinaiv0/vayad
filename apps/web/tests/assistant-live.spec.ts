@@ -103,6 +103,33 @@ test('Not now keeps everything on this device, with a way back', async ({page}) 
   expect(sent).toHaveLength(1);
 });
 
+test('advice that needs AI is not answered with a page, and the way to AI stays under every such answer', async ({page}) => {
+  const sent = await chatting(page);
+  const dialog = await ask(page, 'How do I raise my price with an old client?');
+  await dialog.getByRole('button', {name: 'Not now'}).click();
+  await expect(dialog.getByText('Other questions need Aries AI.', {exact: false})).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Show clients'})).toHaveCount(0);
+  const toAi = dialog.getByRole('button', {name: 'Ask Aries AI'});
+  await expect(toAi).toBeVisible();
+  // Ready-made wording is a start, not an answer to the question.
+  await say(dialog, 'Should I ask new clients for a deposit?');
+  await expect(dialog.getByRole('button', {name: /^Use this/})).toHaveCount(3);
+  await expect(toAi).toBeVisible();
+  // What this device does in full needs no AI.
+  await say(dialog, 'Show my clients');
+  await expect(dialog.getByRole('button', {name: 'Show clients'})).toBeVisible();
+  await expect(toAi).toHaveCount(0);
+  await say(dialog, 'Design a sage green template with leaves');
+  await expect(dialog.getByText('I can’t make new designs right now.', {exact: false})).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Browse templates'})).toBeVisible();
+  await expect(toAi).toHaveCount(0);
+  await say(dialog, 'My old client pays late every time');
+  await toAi.click();
+  await dialog.getByRole('button', {name: 'Allow', exact: true}).click();
+  await expect(dialog.getByText('Start with your costs, then add your time.')).toBeVisible();
+  expect(sent).toHaveLength(1);
+});
+
 test('the choice is remembered after a reload, and a slow answer still arrives', async ({page}) => {
   const sent = await chatting(page);
   let dialog = await ask(page, 'What should I charge for a logo?');
@@ -206,6 +233,16 @@ test('every kind of suggestion has one button, and a claim that something was do
   await expect(dialog.locator('.button.primary')).toHaveCount(0); // only the newest card has the main button
   await dialog.getByRole('button', {name: 'Open Automation'}).click();
   await expect(page).toHaveURL(/#automation$/);
+});
+
+test('an invoice written by AI keeps the currency the person named', async ({page}) => {
+  await chatting(page, () => answer('Here is an idea.', {kind: 'draft', client: 'Dirk', description: 'Logo design', quantity: '3', unit: 'hr', unit_price: '1500'}));
+  const dialog = await ask(page, 'Could a logo for Dirk cost €1,500 an hour?');
+  await dialog.getByRole('button', {name: 'Allow', exact: true}).click();
+  const card = dialog.getByRole('region', {name: 'Invoice', exact: true});
+  await expect(card.last()).toContainText('€4,500.00');
+  await say(dialog, 'And with dollars, so $1,500?');
+  await expect(card.last()).toContainText('Which currency? I kept your usual one.');
 });
 
 test('an answer written by AI can be reported, with the answer itself', async ({page}) => {

@@ -3,7 +3,7 @@ import {FileSpreadsheet, FileText, Plus} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
 import {useToast} from '../../components/ui/Toast';
 import {importRoom, isBlankDraftLine, priceAtCurrencyPrecision, termsLabel, useDraft, type TotalsState} from '../../lib/draft';
-import {formatDecimal} from '../../lib/format';
+import {formatDecimal, longAmount} from '../../lib/format';
 import {isDraftCurrency} from '../../lib/markets';
 import {lineDetail} from './draftText';
 import type {DraftedInvoice} from './lineImport/ImportAnalysis';
@@ -33,16 +33,16 @@ export function LineItems({totals, onOpen, onAdd}: {totals: TotalsState; onOpen:
   return <section aria-labelledby="lines-title" className="lines-block">
     <h2 id="lines-title" className="block-title">Items</h2>
     <ul className="card list-card lines">
-      {draft.lines.map((line, index) => <li key={line.id} className="row-item">
-        <button type="button" className="row" onClick={() => onOpen(line.id)}>
+      {draft.lines.map((line, index) => { const amount = ready ? formatDecimal(draft.currency, ready.lines[index]?.total ?? '') : '—'; return <li key={line.id} className="row-item">
+        <button type="button" className="row" data-long={longAmount(amount)} onClick={() => onOpen(line.id)}>
           <span className="row-icon"><Icon as={FileText} size={17}/></span>
           {/* Accessible name = "Edit line N:" + the visible text (WCAG 2.5.3). */}
           <span className="row-main"><span className="visually-hidden">Edit line {index + 1}: </span>
             <strong>{line.description || (blank ? 'Your first item' : `Item ${index + 1}`)}</strong>
             <small>{blank ? 'Add what you provided and its price' : <>{lineDetail(line, draft.currency)}{line.discount_percent !== '0' && ` · −${line.discount_percent}%`}{line.tax_percent !== '0' && ` · tax ${line.tax_percent}%`}</>}</small></span>
-          <span className="row-end"><strong className="amount">{ready ? formatDecimal(draft.currency, ready.lines[index]?.total ?? '') : '—'}</strong></span>
+          <span className="row-end"><strong className="amount">{amount}</strong></span>
         </button>
-      </li>)}
+      </li>; })}
     </ul>
     <div className="line-actions">
       <button type="button" className="button dashed" onClick={onAdd} disabled={draft.lines.length >= MOST_LINES}><Icon as={Plus} size={18}/>Add line item</button>

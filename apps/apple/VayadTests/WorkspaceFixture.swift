@@ -37,6 +37,10 @@ struct DemoStep: Decodable, Hashable, Sendable {
     let reason: String
 }
 
+enum DemoStatus: String, Decodable, Sendable {
+    case draft, ready, sent, partiallyPaid = "partially_paid", paid, overdue, void
+}
+
 struct DemoInvoice: Decodable, Identifiable, Hashable, Sendable {
     let id: String
     let number: String
@@ -50,7 +54,7 @@ struct DemoInvoice: Decodable, Identifiable, Hashable, Sendable {
     let dueDate: String
     let paidAt: String?
     let lifecycle: String
-    let status: InvoiceStatus
+    let status: DemoStatus
     let delivery: String
     let automation: String
     let nextSendLocal: String?

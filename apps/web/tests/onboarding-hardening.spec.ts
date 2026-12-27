@@ -36,7 +36,7 @@ async function mockSupabase(page: Page, profiles: () => unknown[], delayMs = 0) 
   });
 }
 
-test('logo colours reach the design brief under the production image policy', async ({page}) => {
+test('logo colors reach the design brief under the production image policy', async ({page}) => {
   // Production serves img-src 'self' blob:, so a data: image never decodes there.
   await page.route('http://127.0.0.1:4173/', async route => {
     const response = await route.fetch();
@@ -166,6 +166,7 @@ test('signing out removes the account’s business profile from this device', as
   await page.getByRole('button', {name: 'Use this design'}).click();
   await page.getByRole('button', {name: 'Start invoicing'}).click();
   await expect(page.getByRole('navigation', {name: 'Primary'})).toBeVisible();
+  await page.getByRole('banner').getByRole('button', {name: /^Back to/}).click();
   await expect.poll(() => page.evaluate(key => localStorage.getItem(key), 'vayad.profile.' + uid)).toContain('Mara Santos');
   await page.getByRole('banner').getByRole('button', {name: /Switch account/}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Log out'}).click();
@@ -240,7 +241,8 @@ for (const [status, code, expected] of [
   });
 }
 
-test('an expired code says so and offers a new one', async ({page}) => {
+// The service gives a wrong code and an expired one the same answer, so the words have to fit both.
+test('a code that doesn’t work asks to check the digits or to send a new one', async ({page}) => {
   await page.route(`${SUPABASE}/auth/v1/otp**`, route => route.fulfill({json: {}}));
   await page.route(`${SUPABASE}/auth/v1/verify**`, route => route.fulfill({status: 403, json: {code: 403, error_code: 'otp_expired', msg: 'fixture'}}));
   await page.goto('/#home');
@@ -249,7 +251,7 @@ test('an expired code says so and offers a new one', async ({page}) => {
   await page.getByLabel('Email address').fill('owner@example.test');
   await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
   await page.getByLabel('Sign-in code').fill('123456');
-  await expect(page.getByText('That code has expired or was already used. Send a new one.')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText('That code didn’t work. Check the digits, or send a new one.');
   // The wrong code shakes, then clears for another try.
   await expect(page.getByLabel('Sign-in code')).toHaveValue('');
 });
@@ -361,10 +363,17 @@ test('AI designs run only after the person asks for them', async ({page}) => {
   await page.setViewportSize({width: 320, height: 568});
   await expect.poll(() => page.locator('.design-card').first().evaluate(card =>
     card.querySelector('.design-meta-row')!.getBoundingClientRect().top - card.querySelector('.pi')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
-  await expect(create).toHaveAccessibleDescription('Sends your category, style and logo colours to an AI provider.');
+  await expect(create).toHaveAccessibleDescription('Sends your category, style and logo colors to an AI provider.');
   expect(asked.every(value => value === false)).toBe(true);
   asked.length = 0;
   await create.click();
+  const question = page.getByRole('region', {name: 'Let AI make the design?'});
+  await question.getByRole('button', {name: 'Not now'}).click();
+  await expect(create).toBeFocused();
+  await create.click();
+  await expect(question).toContainText('OpenRouter');
+  expect(asked).toEqual([]);
+  await question.getByRole('button', {name: 'Allow', exact: true}).click();
   await expect.poll(() => asked.at(-1)).toBe(true);
   // The outcome is reported in place of the offer, including when AI could not be used.
   await expect(create).toHaveCount(0);

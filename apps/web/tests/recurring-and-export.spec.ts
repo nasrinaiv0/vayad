@@ -1,11 +1,15 @@
 import {completeEmailSignIn, emptyAccount} from './helpers';
+import {prepare} from './sessionFixture';
 import {readFile} from 'node:fs/promises';
 import {expect, test} from '@playwright/test';
 
-test('private schedules can be created, paused and cancelled, and personal records can be exported', async ({page}) => {
+/** A day as Manila has it, counted from today. */
+const localDay = (days: number) => new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Manila'}).format(Date.now() + days * 86_400_000);
+
+test('private schedules can be created, paused and canceled, and personal records can be exported', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await page.emulateMedia({colorScheme: 'dark', reducedMotion: 'reduce'});
-  const uid = '11111111-1111-4111-8111-111111111111';
+  const uid = '11111111-1111-4111-8111-111111111111', start = localDay(6);
   const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: uid, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
   const source = {id: '81111111-1111-4111-8111-111111111111', currency: 'PHP', created_at: '2026-12-07T00:00:00Z', items: [{quantity: '2', unit_price: '19.75'}]};
   const initial = {id: 'fictional-rule', source_draft_id: source.id, cadence: 'monthly', timezone: 'Asia/Manila',
@@ -54,7 +58,7 @@ test('private schedules can be created, paused and cancelled, and personal recor
     expect(request.headers().authorization).toBe('Bearer ' + token);
     if (path.pathname === '/rest/v1/invoice_drafts') return route.fulfill({json: [source, legacy]});
     if (path.pathname === '/rest/v1/invoice_draft_snapshots') return route.fulfill({json:
-      path.searchParams.get('select') === 'draft_id' ? [{draft_id: source.id}] : []});
+      path.searchParams.get('select')?.startsWith('draft_id') ? [{draft_id: source.id, client: 'Haven Coffee', number: 'INV-0102', total: '1500.00'}] : []});
     if (path.pathname === '/rest/v1/rpc/recurring_drafts_worker_available') return route.fulfill({json: false});
     if (path.pathname === '/rest/v1/recurring_draft_runs') {
       expect(path.searchParams.get('owner_id')).toBe('eq.' + uid);
@@ -66,7 +70,7 @@ test('private schedules can be created, paused and cancelled, and personal recor
         return route.fulfill({json: rule ? [rule] : []});
       }
       if (request.method() === 'POST') {
-        expect(request.postDataJSON()).toEqual({source_draft_id: source.id, cadence: 'monthly', timezone: 'Asia/Manila', start_date: '2027-01-01'});
+        expect(request.postDataJSON()).toEqual({source_draft_id: source.id, cadence: 'monthly', timezone: 'Asia/Manila', start_date: start});
         rule = {...initial};
         return route.fulfill({status: 201, body: ''});
       }
@@ -89,23 +93,35 @@ test('private schedules can be created, paused and cancelled, and personal recor
   await completeEmailSignIn(page);
   await expect(page.getByText('Schedules are waiting', {exact: false})).toBeVisible();
   await expect(page.getByLabel('Invoice to repeat').locator('option')).toHaveCount(2);
-  await page.getByLabel('Invoice to repeat').selectOption(source.id);
-  await page.getByLabel('First run date').fill('2027-01-01');
-  await page.getByLabel('Time zone').fill('Asia/Manila');
+  // People tell their invoices apart by number, client and amount.
+  await page.getByLabel('Invoice to repeat').selectOption({label: 'INV-0102 · Haven Coffee · ₱1,500.00'});
+  await page.getByRole('button', {name: /^Time zone/}).click();
+  await page.getByRole('dialog', {name: 'Time zone'}).getByRole('searchbox').fill('manila');
+  await page.getByRole('dialog', {name: 'Time zone'}).getByRole('button', {name: 'Asia/Manila'}).click();
+  await expect(page.getByRole('button', {name: /^Time zone/})).toContainText('Asia/Manila');
+  const first = page.getByLabel('First run date');
+  await first.fill(localDay(-1));
+  await page.getByRole('button', {name: 'Save schedule'}).click();
+  expect(await first.evaluate((input: HTMLInputElement) => input.validity.rangeUnderflow)).toBe(true);
+  expect(rule).toBeNull();
+  await first.fill(start);
+  // The job runs once a day at one moment for the whole world, so the page names no hour.
+  await expect(page.getByText('Each copy is made during its day in this time zone.')).toBeVisible();
   await page.getByRole('button', {name: 'Save schedule'}).click();
   await expect(page.getByRole('button', {name: 'Pause', exact: true})).toBeVisible();
+  await expect(page.getByRole('region', {name: 'Saved schedules'})).toContainText('INV-0102 · Haven Coffee · ₱1,500.00');
   await page.screenshot({path: test.info().outputPath('recurring-drafts.png')});
   await page.getByRole('button', {name: 'Pause', exact: true}).click();
   await expect(page.getByText('Paused', {exact: true})).toBeVisible();
   await page.getByRole('button', {name: 'Resume', exact: true}).click();
   await expect(page.getByRole('button', {name: 'Pause', exact: true})).toBeVisible();
-  await page.getByRole('button', {name: 'Cancel schedule', exact: true}).click();
-  await page.getByRole('dialog').getByRole('button', {name: 'Cancel schedule', exact: true}).click();
+  await page.getByRole('button', {name: 'Remove', exact: true}).click();
+  await page.getByRole('dialog').getByRole('button', {name: 'Remove', exact: true}).click();
   await expect(page.getByText('No saved schedules yet')).toBeVisible();
 
   await page.goto('/#settings/automation-history');
   await expect(page.getByText('Invoice ready to check')).toBeVisible();
-  await expect(page.getByText('Scheduled for 1 Jan 2027, 00:00')).toBeVisible();
+  await expect(page.getByText('Scheduled for Jan 1, 2027')).toBeVisible();
   await page.screenshot({path: test.info().outputPath('automation-history.png')});
 
   await page.goto('/#settings/export');
@@ -132,10 +148,41 @@ test('private schedules can be created, paused and cancelled, and personal recor
   expect(result.drafts).toEqual([{...legacy, section: 'drafts', snapshot: null}]);
   expect(result.business_profile).toEqual([{...profile, section: 'business_profile'}]);
   expect(sections).toEqual(['drafts', 'drafts', 'clients', 'recurring_drafts', 'recurring_runs', 'privacy_requests', 'business_profile',
-    'recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups', 'message_plans', 'ai_reports', 'terms_accepted', 'account']);
+    'recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups', 'message_plans',
+    'message_accounts', 'message_agreements', 'message_sends', 'ai_reports', 'terms_accepted', 'account']);
   // The same names and shapes as the direct download.
   expect(result.recorded_payments).toEqual([{id: 'fictional-payment', amount: '40.00', currency: 'PHP'}]);
   expect(result.mailboxes).toEqual([]);
   expect(result).toMatchObject({follow_ups_paused: true, plan: null});
   expect(result).not.toHaveProperty('account');
+});
+
+test.describe('with an account that has invoices', () => {
+  test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}});
+  test('a schedule names the invoice it copies, also after that invoice was changed or when it is an old one', async ({page}) => {
+    const id = (n: number) => `8${n}000000-0000-4000-8000-000000000001`, [changed, latest, old] = [id(1), id(2), id(3)];
+    const names: Record<string, [string, string, string]> = {[changed]: ['INV-0102', 'Haven Coffee', '1500.00'], [latest]: ['INV-0102', 'Haven Coffee', '1700.00'], [old]: ['INV-0001', 'Amihan Studio', '300.00']};
+    const {login} = await prepare(page, true);
+    await page.context().route('https://vayad-fixture.supabase.co/rest/v1/**', route => {
+      const {pathname, searchParams} = new URL(route.request().url()), table = pathname.split('/').at(-1);
+      const asked = (column: string) => Object.keys(names).filter(one => searchParams.get(column)?.includes(one));
+      // The old one is past the first page of saved invoices, so only its id finds it.
+      if (table === 'invoice_drafts') return route.fulfill({json: (searchParams.has('id') ? asked('id') : [latest, changed]).map(one => ({id: one, created_at: '2026-12-08T00:00:00Z', currency: 'PHP', items: [{quantity: '1', unit_price: '300.00'}]}))});
+      if (table === 'invoice_draft_snapshots') return route.fulfill({json: searchParams.has('previous_draft_id') ? [{previous_draft_id: changed}]
+        : asked('draft_id').map(one => ({draft_id: one, number: names[one]![0], client: names[one]![1], total: names[one]![2]}))});
+      if (table === 'recurring_drafts_worker_available') return route.fulfill({json: true});
+      if (table === 'recurring_draft_rules') return route.fulfill({json: [changed, old].map(one => ({id: 'rule-' + one, source_draft_id: one, cadence: 'monthly', timezone: 'Asia/Manila',
+        next_run_at: '2026-12-31T16:00:00Z', last_generated_at: null, enabled: true}))});
+      return route.fallback();
+    });
+    await login();
+    await page.getByText('Skip for now').click();
+    await page.goto('/#settings/recurring');
+    const schedules = page.getByRole('region', {name: 'Saved schedules'}).getByRole('listitem');
+    await expect(schedules).toHaveCount(2);
+    await expect(schedules.nth(0)).toContainText('INV-0102 · Haven Coffee · ₱1,500.00');
+    await expect(schedules.nth(1)).toContainText('INV-0001 · Amihan Studio · ₱300.00');
+    // A day in the person's own format. The job has no hour of its own.
+    await expect(schedules.nth(0)).toContainText('Next run Jan 1, 2027 · Asia/Manila');
+  });
 });

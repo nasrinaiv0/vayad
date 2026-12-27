@@ -69,7 +69,7 @@ export function useInvoiceActions({owner, archived, canDelete, onDuplicate, onMo
     const {client_id: client} = invoice, waiting = isOpen(invoice.state) && !archived;
     return [
       ...(waiting && client ? [{label: 'Record payment', icon: Wallet, act: () => setOpen({invoice, sheet: {kind: 'pay', client}})}] : []),
-      ...(waiting && client && plans.status === 'ready' && !planned.has(invoice.root_id) ? [{label: 'Plan reminders', icon: BellRing, act: () => void plan(invoice, client)}] : []),
+      ...(waiting && client && plans.status === 'ready' && !planned.has(invoice.root_id) ? [{label: 'Start reminders', icon: BellRing, act: () => void plan(invoice, client)}] : []),
       ...(client ? [{label: 'Open client', icon: UserRound, act: () => onClient(client)}]
         // Payments and reminders belong to a client, so an unknown one can be added from here.
         : invoice.client_name ? [{label: 'Add to clients', icon: UserPlus, act: () => setOpen({invoice, sheet: {kind: 'client', id: crypto.randomUUID()}})}] : []),

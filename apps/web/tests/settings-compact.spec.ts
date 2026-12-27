@@ -8,7 +8,7 @@ test.use({viewport:{width:390,height:844},reducedMotion:'reduce',colorScheme:'da
 // every legal document one tap away.
 const SECTIONS={
   Account:['Profile & plan'],
-  Invoicing:['Business details & invoice design','Payment methods','Terms & policies','Invoice defaults','Connected accounts','Automation & AI'],
+  Invoicing:['Business details & invoice design','Payment methods','Terms & policies','Invoice defaults','Connected accounts','Message apps','Automation & AI'],
   Preferences:['Appearance','Language & region','Notifications'],
   'Sign-in & privacy':['Two-factor authentication','Signed-in devices','Privacy & security'],
   'Data & cloud':['Data & storage','Delete account'],

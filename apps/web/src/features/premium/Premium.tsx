@@ -17,7 +17,7 @@ const PLANS = [
 type PlanId = typeof PLANS[number]['id'];
 
 const INCLUDED: ReadonlyArray<readonly [ReactNode, string, string]> = [
-  [<Icon as={Palette} size={20}/>, 'Your brand on every page', 'Pick a design, then change its colours, headings and artwork.'],
+  [<Icon as={Palette} size={20}/>, 'Your brand on every page', 'Pick a design, then change its colors, headings and artwork.'],
   [<Icon as={QrCode} size={20}/>, 'Up to three ways to pay', 'Print QR codes and account details. Clients pay you directly.'],
   [<Icon as={CalendarClock} size={20}/>, 'Recurring invoices', 'Set a schedule. Each invoice waits for your check before you send it.'],
   [<AriesGlyph size={20}/>, 'Help from Aries', 'Start with a brief description and check the suggested line items.'],

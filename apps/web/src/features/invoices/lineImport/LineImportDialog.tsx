@@ -74,7 +74,7 @@ export function LineImportDialog({currency, room, current, replacing, onImport, 
     <div className="form-stack">
       <p className="field-hint">Copy rows from Sheets or Excel. Include the column names if you have them.</p>
       <label className="field"><span className="field-label">Cells</span>
-        <textarea data-autofocus rows={5} className="import-paste" spellCheck={false} value={stage.text} placeholder="Paste your cells here"
+        <textarea data-autofocus rows={5} className="import-paste" spellCheck={false} value={stage.text} placeholder={'Web design\t1\t12,000'}
           onChange={e => setStage({...stage, text:e.target.value, error:e.target.value.length > MAX_PASTE ? 'Paste fewer rows or choose a file instead.' : ''})}/>
       </label>
       {stage.error && <p role="alert" className="inline-error">{stage.error}</p>}

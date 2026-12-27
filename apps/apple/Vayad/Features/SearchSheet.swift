@@ -10,11 +10,9 @@ struct SearchSheet: View {
     @State private var isTyping = false
     @State private var attempt = 0
 
-    init(words: String = "", open: @escaping (SearchResult) -> Void) {
+    init(desk: SearchDesk? = nil, open: @escaping (SearchResult) -> Void) {
         self.open = open
-        let desk = SearchDesk()
-        desk.words = words
-        _desk = State(initialValue: desk)
+        _desk = State(initialValue: desk ?? SearchDesk())
     }
 
     private struct Question: Equatable {
@@ -43,7 +41,7 @@ struct SearchSheet: View {
                 if groups.isEmpty { nothing }
             }
             .sheetTitle(Text("Search"))
-            .searchable(text: $desk.words, isPresented: $isTyping, placement: place, prompt: prompt)
+            .searchable(text: $desk.words, isPresented: $isTyping, placement: place, prompt: "Search Vayad")
             .onSubmit(of: .search) { if let first = groups.first?.results.first { open(first) } }
             .autocorrectionDisabled()
             .sheetClose { dismiss() }
@@ -58,10 +56,6 @@ struct SearchSheet: View {
         #else
         return .automatic
         #endif
-    }
-
-    private var prompt: LocalizedStringKey {
-        draft.savesInAccount ? "Search clients, invoices, settings…" : "Search clients and settings…"
     }
 
     private var failure: some View {
@@ -123,9 +117,9 @@ private struct SearchRow: View {
         HStack(spacing: Look.gap) {
             ClientAvatar(name: contact.name)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: contact.name).vayadFont(.body, .medium).foregroundStyle(Look.ink)
+                Text(verbatim: contact.name).vayadFont(.body, .medium).foregroundStyle(Look.ink).lineLimit(3)
                 Group {
-                    if contact.email.isEmpty { Text("No email") } else { Text(verbatim: contact.email) }
+                    if let reach = contact.reach { Text(verbatim: reach) } else { Text("No email or phone yet") }
                 }
                 .vayadFont(.footnote).foregroundStyle(Look.muted)
             }

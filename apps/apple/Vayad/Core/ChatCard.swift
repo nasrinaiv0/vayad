@@ -11,9 +11,9 @@ enum ChatCard: Hashable, Sendable {
     case reminders([AnswerCard.Reminder])
     case page(AnswerCard.Page)
 
-    init(_ card: AnswerCard, currency: String) {
+    init(_ card: AnswerCard, currency: String, asksCurrency: Bool = false) {
         switch card {
-        case .draft(let line): self = .invoice(InvoiceIdea(line, currency: currency))
+        case .draft(let line): self = .invoice(InvoiceIdea(line, currency: currency, asksCurrency: asksCurrency))
         case .terms(let options): self = .terms(options)
         case .design(let look): self = .design(look)
         case .reminders(let steps): self = .reminders(steps)

@@ -44,7 +44,7 @@ final class AssistantTests: XCTestCase {
 
     func testAPrivateNewMessageNeverBecomesAQuestion() {
         for (text, words) in [("Call me on +63 917 555 0123", PrivateDetails.warning), ("  ", "Write a message first."),
-                              (String(repeating: "a", count: 1001), "Use at most 1000 characters.")] {
+                              (String(repeating: "a", count: 1001), String(localized: "Use at most \(1000) characters."))] {
             XCTAssertThrowsError(try ChatQuestion([.person(text)], currency: "PHP", canDesign: false)) {
                 XCTAssertEqual($0 as? APIError, .validation(words))
             }

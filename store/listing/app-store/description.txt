@@ -1,25 +1,21 @@
-Vayad turns your work into a tidy invoice draft. Add a client, list what you did, and the total is worked out for you.
+Vayad makes your invoices. Add a client and list what you did. Vayad works out the total and fills in the next invoice number.
 
-WITH EVERY ACCOUNT
-• Write drafts with as many as 50 lines
-• Add discounts and tax to any line
+WHAT YOU CAN DO
+• Make invoices with up to 50 items
+• Bring in items from a spreadsheet or a CSV file
+• Add discounts and tax to any item
+• Let the number count on: INV-0103 is followed by INV-0104
+• Choose the title your client reads, such as Invoice or Billing statement
 • Use your logo, or your business name in its place
-• Save a PDF
-
-WITH VAYAD PREMIUM
-• Type one line, such as "Invoice Dirk 3 hours of design at 1,500, due in 14 days", and check the draft it makes
-• See what is due and overdue on your Home page
-• Open a client to see their estimates, the payments you recorded and their history
-• Get a list of what is late or due soon
-• Add a widget to your Home Screen, or ask Siri who owes you
-• Preview reminder dates before you plan them
-• Keep saved drafts in one place
+• Add how your client can pay you
+• Check the whole page before it goes out
+• Save a clean PDF
+• Use it in light or dark, in the way your country writes dates and money
 
 GOOD TO KNOW
-• Reading a typed line happens on your device. It needs an iPhone or iPad with Apple Intelligence turned on. On other devices, use the form.
-• PDFs are draft estimates. They aren't tax invoices or official receipts.
-• Vayad doesn't take payments. Amounts marked as collected are the ones you recorded.
-• Reminder previews don't send email.
+• Vayad works out every total. Check each invoice before you send it.
+• Vayad doesn't take payments.
+• Vayad doesn't register invoices with a tax authority. Check what your country asks an invoice to show.
 • Vayad is for people aged 18 and over.
 
 Questions? Write to support@nasrinai.com.

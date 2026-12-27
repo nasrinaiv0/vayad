@@ -29,6 +29,12 @@ import XCTest
         XCTAssertEqual(actions(desk), [.reminders])
         desk.words = "INVOICE"
         XCTAssertEqual(actions(desk), [.newInvoice, .invoices, .templates])
+        desk.words = "archive"
+        XCTAssertEqual(actions(desk), [.invoices])
+        desk.words = "create"
+        XCTAssertEqual(actions(desk), [.newInvoice])
+        desk.words = "resume"
+        XCTAssertEqual(actions(desk, open: true), [.resume])
         desk.words = "zebra"
         XCTAssertTrue(desk.groups(premium: true, hasOpenInvoice: true, for: .init()).isEmpty)
     }

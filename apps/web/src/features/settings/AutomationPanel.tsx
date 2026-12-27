@@ -6,6 +6,7 @@ import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {activityText, formatInstant} from '../../lib/format';
 import type {Route} from '../../lib/router';
 import {useWorkspaceData} from '../../lib/workspace';
+import {useAiConsent} from '../chat/consent';
 import {RecurringDraftHistory} from './RecurringDrafts';
 import {Block, LinkRow} from './SettingsParts';
 
@@ -28,10 +29,12 @@ export function AutomationPanel({account, allowHelp, setAllowHelp, onOpen}: {
   </div>;
 }
 
-/** The one switch for what the chat may send, with what goes and what never goes. */
+/** The switches for what Aries may send, with what goes and what never goes. */
 function AriesChoice({account, allowHelp, setAllowHelp}: {account: User | null; allowHelp: boolean; setAllowHelp: (allowed: boolean) => void}) {
   const {capabilities} = useWorkspaceData();
   const ready = capabilities?.ai_assistant === true;
+  const [designs, setDesigns] = useAiConsent(account?.id ?? null, 'designs');
+  const offersDesigns = capabilities?.ai_designs_configured === true || capabilities?.ai_backgrounds_configured === true;
   return <section className="card panel-card" aria-label="What Aries may send">
     <p>Aries is an AI assistant. It writes, suggests and explains. It never sends, issues, pays or deletes anything for you.</p>
     <ul className="toggle-list"><li><span>AI answers</span><Toggle label="AI answers" checked={allowHelp}
@@ -43,7 +46,9 @@ function AriesChoice({account, allowHelp, setAllowHelp}: {account: User | null; 
       <div><dt>What is never sent</dt><dd>Your client list, saved invoices and bank details</dd></div>
       <div><dt>Who receives it</dt><dd>An AI provider, through OpenRouter. We ask it to keep no copy.</dd></div>
     </dl>
-    <p className="fine-print">Template designs and page backgrounds are separate. They send the look you describe, your business category and your colours, and only when you choose See designs or Add a background.</p>
+    <ul className="toggle-list"><li><span>AI designs</span><Toggle label="AI designs" checked={designs}
+      disabled={!account || !(offersDesigns || designs)} onChange={setDesigns}/></li></ul>
+    <p className="fine-print">Template designs and page backgrounds are separate. They send the look you describe, your business category and your colors, and only when you ask for them.</p>
   </section>;
 }
 

@@ -14,21 +14,24 @@ struct SetupPage<Content: View>: View {
     let next: () -> Void
     @ViewBuilder let content: () -> Content
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.verticalSizeClass) private var height
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("vayad.reduceMotion") private var lessMotion = false
 
     var body: some View {
         SettingsForm {
-            Section {
-                FoxChase().frame(maxWidth: 300).frame(height: 132).frame(maxWidth: .infinity).id(flow.isLast).accessibilityHidden(true)
+            if height != .compact {
+                Section {
+                    FoxChase().frame(maxWidth: 300).frame(height: 132).frame(maxWidth: .infinity).id(flow.isLast).accessibilityHidden(true)
+                }
+                .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             }
-            .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             content()
-            // At the largest text sizes the words move with the page, so they never cover it.
-            if textSize.isAccessibilitySize { Section { said }.listRowBackground(Color.clear) }
+            if wordsScroll { Section { said }.listRowBackground(Color.clear) }
         }
         .animation(reduceMotion || lessMotion ? nil : .snappy(duration: 0.3), value: flow.step)
-        .safeAreaInset(edge: .bottom) { footer }
+        .selectsNumbers()
+        .formFoot(on: Look.canvas) { footer }
         .toolbar { bar }
         .sheetTitle(Text("Set up Vayad"))
         .interactiveDismissDisabled(isBusy || !(flow.isFirst || flow.isLast))
@@ -45,19 +48,16 @@ struct SetupPage<Content: View>: View {
         #endif
     }
 
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SetupProgress(flow: flow)
-            if let answer { SettingsAnswerLine(answer: answer) }
-            if !textSize.isAccessibilitySize { said }
-            Button(action: next) { Text(isBusy ? "Saving…" : button).frame(maxWidth: .infinity) }
-                .buttonStyle(.vayadPrimary).disabled(isBusy || !isReady)
-        }
-        .frame(maxWidth: 640)
-        .padding(.horizontal, 20).padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
-        .background(Look.canvas)
+    @ViewBuilder private var footer: some View {
+        SetupProgress(flow: flow)
+        if let answer { SettingsAnswerLine(answer: answer) }
+        if !wordsScroll { said.frame(maxWidth: .infinity, alignment: .leading) }
+        Button(action: next) { Text(isBusy ? "Saving…" : button).frame(maxWidth: .infinity) }
+            .buttonStyle(.vayadPrimary).disabled(isBusy || !isReady)
     }
+
+    /// With very large text, and on a phone on its side, the words move with the page, so they never cover it.
+    private var wordsScroll: Bool { textSize.isAccessibilitySize || height == .compact }
 
     private var said: some View { SetupGuide(words: guide, progress: flow.isLast ? nil : flow.progress) }
 }

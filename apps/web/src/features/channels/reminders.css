@@ -1,0 +1,18 @@
+.reminders { min-height: 100svh; display: grid; align-content: center; justify-items: center; gap: 16px;
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.reminders-card { width: min(100%, 420px); padding: 28px 20px 20px; }
+.reminders-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.reminders-step:focus { outline: none; }
+.reminders-head { display: grid; gap: 8px; text-align: center; }
+.reminders-head h1 { font-size: 1.375rem; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; }
+.reminders-head p { margin: 0; color: var(--text-2); line-height: 1.45; overflow-wrap: anywhere; text-wrap: pretty; }
+.reminders-facts { margin: 0; padding: 4px 14px; border-radius: var(--radius-lg); background: var(--surface-2); }
+.reminders-facts dt { flex: none; }
+.reminders-answers { display: grid; gap: 8px; }
+.reminders-step > .empty { padding-block: 4px 0; }
+.reminders-check { display: grid; justify-items: center; }
+.reminders-check .link-button { min-height: 44px; }
+.reminders-loading { display: grid; gap: 14px; min-height: 300px; align-content: start; }
+.reminders-loading .skeleton { height: 44px; border-radius: var(--radius-md); }
+.reminders-brand { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: .8125rem; }
+@media (forced-colors: active) { .reminders-facts { border: 1px solid CanvasText; } }

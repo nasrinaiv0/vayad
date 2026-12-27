@@ -73,7 +73,7 @@ export function AccountMfa({user, onSignIn}: {user: User | null; onSignIn: () =>
       else {
         setSetup(null);
         setAttempt(n => n + 1);
-        setMessage(abandoned ? 'Setup cancelled.' : 'Authenticator removed.');
+        setMessage(abandoned ? 'Setup canceled.' : 'Authenticator removed.');
       }
     } catch { setMessage('Vayad couldn’t reach the sign-in service. Try again.'); }
     finally { setBusy(false); setRemove(null); }

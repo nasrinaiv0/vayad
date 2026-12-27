@@ -77,6 +77,16 @@ begin
       insert into vayad_private.message_plans(id, owner_id, draft_id, time_zone) values (pg_temp.thing(80 + n), p, pg_temp.thing(10 + n), 'UTC');
       insert into vayad_private.message_steps(plan_id, position, send_on, channel, words) values (pg_temp.thing(80 + n), 1, '2027-01-10', 'viber', 'Hello');
     end if;
+    if to_regclass('vayad_private.message_accounts') is not null then
+      insert into vayad_private.message_accounts(id, owner_id, channel, provider, name, address, credential, waiting)
+        values (pg_temp.thing(82 + n), p, 'telegram', 'telegram', 'Studio reminders', '@studio_' || n || '_bot', decode(repeat('ab', 40), 'hex'), false);
+      insert into vayad_private.message_agreements(id, owner_id, client_id, channel, sender, reaches, token_digest, state, time_zone, wording, agreed_at)
+        values (pg_temp.thing(84 + n), p, pg_temp.thing(n), 'telegram', '@studio_' || n || '_bot', '77' || n, sha256(uuid_send(pg_temp.thing(84 + n))), 'agreed', 'UTC', 'v1', now());
+      insert into vayad_private.message_approvals(plan_id, owner_id, client_id, positions, wording, digest)
+        values (pg_temp.thing(80 + n), p, pg_temp.thing(n), '{1}', 'v1', sha256('approved'));
+      insert into vayad_private.message_sends(owner_id, client_id, plan_id, position, channel) values (p, pg_temp.thing(n), pg_temp.thing(80 + n), 1, 'telegram');
+      insert into vayad_private.message_events(account_id, digest) values (pg_temp.thing(82 + n), sha256('event'));
+    end if;
   end loop;
 end $$;
 
@@ -115,12 +125,15 @@ declare
     'vayad_private.recorded_payments', 'recorded_payments', 'vayad_private.client_designs', 'client_designs', 'vayad_private.personal_mailboxes', 'mailboxes',
     'vayad_private.follow_ups', 'follow_ups', 'vayad_private.follow_up_steps', 'follow_ups', 'vayad_private.follow_up_settings', 'follow_ups_paused',
     'vayad_private.message_plans', 'message_plans', 'vayad_private.message_steps', 'message_plans',
+    'vayad_private.message_approvals', 'message_plans', 'vayad_private.message_accounts', 'message_accounts',
+    'vayad_private.message_agreements', 'message_agreements', 'vayad_private.message_sends', 'message_sends',
     'vayad_private.ai_reports', 'ai_reports', 'vayad_private.terms_acceptances', 'terms_accepted', 'vayad_private.subscription_entitlements', 'plan');
   reasons constant jsonb := jsonb_build_object(
     'vayad_private.client_estimates', 'Worked out from the drafts, which are included',
     'vayad_private.deleted_draft_revisions', 'Only the numbers of deleted drafts, so that an old device cannot bring them back',
     'vayad_private.personal_mailbox_states', 'A one-time code for a sign-in that is under way, gone after ten minutes',
     'vayad_private.personal_mailbox_attempts', 'Only the times of recent connection attempts, gone after a day',
+    'vayad_private.message_events', 'Only scrambled codes of notices that were handled, gone after 30 days',
     'vayad_private.personal_mailbox_sends', 'A scrambled code that stops a repeat of one email, gone after a day',
     'vayad_private.privacy_cases', 'How a request is handled. The person sees its date and whether it is on hold',
     'vayad_private.apple_deletion_grants', 'Apple''s access, sealed, only while a deletion is open',
@@ -162,6 +175,8 @@ begin
   perform pg_temp.must(mine#>>'{client_details,0,phone}' = '+639170000000' and mine#>>'{client_details,0,opted_out}' = 'true'
     and not mine#>'{client_details,0}' ? 'owner_id', 'A client''s card is incomplete');
   perform pg_temp.must(mine#>>'{mailboxes,0,address}' = 'studio-1@example.test' and strpos(mine::text, repeat('ab', 20)) = 0, 'The download shows the stored access');
+  perform pg_temp.must(mine#>>'{message_agreements,0,state}' = 'agreed' and mine#>>'{message_agreements,0,reaches}' = '771' and mine#>>'{message_plans,0,sent_by_vayad,wording}' = 'v1'
+    and strpos(mine::text, 'digest') = 0 and strpos(mine::text, '@studio_2_bot') = 0, 'The download of automatic reminders is wrong');
   perform pg_temp.must(strpos(mine::text, 'studio-2@example.test') = 0 and strpos(mine::text, pg_temp.person(2)::text) = 0
     and strpos(mine::text, pg_temp.thing(12)::text) = 0, 'The download shows another person''s records');
 end $$;
@@ -179,7 +194,7 @@ begin
   mine := public.export_personal_records();
   reset role;
   foreach part in array array['recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups',
-    'message_plans', 'ai_reports', 'terms_accepted'] loop
+    'message_plans', 'message_accounts', 'message_agreements', 'message_sends', 'ai_reports', 'terms_accepted'] loop
     select coalesce(jsonb_agg(payload->'record' order by record_id), '[]') into pages
       from vayad_private.export_personal_page(pg_temp.person(1), pg_temp.person(1), 'aal1', part, null) where payload->>'section' = part;
     perform pg_temp.must(pages = mine->part, 'The pages and the direct download differ in ' || part);
@@ -238,6 +253,12 @@ begin
   select * into strict mailbox from vayad_private.deletion_mailboxes('eb000000-0000-4000-8000-000000000001');
   if (mailbox.held_elsewhere, mailbox.address) is distinct from (true, 'studio-1@example.test') then
     raise exception 'A business still uses this mailbox, and nothing said so';
+  end if;
+  if to_regprocedure('vayad_private.deletion_message_accounts(uuid)') is not null then
+    if (select array_agg(row(a.provider, a.held_elsewhere)::text) from vayad_private.deletion_message_accounts('eb000000-0000-4000-8000-000000000001') a)
+        is distinct from array['(telegram,f)'] or exists (select from vayad_private.deletion_message_accounts('eb000000-0000-4000-8000-000000000012')) then
+      raise exception 'The connected bot is missing, or a copy request shows one';
+    end if;
   end if;
   if vayad_private.deletion_report('eb000000-0000-4000-8000-000000000012') is not null then
     raise exception 'A copy request was reported as a deletion';

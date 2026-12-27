@@ -25,10 +25,8 @@ struct WordingSettings: View {
             case .ready: words
             }
         }
-        .safeAreaInset(edge: .bottom) {
-            if hasChanges || answer != nil {
-                SaveBar(title: "Save terms", isSaving: form.isSaving, isReady: hasChanges, answer: answer) { save() }
-            }
+        .formFoot(on: Look.canvas, isShown: hasChanges || answer != nil) {
+            SaveBar(title: "Save terms", isSaving: form.isSaving, isReady: hasChanges, answer: answer) { save() }
         }
         .innerPage("Terms & policies", backTo: String(localized: "Settings"), action: hasChanges ? { leaving = true } : nil)
         .modifier(UnsavedQuestion(isPresented: $leaving, save: { save(thenLeave: true) }, leave: { dismiss() }))
@@ -44,7 +42,7 @@ struct WordingSettings: View {
         SettingsGroup(note: "Ready-made wording is general, not legal advice.") {
             VStack(alignment: .leading, spacing: 6) {
                 SettingsField("Terms and policies on your invoices", text: $form.profile.policies,
-                              prompt: "For example, when payment is due and how changes are agreed.", lines: 6...14)
+                              prompt: "When payment is due and how changes are agreed", lines: 6...14)
                 Text("\(form.profile.policies.utf16.count) of \(TermsWording.longest) characters. Printed on every new invoice, and you can change them there.")
                     .vayadFont(.footnote).foregroundStyle(Look.muted)
             }

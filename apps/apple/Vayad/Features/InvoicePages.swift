@@ -30,9 +30,9 @@ extension InvoicePages: UIViewRepresentable {
     func updateUIView(_ view: PDFView, context: Context) { fill(view, context.coordinator) }
 }
 
-/// Prints the PDF through Apple's print panel. On an iPad the panel points at the button.
+/// Prints the PDF through Apple's print panel. On an iPad the panel points at a `PrintAnchor`.
 @MainActor final class InvoicePrinter {
-    fileprivate weak var button: UIView?
+    fileprivate weak var anchor: UIView?
 
     /// False when this device can't print it.
     func print(_ pdf: Data, name: String) -> Bool {
@@ -43,21 +43,21 @@ extension InvoicePages: UIViewRepresentable {
         let panel = UIPrintInteractionController.shared
         panel.printInfo = info
         panel.printingItem = pdf
-        if UIDevice.current.userInterfaceIdiom == .pad, let button {
-            return panel.present(from: button.bounds, in: button, animated: true, completionHandler: nil)
+        if UIDevice.current.userInterfaceIdiom == .pad, let anchor {
+            return panel.present(from: anchor.bounds, in: anchor, animated: true, completionHandler: nil)
         }
         return panel.present(animated: true, completionHandler: nil)
     }
 }
 
-/// Goes behind the button that prints.
+/// Where the print panel points on an iPad.
 struct PrintAnchor: UIViewRepresentable {
     let printer: InvoicePrinter
 
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.isUserInteractionEnabled = false
-        printer.button = view
+        printer.anchor = view
         return view
     }
     func updateUIView(_ view: UIView, context: Context) {}

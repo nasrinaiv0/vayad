@@ -85,6 +85,8 @@ export function PlanEditor({template, member, sandbox, businesses, switchBusines
           held={!!match?.forecast.discovery_hold} results={match?.forecast.simulation ?? preview.forecast?.simulation} problems={new Set(problems.steps.keys())} on={on}/>
         : <PlanList shape={map.shape} own={whose === 'own'} folders={folderLabel(scope, options, whose)} people={peopleLabel(scope, options, whose)} editable={editable} busy={saving} problems={problems.steps} on={on} onCommand={changes.command}/>}
       {problems.plan.map(problem => <p key={problem} className="map-problem" role="status">{problem}</p>)}
+      {/* Before the tools, so it stops above them. */}
+      <UndoNote note={changes.note} onUndo={changes.undo} close={changes.closeNote}/>
       <MapControls flow={starterOf(rule, starters)?.label ?? 'Your own flow'} onFlows={editable ? () => setSheet({kind: 'starters'}) : undefined} view={view} setView={setView}
         history={editable ? changes : undefined} zoom={map.view} busy={saving}/>
       {match ? <button type="button" className="match-trace" onClick={trace.clear}>
@@ -92,7 +94,6 @@ export function PlanEditor({template, member, sandbox, businesses, switchBusines
         <bdi>{match.invoice_number}</bdi> · {matchLabel(match)} <Icon as={X} size={15}/>
       </button> : <p className="map-note" aria-live="polite"><Icon as={ShieldCheck} size={16}/>
         <span>{member && dirty && 'Unsaved edits · '}{status} · No live messages are sent.</span></p>}
-      <UndoNote note={changes.note} onUndo={changes.undo} close={changes.closeNote}/>
     </div>
     <aside id="group-preview" tabIndex={-1} className="flow-preview" aria-label="Test this plan">
       {match && <section className="card panel-card">

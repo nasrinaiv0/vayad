@@ -39,7 +39,7 @@
   grid-column: 1/-1; min-height: 54px; font-size: 1.12rem;
   background: var(--accent); color: var(--on-accent);
 }
-.welcome-actions p { grid-column: 1/-1; font-size: .9rem; color: var(--text-2); margin-block-start: 2px; }
+.welcome-actions p { grid-column: 1/-1; font-size: .9375rem; color: var(--text-2); margin-block-start: 2px; }
 .welcome-page .policy-links { gap: 0 clamp(9px, 3vw, 26px); }
 .welcome-page .policy-links button { font-size: clamp(.75rem,2.8vw,.9rem); text-decoration: none; color: var(--text-2); font-weight: 550; }
 .welcome-page .policy-links button:hover { text-decoration: underline; }
@@ -130,7 +130,7 @@
   .welcome-scene { width: min(100%,77svh); }
   .welcome-title { font-size: min(5.4vw,10svh); }
   .welcome-action, .welcome-action.primary { grid-column: auto; padding-inline: .9em; font-size: 1rem; min-height: 44px; }
-  .welcome-actions p { margin: 0; font-size: .86rem; }
+  .welcome-actions p { margin: 0; font-size: var(--label-size); }
 }
 
 @media (min-width: 700px) and (max-width: 1023px) and (min-height: 601px) and (max-height: 850px) {

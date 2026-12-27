@@ -1,5 +1,7 @@
 /**
- * Lists the texts of the web app that call an invoice something else: a draft, an estimate, provisional.
+ * Lists the texts of the web app that call an invoice something else: a draft, an estimate, provisional. It also lists
+ * texts in British spelling. Vayad writes American English everywhere (color, customize, canceled), because every
+ * other language is translated from these texts. tests/test_spelling.py does the same for the other apps.
  *
  *   node --experimental-strip-types tools/words.ts [FOLDER …]
  *
@@ -20,8 +22,11 @@ interface Allowed {file: string; text: RegExp; why: string}
 const root = resolve(import.meta.dirname, '..');
 const SOURCE = 'apps/web/src';
 const WORDS = /draft|estimate|provisional|tax invoice|issuance/i;
+/** The same words stand in tests/test_spelling.py. */
+export const BRITISH = /(?:col|fav|behavi|neighb|hon|lab|flav|hum)our|(?:custom|organ|recogn|summar|synchron|personal|author|final|priorit|apolog)is(?:e|ing|ation)|cent(?:re|red)\b|cancell(?:ed|ing)|labell|licence|analyse|\bgrey\b|\btowards\b|catalogue|cheque|programme\b|per cent\b/i;
 
 const ALLOWED: readonly Allowed[] = [
+  {file: 'features/settings/settingsCatalog.ts', text: /brand colours colors|synchronise cloud|version licence/, why: 'Words that people type in Search. They are never shown.'},
   {file: 'features/invoices/TitleChoice.tsx', text: /^Tax invoice$/, why: 'A title that a person may choose for their own invoice.'},
   {file: 'features/search/SearchDialog.tsx', text: /^(?:create editor draft estimate|saved drafts estimates documents archive|resume editing draft estimate)$/, why: 'Words that people type in Search. They are never shown.'},
   {file: 'features/settings/settingsCatalog.ts', text: /tax invoice billing statement/, why: 'Words that people type in Search. They are never shown.'},
@@ -58,16 +63,16 @@ function isMachine(node: ts.Node, source: ts.SourceFile): boolean {
 }
 
 /** Everything in one file that a person can read and that holds one of the words. */
-export function textsIn(file: string, code: string): Found[] {
+export function textsIn(file: string, code: string, words: RegExp = WORDS): Found[] {
   const source = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const found: Found[] = [];
   const add = (node: ts.Node, text: string) => found.push({file, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, text: text.replace(/\s+/g, ' ').trim()});
   function visit(node: ts.Node): void {
-    if (ts.isJsxText(node) && WORDS.test(node.text)) add(node, node.text);
-    if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && WORDS.test(node.text) && (isShown(node) || !isCode(node.text)) && !isMachine(node, source)) add(node, node.text);
+    if (ts.isJsxText(node) && words.test(node.text)) add(node, node.text);
+    if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && words.test(node.text) && (isShown(node) || !isCode(node.text)) && !isMachine(node, source)) add(node, node.text);
     if (ts.isTemplateExpression(node)) {
       const said = [node.head.text, ...node.templateSpans.map(span => span.literal.text)].join('…');
-      if (WORDS.test(said) && (isShown(node) || !isCode(said)) && !isMachine(node, source)) add(node, said);
+      if (words.test(said) && (isShown(node) || !isCode(said)) && !isMachine(node, source)) add(node, said);
     }
     ts.forEachChild(node, visit);
   }
@@ -83,7 +88,10 @@ function filesIn(folder: string): string[] {
 export interface Checked {wrong: Found[]; later: Found[]; unused: Allowed[]}
 /** `wrong` are the texts to change now, `later` those of LATER. `unused` are allowed texts that no longer exist. */
 export function checkWords(folders: readonly string[] = [SOURCE]): Checked {
-  const texts = folders.flatMap(folder => filesIn(resolve(root, folder))).flatMap(file => textsIn(relative(root, file), readFileSync(file, 'utf8')));
+  const texts = folders.flatMap(folder => filesIn(resolve(root, folder))).flatMap(file => {
+    const code = readFileSync(file, 'utf8');
+    return [...textsIn(relative(root, file), code), ...textsIn(relative(root, file), code, BRITISH)];
+  });
   const allows = (rule: Allowed, {file, text}: Found) => file === `${SOURCE}/${rule.file}` && rule.text.test(text);
   const open = texts.filter(text => !ALLOWED.some(rule => allows(rule, text)));
   const isLater = ({file}: Found) => LATER.some(start => file.startsWith(`${SOURCE}/${start}`));
@@ -97,5 +105,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   for (const {file, line, text} of wrong) console.log(`${file}:${line}: ${text}`);
   if (!folders.length) for (const {file, text, why} of unused) console.log(`No longer needed in ALLOWED: ${file} ${text} (${why})`);
   if (wrong.length || (!folders.length && unused.length)) process.exitCode = 1;
-  else console.log(later.length ? `Every other text calls an invoice an invoice. ${later.length} are left for later.` : 'Every text calls an invoice an invoice.');
+  else console.log(later.length ? `Every other text calls an invoice an invoice. ${later.length} are left for later.` : 'Every text calls an invoice an invoice, in American English.');
 }

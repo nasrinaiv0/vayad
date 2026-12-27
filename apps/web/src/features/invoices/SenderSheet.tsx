@@ -19,7 +19,7 @@ export function SenderSheet({fields, newField, onNewField, onEdit, onClose}: {
   const setCustom = (entries: ReadonlyArray<readonly [string, string]>) => set({custom_fields: Object.fromEntries(entries)});
   const add = () => { if (free) { setCustom([...custom, [wanted, '']]); onNewField(''); } };
 
-  return <Dialog open onClose={onClose} title="Sender and references" size="sm" description="These details change on this invoice only."
+  return <Dialog open live onClose={onClose} title="Sender and references" size="sm" description="These details change on this invoice only."
     footer={<button type="button" className="button primary block" onClick={onClose}>Done</button>}>
     <div className="form-stack">
       <label className="field"><span className="field-label">Reference</span>

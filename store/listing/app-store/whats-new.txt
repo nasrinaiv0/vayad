@@ -1,0 +1,7 @@
+Your invoices now get their number by themselves, and you choose the title your client reads.
+
+Also new:
+• bring in items from a spreadsheet
+• check the whole invoice on one page before it goes out
+• amounts are read the way your country writes them
+• every page has a Back button, and notifications have a page of their own

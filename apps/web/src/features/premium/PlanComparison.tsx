@@ -3,7 +3,7 @@ const ROWS: readonly (readonly [string, string, string])[] = [
   ['Accounts per device', '1', 'Up to 3'],
   ['Invoice PDF', 'Download', 'Download & share'],
   ['Invoice designs', 'Standard', 'Standard & Premium'],
-  ['Customise your template', '—', 'Included'],
+  ['Customize your template', '—', 'Included'],
   ['Payment methods and QR codes', '—', 'Up to 3'],
   ['Storage', 'Device only', 'Device & cloud'],
   ['Automation', '—', 'Reminders & repeats'],

@@ -3,9 +3,10 @@ import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {Fox} from '../../components/ui/Fox';
 import {Boot} from '../intro/Intro';
 import {LogoutDialog} from './LogoutDialog';
-import {signOut} from './privateWorkspace';
+import {endSignIn} from './privateWorkspace';
 import {deviceSlot} from './deviceAccounts';
 import {useSubscription} from '../../lib/entitlement';
+import {forgetAccounts, hasRecords} from '../../lib/leftRecords';
 import {fixtureWorkspace} from '../../utils/supabase/client';
 import {useWorkspaceData} from '../../lib/workspace';
 
@@ -36,6 +37,8 @@ export function DeviceGate({owner,children,hasCurrentSession}:{owner:string;chil
     window.addEventListener('storage',reset);
     void deviceSlot(owner,paid).then(ok=>{
       if (!current) return;
+      // Only now can this account work here. Someone refused by the limit takes nothing from the person before them.
+      if (ok) forgetAccounts(owner);
       setCheck(ok ? {owner,paid,status:'ready',version:openDeviceRecords(owner)} : {owner,paid,status:'full'});
     }).catch((err:unknown)=>{
       if (!current) return;
@@ -54,28 +57,47 @@ export function DeviceGate({owner,children,hasCurrentSession}:{owner:string;chil
   }
   if (!ready || (planKnown && !settled)) return <Boot/>;
   if (planKnown && settled === 'quota') return <StorageFull retry={retry}/>;
-  const planFailed = !planKnown;
+  if (planKnown && settled === 'full') return <DeviceLimit owner={owner} paid={paid}/>;
   return <main className="access-retry">
     <Fox pose="working" size={120}/>
-    {planFailed ? <p role="alert">We couldn’t check your plan. Check your connection, then try again.</p> :
-      settled==='unavailable' ? <p role="alert">Allow browser storage to use your account on this device.</p> :
-      <><h1>Device limit reached</h1>
-        <p role="alert">{paid ? 'Premium allows up to three accounts on this device.' : 'Free allows one account on this device.'}</p>
-        <p>Sign in with an existing account. To free a spot, open Profile and choose Remove from this device.</p></>}
-    <button className="button primary" onClick={()=>void signOut()}>Return to sign-in</button>
-    {(state.status==='error' || planFailed || settled==='unavailable') && <button className="button secondary" onClick={retry}>Try again</button>}
+    <p role="alert">{planKnown ? 'Allow browser storage to use your account on this device.'
+      : 'We couldn’t check your plan. Check your connection, then try again.'}</p>
+    <button type="button" className="button primary" onClick={retry}>Try again</button>
+    <LeaveButton/>
+  </main>;
+}
+
+/** Leaving clears this device, so it is never the main button and never happens without a question. */
+function LeaveButton() {
+  const [asking,setAsking] = useState(false);
+  return <>
+    <button type="button" className="button ghost" onClick={()=>setAsking(true)}>Log out</button>
+    {asking && <LogoutDialog onClose={()=>setAsking(false)}/>}
+  </>;
+}
+
+function DeviceLimit({owner,paid}:{owner:string;paid:boolean}) {
+  const [asking,setAsking] = useState(false);
+  // An account that never got a place on this device left nothing here, so there is nothing to ask and nothing to
+  // clear. What is here belongs to the person before, whose sign-in may have ended by itself.
+  const leave = async () => { if (hasRecords(owner) || !await endSignIn().catch(()=>false)) setAsking(true); };
+  return <main className="access-retry">
+    <Fox pose="working" size={120}/>
+    <h1>Device limit reached</h1>
+    <p role="alert">{paid ? 'Premium allows up to three accounts on this device.' : 'Free allows one account on this device.'}</p>
+    <p>Sign in with an existing account. To free a spot, open Profile and choose Remove from this device.</p>
+    <button type="button" className="button primary" onClick={()=>void leave()}>Use another account</button>
+    {asking && <LogoutDialog onClose={()=>setAsking(false)}/>}
   </main>;
 }
 
 // An existing draft may predate the version key. Don't clear it to make space.
 function StorageFull({retry}:{retry:()=>void}) {
-  const [confirm,setConfirm] = useState(false);
   return <main className="access-retry">
     <Fox pose="working" size={120}/>
     <h1 role="alert">Device storage is full</h1>
     <p>Free some space on your device, then try again. Don’t clear Vayad’s data, or you lose the open invoice.</p>
     <button type="button" className="button primary" onClick={retry}>Try again</button>
-    <button type="button" className="button ghost" onClick={()=>setConfirm(true)}>Log out</button>
-    {confirm && <LogoutDialog onClose={()=>setConfirm(false)}/>}
+    <LeaveButton/>
   </main>;
 }

@@ -4,6 +4,8 @@ Owner requests, 25 December 2026. This page is the shared contract for the web a
 (the same web bundle) and the iPhone and iPad app. It says what each part looks like, who builds it
 and which rules nobody may break. The findings behind it are in the audit of 24 and 25 December.
 
+**Changed on 26 December:** where this page says "draft", people read "invoice". See [real invoices](2026-12-26-real-invoices-design.md).
+
 ## What the owner asked for
 
 1. Easier to use everywhere, with a visible **Back** on every inner screen, sheet and dialog, and a redesigned header.

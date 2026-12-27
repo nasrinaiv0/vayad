@@ -13,6 +13,7 @@ struct PlanDraft: Hashable, Sendable {
     /// Why a change isn't possible.
     enum Problem: Error, Hashable, Sendable {
         case fullPlan, tooManyMessages, tooManyChecks, fullStep, weekIsFull, noFreeDay, firstStep, lastStep
+        case onlyReminder, dayTaken, tooClose
         case checkKeepsItsDay(Int), checkStays(Int)
     }
     struct Change: Hashable, Sendable {
@@ -27,6 +28,9 @@ struct PlanDraft: Hashable, Sendable {
     var rule: Rule
     /// One number for each step, kept while it moves, so the map can show where it went.
     private(set) var keys: [Int]
+    /// What the person wrote for a step, by its number. Only a person's own plan has this. Its steps are reminders the
+    /// person sends with one tap, so it holds nothing that only the service could do.
+    var words: [Int: String]?
 
     init(_ rule: Rule) { self.init(rule: rule, keys: Array(rule.steps.indices.map { $0 + 1 })) }
     private init(rule: Rule, keys: [Int]) { self.rule = rule; self.keys = keys }
@@ -76,7 +80,12 @@ struct PlanDraft: Hashable, Sendable {
         var copy = rule.steps[index]
         copy.name = String(copy.name.prefix(73)) + " (copy)"
         copy.profile_checkpoint = nil
-        return placing(copy, at: index + 1)
+        let own = words?[keys[index]]
+        return placing(copy, at: index + 1).map { change in
+            var change = change
+            if let own, let key = change.key { change.plan.words?[key] = own }
+            return change
+        }
     }
 
     /// The step's dates stay where they are. What it does changes places with its neighbour.
@@ -168,6 +177,7 @@ private extension PlanDraft {
         if list.allSatisfy({ $0.step.isFromDue }) {
             list = list.enumerated().sorted { ($0.element.step.minute, $0.offset) < ($1.element.step.minute, $1.offset) }.map(\.element)
         }
+        if words != nil { return settledOwn(list, key: key) }
         var fresh = max(nextKey, (changed.map(\.key).max() ?? 0) + 1), kept = kept
         for index in list.indices { list[index].step.profile_checkpoint = nil }
         for day in Self.checkDays {
@@ -188,6 +198,19 @@ private extension PlanDraft {
         let before = messageCount, now = next.messageCount, limit = rule.policy.max_sends
         if now > before, limit >= before { next.rule.policy.max_sends = min(Self.messageLimit, max(limit, now)) }
         return .success(Change(plan: next, key: key, kept: kept))
+    }
+
+    /// A person's own plan: one reminder a day at most, and at least one.
+    func settledOwn(_ list: [Row], key: Int?) -> Outcome {
+        if list.isEmpty { return .failure(.onlyReminder) }
+        if Set(list.map(\.step.schedule.offset_days)).count != list.count { return .failure(.dayTaken) }
+        if Self.crowded(list.map(\.step.minute)) { return .failure(.tooClose) }
+        var next = self
+        next.keys = list.map(\.key)
+        next.rule.steps = list.map(\.step)
+        next.rule.policy.max_sends = list.count
+        next.words = words?.filter { next.keys.contains($0.key) }
+        return .success(Change(plan: next, key: key))
     }
 
     static func quietCheck(_ day: Int, after: Step?, before: Step?, gap: Int) -> Step {
@@ -267,12 +290,5 @@ extension AutomationRule.Step {
         let own = ownClauses(answer)
         guard own.count == 1 else { return own.count > 1 }
         return own[0].when != .open && own[0].when != .owed
-    }
-
-    /// The one thing a step is there for, used for its icon and its line on the map.
-    func mainAction(_ answer: AutomationRule.Action? = nil) -> AutomationRule.Action {
-        let own = ownClauses(answer)
-        if let message = own.first(where: { $0.then.sendsEmail }) { return message.then }
-        return otherwise.sendsEmail ? otherwise : own.first?.then ?? otherwise
     }
 }

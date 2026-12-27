@@ -8,7 +8,6 @@ struct VayadApp: App {
 
     @State private var appLock = DeviceAppLock()
     @AppStorage("vayad.reduceMotion") private var lessMotion = false
-    @AppStorage("vayad.theme") private var theme = "system"
 
     init() { Look.dressBars() }
 
@@ -23,7 +22,7 @@ struct VayadApp: App {
                 .modifier(ChatKeeper())
                 .environment(appLock)
                 .environment(account)
-                .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
+                .modifier(ChosenTheme())
                 .onOpenURL { if let route = AppRoute(url:$0) { AppRouter.shared.open(route) } }
         }
         #if os(macOS)
@@ -38,14 +37,13 @@ struct VayadApp: App {
                 .modifier(AppleCredentialMonitor())
                 .environment(appLock)
                 .environment(account)
-                .preferredColorScheme(theme == "dark" ? .dark : theme == "light" ? .light : nil)
+                .modifier(ChosenTheme())
         }
         #endif
     }
 }
 
-
-/// AccountGate is removed when the app locks. Keep revocation handling on
+/// AccountGate is not there before the first unlock. Keep revocation handling on
 /// the containing scene, including a standalone macOS Settings window.
 private struct AppleCredentialMonitor: ViewModifier {
     @Environment(NativeAccount.self) private var account

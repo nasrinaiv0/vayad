@@ -1,4 +1,4 @@
--- Run only in a disposable database, after the apple-deletion-grant proposal.
+-- Run only in a disposable database. Synthetic accounts only.
 begin;
 
 insert into auth.users(id) values

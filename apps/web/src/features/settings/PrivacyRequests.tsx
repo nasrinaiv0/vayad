@@ -5,7 +5,7 @@ import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {ErrorState} from '../../components/ui/primitives';
 import {workspace} from '../../utils/supabase/client';
 import {signOut} from '../account/privateWorkspace';
-import {AccountDeletion} from './AccountDeletion';
+import {AccountDeletion, WhatDeletionDoes} from './AccountDeletion';
 import {AskUs} from './AskUs';
 import {EmailUs} from './RequestStatus';
 import {usePrivacyRequests} from './usePrivacyRequests';
@@ -44,7 +44,8 @@ function Requests({user, deletionOnly}: {user: User; deletionOnly: boolean}) {
   const {state, busy, message, retry, send, cancel} = usePrivacyRequests(user.id);
   if (state.status === 'loading') return <PanelSkeleton label="Checking your requests" rows={3}/>;
   if (state.status === 'failed') return <div className="panel-stack">
-    <ErrorState message="We couldn’t check your requests." onRetry={retry}/>
+    {deletionOnly && <section className="card panel-card" aria-label="About deleting your account"><WhatDeletionDoes/></section>}
+    <ErrorState message="We couldn’t check your requests. Nothing has changed." onRetry={retry}/>
     <p className="fine-print">You can also <EmailUs>email us</EmailUs>.</p>
   </div>;
   const {record} = state;

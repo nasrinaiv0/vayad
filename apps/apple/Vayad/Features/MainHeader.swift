@@ -14,6 +14,8 @@ enum HeaderPlace { case account, search, notifications, settings }
     let isPremium: Bool
     /// Only the fox stays while the title of the page needs the room.
     let isSmall: Bool
+    /// How wide the greeting may be.
+    let room: CGFloat
     let open: (HeaderPlace) -> Void
 
     var body: some ToolbarContent {
@@ -33,7 +35,7 @@ enum HeaderPlace { case account, search, notifications, settings }
         Button { open(.account) } label: {
             HStack(spacing: 7) {
                 face
-                if !isSmall { WelcomeWords(welcome: welcome, today: today, isPremium: isPremium).transition(.opacity) }
+                if !isSmall { WelcomeWords(welcome: welcome, today: today, isPremium: isPremium, room: room).transition(.opacity) }
             }
             .animation(.easeOut(duration: 0.18), value: isSmall)
             .contentShape(Rectangle())
@@ -82,26 +84,34 @@ struct HeaderTool: View {
 }
 
 /// The greeting, and later what matters today, above the person's name. Without a name the greeting stands alone, above
-/// what the account is.
+/// what the account is. The narrowest phones have room for the name alone.
 private struct WelcomeWords: View {
     let welcome: Welcome
     let today: String
     let isPremium: Bool
+    let room: CGFloat
 
     var body: some View {
+        let isNarrow = room < Welcome.roomToGreet
         VStack(alignment: .leading, spacing: 0) {
             if welcome.name.isEmpty {
-                Text(verbatim: welcome.greeting.words).vayadFont(.headline, .bold)
-                Text(isPremium ? "Personal workspace" : "Free · This device").vayadFont(.caption, .medium).foregroundStyle(Look.muted)
+                if !isNarrow { stranger }
             } else {
-                line
+                if !isNarrow { line }
                 Text(verbatim: welcome.name).vayadFont(.title3, .bold)
             }
         }
         .foregroundStyle(Look.ink)
         .lineLimit(1).minimumScaleFactor(0.8)
-        .frame(maxWidth: 128, alignment: .leading)
+        // A definite width: since iOS 26 the bar gives a button with its own style no more room than its icon, and the
+        // words beside the fox were cut away.
+        .frame(width: room, alignment: .leading)
         .animation(.easeOut(duration: 0.42), value: welcome.line(today: today))
+    }
+
+    @ViewBuilder private var stranger: some View {
+        Text(verbatim: welcome.greeting.words).vayadFont(.headline, .bold)
+        Text(isPremium ? "Personal workspace" : "Free · This device").vayadFont(.caption, .medium).foregroundStyle(Look.muted)
     }
 
     private var line: some View {

@@ -1,10 +1,8 @@
 import Foundation
 @testable import Vayad
 
-/// The two automation answers of the service, made up here for a client who hasn't paid yet.
+/// The service's answer to a dry run, made up here for a client who hasn't paid yet.
 enum PlanWorld {
-    static func template() throws -> String { String(decoding: try JSONEncoder().encode(PlanTests.template()), as: UTF8.self) }
-
     /// Runs the plan of a preview request the way the service does for an unpaid invoice. Only email can send.
     static func preview(_ body: Data) throws -> String {
         struct Question: Decodable { let rule: AutomationRule, due_date: String }

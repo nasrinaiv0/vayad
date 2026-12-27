@@ -55,11 +55,13 @@ test.describe('without motion',()=>{
     await expect(workflow(page).locator('.map-step').first()).toContainText('Tell me');
     await page.keyboard.press('Control+z');
     await expect(dates(page)).toHaveCount(4);
+    await expect(page.locator('.undo-note')).toHaveText('Undone.');
     await page.keyboard.press('Meta+z');
     await expect(dates(page)).toHaveCount(3);
     await expect(undo(page)).toBeDisabled();
     await page.keyboard.press('Meta+Shift+z');
     await expect(dates(page)).toHaveCount(4);
+    await expect(page.locator('.undo-note')).toHaveText('Done again.');
     await page.getByRole('button',{name:'Redo'}).click();
     await expect(dates(page)).toHaveCount(5);
     await expect(page.getByRole('button',{name:'Redo'})).toBeDisabled();
@@ -112,7 +114,9 @@ test.describe('without motion',()=>{
     await expect(note).toContainText('Removed “Collection attempt 1 (copy)”.');
     await note.getByRole('button',{name:'Undo'}).click();
     await expect(dates(page)).toHaveCount(4);
-    await expect(note.locator('.toast')).toHaveCount(0);
+    // The way back is used up; the note only says that it worked.
+    await expect(note.getByRole('button')).toHaveCount(0);
+    await expect(note).toHaveText('Undone.');
   });
 
   test('the step menu works with the keyboard and Escape closes only the menu',async({page})=>{
@@ -332,21 +336,35 @@ test.describe('without motion',()=>{
 });
 
 const results=(page:Page)=>page.locator('[aria-labelledby="group-test"]');
-/** Every running animation inside the map except the endless light, with the properties it changes. */
-const moving=(page:Page)=>workflow(page).evaluate(map=>map.getAnimations({subtree:true})
-  .filter(animation=>!(animation instanceof CSSAnimation) && !(animation instanceof CSSTransition) && animation.effect instanceof KeyframeEffect)
-  .flatMap(animation=>(animation.effect as KeyframeEffect).getKeyframes().flatMap(frame=>Object.keys(frame).filter(key=>!['offset','computedOffset','easing','composite'].includes(key)))));
+/** Notes the properties of every movement the moment it starts. They run for 280 ms, too short to look for them afterwards. */
+const noteMovements=(page:Page)=>page.addInitScript(()=>{
+  const started:string[][]=[],animate=Element.prototype.animate;
+  Object.assign(window,{started});
+  Element.prototype.animate=function(frames,options){
+    const animation=animate.call(this,frames,options),{effect}=animation;
+    if(this.closest('.collection-map') && effect instanceof KeyframeEffect)
+      started.push(effect.getKeyframes().flatMap(frame=>Object.keys(frame).filter(key=>!['offset','computedOffset','easing','composite'].includes(key))));
+    return animation;
+  };
+});
+/** The properties that changed since the last look. */
+const moved=(page:Page)=>page.evaluate(()=>{
+  const {started}=window as unknown as {started:string[][]};
+  return [...new Set(started.splice(0).flat())].sort();
+});
 
 test('steps glide to their new place by transform only, and stand still with reduced motion',async({page})=>{
+  await noteMovements(page);
   await page.emulateMedia({reducedMotion:'no-preference'});
   await open(page);
   await add(page,'Add a step between Due today and 7 days overdue','Reminder');
-  const properties=new Set(await moving(page));
-  expect(properties.has('transform')).toBe(true);
-  expect([...properties].every(name=>name==='transform'||name==='opacity')).toBe(true);
+  await expect(dates(page)).toHaveCount(4);
+  expect(await moved(page)).toEqual(['opacity','transform']);
   await page.emulateMedia({reducedMotion:'reduce'});
+  const parts=workflow(page).locator('[data-flip]'),before=await parts.count();
   await add(page,'Add a step after 30 days overdue','Reminder');
-  expect(await moving(page)).toEqual([]);
+  await expect(parts).toHaveCount(before+1);
+  expect(await moved(page)).toEqual([]);
 });
 
 test('the moving light rests behind a sheet and off the screen',async({page})=>{

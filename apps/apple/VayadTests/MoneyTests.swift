@@ -98,9 +98,9 @@ final class MoneyTests: XCTestCase {
 
     func testSharedLineShowsActualAdjustments() {
         let line = LineTotal(gross:"100.00", discount:"10.00", net:"90.00", tax:"10.80", total:"100.80")
-        XCTAssertEqual(line.estimateDetail(currency:"PHP"), "Discount PHP 10.00 · Tax PHP 10.80 · Line total PHP 100.80")
+        XCTAssertEqual(line.words(currency:"PHP"), "Discount PHP 10.00 · Tax PHP 10.80 · Line total PHP 100.80")
         let unadjusted = LineTotal(gross:"72", discount:"0", net:"72", tax:"0", total:"72")
-        XCTAssertEqual(unadjusted.estimateDetail(currency:"JPY"), "Tax JPY 0 · Line total JPY 72")
+        XCTAssertEqual(unadjusted.words(currency:"JPY"), "Tax JPY 0 · Line total JPY 72")
     }
 
     func testPercentAndDates() {

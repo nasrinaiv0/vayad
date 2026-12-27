@@ -27,6 +27,14 @@ test.beforeEach(({page}) => page.addInitScript(() => {
   (window as unknown as {setKeyboard: (px: number) => void}).setKeyboard = px => { fake.height = innerHeight - px; fake.dispatchEvent(new Event('resize')); };
 }));
 
+test('what is counted has its plural', async ({page}) => {
+  await page.goto('/');
+  await ask(page, 'Create an invoice for Horizon Studio, 2 days x 1500');
+  await expect(card(page)).toContainText('2 days × ₱1,500.00');
+  await reply(page, 'Create an invoice for Horizon Studio, 1 session x 1500');
+  await expect(card(page).last()).toContainText('1 session × ₱1,500.00');
+});
+
 for (const width of [390, 1280]) test(`a conversation stays in the sheet and in history at ${width}`, async ({page}) => {
   await page.setViewportSize({width, height: 844});
   const open = async () => { if (width === 390) await sheet(page).getByRole('button', {name: 'Chat history'}).click(); };

@@ -1,7 +1,7 @@
 import {ApiError, checkSessionResponse} from '../../lib/api';
 import {catalogTemplateFromReference, STANDARD_ID} from '../../lib/catalogTemplate';
 import {contentFor} from '../../lib/cloudDrafts';
-import {exceedsSavedPriceLimit, type Draft} from '../../lib/draft';
+import type {Draft} from '../../lib/draft';
 import type {SnapshotFields} from '../../lib/snapshotFields';
 
 interface AndroidPDF {
@@ -21,10 +21,10 @@ export const inApp = () => 'Capacitor' in window;
 export type Verify = () => Promise<string>;
 
 /** Whether this device and this draft can have a PDF at all. An older record lacks the details a page needs. */
-export function canMakePdf(draft: Draft, fields: SnapshotFields): boolean {
+export function canMakePdf(fields: SnapshotFields): boolean {
   const reference = fields.presentation?.catalog_template;
   const saves = inApp() ? androidPDF() !== undefined : 'download' in HTMLAnchorElement.prototype;
-  return saves && !exceedsSavedPriceLimit(draft) && (!reference || catalogTemplateFromReference(reference) !== null);
+  return saves && (!reference || catalogTemplateFromReference(reference) !== null);
 }
 
 /** Named after the invoice's number, so it is easy to find again. `file_name` in invoice_words.py names the attachment the same way. */

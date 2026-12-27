@@ -87,11 +87,35 @@ extension DraftFields {
     /// invoice with the look it had then. True when their design came along.
     func choose(_ contact: Contact) async -> Bool {
         choose(DraftClient(name: contact.name, email: contact.email))
+        guard premium else { return false }
+        form.designOf = contact.name
         let look = fields.look, draft = identity
-        guard premium, let client = try? await service.client(contact.id, grant: grant), let design = client.design,
-              identity == draft, clientName == contact.name, fields.look == look else { return false }
+        guard let client = try? await service.client(contact.id, grant: grant), identity == draft, clientName == contact.name else { return false }
+        form.designOf = nil
+        guard let design = client.design, fields.look == look else { return false }
         choose(DraftClient(name: contact.name, email: contact.email, design: design))
         return true
+    }
+
+    /// The design of this client is still unknown here, so this invoice says nothing about it.
+    var isDesignUnread: Bool { form.designOf.map { $0.caseInsensitiveCompare(clientName.trimmed) == .orderedSame } ?? false }
+
+    /// The chat knows a client by name only. Their email address and design come from the directory.
+    func lookUpClient(in contacts: [LocalContact]) async {
+        let name = clientName
+        func isTheirs(_ other: String) -> Bool { other.caseInsensitiveCompare(name) == .orderedSame }
+        guard !name.isEmpty else { return }
+        guard premium else {
+            if let known = contacts.first(where: { isTheirs($0.name) }) { choose(DraftClient(name: known.name, email: known.email)) }
+            return
+        }
+        form.designOf = name
+        let draft = identity
+        guard let page = try? await service.contacts(matching: name, grant: grant), identity == draft, clientName == name else { return }
+        let known = page.contacts.filter { isTheirs($0.name) }
+        // Two clients with one name: nobody can tell which design is meant.
+        if known.count == 1, let contact = known.first, fields.customer.email.isEmpty { _ = await choose(contact) }
+        else if known.isEmpty, !page.hasMore { form.designOf = nil }
     }
 }
 

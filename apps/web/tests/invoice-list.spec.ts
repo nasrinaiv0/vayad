@@ -150,7 +150,7 @@ test('Back from an invoice returns to the same place in the list', async ({page}
 test('an invoice is archived from its menu, and Undo brings it back', async ({page}) => {
   const {writes} = await open(page, invoices());
   await choose(page, /^Amihan Studio/, 'Archive');
-  await expect(page.getByText('Invoice archived. Its schedules stay unchanged.')).toBeVisible();
+  await expect(page.getByText('Invoice archived. Any planned reminders stop, and a repeating schedule goes on.')).toBeVisible();
   await expect(row(page, /^Amihan Studio/)).toHaveCount(0);
   await expect(row(page, /^Haven Coffee/)).toBeVisible();
   await expect(page.getByRole('group', {name: 'All invoices'})).toBeFocused();
@@ -229,16 +229,16 @@ test('Record payment from the menu changes the state of the row', async ({page})
   await expect(page.getByRole('menuitem', {name: 'Record payment'})).toHaveCount(0);
 });
 
-test('Plan reminders opens with the client’s own apps, and an unknown client can be added first', async ({page}) => {
+test('Start reminders opens with the client’s own apps, and an unknown client can be added first', async ({page}) => {
   await page.route('https://vayad-fixture.supabase.co/rest/v1/workspace_clients*', route => route.fulfill({json: [
     {id: clientId(1), name: 'Haven Coffee', email: 'hello@haven.example', phone: '', messenger: '', instagram: '', telegram: '', channel: 'email', opted_out: false}]}));
   await open(page, mixed());
-  await choose(page, /^Haven Coffee INV-0101/, 'Plan reminders');
-  const sheet = page.getByRole('dialog', {name: 'Plan reminders'});
+  await choose(page, /^Haven Coffee INV-0101/, 'Start reminders');
+  const sheet = page.getByRole('dialog', {name: 'Start reminders'});
   await expect(sheet).toContainText('INV-0101 · ₱100.00 · due Dec 31, 2026');
   await page.keyboard.press('Escape');
   await row(page, /^Dirk/).getByRole('button', {name: /^More for/}).click();
-  await expect(page.getByRole('menuitem', {name: 'Plan reminders'})).toHaveCount(0);
+  await expect(page.getByRole('menuitem', {name: 'Start reminders'})).toHaveCount(0);
   await page.getByRole('menuitem', {name: 'Add to clients'}).click();
   await expect(page.getByRole('dialog', {name: 'Add client'}).getByLabel('Client name')).toHaveValue('Dirk');
 });
@@ -331,7 +331,7 @@ test('the row menu works from the keyboard and returns to its button', async ({p
   await more.press('Enter');
   await expect(page.getByRole('menuitem', {name: 'Record payment'})).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitem', {name: 'Plan reminders'})).toBeFocused();
+  await expect(page.getByRole('menuitem', {name: 'Start reminders'})).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(more).toBeFocused();
   await expect(page.getByRole('menu')).toHaveCount(0);

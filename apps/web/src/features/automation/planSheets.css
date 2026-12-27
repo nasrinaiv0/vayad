@@ -6,7 +6,7 @@
   flex: 1 0 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.4rem, 100%), 1fr)); gap: 4px; padding: 4px;
   border-radius: 16px; background: var(--surface-2); transform-origin: top right; animation: pop-in var(--dur) var(--ease-out) both;
 }
-.step-menu button { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: var(--text); font-size: .9rem; text-align: start; }
+.step-menu button { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: var(--text); font-size: .9375rem; text-align: start; }
 .step-menu button svg { color: var(--text-2); }
 .step-menu button:last-child, .step-menu button:last-child svg { color: var(--danger); }
 .step-menu button:disabled { opacity: .45; }
@@ -19,30 +19,30 @@
 .step-checks ol { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .step-checks ol:empty { display: none; }
 .step-check { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; padding: 10px; border-radius: 16px; background: var(--surface-2); }
-.step-check .branch-word { justify-self: start; font-size: .82rem; }
+.step-check .branch-word { justify-self: start; font-size: var(--label-size); }
 .step-check :is(.field, .fine-print) { grid-column: 1 / -1; }
 .step-check-tools { grid-area: 1 / 2; }
 .sheet .step-check .field select { background-color: var(--surface); }
 .step-check-tools { display: flex; margin: -8px -6px -6px 0; }
 .step-check-tools .icon-button { background: transparent; color: var(--text-2); }
 .button.add-check { width: 100%; background: var(--selected-surface); color: var(--accent-text); }
-.step-hint { display: flex; gap: 9px; padding: 11px 12px; border-radius: 14px; background: var(--surface-2); font-size: .86rem; line-height: 1.45; }
+.step-hint { display: flex; gap: 9px; padding: 11px 12px; border-radius: 14px; background: var(--surface-2); font-size: var(--label-size); line-height: 1.45; }
 .step-hint svg { flex: none; margin-top: 1px; color: var(--accent-text); }
-.step-problem { display: grid; gap: 4px; padding: 11px 14px; border-radius: 14px; background: var(--danger-bg); color: var(--danger); font-size: .88rem; font-weight: 560; line-height: 1.45; }
-/* Save stays in reach while a long step scrolls. With the keyboard open the sheet needs the room. */
-@media (min-height: 560px) {
+.step-problem { scroll-margin-block-start: calc(var(--bar) + 8px); display: grid; gap: 4px; padding: 11px 14px; border-radius: 14px; background: var(--danger-bg); color: var(--danger); font-size: var(--label-size); font-weight: 560; line-height: 1.45; }
+/* Save stays in reach while a long step scrolls. With the keyboard open the sheet needs the room, but not on a phone held sideways. */
+@media (min-height: 560px), (min-height: 320px) and (min-width: 640px) {
   .sheet:has(.sheet-save) { scroll-padding-bottom: calc(5rem + 30px); }
   .sheet-save { position: sticky; z-index: 1; bottom: 0; margin-block-end: -12px; padding-block: 8px 12px; background: var(--surface); }
 }
 .sheet-save .fine-print { margin: 0 auto 8px; }
-.message-text { border-radius: 14px; background: var(--surface-2); font-size: .88rem; }
+.message-text { border-radius: 14px; background: var(--surface-2); font-size: var(--label-size); }
 .message-text summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 12px; cursor: pointer; list-style: none; font-weight: var(--weight-label); }
 .message-text summary::-webkit-details-marker { display: none; }
 .message-text summary svg { flex: none; color: var(--muted); transition: transform var(--dur) var(--ease-out); }
 .message-text[open] summary svg { transform: rotate(180deg); }
 .message-text > div { display: grid; gap: 6px; padding: 2px 12px 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .message-text p { white-space: pre-line; color: var(--text-2); }
-.message-text small { color: var(--muted); font-size: .8rem; }
+.message-text small { color: var(--muted); font-size: var(--label-size); }
 
 /* ---- Choosers ---- */
 .step-choices, .starter-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
@@ -53,8 +53,8 @@
 .step-choice > span:first-child { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; background: var(--surface-2); color: var(--accent-text); }
 .step-choice > svg { color: var(--muted); }
 .step-choice > svg:dir(rtl) { transform: scaleX(-1); }
-:is(.step-choice, .starter) strong { display: block; font-size: .96rem; font-weight: var(--weight-heading); }
-:is(.step-choice, .starter) small { display: block; margin-top: 1px; color: var(--text-2); font-size: .84rem; line-height: 1.4; }
+:is(.step-choice, .starter) strong { display: block; font-size: .9375rem; font-weight: var(--weight-heading); }
+:is(.step-choice, .starter) small { display: block; margin-top: 1px; color: var(--text-2); font-size: var(--label-size); line-height: 1.4; }
 :is(.step-choice, .starter)[aria-current=true] { background: var(--selected-surface); }
 .step-choice:disabled { cursor: default; }
 .step-choice:disabled :is(strong, svg, span:first-child) { color: var(--muted); }
@@ -65,6 +65,6 @@
 .starter > svg { color: var(--accent-text); }
 @media (hover: hover) { .starter:hover:not(:disabled) { background: var(--surface-3); } }
 .starter-days { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
-.starter-days b { min-width: 30px; padding: 3px 7px; border-radius: var(--radius-pill); background: var(--surface); color: var(--text); font-size: .78rem; font-weight: 620; font-variant-numeric: tabular-nums; text-align: center; }
+.starter-days b { min-width: 30px; padding: 3px 7px; border-radius: var(--radius-pill); background: var(--surface); color: var(--text); font-size: var(--caption-size); font-weight: 620; font-variant-numeric: tabular-nums; text-align: center; }
 
 .plan-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: 10px; align-items: end; }

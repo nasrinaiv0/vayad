@@ -24,7 +24,7 @@ export function Choice<T extends string>({label, value, onChange, options, note}
   const titleId = useId();
   return <section className="card panel-card choice-card" aria-labelledby={titleId}>
     <h3 className="choice-title" id={titleId}>{label}</h3>
-    <Segmented label={label} value={value} onChange={onChange} options={options}/><p className="fine-print">{note}</p></section>;
+    <Segmented label={label} value={value} onChange={onChange} options={options}/><p className="field-hint">{note}</p></section>;
 }
 
 export function Info({rows, note}: {rows: ReadonlyArray<readonly [string, string]>; note?: string}) {
@@ -63,7 +63,7 @@ export function UnavailableRow({icon, title, sub}: {icon: IconType; title: strin
 
 /** One row that opens something. The line below the label describes it or says the current value, and is read with it. */
 export function LinkRow({icon, title, sub, onClick, id, danger = false, leads = true}: {
-  icon: IconType; title: string; sub?: string | undefined; onClick: () => void; id?: string; danger?: boolean;
+  icon: IconType; title: string; sub?: ReactNode; onClick: () => void; id?: string; danger?: boolean;
   /** Whether the row opens a page. A row that acts in place has no arrow. */
   leads?: boolean;
 }) {

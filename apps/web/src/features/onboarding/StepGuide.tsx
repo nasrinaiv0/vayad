@@ -6,9 +6,11 @@ const instructions = {
   identity: 'Use the name clients will see.',
   contact: 'Add contact details or tap Continue to skip.',
   payment: 'Add payment details and terms, or tap Continue.',
-  design: 'Pick a favourite, then tap Use this design.',
+  design: 'Pick a favorite, then tap Use this design.',
   done: 'Setup complete. Tap Start invoicing.',
 };
+/** For someone who opened the setup again to change their details. */
+const saved = 'Your details are saved. Tap Done.';
 
 export type Step = keyof typeof instructions;
 const deviceInstructions = {
@@ -19,15 +21,15 @@ const deviceInstructions = {
 
 /** Read only fixed instructions. Names, addresses and payment fields never enter speech synthesis. */
 export function StepGuide({step, index, count, needsChoice, fallback}: {
-  step:Step | keyof typeof deviceInstructions; index:number; count:number; needsChoice:boolean; fallback:boolean;
+  step:Step | 'saved' | keyof typeof deviceInstructions; index:number; count:number; needsChoice:boolean; fallback:boolean;
 }) {
   const [enabled, setEnabled] = useState(false);
   const [failed, setFailed] = useState(false);
   const canSpeak = typeof window.speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
   const text = fallback ? 'Retry the designs or finish with the standard layout.'
     : step === 'use' && !needsChoice ? 'Tap Continue to add your details.'
-    : {...instructions,...deviceInstructions}[step];
-  const progress = (step === 'done' || step === 'ready') ? '' : 'Step ' + (index + 1) + ' of ' + count + '. ';
+    : {...instructions,...deviceInstructions,saved}[step];
+  const progress = (step === 'done' || step === 'ready' || step === 'saved') ? '' : 'Step ' + (index + 1) + ' of ' + count + '. ';
   useEffect(() => {
     if (!enabled || !canSpeak) return;
     const stop = () => { setEnabled(false); setFailed(true); };

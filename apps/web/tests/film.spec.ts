@@ -318,6 +318,24 @@ test('the film opens with its fox, and a fox that never comes doesn\'t hold it u
   await expect(title(slow, 'Welcome to Vayad')).toBeVisible();
 });
 
+test('while the film is still on its way, the logo stands in the middle of the window', async ({page}) => {
+  // What the film brings with it, its styles too, comes late on a slow connection.
+  await page.route(/\/film\/Film\.tsx/, () => undefined);
+  await page.goto(PUBLIC);
+  const wait = page.locator('.film-wait'), {width, height} = page.viewportSize()!;
+  await expect(wait).toBeAttached();
+  expect(await wait.boundingBox()).toEqual({x: 0, y: 0, width, height});
+  await expect(wait.locator('.boot-logo')).toBeInViewport({ratio: 1});
+});
+
+test('a keyboard and a screen reader start inside the film', async ({page}) => {
+  await page.goto(PUBLIC);
+  await expect(film(page)).toBeFocused();
+  await expect(film(page)).toHaveCSS('outline-style', 'none');
+  await page.keyboard.press('Tab');
+  await expect(button(page, 'Skip')).toBeFocused();
+});
+
 test('a sign-in link, a switched-off startup animation or a failed download never waits for the film', async ({page, context}) => {
   await page.goto(PUBLIC + '#signin');
   await expect(page.getByRole('heading', {name: 'Sign in to Vayad'})).toBeVisible();

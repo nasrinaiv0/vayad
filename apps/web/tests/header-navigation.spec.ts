@@ -60,7 +60,7 @@ test('direct links, Back and Forward retain the draft and current dock selection
   await expect(page.getByRole('button', {name: /^Edit line 1: Item 1\W+3 ×/})).toBeVisible();
 });
 
-test('settings search filters groups and unavailable features are labelled', async ({page}) => {
+test('settings search filters groups and unavailable features are labeled', async ({page}) => {
   await page.goto('/#settings');
   await page.getByRole('searchbox', {name: 'Search settings'}).fill('remind');
   await expect(page.getByRole('button', {name: 'Automated reminders'})).toBeVisible();
@@ -144,7 +144,8 @@ test('the tab and the history name every page without naming a client', async ({
   await page.goto('/#start');
   await expect(page).toHaveTitle('Vayad · Invoicing, minus the fuss');
   for (const [hash, name] of [['#home', 'Home'], ['#invoices', 'Invoices'], ['#invoices/new', 'New invoice'], ['#clients', 'Clients'],
-    ['#clients/lumen', 'Client'], ['#templates', 'Templates'], ['#settings', 'Settings'], ['#premium', 'Plans']] as const) {
+    ['#clients/lumen', 'Client'], ['#templates', 'Templates'], ['#settings', 'Settings'],
+    ['#settings/appearance', 'Appearance'], ['#settings/data', 'Data & storage'], ['#settings/clear', 'Data & storage'], ['#settings', 'Settings'], ['#premium', 'Plans']] as const) {
     await page.goto('/' + hash);
     await expect(page).toHaveTitle(name + ' · Vayad');
   }

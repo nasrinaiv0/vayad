@@ -3,7 +3,6 @@
 .consent dl { display: grid; gap: 12px; margin: 0; }
 .consent dt { font-weight: 650; }
 .consent dd { margin: 2px 0 0; color: var(--text-2); font-size: .9375rem; line-height: 1.5; }
-.consent .button-row > .button { flex: 1 1 140px; }
 .consent .fine-print { margin: 0; text-align: start; max-width: none; }
 
 .answer-note { color: var(--muted); font-size: var(--label-size); line-height: 1.45; }

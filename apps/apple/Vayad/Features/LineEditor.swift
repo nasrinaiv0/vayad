@@ -90,8 +90,6 @@ private struct LineFields: View {
             NumberRow("Quantity", value: $line.quantity)
             FieldRow("Unit", text: $line.unit, prompt: "hr, pc, day")
             NumberRow("Unit price (\(currency))", value: $line.unitPrice)
-        } footer: {
-            if line.hasLongNumber { Text("Number too long. Replace the … with a shorter number.").foregroundStyle(Look.late) }
         }
         .listRowBackground(Look.surface)
         Section {
@@ -99,7 +97,7 @@ private struct LineFields: View {
             NumberRow("Tax %", value: $line.taxPercent)
             DisclosureGroup("Fixed discount and inclusive tax", isExpanded: $showsMore) {
                 NumberRow("Fixed discount (\(currency))", value: $line.discountAmount)
-                Toggle("Price includes tax", isOn: $line.taxIncluded).frame(minHeight: Look.control)
+                Toggle("Price includes tax", isOn: $line.taxIncluded).tint(.green).frame(minHeight: Look.control)
             }
             .frame(minHeight: Look.control)
         }

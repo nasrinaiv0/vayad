@@ -1,0 +1,20 @@
+/* Two settings of a device. Vayad shows what is chosen, what is a button and where to type by a soft colour alone. With more
+   contrast a line shows it too. With colours of the device (contrast themes on Windows) that line is all that is left. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root { --mark: var(--text); --edge: var(--hairline-strong); }
+  :root .dock-pill,
+  :root :is(button, a):is([aria-checked='true'], [aria-pressed='true'], [aria-current]:not([aria-current='false'])):not(.toggle, .customise-swatch, .dock *, :focus-visible) {
+    outline: 2px solid var(--mark); outline-offset: -2px;
+  }
+  :root :is(.button, .chip, .search-field, .picker-field, .composer),
+  :root .field :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']), select, textarea) { border: 1px solid var(--edge); }
+}
+@media (forced-colors: active) {
+  :root { --mark: Highlight; --edge: ButtonText; }
+  /* Without its shadow, what floats has no end. */
+  :root :is(.sheet, .toast, .quick-menu) { border: 1px solid CanvasText; }
+  :root .search-field:focus-within { outline: 2px solid Highlight; }
+  /* Here the colours are the choice itself. */
+  .customise-swatch > span { forced-color-adjust: none; }
+  .customise-swatch[aria-pressed='true'] > span { outline-color: Highlight; }
+}

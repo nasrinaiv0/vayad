@@ -2,6 +2,9 @@
 
 **Engineering handoff · 22 December 2026 · Codex**
 
+> **26 December 2026.** Read [what an invoice is today](invoice-workflows.md#what-an-invoice-is-today) before you change a word a
+> person reads. "Draft" below is the code's name for an invoice, or describes the 22 December checkpoint.
+
 Read [AGENTS.md](../../AGENTS.md) first. Check the live pull requests and the [next agent handover](next-agent.md) for the local reconciliation, missing work and acceptance order. The source snapshots below are fixed points for reproducing the checks. Each PR tracks subsequent commits and reruns. A successful build is evidence for that revision only.
 
 | Work | Location at this checkpoint | Where to continue |
@@ -10,7 +13,7 @@ Read [AGENTS.md](../../AGENTS.md) first. Check the live pull requests and the [n
 | Account access, privacy, design and mobile builds | [#43](https://github.com/nasrinaiv0/vayad/pull/43) on `codex/native-account-free-review`, source checkpoint [`2ac201120c8c0e648ae3fce22ac731017cc61a49`](https://github.com/nasrinaiv0/vayad/commit/2ac201120c8c0e648ae3fce22ac731017cc61a49) | Start here for the product experience. This draft contains #42. The branch name predates the sign-in decision. |
 | Apple reminder editor and outcomes | [#44](https://github.com/nasrinaiv0/vayad/pull/44) on `codex/apple-reminder-preview`, checkpoint `6710c1a6597f9d770f162840dbbbd8a5e452a601` | Work on this draft separately. The draft includes #42 after a base refresh. The account changes remain in #43. Check the [Apple guide](https://github.com/nasrinaiv0/vayad/blob/6710c1a6597f9d770f162840dbbbd8a5e452a601/docs/vayad/apple-reminders.md). |
 
-**The release requires sign-in before creating or editing any draft.** This supersedes the guest flow from #40. A checkout of main or #44 alone can still show older entry behavior. Public templates remain read-only. Never restore unsigned invoice creation to resolve an integration conflict.
+**The release requires sign-in before making or changing any invoice.** This supersedes the guest flow from #40. A checkout of main or #44 alone can still show older entry behavior. Public templates remain read-only. Never restore unsigned invoice creation to resolve an integration conflict.
 
 - [Resume with the release blockers](next-agent.md#resume-here-on-22-december). Check sharing authorization at use time first. The same record covers payment test cases, remaining approvals and evidence from the two source branches.
 - [Change map](change-map.md) ties requirements, code, failure modes and commits together.

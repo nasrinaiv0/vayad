@@ -152,3 +152,18 @@ def test_a_backlog_is_drained_in_independent_batches(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(recurring_runtime, "run_due_drafts", MagicMock(return_value=50))
     with TestClient(app, base_url="http://localhost") as client:
         assert client.get(PATH, headers=HEADERS).json() == {"drafts_created": 50 * recurring_runtime.MAX_BATCHES}
+
+
+def test_an_invoice_that_could_not_be_made_is_said_in_the_log(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture,
+) -> None:
+    from services.api.recurring_runtime import run_due_drafts
+
+    connect = MagicMock()
+    db = connect.return_value.__enter__.return_value
+    db.execute.return_value.fetchone.side_effect = [(True,), (3,)]
+    monkeypatch.setattr(psycopg, "connect", connect)
+    assert run_due_drafts(DB) == 3
+    said = db.add_notice_handler.call_args.args[0]
+    said(MagicMock(message_primary="Repeating invoice 7f could not be made (22023)"))
+    assert "Repeating invoice 7f could not be made (22023)" in caplog.text

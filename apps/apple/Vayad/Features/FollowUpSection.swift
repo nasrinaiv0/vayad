@@ -13,7 +13,7 @@ struct FollowUpSection: View {
             SectionHeading("Follow up automatically") {
                 if desk.isOn, let data = desk.data {
                     Toggle("Send follow-ups", isOn: Binding(get: { !data.paused }, set: { pause(!$0) }))
-                        .labelsHidden().disabled(desk.isBusy)
+                        .labelsHidden().tint(.green).disabled(desk.isBusy)
                 }
             }
             switch desk.shape {
@@ -57,6 +57,7 @@ struct FollowUpSection: View {
             Text(title).vayadFont(.body, .medium)
             Text(text).vayadFont(.subheadline).foregroundStyle(Look.muted)
         }
+        .frame(maxWidth: 560, alignment: .leading)
     }
 
     private func load() async {
@@ -80,7 +81,7 @@ private struct FollowUpRow: View {
         let summary = item.summary
         BalanceRow {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: item.client).vayadFont(.body, .semibold).foregroundStyle(item.status == .ended ? Look.inkSoft : Look.ink)
+                Text(verbatim: item.client).vayadFont(.body, .semibold).foregroundStyle(item.status == .ended ? Look.inkSoft : Look.ink).lineLimit(3)
                 Text(verbatim: summary.words).vayadFont(.footnote)
                     .foregroundStyle(summary.mood == .good ? Look.paid : summary.mood == .attention ? Look.late : Look.muted)
             }

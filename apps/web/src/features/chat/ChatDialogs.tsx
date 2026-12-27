@@ -1,6 +1,6 @@
 import {useState, type FormEvent} from 'react';
 import {Dialog} from '../../components/ui/Dialog';
-import {Consent, CONSENT_TITLE} from './AriesParts';
+import {AI_QUESTIONS, Consent} from './AriesParts';
 import {chatTitle, MAX_TITLE, type Chat} from './model';
 import type {Chats} from './useChats';
 
@@ -10,7 +10,7 @@ export type AskAbout = {kind: 'rename' | 'delete'; chat: Chat} | {kind: 'delete-
 export function ChatDialogs({about, chats, onAllow, onClose}: {about: AskAbout | null; chats: Chats; onAllow: () => void; onClose: () => void}) {
   if (!about) return null;
   if (about.kind === 'rename') return <RenameChat chat={about.chat} onSave={name => { chats.rename(about.chat, name); onClose(); }} onClose={onClose}/>;
-  if (about.kind === 'ai') return <Dialog open onClose={onClose} title={CONSENT_TITLE}><Consent onAllow={() => { onAllow(); onClose(); }} onLater={onClose}/></Dialog>;
+  if (about.kind === 'ai') return <Dialog open onClose={onClose} title={AI_QUESTIONS.answers.title}><Consent onAllow={() => { onAllow(); onClose(); }} onLater={onClose}/></Dialog>;
   const all = about.kind === 'delete-all';
   const remove = () => { chats.remove(all ? chats.saved.map(chat => chat.id) : [about.chat.id]); onClose(); };
   return <Dialog open onClose={onClose} size="sm" title={all ? 'Delete all chats?' : 'Delete this chat?'}

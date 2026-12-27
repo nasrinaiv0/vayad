@@ -45,7 +45,7 @@ export function usePrivacyRequests(owner: string) {
     retry: () => { setState({status: 'loading'}); setAttempt(n => n + 1); },
     send: (kind: RequestKind) => change(async () => SENT[await sendRequest(owner, kind)]),
     cancel: (id: string) => change(async () => await cancelRequest(owner, id)
-      ? 'Your request is cancelled.' : 'It can’t be cancelled any more. A person has started on it.'),
+      ? 'Your request is canceled.' : 'It can’t be canceled any more. A person has started on it.'),
   };
 }
 export type PrivacyActions = ReturnType<typeof usePrivacyRequests>;

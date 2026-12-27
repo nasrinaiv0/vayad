@@ -69,7 +69,7 @@ export function CodeField({code, link, name, error, onCode, onLink, onError}: {
   return <div className="code-field" role="group" aria-label="QR code">
     <span className="field-label" aria-hidden="true">QR code <small>optional</small></span>
     {link !== null && <label className="field"><span className="field-label">Payment link</span>
-      <input autoFocus inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={500} placeholder="https://" value={link}
+      <input autoFocus inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={500} placeholder="https://example.com" value={link}
         aria-invalid={error ? true : undefined} aria-describedby={error ? errorId : undefined} onChange={event => type(event.target.value)}/></label>}
     {code && <div className="code-preview">
       <CodePicture code={code} name={name}/>

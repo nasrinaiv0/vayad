@@ -1,5 +1,6 @@
 import {useMemo, useState, type ReactNode} from 'react';
 import {AlertTriangle, CheckCircle2, Info, ShieldCheck} from 'lucide-react';
+import {DateField} from '../../../components/ui/DateField';
 import {Dialog} from '../../../components/ui/Dialog';
 import {Icon} from '../../../components/ui/primitives';
 import {termsLabel, useDraftTotals, type Draft} from '../../../lib/draft';
@@ -75,7 +76,7 @@ export function ImportAnalysis({rows, start, lines, skipped, unitPriceColumn, so
 
       <div className="analysis-fields">
         <label className="field span-2"><span className="field-label">Bill to</span>
-          <input value={client} maxLength={120} placeholder="Client or company name" onChange={e => setClient(e.target.value)}/></label>
+          <input value={client} maxLength={120} placeholder="Dirk" onChange={e => setClient(e.target.value)}/></label>
         <label className="field"><span className="field-label">Currency</span>
           <select value={currency} onChange={e => setCurrency(e.target.value)}>
             {currencies.filter(c => c.minor_units !== null).map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
@@ -84,10 +85,9 @@ export function ImportAnalysis({rows, start, lines, skipped, unitPriceColumn, so
           <select value={termsDays} onChange={e => setTermsDays(TERMS_DAYS.find(d => d === Number(e.target.value)) ?? 30)}>
             {TERMS_DAYS.map(d => <option key={d} value={d}>{termsLabel(d)}</option>)}
           </select></label>
-        <label className="field span-2"><span className="field-label">Invoice date</span>
-          <input type="date" value={issueDate} required onChange={e => e.target.value && setIssueDate(e.target.value)}/></label>
+        <DateField className="field span-2" label="Invoice date" value={issueDate} onChange={setIssueDate}/>
         <label className="field span-2"><span className="field-label">Notes (optional)</span>
-          <textarea rows={2} maxLength={1000} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Bank details, thank-you note or terms"/></label>
+          <textarea rows={2} maxLength={1000} value={notes} onChange={e => setNotes(e.target.value)} placeholder="Thank you for your business"/></label>
       </div>
       {totals.status === 'ready' && <p className="analysis-total" role="status">Invoice total <strong>{money(totals.totals.total)}</strong></p>}
       {replacing && <p className="fine-print">This replaces the items and details of the invoice you have open.</p>}

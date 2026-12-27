@@ -84,7 +84,7 @@ test('Apple uses PKCE and validates the account before opening setup', async ({p
   expect(page.url()).not.toContain('one-use');
 });
 
-test('a cancelled provider return is scrubbed and offers recovery', async ({page})=>{
+test('a canceled provider return is scrubbed and offers recovery', async ({page})=>{
   await page.goto('/?error=access_denied&error_description=private&state=opaque');
   await expect(page.getByRole('alert')).toContainText('email code');
   expect(page.url()).not.toContain('private');
@@ -205,16 +205,16 @@ test('clients are added on their own page: validated, retried without duplicates
 test('a successful retry and logout do not replay a previous provider denial', async ({page})=>{
   await auth(page);
   await page.goto('/?error=access_denied');
-  await expect(page.getByRole('alert')).toContainText('denied or cancelled');
+  await expect(page.getByRole('alert')).toContainText('denied or canceled');
   await page.getByLabel('Email address').fill(user.email);
   await page.getByRole('button',{name:'Email me a sign-in code'}).click();
   await expect(page.getByLabel('Sign-in code')).toBeEditable();
-  await expect(page.getByText(/denied or cancelled/)).toHaveCount(0);
+  await expect(page.getByText(/denied or canceled/)).toHaveCount(0);
   await page.getByLabel('Sign-in code').fill('123456');
   await page.getByText('Skip for now').click();
-  await expect(page.getByText(/denied or cancelled/)).toHaveCount(0);
+  await expect(page.getByText(/denied or canceled/)).toHaveCount(0);
   await page.locator('.profile').click();
   await page.getByRole('button',{name:'Log out'}).click();
   await expect(page.getByLabel('Email address')).toBeVisible();
-  await expect(page.getByText(/denied or cancelled/)).toHaveCount(0);
+  await expect(page.getByText(/denied or canceled/)).toHaveCount(0);
 });

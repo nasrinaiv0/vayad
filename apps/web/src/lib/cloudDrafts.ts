@@ -129,16 +129,30 @@ export async function commitCompleteDraft(owner: string, draft: Draft, pending: 
   if (!isContent(request) || (request.previous_draft_id ?? undefined) !== draft.cloud?.id) {
     throw new ApiError('This invoice can’t be saved as it is.', 422);
   }
-  const {previous_draft_id: _previous, ...content} = request;
-  const savedContent = await contentKey(content);
   await personalRequest(owner, draftPath(pending.id), 'POST', isComplete, signal, request);
-  const {legacy: _legacy, pendingSave: _pending, ...committed} = draft;
-  return {...committed, cloud: {id: pending.id, savedContent}};
+  return committed(draft, pending.id, request);
+}
+
+async function committed({legacy: _legacy, pendingSave: _pending, ...draft}: Draft, id: string, {previous_draft_id: _previous, ...content}: Content): Promise<Draft> {
+  return {...draft, cloud: {id, savedContent: await contentKey(content)}};
+}
+
+/** The app closed before the answer to a save came. Asks whether the account has it, and answers with the saved invoice and whether it was changed since. */
+export async function findCutOffSave(owner: string, draft: Draft, signal: AbortSignal): Promise<{draft: Draft; changed: boolean} | null> {
+  const {pendingSave} = draft;
+  if (!pendingSave || !isContent(pendingSave.request)) return null;
+  const read = await readRevision(owner, pendingSave.id, signal);
+  if (read.status !== 'complete') return null;
+  const saved = await committed(draft, pendingSave.id, pendingSave.request);
+  return {draft: saved, changed: await contentKey(contentFor(saved, saved.snapshot ?? {})) !== saved.cloud?.savedContent};
 }
 
 export async function deleteCompleteDraft(owner: string, id: string, signal: AbortSignal): Promise<void> {
   await personalRequest(owner, draftPath(id), 'DELETE', (value): value is undefined => value === undefined, signal);
 }
+
+/** The service's own words when payments were recorded for an invoice and its currency changed. */
+const CURRENCY_PAID = 'This invoice has recorded payments. Keep its currency, or remove the payments first.';
 
 export function draftFailure(error: unknown): string {
   switch (error instanceof ApiError ? error.status : 0) {
@@ -147,7 +161,7 @@ export function draftFailure(error: unknown): string {
     case 404: return 'This invoice is no longer available.';
     case 409: return 'There is a newer version of this invoice. Your changes are still on this device.';
     case 413: return 'This invoice is too large to save. Use a smaller logo or less text, then try again.';
-    case 422: return 'Check the details, the prices and the items, then save again.';
+    case 422: return error instanceof ApiError && error.message === CURRENCY_PAID ? CURRENCY_PAID : 'Check the details, the prices and the items, then save again.';
     default: return 'Your invoices can’t be reached right now. Try again when you’re connected.';
   }
 }

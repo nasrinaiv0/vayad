@@ -10,7 +10,7 @@ type Page=Schema['CollectionHistoryPage'];
 export const stepLabel:Record<Step['state'],string>={
   scheduled:'Scheduled',leased:'Processing',dispatch_pending:'Sending',retry_scheduled:'Retry scheduled',
   provider_accepted:'Accepted',delivered:'Delivered',bounced:'Bounced',unknown:'Outcome unknown',
-  skipped:'Skipped',cancelled:'Cancelled',failed:'Failed',dead_letter:'Retries exhausted',
+  skipped:'Skipped',cancelled:'Canceled',failed:'Failed',dead_letter:'Retries exhausted',
   completed:'Completed',review:'Review requested',
 };
 export const statusLabel:Record<Entry['status'],string>={

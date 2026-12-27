@@ -27,7 +27,7 @@ export function useDraftMoves({owner, archived, onMoved}: {owner: string; archiv
       await setDraftArchived(owner, id, away !== archived, controller.signal);
       if (controller.signal.aborted) return;
       setLeft({archived, ids: new Set(away ? [...gone, id] : [...gone].filter(other => other !== id))});
-      const text = away === archived ? 'Invoice restored.' : 'Invoice archived. Its schedules stay unchanged.';
+      const text = away === archived ? 'Invoice restored.' : 'Invoice archived. Any planned reminders stop, and a repeating schedule goes on.';
       setLast({id, note: {id: ++count.current, undo: away, text}});
       onMoved();
     } catch {

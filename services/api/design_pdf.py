@@ -12,7 +12,6 @@ from decimal import Decimal
 from io import BytesIO
 from typing import NamedTuple
 
-import segno
 from reportlab.lib.colors import HexColor  # type: ignore[import-untyped]
 from reportlab.lib.pagesizes import A4  # type: ignore[import-untyped]
 from reportlab.lib.styles import ParagraphStyle  # type: ignore[import-untyped]
@@ -39,7 +38,7 @@ from .designs import Palette, TemplateSpec, _mix, backdrop_strength, heading_ink
 from .draft_snapshots import DraftContent, DraftParty
 from .invoice_words import amount_of, day_of, name_of, sums_of, title_lines, title_of
 from .invoicing import InvoiceLineInput, InvoiceTotals, compute_totals
-from .payment_methods import PaymentMethod, ScanTarget, methods_text, scan_target
+from .payment_methods import PaymentMethod, ScanTarget, methods_text, qr_code, scan_target
 from .pdf_document import (
     EMBEDDED_FONT,
     FONT_FILE,
@@ -145,7 +144,7 @@ class QrCode(Flowable):  # type: ignore[misc]
         return self.width, self.height
 
     def draw(self) -> None:
-        canvas, rows = self.canv, segno.make_qr(self.code, error="m").matrix
+        canvas, rows = self.canv, qr_code(self.code).matrix
         side, cell, top = self.side, self.side / len(rows), self.height
         canvas.saveState()
         if self.pictured:  # scanners need a light edge; a background picture may not be one

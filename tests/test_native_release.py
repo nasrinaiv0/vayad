@@ -17,6 +17,47 @@ APPS = Path(__file__).resolve().parents[1] / "apps"
 ID = "com.nasrinai.vayad"
 
 
+def swift_texts(source: str) -> list[str]:
+    """Every text in Swift code. What stands in \\( ) is code again, so it becomes a mark and is read on its own."""
+    texts: list[str] = []
+
+    def text(at: int, hashes: str) -> int:
+        end = ('"""' if source.startswith('"""', at) else '"')
+        at += len(end)
+        end, escape, words = end + hashes, "\\" + hashes, ""
+        while not source.startswith(end, at):
+            if source.startswith(escape + "(", at):
+                at = code(at + len(escape) + 1, 1)
+                words += "…"
+            elif source.startswith(escape, at):
+                at += len(escape) + 1
+            else:
+                words += source[at]
+                at += 1
+        texts.append(words)
+        return at + len(end)
+
+    def code(at: int, depth: int) -> int:
+        while at < len(source):
+            if source.startswith("//", at):
+                at = source.find("\n", at) if "\n" in source[at:] else len(source)
+            elif source.startswith("/*", at):
+                at = source.index("*/", at) + 2
+            elif found := re.compile(r'(#*)"').match(source, at):
+                at = text(found.end(1), found.group(1))
+            elif found := re.compile(r"(#+)/").match(source, at):  # A pattern, such as #/[0-9]+/#
+                at = source.index("/" + found.group(1), found.end()) + 1 + len(found.group(1))
+            else:
+                depth += {"(": 1, ")": -1}.get(source[at], 0)
+                at += 1
+                if depth == 0:
+                    return at
+        return at
+
+    code(0, len(source))
+    return texts
+
+
 class NativeReleaseTests(unittest.TestCase):
     def test_in_app_mark_has_two_folds_and_no_background(self):
         mark = (APPS / "apple/Vayad/Shared/VayadMark.swift").read_text()
@@ -39,6 +80,35 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertIn("if let grant = account.grant, let draft = account.draft", app)
         self.assertEqual(app.count("AccountGate {"), 2)
         self.assertFalse((apple / "Core/GuestEstimate.swift").exists())
+
+    def test_an_invoice_is_never_called_a_draft_or_an_estimate(self):
+        """The owner's words: real invoices. Names in the code, the service and the database stay as they are."""
+        allowed = {
+            "Tax invoice": "One of the titles a person can choose for their own invoice.",
+            "title heading tax invoice billing statement numbering tax discounts payment terms due net days vat rounding":
+                "What someone may type to find a setting. It is never shown.",
+            "resume editing draft estimate": "What someone may type in search, as on the web. It is never shown.",
+            "create editor draft estimate": "What someone may type in search, as on the web. It is never shown.",
+            "saved drafts estimates documents archive": "What someone may type in search, as on the web. It is never shown.",
+            "draft": "A word someone may type to Aries. It is never shown.",
+            "Invalid draft input": "What the service answers. People read other words in its place.",
+            "estimate": "The old name of an invoice without a number. It becomes Invoice before anyone reads it.",
+            "drafts": "A key of the service's answer.",
+            "provisional": "A value of the service's answer.",
+            "Drafts": "A folder on the device that nobody sees.",
+        }
+        said, apple = set(), APPS / "apple"
+        for source in chain((apple / "Vayad").rglob("*.swift"), (apple / "Shared").rglob("*.swift"), (apple / "VayadWidgets").rglob("*.swift")):
+            for text in swift_texts(source.read_text()):
+                # Paths, columns and queries have no spaces. A single word is still checked.
+                # A pattern with word edges reads what someone wrote to Aries.
+                is_code = r"\b" in text or not re.search(r"\s", text) and re.search(r"[/_=.%]", text)
+                if is_code or not re.search(r"\b(drafts?|estimates?|provisional|tax invoices?)\b", text, re.IGNORECASE):
+                    continue
+                said.add(text)
+                self.assertIn(text, allowed, f"{source.name} says it to a person")
+        self.assertEqual(set(allowed) - said, set(), "A reason without its text")
+        self.assertNotRegex((apple / "project.yml").read_text(), r"(?i)\b(drafts?|estimates?)\b")
 
     def test_simulators_stay_on_selected_sdk_with_device_specific_runtimes(self):
         def device(name, udid, available=True):
@@ -244,8 +314,13 @@ class NativeReleaseTests(unittest.TestCase):
         names = {item["NSPrivacyCollectedDataType"] for item in types}
         self.assertEqual(len(types), len(names))
         self.assertEqual(names, {"NSPrivacyCollectedDataType" + name for name in (
-            "UserID", "EmailAddress", "CustomerSupport", "OtherDiagnosticData", "OtherUserContent",
+            "UserID", "EmailAddress", "Name", "PhoneNumber", "PhysicalAddress", "OtherUserContactInfo", "PaymentInfo", "OtherFinancialInfo",
+            "PhotosorVideos", "OtherUserContent", "CustomerSupport", "OtherDiagnosticData", "OtherDataTypes",
         )})
+        # The answers typed into App Store Connect come from this table, so both have to name the same types.
+        answers = (APPS.parent / "store/README.md").read_text().split("### Apple: App Privacy")[1].split("Answer **No**")[0]
+        told = re.findall(r"^\| ([A-Z][A-Za-z ]+) \| Yes", answers, re.M)
+        self.assertEqual({"NSPrivacyCollectedDataType" + name.replace(" ", "") for name in told}, names)
         for item in types:
             self.assertIs(item["NSPrivacyCollectedDataTypeTracking"], False)
             self.assertIs(item["NSPrivacyCollectedDataTypeLinked"], True)

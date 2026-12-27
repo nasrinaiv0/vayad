@@ -25,12 +25,7 @@ export function AccountDeletion({record, user, busy, send, cancel}: {record: Pri
     {open && <OpenDeletion key={open.id} request={open} email={email} busy={busy} focus={changed} onCancel={() => void act(cancel(open.id))}/>}
     {open && usesApple(user) && <AppleStep key={'apple-' + open.id} owner={user.id} request={open.id}/>}
     <section className="card panel-card" aria-label="About deleting your account">
-      <h2>What we delete</h2>
-      <p>Your sign-in, saved invoices, clients, recorded payments, designs, business details, connected mailboxes and follow-ups. We also remove Vayad’s access to your Google mailbox.</p>
-      <h2>What stays, and why</h2>
-      <p>Issued invoices and the records of a business you share, because the law or the other members need them. We take your name off its history where we can. We also keep that you asked and when we did it, without your name.</p>
-      <h2>Before you ask</h2>
-      <p>Save a copy of what you need. If you pay through the App Store or Google Play, cancel there. Deleting your account doesn’t stop a store subscription.</p>
+      <WhatDeletionDoes/>
       {!open && record.available && <AskForDeletion busy={busy} focus={changed} onAsk={() => setConfirming(true)}/>}
       {!open && !record.available && <p>Requests are closed in the app right now. <EmailUs>Email us</EmailUs> and we will handle it there.</p>}
       <p className="fine-print"><a href="/delete-account">Everything about deletion</a></p>
@@ -45,6 +40,16 @@ export function AccountDeletion({record, user, busy, send, cancel}: {record: Pri
     </Dialog>
   </>;
 }
+
+/** What a person reads before they decide, also while their requests can't be read. */
+export const WhatDeletionDoes = () => <>
+  <h2>What we delete</h2>
+  <p>Your sign-in, saved invoices, clients, recorded payments, designs, business details, connected mailboxes and follow-ups. We also remove Vayad’s access to your Google mailbox.</p>
+  <h2>What stays, and why</h2>
+  <p>Issued invoices and the records of a business you share, because the law or the other members need them. We take your name off its history where we can. We also keep that you asked and when we did it, without your name.</p>
+  <h2>Before you ask</h2>
+  <p>Save a copy of what you need. If you pay through the App Store or Google Play, cancel there. Deleting your account doesn’t stop a store subscription.</p>
+</>;
 
 function OpenDeletion({request, email, busy, focus, onCancel}: {request: PrivacyRequest; email: string | undefined; busy: boolean; focus: boolean; onCancel: () => void}) {
   const title = useRef<HTMLHeadingElement>(null);

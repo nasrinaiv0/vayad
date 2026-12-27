@@ -14,8 +14,13 @@ struct LocalCountry: Decodable, Hashable, Identifiable, Sendable {
         struct Catalog: Decodable { let countries: [LocalCountry] }
         guard let url = Bundle.main.url(forResource: "catalog", withExtension: "json"),
               let data = try? Data(contentsOf: url), let catalog = try? JSONDecoder().decode(Catalog.self, from: data) else { return [] }
-        return catalog.countries
+        return inOrder(catalog.countries)
     }()
+
+    /// By name, the way people look for one. The catalog itself follows the codes.
+    static func inOrder(_ all: [LocalCountry]) -> [LocalCountry] {
+        all.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
 
     static func name(of code: String) -> String { available.first { $0.code == code }?.name ?? code }
 

@@ -26,6 +26,12 @@ Both layouts failed the original overlap test. The independent `review_mobile_va
 
 Codex integrated #42 into the signed-in candidate and verified #43 at `a96e526` and the Apple preview changes on #44. The [handoff](continue.md) identifies the next actions and the [change map](change-map.md) records implementation decisions. Keep [per-revision test results and review findings](verification-2026-12-21.md) separate from deployment, provider and physical-device acceptance.
 
+## 27 December 2026 — store capture and account refresh
+
+Codex checked the [iPhone and iPad captures](https://github.com/nasrinaiv0/vayad/actions/runs/52036746981) from `aab867ed`. A replacement prompt covered the invoice, client and notices. The store test now asks to open the existing three-line invoice, checks that its contents remain and refuses an alert or covered pages. The customer confirmation when starting a new invoice is unchanged.
+
+The greeting test now waits for the background plan check before closing the browser. A local 300 ms delay reproduced the disposed response [seen in CI](https://github.com/nasrinaiv0/vayad/actions/runs/52037737060/job/160899034999). Four delayed repetitions passed with the change. TypeScript and the 13 store checks passed. The separate artwork freshness check still needs the new captures and visual inspection. See the PR for the exact revision and run results. No production code, migration, deployment or signing change in this checkpoint.
+
 ## 20 December 2026 — source and database verification
 
 Independent audit36 review of d12f1ea identified untrusted Git rewrites, duplicate or conflicting flags and stale export wrappers. Codex reproduced eight response or ref failures plus a stale wrapper. The tool now verifies the public GitHub main ref directly and checks schemas precisely. The read-only SQL pins both function bodies, safe search paths and privileges. Checks passed with PR 35 on clean and restored synthetic databases. The 019 baseline failed every required flag as expected. 21 repository tests, 388 API tests, OpenAPI, mypy and Ruff passed on the integrated mail branch. No deployment or remote SQL.
@@ -759,3 +765,21 @@ The independent handoff_readiness_review session found two additional financial 
 ## 22 December 2026 — Resume from the draft PRs
 
 Codex · documentation checkpoint after #43 implementation 2ac201120c8c0e648ae3fce22ac731017cc61a49 and #44 6710c1a6597f9d770f162840dbbbd8a5e452a601. The combined source produced d3be9df40a2af473bc51e8befe9c672d6ee688d7 without a merge. Verified one external reminder view and preserved the Settings currency picker. The web build, generated contracts, 482 API tests, 40 repository checks, 40 migration checksums, Ruff, mypy, 28 portable Swift tests, 2,307 scheduler comparisons and 99 Chromium cases passed. The browser count includes three temporary screenshot scenarios. No device approval is implied. Checked 109 relative links. Recheck workflows on the published SHA. Documented distinct source reviews, pending Share and reconciliation regressions, hosted gates and required sign-offs. No hosted changes, provider activity, merge or distribution.
+
+## 27 December 2026 — Codex, account switching and free store capture on PR #60
+
+Codex kept the concurrent `f3381a83` work on PR #60 and extended the shared-computer test through setup. The Firefox failure at `f2f4aa01` reproduced once in 12 runs locally. The new test passed 12 Firefox, 5 Chromium and 5 WebKit runs, with the prior account’s records absent before and after setup. No change to admission, identity or the free device limit.
+
+Store captures use one free account and the same INV-0104 and PHP 10,000.00 as the service. Separate Premium journeys still run. The Apple workflow draws the Standard PDF locally with locked dependencies and exposes only the eight listing pictures. The checker refuses Premium or Aries claims and invalidates the review when any picture changes. Both new guard tests failed before the fix. Local checks passed for 10 Android web capture tests, 9 example business tests, 158 repository tests (one Java fixture skipped), TypeScript, mypy, Ruff, the PDF renderer, Swift parsing and shell syntax. Next, inspect both Apple artifacts on this head, render all sizes and check the store gate again. The old pictures remain blocked.
+
+Read-only comparison with Supabase ended at `20261226010000_real_invoices`. Restoring a disposable PostgreSQL 17.12 database built through that file, then applying all eight newer migrations, passed 22 SQL checks and the concurrent message test. This was synthetic data. No live migration, signing, publication or release.
+
+## 27 December 2026 — PR #60 release checks
+
+Codex owns this pass. Initial failure at `846cf420` was `python3 tools/store_check.py`. The store examples also grant Premium despite the free listing. Test with free browser and native captures, missing and modified art, current unit and browser tests, an isolated migration rehearsal and exact-commit hosted checks. Verify historical failures against current results before making additional changes. No production actions.
+
+Codex · [Firefox failure on the new head](https://github.com/nasrinaiv0/vayad/actions/runs/52047453091/job/160930333522) at `f2f4aa01`. The captured page is the second account’s first-run setup. Check isolation at the moment that account gets in, then finish setup and check its workspace too. Exercise the same journey in Firefox, Chromium and WebKit.
+
+## 27 December 2026 — Codex, reconcile the PR #60 verification record
+
+In the rehearsal of `689be920` with `e787bf06`, both branches had added records in the first paragraph of the verification log. Move the PR’s notes to the end to allow Git to keep the main branch’s invoice models and TestFlight checks. No history rewrite. Review the combined source in isolation and rerun hosted checks before considering a release.

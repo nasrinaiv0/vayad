@@ -106,16 +106,19 @@ private struct DesignDrawing {
     private func title(_ middle: CGFloat) {
         let ground = isReversed && hasCorner ? palette.secondary : palette.primary
         let colour = hasCorner || isReversed ? Color(hex: palette.on(ground)) : heading
-        let kind = PaperPen.Style(size: 4.2, face: face, colour: colour, tracking: 0.04, capitals: true)
-        let number = pen.fitted(content.number, words(1.8, colour, bold: true), room: 28), small = words(1.2, colour)
-        let first = pen.height("Estimate", kind), second = content.number.isEmpty ? 0 : 0.4 + pen.height(content.number, number)
-        var y = middle - (first + second + 0.6 + pen.height("Draft", small)) / 2
-        y += pen.write("Estimate", kind, x: Self.right, y: y, side: .trailing)
-        if second > 0 {
-            pen.write(content.number, number, x: Self.right, y: y + 0.4, side: .trailing)
-            y += second
+        let room = CGFloat(InvoiceWords.titleRoom), title = InvoiceWords.lines(content.title)
+        let usual = PaperPen.Style(size: CGFloat(title.size), face: face, colour: colour, tracking: 0.04, capitals: true)
+        // Both lines keep one size, the one that the wider line needs.
+        let style = title.lines.map { pen.fitted($0, usual, room: room) }.min { $0.size < $1.size } ?? usual
+        let number = pen.fitted(content.number, words(1.8, colour, bold: true), room: room), line = style.size * 1.05
+        let first = line * CGFloat(title.lines.count), second = content.number.isEmpty ? 0 : 0.4 + pen.height(content.number, number)
+        var y = middle - (first + second) / 2
+        for words in title.lines {
+            // The lines stand as close as in the PDF, closer than the typeface asks for.
+            pen.write(words, style, x: Self.right, y: y + (line - pen.height(words, style)) / 2, side: .trailing)
+            y += line
         }
-        pen.write("Draft, not a tax invoice", small, x: Self.right, y: y + 0.6, side: .trailing)
+        if second > 0 { pen.write(content.number, number, x: Self.right, y: y + 0.4, side: .trailing) }
     }
 
     // MARK: From, bill to and details
@@ -139,7 +142,7 @@ private struct DesignDrawing {
         pen.fill(rule, x: x, y: top, width: Self.right - x, height: 0.3)
         var y = top + 1.3
         y += pen.write("Details", label(), x: x, y: y) + 0.5
-        var rows = [("Estimate date", content.issued), ("Proposed due date", content.due)]
+        var rows = [("Invoice date", content.issued), ("Due date", content.due)]
         if !content.terms.isEmpty, content.terms.count <= 40 { rows.append(("Terms", content.terms)) }
         if !content.reference.isEmpty { rows.append(("Reference", content.reference)) }
         for (name, value) in rows { y += field(name, value, x: x, right: Self.right, y: y) }
@@ -228,7 +231,7 @@ private struct DesignDrawing {
             colour = heading
         }
         let name = words(1.4, colour, bold: true)
-        pen.write("Estimate total", name, x: x + inset, y: y + (high - pen.height("Estimate total", name)) / 2)
+        pen.write("Total due", name, x: x + inset, y: y + (high - pen.height("Total due", name)) / 2)
         var shown = amount
         shown.colour = colour
         pen.write(content.total, shown, x: 91.4, y: y + (high - pen.height(content.total, shown)) / 2, side: .trailing)
@@ -286,15 +289,14 @@ private struct DesignDrawing {
 
     /// Stands on the foot of the page. Returns where it begins.
     private func notes() -> CGFloat {
-        let body = words(1.38), last = words(1.2, heading, bold: true), draft = "Draft estimate, not a tax invoice, no payment obligation"
+        let body = words(1.38)
         var blocks: [(String, PaperPen.Style, CGFloat)] = []
         if !content.payment.isEmpty, !content.isSample, !content.ways.isEmpty || !isShortPayment {
             blocks += [("Payment details", label(), 0), (content.payment, body, 0.4)]
         }
         blocks.append(("Notes & terms", label(), blocks.isEmpty ? 0 : 1.6))
-        blocks += content.notes.map { ($0, body, 0.4) }
-        if content.terms.count > 40 { blocks.append((content.terms, body, 0.4)) }
-        blocks.append((draft, last, 0.8))
+        blocks += (content.extras + [content.notes, content.policies]).filter { !$0.isEmpty }.map { ($0, body, 0.4) }
+        blocks.append((content.terms.count > 40 ? content.terms : InvoiceWords.pay(content.terms), body, 0.4))
         let high = blocks.reduce(0) { $0 + pen.height($1.0, $1.1, width: 86.8) + $1.2 }
         // Long terms continue on the next page of the PDF. Here they stop above the foot.
         let top = max(Self.bottom - high, 80)

@@ -14,22 +14,22 @@ enum APIError: LocalizedError {
         switch self {
         case .validation(let message): message
         case .server(let status, let words): words ?? Self.words(for: status)
-        case .offline: "You're offline. Check your connection and try again."
-        case .decoding: "Unexpected response from the service."
+        case .offline: String(localized: "You're offline. Check your connection and try again.")
+        case .decoding: String(localized: "Unexpected response from the service.")
         }
     }
 
     private static func words(for status: Int) -> String {
         switch status {
-        case 0: "Vayad didn’t answer. Check your connection and try again."
-        case 401: "Your session needs verification. Sign in again."
-        case 403: "Your plan or sign-in doesn’t allow this."
-        case 404: "This isn’t available any more."
-        case 409: "This changed in the meantime. Open it again and try once more."
-        case 413: "This is too large to send. Use a smaller picture or less text."
-        case 422: "Check what you entered and try again."
-        case 429: "That was a lot of tries. Wait a minute and try again."
-        default: "Vayad can’t do this right now. Try again in a moment."
+        case 0: String(localized: "Vayad didn’t answer. Check your connection and try again.")
+        case 401: String(localized: "Your session needs verification. Sign in again.")
+        case 403: String(localized: "Your plan or sign-in doesn’t allow this.")
+        case 404: String(localized: "This isn’t available any more.")
+        case 409: String(localized: "This changed in the meantime. Open it again and try once more.")
+        case 413: String(localized: "This is too large to send. Use a smaller picture or less text.")
+        case 422: String(localized: "Check what you entered and try again.")
+        case 429: String(localized: "That was a lot of tries. Wait a minute and try again.")
+        default: String(localized: "Vayad can’t do this right now. Try again in a moment.")
         }
     }
 

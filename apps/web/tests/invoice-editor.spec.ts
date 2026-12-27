@@ -156,3 +156,21 @@ for (const {width, height} of [{width: 320, height: 640}, {width: 390, height: 8
     expect(box.y + box.height).toBeLessThanOrEqual(dock.y + 1);
   });
 }
+
+for (const [width, height] of [[320, 568], [1440, 900]] as const) test(`the bar with the total never covers what the keyboard is on, ${width}×${height}`, async ({page}) => {
+  await page.setViewportSize({width, height});
+  await open(page, {stored: written({notes: 'Thank you'})});
+  const covered = new Set<string>();
+  for (const key of ['Tab', 'Shift+Tab']) for (let step = 0; step < 30; step++) {
+    await page.keyboard.press(key);
+    const problem = await page.evaluate(async () => {
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const at = document.activeElement, bar = document.querySelector('.editor-bar')?.getBoundingClientRect();
+      if (!at?.closest('.editor') || at.closest('.editor-bar') || !bar) return '';
+      const under = at.getBoundingClientRect().bottom - bar.top;
+      return under > 1 && at.getBoundingClientRect().top < bar.bottom ? `${at.getAttribute('aria-label') ?? at.textContent}: ${Math.round(under)}px` : '';
+    });
+    if (problem) covered.add(key + ' ' + problem);
+  }
+  expect([...covered]).toEqual([]);
+});

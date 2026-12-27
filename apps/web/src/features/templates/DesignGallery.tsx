@@ -33,7 +33,7 @@ export function DesignGallery({onNewInvoice, onUnlock, onSetup, onDesign}: Galle
   const premium = usePremiumDesigns();
   const {state} = useProfile();
   if (state.status === 'loading') return <div className="designs"><PageHeader title="Templates" subtitle="Invoice designs"/><CarouselSkeleton/></div>;
-  return <OwnGallery key={String(premium)} premium={premium} profile={premium ? state.profile : null}
+  return <OwnGallery key={String(premium) + state.status} premium={premium} profile={premium && state.status === 'ready' ? state.profile : null}
     onNewInvoice={onNewInvoice} onUnlock={onUnlock} onSetup={onSetup} onDesign={onDesign}/>;
 }
 
@@ -59,7 +59,7 @@ function OwnGallery({premium, profile, onNewInvoice, onUnlock, onSetup, onDesign
   const pictureOf = (base: TemplateSpec) => same(base, current) ? profile?.background ?? '' : '';
   function closeEditor(draft: TemplateSpec | null) {
     setEditing(editing && draft ? {...editing, draft, open: false} : null);
-    if (draft) toast('Not saved yet. Open Customise to go on.');
+    if (draft) toast('Not saved yet. Open Customize to go on.');
   }
 
   return <>

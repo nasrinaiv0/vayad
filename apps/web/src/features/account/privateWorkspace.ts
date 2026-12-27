@@ -1,10 +1,12 @@
 import {android} from '../../utils/android';
 import {useCallback, useEffect, useRef, useState} from 'react';
-import type {AuthError, Session, User} from '@supabase/supabase-js';
+import {isAuthSessionMissingError, type AuthError, type Session, type User} from '@supabase/supabase-js';
 import {fixtureWorkspace, sessionRecordPresent, validSession, workspace} from '../../utils/supabase/client';
 import {priceAtCurrencyPrecision, type Draft} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {isObject, observeSessionDenial} from '../../lib/api';
+import {storeBeforeLock} from '../../lib/deviceRecords';
+import {forgetAccounts, leaveForGood} from '../../lib/leftRecords';
 import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {parseSignInReturn, signInFailure, type SignInReturn} from './signInReturn';
 export type {SignInReturn} from './signInReturn';
@@ -46,6 +48,7 @@ export function useWorkspaceIdentity() {
       }
       window.clearTimeout(expiry);
       denied = token;
+      storeBeforeLock();
       accepted.current = null;
       setUnavailable('denied');
     });
@@ -74,6 +77,7 @@ export function useWorkspaceIdentity() {
       if (!(remaining > 0)) {
         // Preserve the draft while the provider retries a refresh. Only a newly
         // verified, current session may reopen the editor.
+        storeBeforeLock();
         accepted.current = null;
         setUnavailable('network');
         return;
@@ -107,12 +111,16 @@ export function useWorkspaceIdentity() {
       // Do not hold the Supabase auth callback lock during network I/O.
       void Promise.resolve().then(async () => {
         const {data, error} = await client.auth.getUser(next.access_token);
+        // Someone ended this sign-in on purpose, from another device. The SDK has signed out by now.
+        if (isAuthSessionMissingError(error) && !accepted.current) forgetAccounts();
         if (generation !== current) return;
         if (error || !data.user || data.user.is_anonymous || data.user.id !== next.user?.id) {
           if (error && error.status !== 401 && error.status !== 403 && error.status !== 404) throw error;
           // A fast rejection can batch the pending and resolved renders. Give
           // every denial a fresh form even when the loading view never mounted.
           setRejection(current);
+          // The account is gone, so nobody can come back for its records.
+          if (error?.code === 'user_not_found') forgetAccounts();
           accept(null);
           await client.auth.signOut({scope:'local'});
           return;
@@ -175,7 +183,7 @@ function isSavedDraft(row: unknown): row is SavedDraft {
     isDraftCurrency(d.currency) && Array.isArray(d.items) && d.items.length > 0 && d.items.length <= 50 &&
     d.items.every(x => x && typeof x.quantity === 'string' && typeof x.unit_price === 'string' &&
       /^(0|[1-9]\d{0,5})(\.\d{1,3})?$/.test(x.quantity) && Number(x.quantity) > 0 &&
-      /^(0|[1-9]\d{0,6})(\.\d{1,4})?$/.test(x.unit_price) &&
+      /^(0|[1-9]\d{0,8})(\.\d{1,4})?$/.test(x.unit_price) &&
       (x.unit_price.split('.')[1]?.length ?? 0) <= (currencyDigits(d.currency ?? '') ?? 0));
 }
 
@@ -230,7 +238,7 @@ export function useSavedDrafts(user: User | null, refresh = 0, includeComplete =
         }
         const ids = rows.map(row => row.id);
         const [owned, successors] = await Promise.all([
-          client.from('invoice_draft_snapshots').select(folder ? DRAFT_SUMMARY : 'draft_id').eq('owner_id', owner)
+          client.from('invoice_draft_snapshots').select(DRAFT_SUMMARY).eq('owner_id', owner)
             .in('draft_id', ids).abortSignal(signal),
           client.from('invoice_draft_snapshots').select('previous_draft_id').eq('owner_id', owner)
             .in('previous_draft_id', ids).abortSignal(signal),
@@ -291,7 +299,7 @@ export async function signInWithProvider(provider: OAuthProvider): Promise<boole
 }
 
 /** Why an email sign-in step failed, from Supabase Auth's error code (never its raw message). */
-export type EmailAuthFailure = 'rate-limited' | 'invalid-address' | 'email-unavailable' | 'disabled' | 'code-expired' | 'code-wrong' | 'unknown';
+export type EmailAuthFailure = 'rate-limited' | 'invalid-address' | 'email-unavailable' | 'disabled' | 'code-wrong' | 'unknown';
 export type EmailAuthResult = {ok: true} | {ok: false; reason: EmailAuthFailure};
 
 function failureFrom(error: AuthError): EmailAuthFailure {
@@ -301,7 +309,8 @@ function failureFrom(error: AuthError): EmailAuthFailure {
     // Supabase's built-in sender only mails project members; a failing custom SMTP reports unexpected_failure.
     case 'email_address_not_authorized': case 'unexpected_failure': case 'hook_timeout': case 'hook_timeout_after_retry': return 'email-unavailable';
     case 'email_provider_disabled': case 'otp_disabled': case 'signup_disabled': return 'disabled';
-    case 'otp_expired': return 'code-expired';
+    // The service answers a mistyped code, a used one and an expired one the same way.
+    case 'otp_expired': return 'code-wrong';
     default:
       if (error.status === 429) return 'rate-limited';
       if (error.status !== undefined && error.status >= 500) return 'email-unavailable';
@@ -327,7 +336,7 @@ export async function sendEmailCode(email: string, existingOnly = false): Promis
 export async function verifyEmailCode(email: string, token: string): Promise<EmailAuthResult> {
   if (!workspace) return {ok: false, reason: 'disabled'};
   const {error} = await workspace.auth.verifyOtp({email, token, type: 'email'});
-  if (error && error.code !== 'otp_expired' && error.status === 403) return {ok: false, reason: 'code-wrong'};
+  if (error?.status === 403) return {ok: false, reason: 'code-wrong'};
   return result(error);
 }
 
@@ -355,8 +364,12 @@ async function completeSignInRedirect(): Promise<SignInReturn> {
 export const signInRedirect: Promise<SignInReturn> =
   typeof window === 'undefined' ? Promise.resolve('none') : completeSignInRedirect().catch(() => 'failed' as const);
 
-export async function signOut(): Promise<boolean> {
+/** Ends the sign-in. What the account keeps on this device stays, locked, for when the same person signs in again. */
+export async function endSignIn(): Promise<boolean> {
   if (!workspace) return false;
   const {error} = await workspace.auth.signOut({scope: 'local'});
   return !error;
 }
+
+/** Logs out, and takes what the account keeps on this device. Every place that offers this says so first. */
+export const signOut = (): Promise<boolean> => leaveForGood(endSignIn);

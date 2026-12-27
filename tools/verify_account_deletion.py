@@ -1,6 +1,6 @@
 """Carry out one deletion from start to end with the real command and a disposable database.
 
-Google and Apple are stand-ins in this process. No network request is made.
+Google, Apple and Telegram are stand-ins in this process. No network request is made.
 Usage: python -m tools.verify_account_deletion "administrator connection" "postgresql://reviewer login"
 """
 import base64
@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
 
 from services.api.apple_deletion import apple_deletion_setup
+from services.api.channels import accounts, telegram, wire
 from services.api.mail_connections import credential_keys
 from services.api.mailbox_vault import MailboxBinding, OAuthAccess, seal
 from tools import delete_account
@@ -25,6 +26,7 @@ ADMIN, REVIEWER = sys.argv[1:]
 OWNER = UUID("f1000000-0000-4000-8000-000000000001")
 REQUEST = UUID("f2000000-0000-4000-8000-000000000001")
 BOX = UUID("f3000000-0000-4000-8000-000000000001")
+BOT = UUID("f4000000-0000-4000-8000-000000000001")
 EMAIL, STUDIO = "leaving@example.test", "studio@leaving.example.test"
 ENV = {
     "VAYAD_PRIVACY_DATABASE_URL": REVIEWER, "VAYAD_MAIL_CREDENTIAL_KEYS": "1:" + base64.urlsafe_b64encode(b"m" * 32).decode(),
@@ -44,6 +46,10 @@ class Providers:
         self.asked.append(url)
         return self.status, {}, b""
 
+    def ask(self, call: wire.Call) -> wire.Reply:
+        self.asked.append(call.url)
+        return wire.Reply(self.status, b'{"ok":true}')
+
 
 def prepare(db: psycopg.Connection[tuple[object, ...]]) -> None:
     keys, apple = credential_keys(), apple_deletion_setup()
@@ -54,6 +60,10 @@ def prepare(db: psycopg.Connection[tuple[object, ...]]) -> None:
     db.execute("insert into public.invoice_drafts(owner_id, currency, items) values (%s, 'PHP', '[{\"quantity\":\"1\",\"unit_price\":\"10.00\"}]')", (OWNER,))
     db.execute("insert into vayad_private.personal_mailboxes(id, owner_id, provider, address, credential) values (%s, %s, 'gmail', %s, %s)",
                (BOX, OWNER, STUDIO, seal(keys, MailboxBinding(OWNER, BOX, "gmail", STUDIO), access)))
+    bot = telegram.TelegramAccess(token="123456789:" + "t" * 35)
+    db.execute("""insert into vayad_private.message_accounts(id, owner_id, channel, provider, name, address, credential, waiting)
+        values (%s, %s, 'telegram', 'telegram', 'Leaving', '@leaving_bot', %s, false)""",
+               (BOT, OWNER, accounts.seal(keys, accounts.Binding(OWNER, BOT, "telegram"), bot)))
     db.execute("insert into public.privacy_requests(id, requester_id, kind) values (%s, %s, 'account_deletion')", (REQUEST, OWNER))
     db.execute("insert into vayad_private.apple_deletion_grants(request_id, envelope) values (%s, %s)", (REQUEST, apple.seal(REQUEST, "web", "apple.key")))
     db.execute("update public.privacy_requests set status = 'in_review' where id = %s", (REQUEST,))
@@ -70,7 +80,7 @@ def main() -> None:
             assert private not in said.getvalue(), "The command printed personal data"
         return code, said.getvalue()
 
-    with (patch.dict(os.environ, ENV), patch.object(delete_account, "transport", providers),
+    with (patch.dict(os.environ, ENV), patch.object(delete_account, "transport", providers), patch.object(delete_account, "message_wire", providers.ask),
           patch("builtins.input", lambda *_: f"delete {str(REQUEST)[:8]}"), psycopg.connect(ADMIN, autocommit=True) as admin):
         prepare(admin)
 
@@ -87,12 +97,12 @@ def main() -> None:
         providers.status = 200
         code, text = run("--carry-out")
         assert code == 0 and "The account is deleted" in text and left() == (0, 0, 0, "completed"), text
-        assert [url.rpartition("/")[2] for url in providers.asked] == ["revoke"] * 3
-        assert run("--carry-out")[0] == 0 and len(providers.asked) == 3 and left() == (0, 0, 0, "completed")
+        assert [url.rpartition("/")[2] for url in providers.asked] == ["revoke"] * 3 + ["deleteWebhook"]
+        assert run("--carry-out")[0] == 0 and len(providers.asked) == 4 and left() == (0, 0, 0, "completed")
         told = admin.execute("select notify_address from vayad_private.privacy_cases where request_id = %s", (REQUEST,)).fetchone()
         assert told == (EMAIL,), "The address to confirm to is missing"
         admin.execute("delete from public.privacy_requests where id = %s", (REQUEST,))
-    print("One account was deleted from start to end: it looked first, waited for Apple and Google, and could be run again.")
+    print("One account was deleted from start to end: it looked first, waited for Apple, Google and Telegram, and could be run again.")
 
 
 if __name__ == "__main__":

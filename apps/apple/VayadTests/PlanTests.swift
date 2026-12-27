@@ -1,7 +1,7 @@
 import XCTest
 @testable import Vayad
 
-/// The rules of the web app's plan builder (planModel.ts, mapShape.ts and mapLayout.ts), and the page's state.
+/// The rules of the web app's plan builder (planModel.ts, mapShape.ts and mapLayout.ts). `OwnPlanTests` has a person's own plan.
 final class PlanTests: XCTestCase {
     /// The plan the service starts with.
     static func template() -> AutomationRule {
@@ -100,12 +100,9 @@ final class PlanTests: XCTestCase {
         let clauses: [AutomationRule.Clause] = [.init(when: .open, then: .reminder), .init(when: PlanCheck.partial.condition, then: .notify),
                                                 .init(when: PlanCheck.reply.condition, then: .reminder)]
         XCTAssertNil(PlanCheck.hint(for: clauses, at: 0))
-        XCTAssertEqual(PlanCheck.hint(for: clauses, at: 1)?.words(large: ""), "“Money is owed and nobody answered” can match first. Move this up to check it earlier.")
+        XCTAssertEqual(PlanCheck.hint(for: clauses, at: 1), .comesAfter(.open))
         XCTAssertEqual(PlanCheck.hint(for: clauses, at: 2), .holds(.reply))
         XCTAssertEqual(PlanCheck.allCases.map { PlanCheck($0.condition) }, PlanCheck.allCases)
-        let own = AutomationRule.Condition.all([.fact(.overdue, is: false), .not(.payment([.paid, .overpaid]))])
-        XCTAssertEqual(own.words(large: ""), "All of these: The invoice isn’t late, Not this: Payment is one of these: Paid, Overpaid")
-        XCTAssertEqual(own.short, "Own check")
     }
 
     func testTheMapBranchesAndCountsItsColumns() throws {
@@ -167,72 +164,7 @@ final class PlanTests: XCTestCase {
         XCTAssertEqual(MapRun().length, 0)
     }
 
-    func testTheExampleMessageIsFilledIn() {
-        let example = MessageExample(business: "NasrinAI $1 {{x}}", due: "Jan 24, 2027", amount: "₱25,000.00")
-        XCTAssertEqual(example.filling("Hi {{client_name}}, {{ invoice_number }} for {{amount_due}} is due {{due_date}}. {{business_name}} {{later}}"),
-                       "Hi Dirk, INV-0044 for ₱25,000.00 is due Jan 24, 2027. NasrinAI $1 {{x}} {{later}}")
-    }
-
-    // MARK: The page
-
-    private let grant = AccountService.Grant(access_token: "session", expiresAt: Date().addingTimeInterval(300),
-                                             user: .init(id: UUID(), email: nil, factors: nil))
-
-    @MainActor private func studio(_ preview: @escaping @Sendable () -> ServiceStub.Answer = { .init(status: 500) }) async throws -> (PlanStudio, AccountService) {
-        let template = String(decoding: try AccountService.json(Self.template()), as: UTF8.self)
-        let service = ServiceStub.service { request in
-            request.request.url?.path.hasSuffix("/template") == true ? .init(body: template) : preview()
-        }
-        let studio = PlanStudio()
-        await studio.load(service, grant)
-        XCTAssertEqual(studio.shape, .ready)
-        return (studio, service)
-    }
-
-    @MainActor func testEveryChangeCanBeTakenBack() async throws {
-        let (studio, _) = try await studio()
-        XCTAssertEqual(studio.starter?.id, .standard)
-        let first = try XCTUnwrap(studio.plan)
-        studio.run(.copy, on: 1)
-        XCTAssertEqual(studio.note?.words, "Copied “Courtesy reminder”.")
-        XCTAssertNil(studio.starter)
-        studio.run(.earlier, on: 1)
-        XCTAssertEqual(studio.note, .refused(.firstStep))
-        XCTAssertEqual(studio.note?.canUndo, false)
-        studio.undo()
-        XCTAssertEqual(studio.plan, first)
-        XCTAssertFalse(studio.canUndo)
-        studio.redo()
-        XCTAssertEqual(studio.plan?.rule.steps.count, 5)
-        studio.use(studio.starters[2])
-        XCTAssertEqual(studio.note?.words, "Changed to Firm.")
-        XCTAssertEqual(studio.plan?.keys, [6, 7, 8, 9, 10, 11])
-        XCTAssertFalse(studio.canRedo)
-        studio.run(.remove, on: 9)
-        XCTAssertEqual(studio.note, .kept([7]))
-    }
-
-    @MainActor func testAnAnswerBelongsToOnePlanOnly() async throws {
-        let (studio, service) = try await studio { .init(status: 422, body: #"{"detail":"Step 2 'Collection attempt 1' is too close to step 1."}"#) }
-        XCTAssertTrue(studio.isChecking)
-        await studio.check(service, grant, after: .zero)
-        XCTAssertEqual(studio.failure, .service("Step 2 'Collection attempt 1' is too close to step 1."))
-        XCTAssertEqual(studio.problems, [1: ["Step 2 'Collection attempt 1' is too close to step 1."]])
-        studio.scenario = .paid
-        XCTAssertNil(studio.failure)
-        XCTAssertTrue(studio.isChecking)
-        studio.due = studio.issue.addingTimeInterval(-3 * 86_400)
-        await studio.check(service, grant, after: .zero)
-        XCTAssertEqual(studio.failure, .dueFirst)
-    }
-
-    @MainActor func testAnotherAccountStartsWithItsOwnPlan() {
-        let one = UUID(), day = Date()
-        let mine = PlanStudio.open(for: one, issue: day, due: day)
-        XCTAssertTrue(PlanStudio.open(for: one, issue: day, due: day) === mine)
-        XCTAssertFalse(PlanStudio.open(for: UUID(), issue: day, due: day) === mine)
-        XCTAssertFalse(PlanStudio.open(for: one, issue: day, due: day) === mine)
-    }
+    // MARK: The service's dry run
 
     func testEveryTestSituationIsOneTheServiceTakes() {
         XCTAssertEqual(PlanScenario.allCases.map { $0.facts.outstanding_minor == 0 }, PlanScenario.allCases.map { $0 == .paid })
@@ -240,32 +172,17 @@ final class PlanTests: XCTestCase {
         XCTAssertEqual(PlanScenario.reviews.count, 7)
     }
 
-    @MainActor func testALongerPlanGoesThroughADryRun() async throws {
+    func testALongerPlanGoesThroughADryRun() async throws {
         let grant = AccountService.Grant(access_token: "session", expiresAt: Date().addingTimeInterval(300), user: .init(id: UUID(), email: nil, factors: nil))
-        let service = ServiceStub.service { seen in
-            .init(body: seen.request.url?.lastPathComponent == "preview" ? try PlanWorld.preview(seen.body) : try PlanWorld.template())
-        }
-        let studio = PlanStudio()
-        await studio.load(service, grant)
-        studio.use(try XCTUnwrap(studio.starters.first { $0.id == .firm }))
-        for (kind, place) in [(PlanDraft.StepKind.condition, 5), (.stop, 7)] {
-            XCTAssertTrue(studio.apply(try XCTUnwrap(studio.plan).inserting(kind, at: place)))
-        }
-        await studio.check(service, grant, after: .zero)
-        let rows = try XCTUnwrap(studio.forecast).rows
+        let service = ServiceStub.service { .init(body: try PlanWorld.preview($0.body)) }
+        let firm = try XCTUnwrap(PlanStarter.all(from: Self.template()).first { $0.id == .firm })
+        var plan = PlanDraft(firm.rule)
+        for (kind, place) in [(PlanDraft.StepKind.condition, 5), (.stop, 7)] { plan = try done(plan.inserting(kind, at: place)) }
+        let trial = AutomationTrial(plan.rule, issued: "2026-12-25", due: "2027-01-10", approved: Date(), facts: PlanScenario.unpaid.facts)
+        let rows = try await service.tryOut(trial, grant: grant).rows
         XCTAssertEqual(rows.map(\.branch), ["if", "if", "if", "if", "if", "else", "if", "else"])
         XCTAssertEqual(rows.last?.action, .stop)
         XCTAssertEqual(rows.filter(\.wouldSend).count, 6)
-        XCTAssertEqual(PlanShape(try XCTUnwrap(studio.plan)).columns, 8, "Five dates, one of them with three branches, and one more")
-    }
-
-    func testDaysAgainstTheDueDateAndTheClock() {
-        XCTAssertEqual(AutomationForecast.Row.distance("2027-01-31", due: "2027-01-31"), "On the due date")
-        XCTAssertEqual(AutomationForecast.Row.distance("2027-01-30", due: "2027-01-31"), "1 day before due")
-        XCTAssertEqual(AutomationForecast.Row.distance("2027-01-28", due: "2027-01-31"), "3 days before due")
-        XCTAssertEqual(AutomationForecast.Row.distance("2027-02-01", due: "2027-01-31"), "1 day overdue")
-        XCTAssertEqual(AutomationForecast.Row.distance("2027-03-02", due: "2027-01-31"), "30 days overdue")
-        for clock in ["00:00", "09:00", "21:45", "23:59"] { XCTAssertEqual(PlanClock.text(PlanClock.date(clock)), clock) }
-        XCTAssertEqual(PlanClock.text(Date(timeIntervalSinceReferenceDate: -60)), "23:59")
+        XCTAssertEqual(PlanShape(plan).columns, 8, "Five dates, one of them with three branches, and one more")
     }
 }

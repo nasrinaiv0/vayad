@@ -20,9 +20,11 @@ const isFilled = (value: unknown, most: number): value is string => isText(value
 
 export function parseProposal(value: unknown): DraftProposal | null {
   if (!isObject(value)) return null;
-  const {client, description, quantity, unit, unitPrice} = value;
+  const {client, description, quantity, unit, unitPrice, termsDays} = value;
+  const asks = listOf(value.asks, 5, ask => isFilled(ask, 300));
   return isText(client, 120) && isText(description, 200) && isText(quantity, 20) && isText(unit, 16) && isText(unitPrice, 20)
-    ? {kind: 'draft', client, description, quantity, unit, unitPrice} : null;
+    ? {kind: 'draft', client, description, quantity, unit, unitPrice, ...(isDraftCurrency(value.currency) ? {currency: value.currency} : {}),
+      ...(isInt(termsDays) ? {termsDays} : {}), ...(asks ? {asks} : {})} : null;
 }
 
 function isStep(value: unknown): value is ReminderStep {

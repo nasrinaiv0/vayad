@@ -8,6 +8,8 @@ struct ChatReach: Sendable {
     var ask: (@Sendable (ChatQuestion) async throws -> ChatAnswer)?
     /// Makes designs from a description. Nil when that isn't offered.
     var draw: (@Sendable (String) async throws -> DesignSet)?
+    /// Makes a picture behind one design from the same description. Nil when that isn't offered.
+    var paint: (@Sendable (String, TemplateSpec) async throws -> PaintedBackground)?
 }
 
 extension DraftStore {
@@ -18,6 +20,7 @@ extension DraftStore {
         let service = service, grant = grant, business = profile.profile
         if capabilities.aiAssistant { reach.ask = { try await service.askAries($0, grant: grant) } }
         if capabilities.aiDesigns { reach.draw = { try await service.drawDesigns(DesignWish($0, for: business), grant: grant) } }
+        if capabilities.aiBackgrounds { reach.paint = { try await service.paintBackground(BackgroundWish($0, on: $1, for: business), grant: grant) } }
         return reach
     }
 }

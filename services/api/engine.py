@@ -265,7 +265,7 @@ class Engine:
                 job.state, job.reason = "cancelled", block
                 s.outbox[job.idempotency_key]["state"] = "cancelled"
                 _settle(job)
-                self._note(s, job, now, "automation.skipped", f"Send cancelled: {job.reason}")
+                self._note(s, job, now, "automation.skipped", f"Send canceled: {job.reason}")
                 return job.state
         result = self.providers[provider_name].send(message, token_ref)
         with self.store.transaction() as s:

@@ -13,7 +13,7 @@ final class DeviceClients {
     var isEmpty: Bool { details.isEmpty }
 
     func all(_ account: NativeAccount) -> [ClientCard] {
-        account.contacts.map { details[$0.id] ?? ClientCard(id: $0.id, name: $0.name) }
+        account.contacts.map { details[$0.id] ?? ClientCard(id: $0.id, name: $0.name, email: $0.email) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
@@ -23,8 +23,9 @@ final class DeviceClients {
         var kept = card
         if let place, account.contacts[place].name == card.name {
             details[card.id] = card
+            account.contacts[place].email = card.email
         } else {
-            let contact = LocalContact(name: card.name)
+            let contact = LocalContact(name: card.name, email: card.email)
             kept.id = contact.id
             details[contact.id] = kept
             if let place { account.contacts[place] = contact } else { account.contacts.append(contact) }

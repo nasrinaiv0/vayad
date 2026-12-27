@@ -9,8 +9,8 @@ export function PlanOffer({owner, estimate, client, to, preferred, onClose}: {
 }) {
   const [planning, setPlanning] = useState(false);
   if (planning) return <PlanSheet owner={owner} estimates={[estimate]} client={client} to={to} preferred={preferred} onClose={onClose}/>;
-  return <Dialog open size="sm" title="Plan reminders?" onClose={onClose}
+  return <Dialog open size="sm" title="Start reminders?" onClose={onClose}
     description="Vayad can have a message ready on the days you choose, until it’s paid. You send each one yourself."
     footer={<div className="button-row stretch"><button type="button" className="button secondary" onClick={onClose}>Not now</button>
-      <button type="button" className="button primary" data-autofocus onClick={() => setPlanning(true)}>Plan reminders</button></div>}><></></Dialog>;
+      <button type="button" className="button primary" data-autofocus onClick={() => setPlanning(true)}>Start reminders</button></div>}><></></Dialog>;
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A text field with its name above it, so the name stays while a person types.
+/// A text field of Settings and the setup: its name, its box and the keyboard that fits.
 struct SettingsField: View {
     enum Kind { case words, email, phone, website, digits }
 
@@ -20,20 +20,17 @@ struct SettingsField: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(name).vayadFont(.footnote).foregroundStyle(Look.muted).accessibilityHidden(true)
-            field
-                .focused($isTyping).textFieldStyle(.plain).vayadFont(.body).foregroundStyle(Look.ink)
-                .frame(minHeight: 36).modifier(TypingKind(kind: kind))
-        }
-        .contentShape(Rectangle())
-        .onTapGesture { isTyping = true }
+        NamedField(name: name) { field.focused($isTyping).modifier(TypingKind(kind: kind)) }
+            .contentShape(Rectangle())
+            .onTapGesture { isTyping = true }
+            .padding(.vertical, 3).listRowSeparator(.hidden)
     }
 
     @ViewBuilder private var field: some View {
-        let hint = prompt.map { Text($0) }
+        // Without an example the box is empty. Apple would write the name in it a second time.
+        let hint = (prompt.map { Text($0) } ?? Text(verbatim: "")).foregroundStyle(Look.muted)
         if lines.upperBound > 1 {
-            TextField(name, text: $text, prompt: hint, axis: .vertical).lineLimit(lines)
+            TextField(name, text: $text, prompt: hint, axis: .vertical).lineLimit(lines).padding(.vertical, 12)
         } else {
             TextField(name, text: $text, prompt: hint)
         }
@@ -59,7 +56,7 @@ private struct TypingKind: ViewModifier {
     }
 }
 
-/// The one button of a page with fields, above the keyboard. It stays while something waits to be saved.
+/// The one button of a page with fields, for its `formFoot`. It stays while something waits to be saved.
 struct SaveBar: View {
     let title: LocalizedStringKey
     let isSaving: Bool
@@ -68,17 +65,11 @@ struct SaveBar: View {
     let action: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let answer { SettingsAnswerLine(answer: answer) }
-            if isReady || isSaving {
-                Button(action: action) { Text(isSaving ? "Saving…" : title).frame(maxWidth: .infinity) }
-                    .buttonStyle(.vayadPrimary).disabled(isSaving)
-            }
+        if let answer { SettingsAnswerLine(answer: answer) }
+        if isReady || isSaving {
+            Button(action: action) { Text(isSaving ? "Saving…" : title).frame(maxWidth: .infinity) }
+                .buttonStyle(.vayadPrimary).disabled(isSaving)
         }
-        .frame(maxWidth: 640, alignment: .leading)
-        .padding(.horizontal, 16).padding(.vertical, 10)
-        .frame(maxWidth: .infinity)
-        .background(Look.canvas)
     }
 }
 

@@ -42,6 +42,9 @@ struct ChatDisk: Sendable {
         try FileManager.default.removeItem(at: file(owner))
     }
 
+    /// There is a file, also while nobody has opened the account yet.
+    var holdsSomething: Bool { (try? FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty) == false }
+
     /// One person is signed in at a time. Whatever someone else left behind goes.
     func eraseAll(except owner: UUID? = nil) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []

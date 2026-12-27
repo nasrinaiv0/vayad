@@ -57,11 +57,11 @@ test('asking for deletion says what happens first, and the safe choice comes fir
 
   await page.getByRole('button', {name: 'Cancel request'}).click();
   await expect(page.getByRole('button', {name: 'Request account deletion'})).toBeFocused();
-  await expect(page.getByText('Your request is cancelled.')).toBeVisible();
+  await expect(page.getByText('Your request is canceled.')).toBeVisible();
   expect(store.sent).toEqual([{kind: 'account_deletion'}, {status: 'cancelled'}]);
 });
 
-test('a request someone works on, on hold or late says so and can’t be cancelled here', async ({page}) => {
+test('a request someone works on, on hold or late says so and can’t be canceled here', async ({page}) => {
   const store = await open(page, 'delete', [row(1, 'account_deletion', 'in_review', {on_hold: true, due_on: '2020-01-24', created_at: '2019-12-25T06:00:00Z'})]);
   await expect(page.getByText('On hold', {exact: true})).toBeVisible();
   await expect(page.getByText('We wanted to finish by Jan 24, 2020, and it is taking longer.', {exact: false})).toBeVisible();
@@ -75,7 +75,7 @@ test('a cancellation that comes too late is explained', async ({page}) => {
   const store = await open(page, 'delete', [row(1, 'account_deletion', 'received')]);
   store.rows = [row(1, 'account_deletion', 'in_review')];
   await page.getByRole('button', {name: 'Cancel request'}).click();
-  await expect(page.getByText('It can’t be cancelled any more. A person has started on it.')).toBeVisible();
+  await expect(page.getByText('It can’t be canceled any more. A person has started on it.')).toBeVisible();
   await expect(page.getByText('A person is working on it.', {exact: false})).toBeVisible();
 });
 
@@ -108,6 +108,18 @@ test('a lost answer is not called sent, and the stored request appears', async (
   await page.getByRole('button', {name: /Correct my data/}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Send this request'}).click();
   await expect(page.getByText('Your request wasn’t sent. Sign in again, then try once more.')).toBeVisible();
+  await expect(page.getByText('private database detail')).toHaveCount(0);
+});
+
+test('when the requests can’t be read, the page still explains deletion and says nothing has changed', async ({page}) => {
+  const session = await prepare(page);
+  await page.route('https://vayad-fixture.supabase.co/rest/v1/rpc/*privacy*', route => route.fulfill({status: 500, json: {message: 'private database detail'}}));
+  await session.login();
+  await page.getByText('Skip for now').click();
+  await page.evaluate(() => { location.hash = '#settings/delete'; });
+  await expect(page.getByRole('alert')).toContainText('We couldn’t check your requests. Nothing has changed.');
+  for (const heading of ['What we delete', 'What stays, and why', 'Before you ask']) await expect(page.getByRole('heading', {name: heading})).toBeVisible();
+  await expect(page.getByRole('button', {name: 'Try again'})).toBeVisible();
   await expect(page.getByText('private database detail')).toHaveCount(0);
 });
 

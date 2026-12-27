@@ -7,8 +7,8 @@
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
 
   /* Use the shorter side in portrait and landscape. Percent limits respect browser text settings.
-     Keep the explicit large and larger options below independent of this compact default. */
-  font-size: clamp(87.5%, 75% + .625vmin, 93.75%);
+     Keep the explicit large and larger options below independent of this default. */
+  font-size: clamp(93.75%, 88% + .35vmin, 100%);
   /* Rounded variable weights keep short labels distinct from amounts without a heavy headline. */
   --weight-body: 445;
   --weight-label: 550;
@@ -19,9 +19,10 @@
   --tracking-heading: -.021em;
   --tracking-display: -.032em;
   --page-title: clamp(1.7rem, 1.33rem + 1.65vmin, 2.2rem);
-  --action-size: max(13px, .9375rem);
-  --caption-size: max(11px, .75rem);
-  --label-size: max(12px, .8125rem);
+  /* Text under a heading has one of three sizes: what people read or press, what explains it, and what is beside it. */
+  --action-size: max(14px, .9375rem);
+  --label-size: max(13px, .875rem);
+  --caption-size: max(12px, .8125rem);
 
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
   --radius-xs: 8px; --radius-sm: 12px; --radius-md: 16px; --radius-lg: 22px; --radius-xl: 28px; --radius-pill: 999px;
@@ -117,9 +118,6 @@
   --scrim: rgba(0, 0, 0, .72);
 }
 
-@media (max-aspect-ratio: 1/2) and (max-width: 500px), (min-aspect-ratio: 2/1) and (max-height: 500px) {
-  :root { font-size: clamp(87.5%, 75% + .55vmin, 92%); }
-}
 @media (max-height: 520px) { :root { --bar: 52px; } }
 :root[data-text-size='large'] { font-size: 112.5%; }
 :root[data-text-size='larger'] { font-size: 125%; }

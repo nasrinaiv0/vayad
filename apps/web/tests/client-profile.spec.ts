@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@playwright/test';
-import {answerSender, reviewPage, settled} from './helpers';
+import {answerSender, editLine, reviewPage, settled} from './helpers';
 import type {components} from '../src/schema';
 import {prepare} from './sessionFixture';
 
@@ -23,13 +23,14 @@ async function signIn(page: Page, paid: boolean) {
   const {login} = await prepare(page, paid);
   const current = profile();
   const sent: Array<{method: string; path: string; body: unknown}> = [];
-  let refuse = false;
+  let refuse = false, broken = false;
   await page.route('https://vayad-fixture.supabase.co/rest/v1/workspace_clients*', route =>
     route.fulfill({json: [{id: ID, name: current.name, email: current.email}]}));
   await page.route('**/api/v1/personal/clients/**', async route => {
     const request = route.request(), url = new URL(request.url());
     expect(request.headers().authorization).toMatch(/^Bearer /);
     if (request.method() !== 'GET') sent.push({method: request.method(), path: url.pathname, body: request.postDataJSON()});
+    if (broken && request.method() === 'GET') return route.fulfill({status: 503, json: {detail: 'Unavailable'}});
     if (refuse) { refuse = false; return route.fulfill({status: 409, json: {detail: 'The balance changed'}}); }
     if (url.pathname.endsWith('/design')) {
       current.design = request.postDataJSON();
@@ -49,7 +50,7 @@ async function signIn(page: Page, paid: boolean) {
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#clients');
-  return {sent, refuseOnce: () => { refuse = true; }};
+  return {sent, refuseOnce: () => { refuse = true; }, breakProfile: () => { broken = true; }};
 }
 
 test('a client opens to their details, money and history, with settings inside', async ({page}) => {
@@ -57,6 +58,8 @@ test('a client opens to their details, money and history, with settings inside',
   const row = page.getByRole('listitem').filter({hasText: 'Amihan Studio'});
   await expect(row.getByRole('button')).toHaveCount(1);
   await expect(row).not.toContainText('Edit');
+  // Business workspaces are switched off, so nothing leads to them.
+  await expect(page.getByRole('button', {name: /history/i})).toHaveCount(0);
   await row.getByRole('button').click();
   await expect(page).toHaveURL(new RegExp('#clients/' + ID));
   await expect(page.getByRole('heading', {level: 1, name: 'Amihan Studio'})).toBeVisible();
@@ -96,6 +99,28 @@ test('a payment is recorded once, updates the totals and can be removed', async 
   await page.getByRole('button', {name: 'Remove this payment for EST-7'}).click();
   await expect(page.getByRole('region', {name: 'Money summary'}).getByRole('definition').first()).toHaveText('₱12,500.00');
   expect(sent[2]).toMatchObject({method: 'DELETE'});
+});
+
+test('a person who writes cents after a comma records 100,50 and not 10,050', async ({page}) => {
+  const {sent} = await signIn(page, true);
+  await page.addInitScript(() => localStorage.setItem('vayad.preferences', JSON.stringify({intro: false, country: 'DE', formatLanguage: 'de'})));
+  await page.goto('/#clients/' + ID);
+  await page.reload();
+  await page.getByRole('button', {name: /Record a payment for EST-7/}).click();
+  const dialog = page.getByRole('dialog', {name: 'Record a payment'}), amount = dialog.getByLabel(/Amount received/);
+  await expect(amount).toHaveValue('8250,50');
+  await amount.fill('1,234');
+  await expect(dialog.getByText(/will be recorded/)).toHaveCount(0);
+  await dialog.getByRole('button', {name: 'Record payment'}).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Is this 1234 or 1,23? Write it that way.');
+  await expect(amount).toBeFocused();
+  expect(sent).toHaveLength(0);
+  await amount.fill('100,50');
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(dialog.getByText('₱100,50 will be recorded.')).toBeVisible();
+  await dialog.getByRole('button', {name: 'Record payment'}).click();
+  await expect(dialog).toBeHidden();
+  expect(sent[0]!.body).toMatchObject({amount: '100.50'});
 });
 
 test('the design is changed from the client and new invoices start with it', async ({page}) => {
@@ -146,6 +171,8 @@ test('the whole estimate and its buttons fit one phone screen, and saving sets t
   await page.getByRole('button', {name: /Invoice design/}).click();
   await page.getByRole('dialog').getByRole('listitem').filter({hasText: 'Imperial Navy'}).getByRole('button').click();
   await page.getByRole('button', {name: 'New invoice', exact: true}).click();
+  // Without an item the review first says what is missing, and the page starts lower.
+  await editLine(page, 1, {description: 'Website', unit_price: '1500.00'});
   for (const height of [844, 667]) {
     await page.setViewportSize({width: height === 667 ? 375 : 390, height});
     if (height === 844) {
@@ -157,12 +184,31 @@ test('the whole estimate and its buttons fit one phone screen, and saving sets t
         const paper = (await review.locator('.pi').boundingBox())!, save = (await review.getByRole('button', {name: 'Save', exact: true}).boundingBox())!;
     expect(paper.y + paper.height).toBeLessThanOrEqual(save.y);
     expect(save.y + save.height).toBeLessThan(height);
-    const tops = await Promise.all(['Save', 'Send'].map(async name => Math.round((await review.getByRole('button', {name, exact: true}).boundingBox())!.y)));
-    expect(new Set(tops).size).toBe(1);
+    // Both in one look: the page may still be settling into the new size.
+    const send = await review.getByRole('button', {name: 'Send', exact: true}).elementHandle();
+    const tops = await review.getByRole('button', {name: 'Save', exact: true}).evaluate((button, other) => [button, other!].map(one => one.getBoundingClientRect().top), send);
+    expect(tops[0]).toBe(tops[1]);
   }
   const review = reviewPage(page);
   await expect(review).toContainText('Saving also makes this design the default for Amihan Studio.');
   await review.getByRole('button', {name: 'Save', exact: true}).click();
   await expect(review.getByRole('status')).toContainText('New invoices for Amihan Studio start with this design.');
   expect(sent.at(-1)!.body).toMatchObject({client_name: 'Amihan Studio', client_email: 'hello@amihan.example', design: {design: {name: 'Imperial Navy'}}});
+});
+
+test('saving never replaces a client’s design that could not be read', async ({page}) => {
+  const {sent, breakProfile} = await signIn(page, true);
+  breakProfile();
+  await page.goto('/#invoices/new');
+  await page.getByRole('button', {name: /^Bill to/}).click();
+  await page.getByRole('dialog').getByRole('button', {name: /Amihan Studio/}).click();
+  await expect(page.getByRole('button', {name: /^Bill to Amihan Studio/})).toBeVisible();
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
+  await answerSender(page);
+  const review = reviewPage(page);
+  await expect(review.getByRole('article').first()).toBeVisible();
+  await expect(review).not.toContainText('Saving also makes this design the default');
+  await review.getByRole('button', {name: 'Save', exact: true}).click();
+  await expect(review.getByRole('status')).toContainText('Invoice saved.');
+  expect(sent.filter(({path}) => path.endsWith('/design'))).toEqual([]);
 });

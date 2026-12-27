@@ -52,6 +52,11 @@ final class Welcome {
 
     var isNight: Bool { greeting == .evening }
 
+    /// The greeting's room in the bar of a page: what the edges, the fox and the capsule with the three tools leave.
+    static func room(onPage width: CGFloat) -> CGFloat { min(max(0, width - 250), width < 600 ? 140 : 240) }
+    /// Less than this holds a name and no greeting.
+    static let roomToGreet: CGFloat = 100
+
     /// `today` is what the bell found, in a few words, and empty while Vayad doesn't know.
     func line(today: String) -> String { isGreeted && !today.isEmpty ? today : greeting.words }
 

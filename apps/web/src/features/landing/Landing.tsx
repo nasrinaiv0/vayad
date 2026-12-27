@@ -5,6 +5,7 @@ import {use, useLayoutEffect, useState} from 'react';
 import {BrandMark} from '../../components/ui/BrandMark';
 import {SignInForm} from '../account/SignInForm';
 import {privateStorageConfigured, signInRedirect} from '../account/privateWorkspace';
+import {endedNotice} from '../../lib/leftRecords';
 import {dismissSignInNotice, pendingSignInNotice} from '../account/signInReturn';
 import {navigate} from '../../lib/router';
 import {useKeyboardInset} from '../../lib/useKeyboardInset';
@@ -25,7 +26,7 @@ function SignInPage({rejected}: {rejected: boolean}) {
   const result = use(signInRedirect);
   const [notice, setNotice] = useState(() => rejected
     ? 'We couldn’t verify that account. Sign in again.'
-    : pendingSignInNotice(result));
+    : pendingSignInNotice(result) || (deleting || vaultBlocked ? '' : endedNotice()));
   useLayoutEffect(() => { if (notice) dismissSignInNotice(); }, [notice]);
   useKeyboardInset();
   return <div className="arrival access">

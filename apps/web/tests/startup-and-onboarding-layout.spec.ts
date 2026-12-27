@@ -77,7 +77,7 @@ test.describe('script-free startup', () => {
   test('explains the requirement in view without a perpetual loading state', async ({page}) => {
     await page.setViewportSize({width: 320, height: 568});
     await page.goto('/');
-    await expect(page.locator('.boot-note')).toHaveText('Enable JavaScript to use the invoice workspace.');
+    await expect(page.locator('.boot-note')).toHaveText('Turn on JavaScript to use Vayad.');
     await expect(page.locator('.boot-note')).toBeInViewport({ratio: 1});
     await expect(page.locator('.boot-track')).toBeHidden();
   });

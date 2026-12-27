@@ -22,14 +22,13 @@ struct ReminderLinePage: View {
 
     var body: some View {
         SheetForm {
-            DatePicker("Day", selection: day, in: days, displayedComponents: .date)
-                .vayadFont(.body).environment(\.timeZone, .gmt).frame(minHeight: Look.control)
+            DateField(name: "Day", day: day, days: days).environment(\.timeZone, .gmt)
             ChoiceField(name: "Send in", choices: MessagePlan.App.allCases, current: line.app, label: \.label) { line.app = $0 }
             NamedField(name: "Message", note: Text("The amount, the due date and your payment details are added for you.")) {
-                TextField("Message", text: words, axis: .vertical).lineLimit(4...12).padding(.vertical, 12)
+                TextField("Message", text: words, prompt: Text(verbatim: ""), axis: .vertical).lineLimit(4...12).padding(.vertical, 12)
             }
             VStack(alignment: .leading, spacing: 6) {
-                Text("What your client reads").vayadFont(.subheadline, .medium).foregroundStyle(Look.inkSoft)
+                Text("What your client reads").vayadFont(.footnote, .medium).foregroundStyle(Look.inkSoft)
                 MessagePreview(way: SendWay(line.app, to: client, text: text.full, short: text.short(), subject: ""), whole: text.full)
             }
             Button("Remove this reminder") {
@@ -45,7 +44,7 @@ struct ReminderLinePage: View {
     }
 
     private var text: ReminderText {
-        ReminderText(words: line.words, business: sender.name, label: estimate.number.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Estimate"),
+        ReminderText(words: line.words, business: sender.name, label: estimate.number.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Invoice"),
                      currency: estimate.currency, balance: estimate.balance, dueDate: estimate.due_date, payments: sender.payments)
     }
 

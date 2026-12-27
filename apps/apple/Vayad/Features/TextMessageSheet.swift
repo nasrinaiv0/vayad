@@ -32,4 +32,9 @@ struct TextMessageSheet: UIViewControllerRepresentable {
         }
     }
 }
+#else
+import Foundation
+
+/// A Mac has no window for text messages.
+enum TextMessageSheet { static let isAvailable = false }
 #endif

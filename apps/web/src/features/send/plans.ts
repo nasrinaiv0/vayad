@@ -1,5 +1,5 @@
 import type {components} from '../../schema';
-import {hasFields, isArrayOf, isInt, isObject, isString, nullable} from '../../lib/api';
+import {ApiError, hasFields, isArrayOf, isInt, isObject, isString, nullable} from '../../lib/api';
 import {localToday} from '../../lib/format';
 import {isUuid, personalRequest} from '../../lib/personalRecords';
 import {CHANNELS} from '../automation/channels';
@@ -30,6 +30,8 @@ const ask = (owner: string, rest: string, method: 'GET' | 'POST', signal: AbortS
 export const loadPlans = (owner: string, signal: AbortSignal) => ask(owner, '', 'GET', signal);
 export const startPlan = (owner: string, plan: components['schemas']['NewMessagePlan'], signal: AbortSignal) => ask(owner, '', 'POST', signal, plan);
 export const changePlan = (owner: string, plan: string, action: 'pause' | 'continue' | 'remove', signal: AbortSignal) => ask(owner, `/${plan}/${action}`, 'POST', signal);
+/** The service's reason why this can't be done now, or our words when nobody knows it. */
+export const planProblem = (error: unknown, words: string): string => error instanceof ApiError && error.status === 409 ? error.message + '.' : words;
 /** What the person says they did. Vayad can't know it any other way. */
 export const settleMessage = (owner: string, plan: string, position: number, done: {channel: Channel; sent: boolean}, signal: AbortSignal) =>
   ask(owner, `/${plan}/steps/${position}`, 'POST', signal, done);

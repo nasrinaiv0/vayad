@@ -58,6 +58,8 @@ struct IntroControls: View {
             }
         }
         .frame(maxWidth: 440)
+        // The buttons stand under a film. Larger words would break them in the middle.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .background {
             // The left arrow key steps back even while the pause button is showing.
             Button("", action: back).keyboardShortcut(.leftArrow, modifiers: []).buttonStyle(.plain).opacity(0).accessibilityHidden(true)

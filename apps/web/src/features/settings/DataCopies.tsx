@@ -38,13 +38,14 @@ export function DeviceExport({owner}: {owner: string}) {
     <h3 id="device-export-title">What is on this device</h3>
     <p>Your open invoice, contacts, chats, preferences and business details, with your bank details. It is for your records: Vayad can’t load this file back.</p>
     <div><button type="button" className="button secondary" disabled={saving} onClick={() => void save()}>Export device data</button></div>
-    {message && <p role="status">{message}</p>}
+    {message && <p className="field-hint" role="status">{message}</p>}
     {error && <p role="alert">{android ? 'Device data could not be read or saved. Check your session and destination.' : 'Device data could not be read.'}</p>}
   </section>;
 }
 
 /** Sections a newer database adds. An older one doesn't list them, and nothing is invented for it. */
-const LATER_LISTS = ['recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups', 'message_plans', 'ai_reports', 'terms_accepted'] as const;
+const LATER_LISTS = ['recorded_payments', 'client_designs', 'client_details', 'archived_drafts', 'mailboxes', 'follow_ups', 'message_plans',
+  'message_accounts', 'message_agreements', 'message_sends', 'ai_reports', 'terms_accepted'] as const;
 
 /** The reply as a file, or null when it isn't a complete export. */
 function exportFile(data: unknown): Record<string, unknown> | null {
@@ -113,7 +114,7 @@ export function PersonalExport({user, onSignIn, onOpen, inPrivacy = false}: {
       {busy ? 'Preparing download…' : 'Download personal records'}</button> : workspace &&
       <button type="button" className="button secondary" onClick={onSignIn}>Sign in to download</button>}
       {busy && <button type="button" className="button secondary" onClick={() => {
-        pending.current?.abort(); setBusy(false); setMessage('Download cancelled.');
+        pending.current?.abort(); setBusy(false); setMessage('Download canceled.');
       }}>Cancel download</button>}
       {!inPrivacy && <button type="button" className="button secondary" disabled={busy} onClick={() => onOpen({view: 'settings', section: 'privacy'})}>Ask for something else</button>}</div>
     <p role="status" className="field-hint">{message}</p>

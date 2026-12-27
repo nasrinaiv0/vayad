@@ -51,7 +51,7 @@ test.describe('signed in', () => {
   });
 });
 
-test('notices and disclaimers sit on the centre line of their card', async ({page}) => {
+test('notices and disclaimers sit on the center line of their card', async ({page}) => {
   for (const route of ['settings/appearance', 'settings/notifications', 'settings/invoice-defaults']) {
     await page.goto('/#' + route);
     const notes = page.locator('.fine-print:visible');

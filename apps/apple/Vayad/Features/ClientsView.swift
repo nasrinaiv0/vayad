@@ -8,6 +8,8 @@ struct ClientsView: View {
     @Binding var opensMatch: Bool
     @State private var list = ClientList()
     @State private var opened: Contact?
+    /// The page that is open belongs to someone who was added a moment ago.
+    @State private var isNew = false
     @State private var adding: ClientCard?
     @State private var notice: WorkNotice?
     private let device = DeviceClients.shared
@@ -16,15 +18,14 @@ struct ClientsView: View {
         MainPage("Clients", subtitle: account.premium ? "Your private client directory" : "On this device until you log out") {
             Button { adding = ClientCard() } label: { Label("Add client", icon: .plus, size: 18) }.buttonStyle(.vayadPrimary)
         } content: {
-            ListSearch(label: "Find a client", prompt: "Search clients by name", text: $query)
+            SearchBox("Search clients", words: $query)
             if account.premium { cloud } else { local }
         }
-        .navigationDestination(item: $opened) { ClientProfileView(id: $0.id, name: $0.name) }
+        .navigationDestination(item: $opened) { ClientProfileView(id: $0.id, name: $0.name, isNew: isNew) { notice = $0 } }
         .sheet(item: $adding) { card in
-            ClientEditor(card: card, isNew: true) { _ in
+            ClientEditor(card: card, isNew: true) { change in
                 query = ""
-                notice = WorkNotice("Client saved")
-                Task { await load() }
+                if case .saved(let card) = change { show(Contact(card), isNew: true) }
             }
             .modifier(AppLockPrivacyCover())
         }
@@ -59,7 +60,7 @@ struct ClientsView: View {
         let words = query.trimmingCharacters(in: .whitespaces)
         let rows = device.all(account).filter { words.isEmpty || $0.name.localizedStandardContains(words) }
         if rows.isEmpty { nothing } else {
-            CardRows(rows: rows.map { Contact(id: $0.id, name: $0.name, email: $0.email) }) { row($0) }.card()
+            CardRows(rows: rows.map(Contact.init)) { row($0) }.card()
         }
     }
 
@@ -69,13 +70,13 @@ struct ClientsView: View {
     }
 
     private func row(_ contact: Contact) -> some View {
-        Button { opened = contact } label: {
+        Button { show(contact) } label: {
             HStack(spacing: Look.gap) {
                 ClientAvatar(name: contact.name)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: contact.name).vayadFont(.body, .medium)
+                    Text(verbatim: contact.name).vayadFont(.body, .medium).lineLimit(3)
                     Group {
-                        if contact.email.isEmpty { Text("No email") } else { Text(verbatim: contact.email) }
+                        if let reach = contact.reach { Text(verbatim: reach) } else { Text("No email or phone yet") }
                     }
                     .vayadFont(.footnote).foregroundStyle(Look.muted)
                 }
@@ -103,7 +104,7 @@ struct ClientsView: View {
 
     private func openLocalMatch() {
         guard opensMatch else { return }
-        open(ClientList.match(query, in: device.all(account).map { Contact(id: $0.id, name: $0.name, email: $0.email) }))
+        open(ClientList.match(query, in: device.all(account).map(Contact.init)))
     }
 
     /// With one match its page opens, and the list behind it is whole again. Without one, the search stays to choose from.
@@ -111,6 +112,11 @@ struct ClientsView: View {
         opensMatch = false
         guard let match else { return }
         query = ""
-        opened = match
+        show(match)
+    }
+
+    private func show(_ contact: Contact, isNew: Bool = false) {
+        self.isNew = isNew
+        opened = contact
     }
 }

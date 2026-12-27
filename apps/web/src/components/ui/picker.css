@@ -1,0 +1,48 @@
+/* A field that opens a searchable list. */
+.picker-field {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; inline-size: 100%; min-block-size: max(44px, var(--control));
+  padding-inline: 14px 12px; padding-block: 6px; border-radius: var(--radius-md); border: 0;
+  background: var(--surface); color: var(--text); font: inherit; text-align: start; cursor: pointer;
+  transition: background-color .15s ease, transform .15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* The same box as the fields around it, on the page and on a card. */
+:where(.card, .sheet) .picker-field { background: var(--surface-2); }
+@media (hover: hover) { .picker-field:hover:not(:disabled) { background: var(--surface-3); } }
+.picker-field:active { transform: scale(0.99); }
+.picker-field:focus-visible { outline: none; }
+:root:not([data-pointer]) .picker-field:focus-visible { box-shadow: inset 0 -2px var(--focus-ring); }
+.picker-field:disabled { opacity: .55; cursor: not-allowed; }
+.picker-field > span { display: flex; align-items: baseline; gap: 8px; min-inline-size: 0; }
+.picker-field > svg { flex: none; }
+.picker-field b { font-family: var(--font-mono); font-size: var(--label-size); font-weight: 600; letter-spacing: 0.02em; }
+.picker-field span span { overflow-wrap: anywhere; white-space: normal; }
+
+.picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+/* One height from the first letter to the last, so the window doesn't jump while someone types. */
+.picker-long { grid-template-rows: auto minmax(0, 1fr); block-size: min(58dvh, 480px); margin-block-end: -20px; }
+/* It scrolls right to the edge of the sheet, and its last row ends above that edge. */
+.picker-long .picker-list { padding-block-end: 20px; }
+.picker-long > .visually-hidden { grid-row: 1; }
+.picker-list { align-content: start; overflow-y: auto; overscroll-behavior: contain; margin-inline: -6px; padding: 0 6px var(--space-2); }
+.picker-group { content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--rows) * 44px + 32px); }
+.picker-group h3 { padding: 10px 10px 4px; color: var(--muted); font-size: var(--label-size); font-weight: var(--weight-heading); letter-spacing: 0; }
+.picker-option {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; inline-size: 100%; min-block-size: 44px; padding: 8px 10px;
+  border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: start; cursor: pointer;
+}
+.with-codes .picker-option { grid-template-columns: max(40px, 1.6rem) minmax(0, 1fr) auto; }
+.picker-option:hover:not(:disabled), .picker-option:focus-visible { background: var(--hairline); outline: none; }
+.picker:has(input:focus) .searching .picker-option:hover:not(:disabled) { background: color-mix(in srgb, var(--hairline) 45%, transparent); }
+/* Return takes this one, so it looks more ready than the one under the pointer. */
+.picker:has(input:focus) .searching li:first-child .picker-option:enabled { background: var(--hairline); }
+:root:not([data-pointer]) .picker-option:focus-visible { box-shadow: inset 0 -2px var(--focus-ring); }
+.picker-option[aria-current='true'] { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.picker-option:disabled { color: var(--muted); cursor: not-allowed; }
+.picker-code { font-family: var(--font-mono); font-size: var(--label-size); font-weight: 600; color: var(--text-2); }
+.picker-name { display: grid; gap: 1px; min-inline-size: 0; font-size: 0.9375rem; overflow-wrap: anywhere; }
+.picker-name small { color: var(--muted); font-size: var(--caption-size); }
+.picker-empty { padding: 18px 4px; }
+@media (forced-colors: active) {
+  .picker-field { border: 1px solid ButtonText; }
+  .picker-field:focus-visible, .picker-option:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}

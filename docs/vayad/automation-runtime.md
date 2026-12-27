@@ -1,5 +1,8 @@
 # AutoPilot runtime
 
+> **26 December 2026.** People see "Recurring invoices". The names below are the code's and stay. A repeated invoice gets the
+> next number by itself, and nothing sends it. See [what an invoice is today](invoice-workflows.md#what-an-invoice-is-today).
+
 Codex is implementing the server and configuration work in the Settings draft PR from `9bce7d6ee41283234db0e8a377953dd833d87fa8`. The current workspace rules use the Python preview and simulation engine from PR #11. The private draft schedules use the recurring PostgreSQL runner from PR #15. These are separate execution paths with different inputs and release requirements.
 
 ## Implementation and acceptance

@@ -17,7 +17,7 @@ export const ownRule = (steps: Step[]): Rule =>
   ({name: 'Payment reminders', timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, policy: {...policy, max_sends: steps.length}, steps});
 const flow = (days: readonly number[]) => ownRule(days.map(day => ownStep(day, 'email')));
 
-/** The same three plans as "Plan reminders" on a client's page. */
+/** The same three plans as "Start reminders" on a client's page. */
 export const OWN_FLOWS: readonly Starter[] = [
   {id: 'gentle', label: 'Gentle', hint: 'Three friendly messages, and none before the due date.', rule: flow([0, 7, 30])},
   {id: 'standard', label: 'Standard', hint: 'Four messages over a month. One comes before the due date.', rule: flow([-3, 0, 7, 30])},

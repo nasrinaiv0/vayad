@@ -5,13 +5,14 @@
 .payment-said > :only-child { grid-column: 1 / -1; }
 .payment-words { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .payment-words > strong { font-weight: var(--weight-action); }
-.payment-words p { color: var(--text-2); font-size: 0.875rem; line-height: 1.45; white-space: pre-line; }
+.payment-words p { color: var(--text-2); font-size: var(--label-size); line-height: 1.45; white-space: pre-line; }
 .payment-actions { display: flex; align-items: center; justify-content: flex-end; margin-inline: -8px; }
 .payment-actions > .button { gap: 6px; margin-inline-end: auto; padding-inline: 10px; }
 .payment-actions .icon-button { color: var(--text-2); }
 .payment-actions .icon-button[aria-disabled='true'] { opacity: .4; }
-.payment-status { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 0.875rem; }
+.payment-status { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: var(--label-size); }
 .payment-status:empty { display: none; }
+.payment-status > .link-button { min-width: 44px; }
 .payment-methods > .fine-print { margin-top: 0; }
 
 /* A scanner needs dark squares on white in dark mode too. */
@@ -34,8 +35,8 @@
 @media (pointer: coarse) { .code-camera { display: inline-flex; } }
 
 /* The bank details every plan has, beside the methods that replace them on the page. */
-.payment-bank { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-2); }
-.payment-bank p { display: grid; flex: 1; gap: 2px; min-width: 0; color: var(--text-2); font-size: 0.875rem; line-height: 1.4; overflow-wrap: anywhere; }
+.payment-bank { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-2); }
+.payment-bank p { display: grid; flex: 1 1 9rem; gap: 2px; min-width: 0; color: var(--text-2); font-size: var(--label-size); line-height: 1.4; overflow-wrap: anywhere; }
 .payment-bank strong { color: var(--text); font-weight: var(--weight-action); }
 .payment-bank .button { flex: none; background: var(--surface); }
 .payment-locked p { color: var(--text-2); line-height: 1.5; }

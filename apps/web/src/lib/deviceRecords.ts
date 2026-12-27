@@ -5,6 +5,9 @@ import {fixtureWorkspace} from '../utils/supabase/client';
 // Remove it along with the owner's working records at logout.
 export const versionKey = (owner:string) => 'vayad.record-version.' + owner;
 
+/** What was typed on a page and not saved yet, one entry per page. */
+export const unsavedKey = (owner: string) => 'vayad.unsaved.' + owner;
+
 export function openDeviceRecords(owner:string):string {
   const key = versionKey(owner);
   const version = localStorage.getItem(key);
@@ -36,6 +39,15 @@ export function deviceAccess(owner:string, version:string, hasCurrentSession:(ow
     },
   };
 }
+
+/* A sign-in that is refused or runs out locks the records at once. What was typed in the last moment is stored just
+   before that, while writing is still allowed, because the same person comes back for it. */
+const waiting = new Set<() => void>();
+export function beforeLock(store: () => void): () => void {
+  waiting.add(store);
+  return () => { waiting.delete(store); };
+}
+export const storeBeforeLock = () => waiting.forEach(store => store());
 
 export const DeviceRecordContext = createContext<Access | null>(null);
 const fixtureAccess = {assertCurrent() {}, invalidate() {}};

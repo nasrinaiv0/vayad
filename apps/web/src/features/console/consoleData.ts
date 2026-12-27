@@ -24,7 +24,7 @@ export interface ConsoleData {
 }
 
 export const REQUEST_KINDS = {access: 'Copy of their data', rectification: 'Correction', erasure: 'Erase or block data', account_deletion: 'Delete account'} as const;
-export const REQUEST_STATUS = {received: 'New', in_review: 'In review', completed: 'Completed', closed: 'Closed', cancelled: 'Cancelled'} as const;
+export const REQUEST_STATUS = {received: 'New', in_review: 'In review', completed: 'Completed', closed: 'Closed', cancelled: 'Canceled'} as const;
 export const HOLD_REASONS = {identity: 'Checking who they are', handover: 'A business needs another owner', dispute: 'An open dispute',
   legal_duty: 'A legal duty', security: 'A security check'} as const;
 export const AI_NAMES: Record<AiFeature, string> = {designs: 'AI template designs', help: 'Aries help', backgrounds: 'AI page backgrounds'};

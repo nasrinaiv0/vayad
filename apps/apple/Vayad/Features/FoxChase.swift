@@ -52,14 +52,13 @@ struct FoxChase: View {
                     let point = FoxFlight(progress:t < lag ? t + 1 - lag : t - lag, size:size).plane
                     let diameter = side * (i == 1 ? 0.04 : 0.028)
                     if !flight.fox.contains(point) {
-                        Circle().fill(Color.orange.opacity(i == 1 ? 0.64 : 0.38))
+                        Circle().fill(Look.accent.opacity(i == 1 ? 0.64 : 0.38))
                             .frame(width:diameter, height:diameter).position(point)
                     }
                 }
             }
             VayadMark()
                 .frame(width:flight.wing, height:flight.wing)
-                .shadow(color:.orange.opacity(0.7), radius:2, y:1)
                 .rotationEffect(.degrees(Double(flight.angle)))
                 .position(flight.plane)
         }.frame(width:size.width, height:size.height)

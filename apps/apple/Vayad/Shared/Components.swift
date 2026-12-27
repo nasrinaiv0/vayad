@@ -11,6 +11,23 @@ extension View {
     }
 }
 
+extension View {
+    /// Keeps a list or a form as wide as it reads well, in the middle of an iPad. A phone keeps Apple's own edges.
+    func readingWidth(_ width: CGFloat = 640) -> some View { modifier(ReadingWidth(most: width)) }
+}
+
+private struct ReadingWidth: ViewModifier {
+    let most: CGFloat
+    @State private var room: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        let side = (room - most) / 2
+        content
+            .contentMargins(.horizontal, side > 16 ? side : nil, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
+    }
+}
+
 /// What a page is called and, when it helps, one line about it. Pages with a navigation title use that instead.
 struct PageHeader<Action: View>: View {
     let title: LocalizedStringKey
@@ -120,7 +137,7 @@ struct KPICard: View {
                 Divider()
                 VayadRow(verbatim: "Harbor Café", detail: "INV-0042", icon: .invoice, tone: .late) { StatusChip("Late", tone: .late) }
                 Divider()
-                VayadRow(verbatim: "Northwind Print", detail: "INV-0041", icon: .check, tone: .paid) { StatusBadge(status: .paid) }
+                VayadRow(verbatim: "Northwind Print", detail: "INV-0041", icon: .check, tone: .paid) { StatusChip("Paid", tone: .paid) }
             }
             .card()
         }

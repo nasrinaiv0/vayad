@@ -22,7 +22,8 @@ test('invalid amounts surface an accessible error instead of a total', async ({p
   await page.goto('/#invoices/new');
   await page.getByRole('button', {name: /^Edit line 1:/}).click();
   await page.getByLabel('Quantity 1').fill('0');
-  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Check quantities');
+  await page.getByLabel('Quantity 1').blur();
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('Write a number above 0.');
   await page.getByRole('button', {name: 'Done'}).click();
   await expect(page.getByTestId('quote-total')).toHaveText('Not calculated');
   await expect(page.getByRole('button', {name: 'Review', exact: true})).toBeDisabled();

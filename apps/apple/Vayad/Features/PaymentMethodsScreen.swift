@@ -15,110 +15,46 @@ struct PaymentMethodsScreen: View {
     }
 }
 
+/// In setup nothing is in the account yet. The methods wait with the name and the rest until the last step saves them.
+struct SetupPaymentMethods: View {
+    let form: BusinessForm
+
+    var body: some View {
+        PaymentMethodList(business: form.profile) { form.profile.paymentMethods = $0 }
+            .background(Look.canvas)
+            .innerPage("Payment methods")
+    }
+}
+
 private struct OwnMethods: View {
     let changesInvoice: Bool
     @Environment(NativeAccount.self) private var account
     @Environment(DraftStore.self) private var draft
-    @State private var editing: Editing?
-    @State private var said: Said?
-    @State private var isSaving = false
     @State private var name = ""
-
-    private struct Editing: Identifiable {
-        let id = UUID()
-        /// The place of the method in the list, or nil for a new one.
-        let index: Int?
-        let method: PaymentMethod?
-    }
-    private struct Said {
-        let id = UUID()
-        let words: String
-        var isProblem = false
-        /// The list from before, when it can come back.
-        var undo: [PaymentMethod]?
-    }
-
-    private var profile: BusinessProfile? { draft.profile.profile }
-    private var methods: [PaymentMethod] { profile?.paymentMethods ?? [] }
+    @State private var isSaving = false
+    @State private var problem = ""
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) { content }
-                .frame(maxWidth: 640, alignment: .leading)
-                .padding(16)
-                .frame(maxWidth: .infinity)
-        }
-        .safeAreaInset(edge: .bottom) { if let said { note(said) } }
-        .task(id: account.premium) { await draft.follow(premium: account.premium, service: account.service) }
-        .sheet(item: $editing) { editing in
-            PaymentMethodForm(method: editing.method) { method in
-                var next = methods
-                if let index = editing.index, next.indices.contains(index) { next[index] = method } else { next.append(method) }
-                return await save(next, says: String(localized: "Payment methods saved"))
+        Group {
+            if account.premium, case .ready(let business) = draft.profile, draft.hasBusinessName {
+                PaymentMethodList(business: business, saved: String(localized: "Payment methods saved"), save: save)
+            } else {
+                MethodPage { waiting }
             }
         }
+        .task(id: account.premium) { await draft.follow(premium: account.premium, service: account.service) }
     }
 
-    private func note(_ said: Said) -> some View {
-        NoteBar(text: said.words, icon: said.isProblem ? .alertCircle : .check,
-                undo: said.undo.map { list in { change(list, says: String(localized: "Payment methods saved")) } }) { self.said = nil }
-            .id(said.id).padding(.horizontal, 16).padding(.bottom, 8)
-    }
-
-    @ViewBuilder private var content: some View {
+    @ViewBuilder private var waiting: some View {
         if !account.premium {
             locked
         } else if case .failed(let message) = draft.profile {
             ErrorState(message: message) { await draft.loadProfile() }.card()
         } else if case .loading = draft.profile {
             LoadingRows(label: "Loading your payment methods", count: 2)
-        } else if !draft.hasBusinessName {
+        } else {
             nameFirst
-        } else {
-            list
         }
-    }
-
-    @ViewBuilder private var list: some View {
-        Text("Up to three, one below the other, on every new invoice.").vayadFont(.subheadline).foregroundStyle(Look.muted)
-        if let bank = profile.flatMap(PaymentMethod.init(bankOf:)) { bankOffer(bank) }
-        ForEach(Array(methods.enumerated()), id: \.offset) { index, method in
-            PaymentMethodCard(method: method, index: index, count: methods.count) {
-                editing = Editing(index: index, method: method)
-            } move: { move(index, by: $0) } remove: { remove(index) }
-        }
-        .disabled(isSaving)
-        if methods.count < PaymentMethod.most {
-            Button { editing = Editing(index: nil, method: nil) } label: {
-                Label(methods.isEmpty ? "Add a payment method" : "Add another", icon: .plus).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.vayadQuiet).disabled(isSaving)
-        } else {
-            small("Three is the most one invoice can show.")
-        }
-        small("Clients pay you directly. Vayad prints your codes and never handles the money.")
-        if profile?.design == nil, methods.contains(where: { $0.code != nil }) {
-            small("The Standard design prints the details without the QR codes. The premium designs print both.")
-        }
-    }
-
-    private func small(_ words: LocalizedStringKey) -> some View {
-        Text(words).vayadFont(.footnote).foregroundStyle(Look.muted).fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func bankOffer(_ bank: PaymentMethod) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                let name = profile?[.bankName] ?? ""
-                (name.isEmpty ? Text("Your bank details") : Text(verbatim: name)).vayadFont(.headline)
-                Text(methods.isEmpty ? "Printed until you add a method." : "Not printed while you use the methods below.")
-                    .vayadFont(.subheadline).foregroundStyle(Look.muted)
-            }
-            Button("Add as a method") { change([bank] + methods, says: String(localized: "Payment methods saved")) }
-                .buttonStyle(.vayadQuiet).disabled(isSaving)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
     }
 
     /// What it does, and one way to get it. Methods from an earlier plan stay in the profile and aren't printed.
@@ -137,7 +73,8 @@ private struct OwnMethods: View {
     private var nameFirst: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Add your name or logo first. Then your payment methods print on every new invoice.").vayadFont(.callout)
-            FieldRow("Your name or your business", text: $name, prompt: "As it stands on your invoices", kind: .name)
+            FieldRow("Your name or your business", text: $name, prompt: "NasrinAI Software Development", kind: .name)
+            if !problem.isEmpty { Text(verbatim: problem).vayadFont(.subheadline).foregroundStyle(Look.late) }
             Button("Save") { Task { await keepName() } }.buttonStyle(.vayadPrimary).disabled(isSaving || name.trimmed.isEmpty)
         }
         .card()
@@ -145,10 +82,115 @@ private struct OwnMethods: View {
 
     private func keepName() async {
         isSaving = true
+        problem = ""
         defer { isSaving = false }
-        do {
-            try await draft.changeBusiness { $0.name = name.trimmed }
-        } catch { said = Said(words: error.localizedDescription, isProblem: true) }
+        do { try await draft.changeBusiness { $0.name = name.trimmed } } catch { problem = error.localizedDescription }
+    }
+
+    private func save(_ next: [PaymentMethod]) async throws {
+        let before = draft.profile.profile?.paymentMethods ?? []
+        try await draft.changeBusiness { $0.paymentMethods = next }
+        if changesInvoice { draft.fields.follow(saved: before, to: next) }
+    }
+}
+
+private struct MethodPage<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) { content() }
+                .frame(maxWidth: 640, alignment: .leading)
+                .padding(16)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// The methods, and what can be done about them. `save` gets the whole list after every change.
+private struct PaymentMethodList: View {
+    let business: BusinessProfile?
+    /// Said after a change that shows in no other way. Nil while nothing goes to the account.
+    var saved: String?
+    let save: ([PaymentMethod]) async throws -> Void
+    @State private var editing: Editing?
+    @State private var said: Said?
+    @State private var isSaving = false
+
+    private struct Editing: Identifiable {
+        let id = UUID()
+        /// The place of the method in the list, or nil for a new one.
+        let index: Int?
+        let method: PaymentMethod?
+    }
+    private struct Said {
+        let id = UUID()
+        let words: String
+        var isProblem = false
+        /// The list from before, when it can come back.
+        var undo: [PaymentMethod]?
+    }
+
+    private var methods: [PaymentMethod] { business?.paymentMethods ?? [] }
+
+    var body: some View {
+        MethodPage { list }
+            .safeAreaInset(edge: .bottom) { if let said { note(said) } }
+            .sheet(item: $editing) { editing in
+                PaymentMethodForm(method: editing.method) { method in
+                    var next = methods
+                    if let index = editing.index, next.indices.contains(index) { next[index] = method } else { next.append(method) }
+                    return await take(next, says: saved)
+                }
+            }
+    }
+
+    private func note(_ said: Said) -> some View {
+        NoteBar(text: said.words, icon: said.isProblem ? .alertCircle : .check,
+                undo: said.undo.map { list in { change(list, says: saved) } }) { self.said = nil }
+            .id(said.id).padding(.horizontal, 16).padding(.bottom, 8)
+    }
+
+    @ViewBuilder private var list: some View {
+        Text("Up to three, one below the other, on every new invoice.").vayadFont(.subheadline).foregroundStyle(Look.muted)
+        if let bank = business.flatMap(PaymentMethod.init(bankOf:)) { bankOffer(bank) }
+        ForEach(Array(methods.enumerated()), id: \.offset) { index, method in
+            PaymentMethodCard(method: method, index: index, count: methods.count) {
+                editing = Editing(index: index, method: method)
+            } move: { move(index, by: $0) } remove: { remove(index) }
+        }
+        .disabled(isSaving)
+        if methods.count < PaymentMethod.most {
+            Button { editing = Editing(index: nil, method: nil) } label: {
+                Label(methods.isEmpty ? "Add a payment method" : "Add another", icon: .plus).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.vayadQuiet).disabled(isSaving)
+        } else {
+            small("Three is the most one invoice can show.")
+        }
+        small("Clients pay you directly. Vayad prints your codes and never handles the money.")
+        if business?.design == nil, methods.contains(where: { $0.code != nil }) {
+            small("The Standard design prints the details without the QR codes. The premium designs print both.")
+        }
+    }
+
+    private func small(_ words: LocalizedStringKey) -> some View {
+        Text(words).vayadFont(.footnote).foregroundStyle(Look.muted).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func bankOffer(_ bank: PaymentMethod) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                let name = business?[.bankName] ?? ""
+                (name.isEmpty ? Text("Your bank details") : Text(verbatim: name)).vayadFont(.headline)
+                Text(methods.isEmpty ? "Printed until you add a method." : "Not printed while you use the methods below.")
+                    .vayadFont(.subheadline).foregroundStyle(Look.muted)
+            }
+            Button("Add as a method") { change([bank] + methods, says: saved) }
+                .buttonStyle(.vayadQuiet).disabled(isSaving)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 
     private func remove(_ index: Int) {
@@ -166,22 +208,20 @@ private struct OwnMethods: View {
         change(next, says: String(localized: "\(next[place].name) is now \(place + 1) of \(next.count)"))
     }
 
-    private func change(_ next: [PaymentMethod], says words: String, undo: [PaymentMethod]? = nil) {
+    private func change(_ next: [PaymentMethod], says words: String?, undo: [PaymentMethod]? = nil) {
         Task {
-            if let problem = await save(next, says: words, undo: undo) { said = Said(words: problem, isProblem: true) }
+            if let problem = await take(next, says: words, undo: undo) { said = Said(words: problem, isProblem: true) }
         }
     }
 
     /// Returns what went wrong, or nil.
-    private func save(_ next: [PaymentMethod], says words: String, undo: [PaymentMethod]? = nil) async -> String? {
+    private func take(_ next: [PaymentMethod], says words: String?, undo: [PaymentMethod]? = nil) async -> String? {
         guard !isSaving else { return String(localized: "Another change is still being saved. Try again in a moment.") }
         isSaving = true
         defer { isSaving = false }
-        let before = methods
         do {
-            try await draft.changeBusiness { $0.paymentMethods = next }
-            if changesInvoice { draft.fields.follow(saved: before, to: next) }
-            said = Said(words: words, undo: undo)
+            try await save(next)
+            said = words.map { Said(words: $0, undo: undo) }
             return nil
         } catch { return error.localizedDescription }
     }

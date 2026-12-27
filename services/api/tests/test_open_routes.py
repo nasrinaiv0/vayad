@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from services.api.auth import principal
 from services.api.main import app
+from services.api.public_pages import public_page
 
 OPEN = {
     # The same for everyone, and nothing about a person.
@@ -16,10 +17,13 @@ OPEN = {
     "/api/v1/settings/markets", "/api/v1/settings/policies/{document}", "/api/v1/designs/collection",
     # The secret in a client's link is the key.
     "/api/v1/pay-date/lookup", "/api/v1/pay-date/choose", "/api/v1/payment-portal/lookup",
+    "/api/v1/reminders/lookup", "/api/v1/reminders/agree", "/api/v1/reminders/stop",
+    # The signature of the service is the key.
+    "/api/v1/message-apps/in/{account_id}",
     # A sign-in page sends the browser back here. The answer goes on to the app, which has the session.
     "/api/v1/mail/oauth/{provider}/callback", "/api/v1/account/deletion/apple/callback",
     # The scheduler's own secret is the key.
-    "/api/v1/automation/internal/follow-ups", "/api/v1/automation/internal/recurring-drafts",
+    "/api/v1/automation/internal/follow-ups", "/api/v1/automation/internal/messages", "/api/v1/automation/internal/recurring-drafts",
     # They ask for the session themselves.
     "/api/v1/assistant/propose", "/api/v1/assistant/chat", "/api/v1/assistant/terms", "/api/v1/assistant/report",
     # Invented records, and only on a developer's own computer.
@@ -44,6 +48,12 @@ ROUTES = list(_routes(app))
 def test_only_listed_addresses_answer_without_a_session() -> None:
     assert len(ROUTES) > 60  # the walk reached the routers inside the app
     assert {route.path for route in ROUTES if not _asks_who(route.dependant)} == OPEN
+
+
+def test_every_page_behind_a_clients_link_has_a_limit() -> None:
+    # The payment page counts in the database, see supabase/proposals/payment-portal.sql.
+    limited = {route.path for route in ROUTES if any(needs.call is public_page for needs in route.dependant.dependencies)}
+    assert limited == {path for path in OPEN if path.startswith(("/api/v1/pay-date/", "/api/v1/reminders/"))}
 
 
 @pytest.mark.parametrize("route", [r for r in ROUTES if r.path not in OPEN and r.path != "/api/v1/templates"],

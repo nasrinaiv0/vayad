@@ -9,7 +9,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from services.api import main
+from services.api import main, public_pages
 from services.api.tests.mailbox_fixtures import ENV, FOLLOW_UP_ENV
 
 TOKEN = "a" * 43
@@ -48,6 +48,7 @@ def table(monkeypatch: pytest.MonkeyPatch) -> Table:
     for name, value in (ENV | FOLLOW_UP_ENV).items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(psycopg, "connect", state.connect)
+    monkeypatch.setattr(public_pages, "door", public_pages.Door())
     return state
 
 

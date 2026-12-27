@@ -42,6 +42,16 @@ def test_complete_snapshot_round_trip_and_exact_total() -> None:
     assert set(json.loads(text)["content"]) == {"client_name", "invoice", "payment_terms_days"}
 
 
+def test_a_price_of_nine_digits_is_kept_like_the_total_allows() -> None:
+    data = payload()
+    data["invoice"].update(currency="IDR")
+    data["invoice"]["items"][0].update(unit_price="15000000.00", discount_percent="0", tax_percent="0")
+    assert create_snapshot(DraftContent.model_validate(data)).totals.total == "15000000.00"
+    data["invoice"]["items"][0]["unit_price"] = "1000000000.00"
+    with pytest.raises(ValueError):
+        create_snapshot(DraftContent.model_validate(data))
+
+
 def test_party_reference_and_presentation_fields_round_trip() -> None:
     data = payload()
     data.update({

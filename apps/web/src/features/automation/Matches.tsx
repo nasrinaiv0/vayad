@@ -95,7 +95,7 @@ function MatchLookup({member,scope,rule,trace,clear,chosenDate,setDate}:MatchPro
   });
   return <section className="card panel-card matches" aria-busy={busy}>
     <h3>Matching invoices</h3>
-    <label className="field">Check from ({rule.timezone})<input type="date" value={date} disabled={busy}
+    <label className="field"><span className="field-label">Check from ({rule.timezone})</span><input type="date" value={date} disabled={busy}
       min="1900-01-01" max="9999-12-28" onChange={e=>{reset();setDate(e.target.value);}}/></label>
     <p className="fine-print">{completeScope(scope)?`Check invoices due ${leadDays(rule)} days later. Nothing will be scheduled.`:'Choose invoice folders and clients first.'}</p>
     <button className="button secondary" disabled={!completeScope(scope)||busy||!date} onClick={()=>void preview(null)}>{busy?'Checking…':'Preview matches'}</button>

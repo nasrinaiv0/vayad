@@ -65,5 +65,7 @@
 @keyframes plan-change { from { opacity: 0; transform: translateY(5px); } }
 @media (forced-colors: active) {
   .premium-plan { border: var(--line) solid ButtonText; }
-  .premium-plan:has(:checked) { background: Highlight; color: HighlightText; }
+  /* All of its colours are set here, or the browser puts a plate of the page's colour behind each line of text. */
+  .premium-plan:has(:checked) { forced-color-adjust: none; outline-color: CanvasText; background: Highlight; }
+  .premium-plan:has(:checked) span { background: transparent; color: HighlightText; }
 }

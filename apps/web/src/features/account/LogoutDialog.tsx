@@ -2,6 +2,7 @@ import {useState} from 'react';
 import {Dialog} from '../../components/ui/Dialog';
 import {readChats} from '../../lib/chatStore';
 import {useDraft} from '../../lib/draft';
+import {hasUnsaved} from '../../lib/unsaved';
 import {useSubscription} from '../../lib/entitlement';
 import {localContacts} from '../clients/contacts';
 import {signOut} from './privateWorkspace';
@@ -11,11 +12,13 @@ const OPEN_DRAFT = 'Your open invoice';
 
 /** Names the records that log-out removes for good, because only this device has them. */
 export function useOnlyOnDevice(owner: string | undefined): () => readonly string[] {
-  const {dirty, draftSender, draftLogo, lastNumber} = useDraft();
+  const {owner: recordsOf, dirty, draftSender, draftLogo, lastNumber} = useDraft();
   const paid = useSubscription();
   return () => {
     if (!owner) return [];
     const records = dirty ? [OPEN_DRAFT] : [];
+    // Words on a page with its own Save are in no account until they are saved.
+    if (hasUnsaved(recordsOf)) records.push('What you wrote and didn’t save yet');
     // Premium keeps clients, the business name and the logo in the account.
     if (!paid) {
       const clients = savedClients(owner);

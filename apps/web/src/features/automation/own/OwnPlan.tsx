@@ -16,6 +16,7 @@ import {keepPlan, recallPlan} from '../planMemory';
 import {insertStep} from '../planModel';
 import type {Working} from '../planState';
 import {PlanTitle} from '../PlanTitle';
+import {hasClients} from '../ScopeSheet';
 import {UndoNote} from '../UndoNote';
 import {startOf, type Timeline} from '../useHistory';
 import {usePlanChanges} from '../usePlanChanges';
@@ -83,7 +84,7 @@ export function OwnPlan({owner, businesses, switchBusiness, onOpen, onOpenInvoic
     first?.focus({preventScroll: true});
     first?.scrollIntoView({block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth'});
   };
-  const chosen = scope.all_clients || !!scope.client_ids?.length;
+  const chosen = hasClients(scope);
   const cannot = capabilities && !canStart ? 'Reminders can’t start right now. Try again later.' : '';
 
   return <div className="collection-layout">
@@ -97,10 +98,11 @@ export function OwnPlan({owner, businesses, switchBusiness, onOpen, onOpenInvoic
       {view === 'map' ? <CollectionMap map={map} scope={scope} options={options} whose={whose} busy={false} editable matchedClient={undefined} held={false}
           results={test.results} problems={NONE} on={on}/>
         : <PlanList shape={map.shape} own folders={folderLabel(scope, options, whose)} people={peopleLabel(scope, options, whose)} editable busy={false} problems={NO_WORDS} on={on} onCommand={changes.command}/>}
+      {/* Before the tools, so it stops above them. */}
+      <UndoNote note={changes.note} onUndo={changes.undo} close={changes.closeNote}/>
       <MapControls flow={flowOf(plan)?.label ?? 'Your own flow'} onFlows={() => setSheet({kind: 'flows'})} view={view} setView={setView} history={changes} zoom={map.view} busy={false}/>
       {test.now !== 'unpaid' && <button type="button" className="match-trace" aria-label={`End the test: ${caseLabel(test.now)}`} onClick={() => test.setCase('unpaid')}>
         {caseLabel(test.now)} <Icon as={X} size={15}/></button>}
-      <UndoNote note={changes.note} onUndo={changes.undo} close={changes.closeNote}/>
     </div>
     <aside ref={aside} className="flow-preview" aria-label="Running reminders and test">
       <RunningCard running={running} opening={link.opening} canChange={updates.some(({status}) => status === 'ready')} onInvoice={plan => void link.open(plan)}

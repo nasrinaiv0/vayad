@@ -27,7 +27,7 @@ struct AutomationRule: Hashable, Sendable {
             case .viber: "Viber"
             case .telegram: "Telegram"
             case .line: "LINE"
-            case .sms: "Text message"
+            case .sms: String(localized: "Text message")
             }
         }
     }

@@ -47,9 +47,10 @@ struct KeychainVault: SessionVault {
     func open(_ context: LAContext?) async throws -> SavedSession? {
         let verified = context ?? LAContext()
         defer { verified.invalidate() }
-        verified.localizedReason = "Open your Vayad account"
+        let reason = String(localized: "Open your Vayad account")
+        verified.localizedReason = reason
         if context == nil {
-            guard try await verified.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Open your Vayad account")
+            guard try await verified.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
             else { throw LAError(.authenticationFailed) }
         }
         let item = query.merging([kSecReturnData: true, kSecUseAuthenticationContext: verified]) { $1 }

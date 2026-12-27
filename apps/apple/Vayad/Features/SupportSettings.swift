@@ -19,7 +19,7 @@ struct SupportSettings: View {
             }
             ProblemReport()
             ServiceStatusGroup(service: service)
-            SettingsGroup("About Vayad", note: "Vayad prepares drafts and estimates. It doesn’t issue tax invoices or collect payments.") {
+            SettingsGroup("About Vayad") {
                 FactRow("Made by", verbatim: "NasrinAI")
                 FactRow("Version", verbatim: AppVersion.current.words)
             }

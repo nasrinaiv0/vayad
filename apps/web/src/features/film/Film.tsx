@@ -22,13 +22,15 @@ export default function Film({leaving, onEnd}: {leaving: boolean; onEnd: () => v
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [moves] = useState(!reduced && !prefs.reduceMotion);
   const reel = useRef<HTMLElement>(null);
+  // The page behind is out of reach, so a keyboard and a screen reader start here.
+  useEffect(() => reel.current?.focus({preventScroll: true}), []);
   const {index, scene, mode, hidden, last, now, start, next, back, pause, play, press, onScene, onLast} = useFilm(reel, moves, onEnd);
   const quiet = leaving || hidden || mode === 'still' && moves;
   const sound = useSoundtrack({mode, scene, quiet, now});
   const [starting, setStarting] = useState(false);
   const begin = async (withSound: boolean) => { setStarting(true); await sound.turn(withSound); start(); };
   const waiting = mode === 'waiting', stands = mode === 'held' || mode === 'still', heard = sound.on && !quiet;
-  return <section ref={reel} className="film" aria-label="Introduction to Vayad" data-scene={scene.id} data-mode={mode} data-moves={moves || undefined} data-leaving={leaving || undefined} inert={leaving}>
+  return <section ref={reel} tabIndex={-1} className="film" aria-label="Introduction to Vayad" data-scene={scene.id} data-mode={mode} data-moves={moves || undefined} data-leaving={leaving || undefined} inert={leaving}>
     <div className="film-house" aria-hidden="true"/>
     <div className="film-top">
       <ol className="film-progress" data-clock aria-label={`Scene ${index + 1} of ${SCENES.length}`}>

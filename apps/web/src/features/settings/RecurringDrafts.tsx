@@ -2,16 +2,24 @@ import {useEffect, useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {Dialog} from '../../components/ui/Dialog';
 import {EmptyState, ErrorState} from '../../components/ui/primitives';
+import {SearchPicker} from '../../components/ui/SearchPicker';
 import {isObject} from '../../lib/api';
+import {addDays} from '../../lib/draft';
+import {formatDate, formatDecimal, formatInstant, instantParts} from '../../lib/format';
 import {useWorkspaceData} from '../../lib/workspace';
 import {workspace} from '../../utils/supabase/client';
 import {useSavedDrafts, type SavedDraft} from '../account/privateWorkspace';
+import {ZONES} from '../automation/zones';
+import {useScheduleSources, type ScheduleSource} from './scheduleSources';
 import {SignInPrompt} from '../../components/ui/SignInPrompt';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 
 const CADENCES = {daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly'};
 // The shared loader refetches earlier pages. Bound automatic lookups and leave older pages on demand.
 const AUTO_SOURCE_PAGES = 4;
+/** The database takes a first day up to two years ahead. */
+const LONGEST_WAIT_DAYS = 731;
+const zones = ZONES.map(zone => ({code: zone, name: zone.replaceAll('_', ' ')}));
 type Cadence = keyof typeof CADENCES;
 const COLUMNS = 'id,source_draft_id,cadence,timezone,next_run_at,last_generated_at,enabled';
 type Rule = {id: string; source_draft_id: string; cadence: Cadence; timezone: string;
@@ -31,20 +39,15 @@ function isDraftRun(value: unknown): value is DraftRun {
     isInstant(value.scheduled_at) && isInstant(value.generated_at);
 }
 
-function describeDraft(draft?: SavedDraft) {
+function describeDraft(draft?: SavedDraft | ScheduleSource) {
   if (!draft) return 'Saved invoice';
+  if (draft.summary) return [draft.summary.number, draft.summary.client, formatDecimal(draft.currency, draft.summary.total)].filter(Boolean).join(' · ');
+  if (!('items' in draft)) return 'Saved invoice';
   return `${draft.currency} · ${new Date(draft.created_at).toLocaleString()} · ${draft.items.length} ${draft.items.length === 1 ? 'line' : 'lines'}`;
 }
 
-function formatRunDate(instant: string, timeZone: string) {
-  const date = new Date(instant);
-  try {
-    return new Intl.DateTimeFormat('en-GB', {dateStyle: 'medium', timeStyle: 'short', timeZone}).format(date);
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error;
-    return date.toISOString();
-  }
-}
+/** The day in the schedule's own zone, written like every other date. The job has no hour of its own. */
+const formatRunDay = (instant: string, timeZone: string) => formatDate(instantParts(instant, timeZone).date);
 
 export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSignIn: () => void}) {
   const owner = user?.id;
@@ -71,8 +74,8 @@ export function RecurringDraftHistory({user, onSignIn}: {user: User | null; onSi
   return <section className="card panel-card" aria-label="Automation history">
     {runs.length ? <><p className="fine-print">Your 30 newest recurring invoices. Open them from Invoices.</p>
       <ol className="timeline">{runs.map(run => <li key={run.draft_id}><span className="timeline-dot" aria-hidden="true"/>
-        <span className="timeline-body"><strong>Invoice ready to check</strong><small>{formatRunDate(run.generated_at, run.timezone)} · {run.timezone}</small>
-          <small>Scheduled for {formatRunDate(run.scheduled_at, run.timezone)}</small></span></li>)}</ol></> : <EmptyState small title="No recurring invoices yet">Invoices your schedules make are listed here.</EmptyState>}
+        <span className="timeline-body"><strong>Invoice ready to check</strong><small>{formatInstant(run.generated_at, run.timezone)} · {run.timezone}</small>
+          <small>Scheduled for {formatRunDay(run.scheduled_at, run.timezone)}</small></span></li>)}</ol></> : <EmptyState small title="No recurring invoices yet">Invoices your schedules make are listed here.</EmptyState>}
   </section>;
 }
 
@@ -92,10 +95,12 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [cancelRule, setCancelRule] = useState<Rule | null>(null);
+  const [removeRule, setRemoveRule] = useState<Rule | null>(null);
   const owner = user?.id;
+  const today = instantParts(new Date().toISOString(), zone).date;
   const saved = drafts.status === 'ready' ? drafts.rows : [];
   const rules = state && state !== 'error' ? state.rules : null;
+  const elsewhere = useScheduleSources(owner, drafts.status === 'ready' ? (rules ?? []).map(rule => rule.source_draft_id).filter(id => !saved.some(draft => draft.id === id)) : []);
   const editorScheduled = rules?.some(rule => rule.source_draft_id === recurringSourceId);
   const missingSource = completeEnabled && !!rules && choice === null && !!recurringSourceId && !editorScheduled &&
     drafts.status === 'ready' && !saved.some(draft => draft.id === recurringSourceId);
@@ -128,7 +133,7 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
     setMessage('');
     try {
       const {error} = await workspace.from('recurring_draft_rules').insert({
-        source_draft_id: selected, cadence, start_date: date, timezone: zone.trim(),
+        source_draft_id: selected, cadence, start_date: date, timezone: zone,
       });
       if (error) setMessage(error.code === '23505' ? 'This invoice already has a schedule.' : error.code === '22023'
         ? 'Check the time zone and choose a start date from today through the next two years.' : 'Could not save the schedule.');
@@ -141,19 +146,19 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
     finally { setBusy(false); }
   }
 
-  async function mutate(rule: Rule, cancel = false) {
-    if (!workspace || busy || (!cancel && !rule.enabled && !completeEnabled)) return;
+  async function mutate(rule: Rule, remove = false) {
+    if (!workspace || busy || (!remove && !rule.enabled && !completeEnabled)) return;
     setBusy(true);
     setMessage('');
     try {
-      const change = cancel ? workspace.from('recurring_draft_rules').delete()
+      const change = remove ? workspace.from('recurring_draft_rules').delete()
         : workspace.from('recurring_draft_rules').update({enabled: !rule.enabled});
       const {data, error} = await change.eq('id', rule.id).eq('enabled', rule.enabled).select('id').maybeSingle();
       setMessage(error || !data ? 'The schedule could not be changed. Check its current status.'
-        : cancel ? 'Schedule cancelled.' : rule.enabled ? 'Schedule paused.' : 'Schedule resumed.');
+        : remove ? 'Schedule removed.' : rule.enabled ? 'Schedule paused.' : 'Schedule resumed.');
       setAttempt(n => n + 1);
     } catch { setMessage('Could not reach the service. Check your schedules before retrying.'); }
-    finally { setBusy(false); setCancelRule(null); }
+    finally { setBusy(false); setRemoveRule(null); }
   }
 
   if (!user || !workspace) return <SignInPrompt title="Sign in to repeat an invoice" onSignIn={onSignIn} available={workspace !== null}>
@@ -176,19 +181,19 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
       <p>Vayad copies a saved invoice with new dates. You check it and send it yourself.</p>
       <p className="fine-print">{state.active ? 'Schedules are running.' : 'Schedules are waiting. They run as soon as the service is back.'}</p>
       {sourceHint && <p role="status">{sourceHint}</p>}
-      {!completeEnabled ? <p>New schedules aren’t available right now. You can pause or cancel the ones you have.</p>
+      {!completeEnabled ? <p>New schedules aren’t available right now. You can pause or remove the ones you have.</p>
         : eligible.length ? <form className="panel-card" onSubmit={event => void create(event)}>
         <label className="field"><span className="field-label">Invoice to repeat</span><select required value={selected} disabled={busy} onChange={event => setChoice(event.target.value)}>
           <option value="">Choose a saved invoice</option>
-          {eligible.map(draft => <option key={draft.id} value={draft.id}>{draft.id === recurringSourceId ? 'The invoice you came from' : describeDraft(draft)}</option>)}
+          {eligible.map(draft => <option key={draft.id} value={draft.id}>{describeDraft(draft)}</option>)}
         </select></label>
-        {source && selected === recurringSourceId && <p className="field-hint">{describeDraft(source)}</p>}
+        {source && selected === recurringSourceId && <p className="field-hint">The invoice you came from.</p>}
         <label className="field"><span className="field-label">Repeats</span><select value={cadence} onChange={event => setCadence(event.target.value as Cadence)}>
           {(Object.keys(CADENCES) as Cadence[]).map(option => <option value={option} key={option}>{CADENCES[option]}</option>)}
         </select></label>
-        <label className="field"><span className="field-label">First run date</span><input type="date" value={date} required onChange={event => setDate(event.target.value)}/></label>
-        <label className="field"><span className="field-label">Time zone</span><input value={zone} required maxLength={64} onChange={event => setZone(event.target.value)}/></label>
-        <p className="fine-print">Each copy is made just after midnight in this time zone. After an outage, Vayad makes one copy to catch up.</p>
+        <label className="field"><span className="field-label">First run date</span><input type="date" value={date} required min={today} max={addDays(today, LONGEST_WAIT_DAYS)} onChange={event => setDate(event.target.value)}/></label>
+        <SearchPicker label="Time zone" value={zone} options={zones} codes={false} placeholder="Search time zones" disabled={busy} onChange={setZone}/>
+        <p className="fine-print">Each copy is made during its day in this time zone. After an outage, Vayad makes one copy to catch up.</p>
         <div><button type="submit" className="button primary" disabled={busy || !selected}>Save schedule</button></div>
       </form> : !sourceHint && <p>{drafts.status === 'loading' ? 'Loading your invoices…' : drafts.status === 'error'
         ? 'Your invoices couldn’t be loaded.' : 'Save an invoice that has no schedule yet. Then you can repeat it here.'}</p>}
@@ -197,18 +202,18 @@ export function RecurringDrafts({user, recurringSourceId, onSignIn}: {
     <section className="card panel-card" aria-label="Saved schedules">
       <h2>Saved schedules</h2>
       {state.rules.length ? <ul className="panel-stack">{state.rules.map(rule => <li key={rule.id} className="panel-card">
-        <p><strong>{CADENCES[rule.cadence]}</strong> · {describeDraft(saved.find(draft => draft.id === rule.source_draft_id))}<br/>
-          <small>{!rule.enabled ? 'Paused' : `${state.active ? 'Next run' : 'Due'} ${formatRunDate(rule.next_run_at, rule.timezone)} · ${rule.timezone}`}</small></p>
-        {rule.last_generated_at && <p className="fine-print">Last copy made {formatRunDate(rule.last_generated_at, rule.timezone)}.</p>}
+        <p><strong>{CADENCES[rule.cadence]}</strong> · {describeDraft(saved.find(draft => draft.id === rule.source_draft_id) ?? elsewhere.get(rule.source_draft_id))}<br/>
+          <small>{!rule.enabled ? 'Paused' : `${state.active ? 'Next run' : 'Due'} ${formatRunDay(rule.next_run_at, rule.timezone)} · ${rule.timezone}`}</small></p>
+        {rule.last_generated_at && <p className="fine-print">Last copy made {formatRunDay(rule.last_generated_at, rule.timezone)}.</p>}
         <div className="button-row"><button type="button" className="button secondary" disabled={busy || (!rule.enabled && !completeEnabled)} onClick={() => void mutate(rule)}>{rule.enabled ? 'Pause' : 'Resume'}</button>
-          <button type="button" className="button secondary" disabled={busy} onClick={() => setCancelRule(rule)}>Cancel schedule</button></div>
+          <button type="button" className="button secondary" disabled={busy} onClick={() => setRemoveRule(rule)}>Remove</button></div>
       </li>)}</ul> : <EmptyState small title="No saved schedules yet"/>}
       <p role="status" className="field-hint">{message}</p>
     </section>
-    <Dialog open={cancelRule !== null} onClose={() => setCancelRule(null)} busy={busy} title="Cancel this schedule?" size="sm"
+    <Dialog open={removeRule !== null} onClose={() => setRemoveRule(null)} busy={busy} title="Remove this schedule?" size="sm"
       description="This stops future copies. Invoices already made stay in Invoices.">
-      <div className="button-row stretch"><button type="button" className="button secondary" disabled={busy} onClick={() => setCancelRule(null)}>Keep schedule</button>
-        <button type="button" className="button danger" disabled={busy} onClick={() => { if (cancelRule) void mutate(cancelRule, true); }}>Cancel schedule</button></div>
+      <div className="button-row stretch"><button type="button" className="button secondary" disabled={busy} onClick={() => setRemoveRule(null)}>Keep schedule</button>
+        <button type="button" className="button danger" disabled={busy} onClick={() => { if (removeRule) void mutate(removeRule, true); }}>Remove</button></div>
     </Dialog>
   </>;
 }

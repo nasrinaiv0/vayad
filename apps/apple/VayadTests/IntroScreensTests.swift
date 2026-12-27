@@ -11,7 +11,7 @@ import XCTest
         defer { if let before { settings.set(before, forKey: key) } else { settings.removeObject(forKey: key) } }
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
-        defer { window.isHidden = true }
+        defer { close(window) }
         var pictures = Set<Data>()
         for moment in IntroScene.allCases {
             window.rootViewController = UIHostingController(rootView: IntroFilm(from: moment) {}.fontDesign(.rounded))

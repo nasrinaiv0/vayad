@@ -4,7 +4,7 @@ import Foundation
 /// The rules are those of services/api/assistant_cards.py, so the person hears it before anything leaves the device.
 /// Amounts and dates are fine.
 enum PrivateDetails {
-    static let warning = "Take out passwords, email addresses, and card, bank, tax or phone numbers. Aries doesn’t need them. Nothing was sent."
+    static let warning = String(localized: "Take out passwords, email addresses, and card, bank, tax or phone numbers. Aries doesn’t need them. Nothing was sent.")
 
     private static let date = #"\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}[-.]\d{1,2}[-.]\d{2,4}\b"#
     private static let card = #"\b\d{4}(?:[ -]?\d{4}){2}[ -]?\d{1,7}\b"#

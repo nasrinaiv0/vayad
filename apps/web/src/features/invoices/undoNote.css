@@ -1,4 +1,0 @@
-/* The Undo message on the invoice pages. The automation map loads its own copy of these rules. */
-.undo-note .toast { flex: none; max-width: 100%; margin: 0; padding-block: 0; padding-inline-end: 6px; min-height: 48px; line-height: 1.35; border-radius: 24px; pointer-events: auto; }
-.undo-note .toast span { min-width: 0; padding-block: 8px; overflow-wrap: anywhere; }
-.undo-note .toast button { display: flex; flex: none; align-items: center; gap: 6px; width: auto; min-height: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: var(--radius-pill); background: transparent; color: inherit; font-size: .9375rem; font-weight: 700; }

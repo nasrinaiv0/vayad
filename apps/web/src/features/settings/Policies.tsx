@@ -1,46 +1,8 @@
-import {useEffect, useRef, useState} from 'react';
+import {useRef} from 'react';
 import {documents, ReadingTitle, ReadingBody} from '../../components/ui/Reading';
 import './policies.css';
 import {Glide} from '../../components/ui/Glide';
-import {Badge, ErrorState} from '../../components/ui/primitives';
-import {getJson, isArrayOf, isObject} from '../../lib/api';
-import type {components} from '../../schema';
-import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {POLICIES, type PolicyId} from './policyNames';
-
-type Market = components['schemas']['MarketReview'];
-
-function isMarket(value: unknown): value is Market {
-  return isObject(value) && value.region === 'PH' && value.name === 'Philippines' && value.stage === 'under-review' &&
-    value.tax_issuance === false && value.payment_collection === false;
-}
-
-function useContent<T>(url: string, guard: (value: unknown) => value is T) {
-  const [state, setState] = useState<{data?: T; failed?: true}>({});
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({});
-    getJson(url, guard, controller.signal)
-      .then(data => { if (!controller.signal.aborted) setState({data}); })
-      .catch(() => { if (!controller.signal.aborted) setState({failed: true}); });
-    return () => controller.abort();
-  }, [url, guard, attempt]);
-  return {state, retry: () => setAttempt(n => n + 1)};
-}
-
-const isMarkets = (value: unknown): value is Market[] => isArrayOf(value, isMarket);
-
-export function Markets() {
-  const {state, retry} = useContent('/api/v1/settings/markets', isMarkets);
-  if (state.failed) return <ErrorState message="Regional availability could not be verified." onRetry={retry}/>;
-  if (!state.data) return <PanelSkeleton label="Checking regional availability" rows={3}/>;
-  return <div className="panel-stack">{state.data.map(market => <section key={market.region} className="card panel-card">
-    <h2>{market.name}</h2><div><Badge>Under review</Badge></div>
-    <dl className="facts"><div><dt>Registration with a tax authority</dt><dd>Not offered</dd></div>
-      <div><dt>Collecting payments</dt><dd>Not offered</dd></div></dl>
-  </section>)}<p className="fine-print">You can make and send invoices. Your clients pay you directly.</p></div>;
-}
 
 /** Use the same bundled copy as the public pages. Opening a policy never needs a session or an API. */
 export function Policy({id, onSelect}: {id: PolicyId; onSelect: (next: PolicyId) => void}) {

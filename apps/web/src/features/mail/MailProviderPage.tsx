@@ -94,7 +94,7 @@ function Accounts({provider, owner, available, onOpen}: {provider: MailProvider;
           <span className="grouped-label">Business workspace<small>Accounts belong to one workspace</small></span>
           {list.length > 1 ? <select aria-label="Business workspace" value={member?.id ?? ''} onChange={e => { choose(e.target.value); setNotice(null); }}>
             {list.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
-            : <span className="mail-setting-value">{member?.name ?? '—'}</span>}
+            : <span className="mail-setting-value">{member?.name ?? 'None yet'}</span>}
         </li>
         <li className="grouped-row mail-setting">
           <span className="grouped-label">Sending<small>Turns on after {PROVIDER_HOST[provider]}’s app review</small></span>

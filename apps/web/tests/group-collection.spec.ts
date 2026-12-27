@@ -92,6 +92,9 @@ test('group scope, pagination and versioned sandbox changes stay in the selected
     await expect(page.getByLabel('Business workspace',{exact:true})).toBeDisabled();
   }finally{finishSaving();}
   await expect(page.getByText('Plan saved. Approval is separate.')).toBeVisible();
+  // Nothing is left to save, and whoever pressed the button is still on it.
+  await expect(page.getByRole('button',{name:'Save plan',exact:true})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Save plan',exact:true})).toBeFocused();
   await page.getByRole('button',{name:/^Details/}).click();
   await page.getByLabel('Plan name',{exact:true}).fill('My local edit');
   await page.getByRole('button',{name:'Save changes'}).click();

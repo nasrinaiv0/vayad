@@ -3,8 +3,10 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
+from psycopg.errors import ObjectNotInPrerequisiteState
 
 from services.api.tests.test_client_profiles import TODAY, Database, db
 
@@ -100,6 +102,17 @@ def test_a_person_says_what_they_did(db: Database) -> None:
     db.answers |= {"settle_message": False, "change_message_plan": False}
     assert db.call("POST", f"{PATH}/{PLAN}/steps/2?today={TODAY}", {"channel": "sms", "sent": True}).status_code == 404
     assert db.call("POST", f"{PATH}/{PLAN}/pause?today={TODAY}", {}).status_code == 404
+
+
+def test_nothing_starts_while_the_account_is_being_deleted(db: Database, monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(sql: str, params: tuple[Any, ...]) -> Any:
+        if "start_message_plan" in sql or "change_message_plan" in sql:
+            raise ObjectNotInPrerequisiteState("private database detail")
+        return Mock(fetchone=Mock(return_value=([],)))
+    monkeypatch.setattr(db, "execute", refuse)
+    for path, body in ((f"{PATH}?today={TODAY}", new()), (f"{PATH}/{PLAN}/continue?today={TODAY}", {})):
+        reply = db.call("POST", path, body)
+        assert (reply.status_code, reply.json()) == (409, {"detail": "Reminders wait because you asked us to delete your account"})
 
 
 OLD = "ee000000-0000-4000-8000-000000000009"

@@ -1,25 +1,26 @@
 import {useCallback, useEffect, useReducer} from 'react';
-import {chatsKey, readAiChoice, writeAiChoice} from '../../lib/chatStore';
+import {chatsKey, readAiChoices, writeAiChoice, type AiUse} from '../../lib/chatStore';
 import {useDeviceRecords} from '../../lib/deviceRecords';
 
 /** The choice of the account that is open, so every part that asks sees a change at once. */
-let known: {owner: string; allowed: boolean} | null = null;
+let known: {owner: string; allowed: ReturnType<typeof readAiChoices>} | null = null;
 const readers = new Set<() => void>();
 
-function choiceOf(owner: string | null): boolean {
+function choiceOf(owner: string | null, use: AiUse): boolean {
   if (!owner) known = null;
-  else if (known?.owner !== owner) known = {owner, allowed: readAiChoice(owner)};
-  return known?.allowed ?? false;
+  else if (known?.owner !== owner) known = {owner, allowed: readAiChoices(owner)};
+  return known?.allowed[use] ?? false;
 }
 
 /**
- * Whether this account allowed Aries to send its messages to the AI provider. Asked once per account on this
- * device, kept with its chats, and gone after signing out or clearing them. Turning it off works at once.
+ * Whether this account allowed Aries to send the words of its chats, or the looks for its designs, to the AI
+ * provider. Each is asked once per account on this device, kept with its chats, and gone after signing out or
+ * clearing them. Turning one off works at once.
  */
-export function useAiConsent(owner: string | null): readonly [boolean, (allowed: boolean) => void] {
+export function useAiConsent(owner: string | null, use: AiUse = 'answers'): readonly [boolean, (allowed: boolean) => void] {
   const {assertCurrent} = useDeviceRecords();
   const [, refresh] = useReducer((count: number) => count + 1, 0);
-  const allowed = choiceOf(owner);
+  const allowed = choiceOf(owner, use);
 
   useEffect(() => {
     // Another tab may have changed or cleared the record.
@@ -35,10 +36,10 @@ export function useAiConsent(owner: string | null): readonly [boolean, (allowed:
 
   const choose = useCallback((next: boolean) => {
     if (!owner) return;
-    known = {owner, allowed: next};
+    known = {owner, allowed: {...(known?.owner === owner ? known.allowed : readAiChoices(owner)), [use]: next}};
     // Without storage, or after this device's records were cleared, the choice lasts for this visit only.
-    try { assertCurrent(); writeAiChoice(owner, next); } catch { /* kept in memory */ }
+    try { assertCurrent(); writeAiChoice(owner, use, next); } catch { /* kept in memory */ }
     readers.forEach(reader => reader());
-  }, [owner, assertCurrent]);
+  }, [owner, use, assertCurrent]);
   return [allowed, choose];
 }

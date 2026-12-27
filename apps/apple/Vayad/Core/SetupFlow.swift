@@ -55,11 +55,11 @@ struct SetupFlow: Equatable {
         case .contact: String(localized: "Add contact details or tap Continue to skip.")
         case .payment: String(localized: "Add payment details and terms, or tap Continue.")
         case .design:
-            hasDesigns ? String(localized: "Pick a favourite, then tap Use this design.") : String(localized: "Finish with the standard layout. You can choose a design later.")
+            hasDesigns ? String(localized: "Pick a favorite, then tap Use this design.") : String(localized: "Finish with the standard layout. You can choose a design later.")
         case .done: String(localized: "Setup complete. Tap Start invoicing.")
         case .sender: String(localized: "Enter your name for the invoice, then tap Continue.")
         case .invoice: String(localized: "Choose your currency and when payment is due, then tap Finish setup.")
-        case .ready: String(localized: "Setup complete. Tap Start invoicing. Add a client and items to review your draft.")
+        case .ready: String(localized: "Setup complete. Tap Start invoicing. Add a client and items, then check your invoice.")
         }
     }
 

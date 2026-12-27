@@ -18,25 +18,22 @@ struct MessageBar<Accessory: View>: View {
     @Binding var text: String
     let prompt: LocalizedStringKey
     var limit = ChatQuestion.questionLimit
-    /// What happens to the words, when that has to be said where they are written.
-    var note: LocalizedStringKey?
     /// Takes the place of Send while Aries works.
     var stop: (() -> Void)?
     let onSend: (String) -> Void
     @ViewBuilder let accessory: () -> Accessory
     @State private var sent = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.verticalSizeClass) private var height
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            field
-            if let note { SmallPrint(note).padding(.horizontal, 14).padding(.bottom, 10) }
-        }
-        .padding(4)
-        .modifier(ComposerSurface())
-        .padding(.horizontal, 12).padding(.bottom, 6)
-        .onChange(of: text) { if text.utf16.count > limit { text = text.cut(to: limit) } }
-        .sensoryFeedback(.impact(weight: .light), trigger: sent)
+        field
+            .padding(4)
+            .modifier(ComposerSurface())
+            .padding(.horizontal, 12).padding(.bottom, 6)
+            .onChange(of: text) { if text.utf16.count > limit { text = text.cut(to: limit) } }
+            .sensoryFeedback(.impact(weight: .light), trigger: sent)
     }
 
     private var field: some View {
@@ -46,7 +43,8 @@ struct MessageBar<Accessory: View>: View {
             TextField(text: $text, prompt: Text(prompt).foregroundStyle(Look.muted), axis: .vertical) { Text("Message") }
                 .textFieldStyle(.plain)
                 .vayadFont(.body).foregroundStyle(Look.ink).tint(Look.ink)
-                .lineLimit(1...6)
+                // With little room the words scroll in the bar, so what they are about stays on the screen.
+                .lineLimit(1...(height == .compact || typeSize.isAccessibilitySize ? 2 : 6))
                 .padding(.vertical, 12).padding(.leading, 12)
                 .accessibilityLabel("Message")
             // Two buttons, so a press on Stop never becomes a press on Send.
@@ -100,8 +98,22 @@ struct AssistantComposer: View {
     var onAddClient: () -> Void
     var onTemplates: () -> Void
     @State private var text = ""
+    /// A search field on the page is in use. The bar's own field grows with its words, so it is never this one.
+    @State private var isPageTyping = false
+    @Environment(\.verticalSizeClass) private var height
 
     var body: some View {
+        VStack(spacing: 0) {
+            // A phone on its side has no room for the keyboard, the results and this bar.
+            if !(isPageTyping && height == .compact) { bar.frame(maxWidth: 704) }
+        }
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { _ in isPageTyping = true }
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidEndEditingNotification)) { _ in isPageTyping = false }
+        #endif
+    }
+
+    private var bar: some View {
         MessageBar(text: $text, prompt: "Ask Aries…", onSend: onSend) {
             Menu {
                 Button(action: onNewInvoice) { Label("New invoice", systemSized: .invoice) }

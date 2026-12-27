@@ -13,6 +13,7 @@ import './styles/shell.css';
 import './styles/components.css';
 import './styles/views.css';
 import './styles/motion.css';
+import './styles/contrast.css';
 import {App} from './app/App';
 import {ToastProvider} from './components/ui/Toast';
 import {android, useVaultBlocked} from './utils/android';
@@ -20,13 +21,15 @@ import {offerSharing} from './utils/androidShare';
 import {fixtureWorkspace} from './utils/supabase/client';
 import {Boot} from './features/intro/Intro';
 import {Landing} from './features/landing/Landing';
-import {signOut, useWorkspaceIdentity} from './features/account/privateWorkspace';
+import {endSignIn, signOut, useWorkspaceIdentity} from './features/account/privateWorkspace';
 import {AuthenticatorChallenge} from './features/account/AuthenticatorChallenge';
 import {SignInFeedback} from './features/account/SignInCelebration';
 import type {WorkspaceChoice} from './features/account/AccountDialog';
 import {clearDraft, demoDraftOwner, DraftProvider} from './lib/draft';
+import {isLeaving} from './lib/leftRecords';
 import {clearProfile, ProfileProvider} from './lib/profile';
 import {followBarColour, useBarColour} from './lib/barColour';
+import {keepFocus} from './lib/keepFocus';
 import {useApplyPreferences} from './lib/preferences';
 import {phoneBack} from './lib/phoneBack';
 import {isLocalHash, navigate, parseRoute, useHash} from './lib/router';
@@ -35,6 +38,7 @@ import {captureMailReturn} from './features/mail/mailReturn';
 
 const PublicTemplates = lazy(() => import('./features/templates/DesignGallery').then(m => ({default:m.PublicTemplates})));
 const PreviousLocalData = lazy(() => import('./features/landing/PreviousLocalData'));
+const RemindersPage = lazy(() => import('./features/channels/RemindersPage').then(m => ({default: m.RemindersPage})));
 const ChoosePayDate = lazy(() => import('./features/followUps/ChoosePayDate').then(m => ({default: m.ChoosePayDate})));
 const DeletionPage = lazy(() => import('./features/settings/PrivacyRequests').then(m => ({default: m.DeletionPage})));
 
@@ -52,14 +56,28 @@ function AccountWorkspace({owner, user, identityResolved}: {owner: string; user:
   </ProfileProvider>;
 }
 
+/** The page in place of the app while the sign-in can't be trusted. The invoice waits behind it. */
+function AccessRetry({denied, busy, failed, onLeave}: {denied: boolean; busy: boolean; failed: boolean; onLeave: (leave: () => Promise<boolean>) => void}) {
+  return <main className="access-retry">
+    <p role="alert">{denied ? 'Your sign-in has to be renewed. Sign in again to go on. What you were working on waits on this device.'
+      : 'We couldn’t verify your session. Check your connection.'}</p>
+    {denied ? <button type="button" className="button primary" disabled={busy} onClick={() => onLeave(endSignIn)}>Sign in again</button>
+      : <button type="button" className="button primary" disabled={busy} onClick={() => location.reload()}>Try again</button>}
+    <p>Logging out clears this account’s invoice, contacts, logo and profile on this device. What you saved online stays.</p>
+    {failed && <p role="alert">That didn’t work. Check your connection and try again.</p>}
+    <button type="button" className="button ghost" disabled={busy} onClick={() => onLeave(signOut)}>Log out</button>
+    <nav aria-label="Account help"><a href="/support">Help Center</a><a href="/delete-account">Account deletion</a></nav>
+  </main>;
+}
+
 /** Remounts all private state when the signed-in account changes, so nothing leaks across accounts. */
 function Root() {
   const [signingOut, setSigningOut] = useState(false);
   const [logoutFailed, setLogoutFailed] = useState(false);
-  async function leaveSession() {
+  async function leaveSession(leave: () => Promise<boolean>) {
     setSigningOut(true);
     setLogoutFailed(false);
-    try { setLogoutFailed(!await signOut()); }
+    try { setLogoutFailed(!await leave()); }
     catch { setLogoutFailed(true); }
     finally { setSigningOut(false); }
   }
@@ -103,23 +121,16 @@ function Root() {
     if (!resolved || vaultBlocked) return;
     const old = previous.current;
     if (old && old !== account) {
-      clearDraft(old);
-      clearProfile(old);
+      // A sign-in that ended by itself leaves the records where they are, for the same person.
+      if (account || isLeaving()) {
+        clearDraft(old);
+        clearProfile(old);
+      }
       try { for (const key of ['vayad.mail.pending', 'vayad.apple.pending']) sessionStorage.removeItem(key); } catch { /* unavailable */ }
     }
     previous.current = account;
   }, [account, resolved, vaultBlocked]);
-  if (unavailable) return <main className="access-retry">
-    <p role="alert">{unavailable === 'denied' ? 'Your session needs verification. Sign in again to continue.' :
-      'We couldn’t verify your session. Check your connection.'}</p>
-    <button className="button primary" disabled={signingOut} onClick={() => location.reload()}>Try again</button>
-    <p>Signing out clears this account’s invoice, contacts, logo and profile on this device. What you saved online stays.</p>
-    {logoutFailed && <p role="alert">Couldn’t sign out. Check your connection and retry.</p>}
-    <button className="button ghost" disabled={signingOut} onClick={() => void leaveSession()}>
-      {unavailable === 'denied' ? 'Return to sign-in' : 'Log out'}
-    </button>
-    <nav aria-label="Account help"><a href="/support">Help Center</a><a href="/delete-account">Account deletion</a></nav>
-  </main>;
+  if (unavailable) return <AccessRetry denied={unavailable === 'denied'} busy={signingOut} failed={logoutFailed} onLeave={leave => void leaveSession(leave)}/>;
   if (!resolved && !fixtureWorkspace) return <Boot/>;
   if (challengeFor) return <AuthenticatorChallenge key={challengeFor}/>;
   if (user && localData) return <main className="content full-screen">
@@ -164,9 +175,9 @@ function Root() {
 captureMailReturn();
 
 // A client with a reminder has no account. Their page is outside every gate, and its secret never reaches a route or a log.
-const payDate = /^#pay-date\/([A-Za-z0-9_-]{43})$/;
-const link = payDate.exec(window.location.hash)?.[1];
-window.addEventListener('hashchange', () => { if (!!link !== payDate.test(window.location.hash)) window.location.reload(); });
+const clientPage = /^#(pay-date|reminders)\/([A-Za-z0-9_-]{43})$/;
+const [link, page, secret] = clientPage.exec(window.location.hash) ?? [];
+window.addEventListener('hashchange', () => { if (link || clientPage.test(window.location.hash)) window.location.reload(); });
 
 window.vayadBack = phoneBack;
 if (android) followBarColour();
@@ -174,8 +185,9 @@ offerSharing();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
-createRoot(root).render(<StrictMode>{link ? <Suspense fallback={null}><ChoosePayDate token={link}/></Suspense> : <Root/>}</StrictMode>);
+createRoot(root).render(<StrictMode>{secret ? <Suspense fallback={null}>{page === 'reminders' ? <RemindersPage token={secret}/> : <ChoosePayDate token={secret}/>}</Suspense> : <Root/>}</StrictMode>);
 
 // Safari can apply :focus-visible to the first dialog button after a tap.
 document.addEventListener('pointerdown', () => document.documentElement.setAttribute('data-pointer', ''), true);
 document.addEventListener('keydown', () => document.documentElement.removeAttribute('data-pointer'), true);
+keepFocus();

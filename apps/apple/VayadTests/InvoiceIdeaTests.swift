@@ -88,6 +88,19 @@ final class InvoiceIdeaTests: XCTestCase {
         XCTAssertTrue(try currency("Bill Maria design for all 500") == (nil, false))
     }
 
+    func testADollarIsClearForSomeoneWhoUsesDollars() {
+        func named(_ messages: String..., usual: String) -> [String?] {
+            let found = InvoiceIdea.namedCurrency(in: messages, usual: usual)
+            return [found.code, found.unclear ? "asks" : nil]
+        }
+        XCTAssertEqual(named("Bill Dirk $500", usual: "USD"), ["USD", nil])
+        XCTAssertEqual(named("Bill Dirk $500", usual: "AUD"), ["AUD", nil])
+        XCTAssertEqual(named("Bill Dirk $500", usual: "PHP"), [nil, "asks"])
+        XCTAssertEqual(named("Bill Dirk ¥500", usual: "JPY"), ["JPY", nil])
+        XCTAssertEqual(named("A logo for €900", "Make it 950", usual: "PHP"), ["EUR", nil], "The last one that was named counts")
+        XCTAssertEqual(named("A logo", usual: "PHP"), [nil, nil])
+    }
+
     func testDueWords() throws {
         for (text, days) in [("due in two weeks", 14), ("net 30", 30), ("due today", 0), ("due on receipt", 0), ("due tomorrow", 1),
                              ("payable within 10 days", 10)] as [(String, Int)] {

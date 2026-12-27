@@ -98,7 +98,7 @@ enum Money {
 extension LineTotal {
     /// Share only the amounts checked against this response. The item price
     /// alone does not account for a discount or added tax.
-    func estimateDetail(currency: String) -> String {
+    func words(currency: String) -> String {
         var details = [String]()
         if discount != Money.zero(currency:currency) { details.append("Discount \(currency) \(discount)") }
         details.append("Tax \(currency) \(tax)")
@@ -157,6 +157,14 @@ enum Dates {
     }
 
     static func day(_ iso: String) -> Date? { isoDay.date(from: String(iso.prefix(10))) }
+
+    /// The days an invoice can carry, as in the web app: a year between 1900 and 2100. A slip such as 26202 stays out.
+    static var usable: ClosedRange<Date> {
+        let calendar = Calendar(identifier: .gregorian)
+        let first = calendar.date(from: DateComponents(year: 1900, month: 1, day: 1)) ?? .distantPast
+        let last = calendar.date(from: DateComponents(year: 2100, month: 12, day: 31, hour: 23, minute: 59, second: 59)) ?? .distantFuture
+        return first...last
+    }
 
     /// Calendar days are parsed at UTC midnight, so they must be formatted in UTC too;
     /// the device zone would show 20 January as 19 January west of UTC.

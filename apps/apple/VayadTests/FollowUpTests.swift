@@ -7,7 +7,7 @@ import XCTest
                                              user: .init(id: UUID(), email: nil, factors: nil), refresh_token: "test")
 
     private func item(_ more: String) throws -> FollowUps.Item {
-        try JSONDecoder().decode(FollowUps.Item.self, from: Data(RoutineWorld.followUp(1, "Dirk", "EST-104", "PHP 10,000.00", more).utf8))
+        try JSONDecoder().decode(FollowUps.Item.self, from: Data(RoutineWorld.followUp(1, "Dirk", "INV-0104", "PHP 10,000.00", more).utf8))
     }
 
     func testSaysWhatMattersMost() throws {
@@ -19,7 +19,7 @@ import XCTest
             // A date the client chose says more than the next reminder.
             (#""pay_on":"2027-01-18","next_on":"2027-01-18","more_time_at":"2027-01-04T01:00:00Z""#, "Will pay Jan 18", .good),
             (#""problem":"unknown","pay_on":"2027-01-18""#, "A reminder may not have arrived. Check your Sent folder", .attention),
-            (#""status":"paused","reason":"paid","problem":"check_failed""#, "They say it’s paid. Paused", .good),
+            (#""status":"paused","reason":"paid","problem":"check_failed""#, "Reported as paid. Paused", .good),
             (#""status":"paused","reason":"stop""#, "They asked to stop. Paused", .attention),
             (#""status":"ended","reason":"finished""#, "All reminders sent", .quiet)
         ]

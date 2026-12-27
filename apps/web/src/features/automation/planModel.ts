@@ -120,7 +120,13 @@ export function insertStep(plan: Plan, place: number, kind: StepKind): Change {
   const last = place === plan.rule.steps.length;
   // Nothing follows the last step, so a stop there needs no condition.
   const fresh = kind === 'stop' && last ? {name: 'Stop here', clauses: [], otherwise: 'stop' as const} : NEW_STEPS[kind];
-  return placeStep(plan, place, {...fresh, clauses: [...answerClause(plan.rule, kind === 'reminder'), ...fresh.clauses]});
+  const channel = plan.words && kind === 'reminder' ? sharedApp(plan.rule) : undefined;
+  return placeStep(plan, place, {...fresh, ...(channel ? {channel} : {}), clauses: [...answerClause(plan.rule, kind === 'reminder'), ...fresh.clauses]});
+}
+/** The app every reminder of a person's own plan goes out with. Without one, a new reminder is an email. */
+function sharedApp({steps}: RuleInput): Step['channel'] {
+  const apps = new Set(steps.map(({channel}) => channel ?? 'email'));
+  return apps.size === 1 ? steps[0]?.channel : undefined;
 }
 
 export function copyStep(plan: Plan, index: number): Change {

@@ -37,6 +37,7 @@ declare
   person text;
   bad text;
   view jsonb;
+  other uuid;
 begin
   foreach fn in array array['vayad_private.list_message_plans(uuid,uuid,text)', 'vayad_private.start_message_plan(uuid,uuid,text,uuid,uuid,text,jsonb)',
       'vayad_private.change_message_plan(uuid,uuid,text,uuid,text)', 'vayad_private.settle_message(uuid,uuid,text,uuid,int,text,boolean)']::regprocedure[] loop
@@ -107,6 +108,26 @@ begin
     perform vayad_private.list_message_plans(one, s2, 'aal1');
     raise exception 'Another session was accepted';
   exception when insufficient_privilege then null; end;
+
+  -- While someone waits for their account to be deleted, no reminder is ready and none can start. Cancelling resumes it.
+  insert into public.privacy_requests(requester_id, kind) values (one, 'account_deletion');
+  perform pg_temp.must((select bool_and(x->>'status' <> 'active') and bool_or(x->>'status' = 'paused') from jsonb_array_elements(vayad_private.list_message_plans(one, s1, 'aal1')) x),
+    'A reminder is ready while the account is being deleted');
+  perform pg_temp.save(4, '400.00');
+  begin
+    perform vayad_private.start_message_plan(one, s1, 'aal1', gen_random_uuid(), pg_temp.did(4), zone, pg_temp.steps(1));
+    raise exception 'A plan started while the account is being deleted';
+  exception when object_not_in_prerequisite_state then null; end;
+  select (x->>'id')::uuid into other from jsonb_array_elements(vayad_private.list_message_plans(one, s1, 'aal1')) x where x->>'status' = 'paused' limit 1;
+  begin
+    perform vayad_private.change_message_plan(one, s1, 'aal1', other, 'continue');
+    raise exception 'A plan continued while the account is being deleted';
+  exception when object_not_in_prerequisite_state then null; end;
+  perform pg_temp.must(vayad_private.change_message_plan(one, s1, 'aal1', other, 'pause') and vayad_private.change_message_plan(one, s1, 'aal1', other, 'remove'), 'Pausing and removing must still work');
+  perform pg_temp.must(vayad_private.start_message_plan(two, s2, 'aal1', gen_random_uuid(), pg_temp.did(4), zone, pg_temp.steps(1)) = 'missing', 'Another account is not leaving');
+  update public.privacy_requests set status = 'cancelled' where requester_id = one;
+  perform pg_temp.must(vayad_private.start_message_plan(one, s1, 'aal1', gen_random_uuid(), pg_temp.did(4), zone, pg_temp.steps(1)) = 'saved', 'Cancelling the request does not resume reminders');
+  perform pg_temp.must(vayad_private.list_message_plans(one, s1, 'aal1') @> '[{"status":"active"}]', 'Reminders stay paused after the request is cancelled');
   delete from public.invoice_drafts where owner_id = one;
   perform pg_temp.must(not exists (select from vayad_private.message_plans m where m.owner_id = one), 'A deleted estimate kept its plan');
 end $$;

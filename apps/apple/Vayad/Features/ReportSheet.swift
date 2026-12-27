@@ -16,6 +16,11 @@ struct ReportSheet: View {
     var body: some View {
         NavigationStack {
             SettingsForm { if isSent { thanks } else { question } }
+                .formFoot(on: Look.canvas, isShown: !isSent) {
+                    if let problem { SettingsAnswerLine(answer: problem) }
+                    Button(action: send) { Text(isSending ? "Sending…" : "Send report").frame(maxWidth: .infinity) }
+                        .buttonStyle(.vayadPrimary).disabled(reason == nil || isSending)
+                }
                 .sheetTitle(Text(verbatim: feature.name))
                 .sheetClose { dismiss() }
         }
@@ -43,11 +48,6 @@ struct ReportSheet: View {
         SettingsGroup(title: nil, note: Text(verbatim: feature.sent)) {
             SettingsField("Anything to add? (optional)", text: $note, lines: 2...4).disabled(isSending)
                 .onChange(of: note) { note = note.cut(to: AnswerReport.noteLimit) }
-        }
-        SettingsGroup {
-            if let problem { SettingsAnswerLine(answer: problem) }
-            Button(action: send) { Text(isSending ? "Sending…" : "Send report").frame(maxWidth: .infinity) }
-                .buttonStyle(.vayadPrimary).disabled(reason == nil || isSending)
         }
     }
 

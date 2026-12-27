@@ -70,7 +70,7 @@ private extension FollowUps.Item.Reason {
     var summary: (words: String, mood: FollowUps.Item.Mood) {
         switch self {
         case .person: (String(localized: "Paused by you"), .quiet)
-        case .paid: (String(localized: "They say it’s paid. Paused"), .good)
+        case .paid: (String(localized: "Reported as paid. Paused"), .good)
         case .question: (String(localized: "They have a question. Paused"), .attention)
         case .stop: (String(localized: "They asked to stop. Paused"), .attention)
         case .unclear: (String(localized: "Read their email. Paused"), .attention)

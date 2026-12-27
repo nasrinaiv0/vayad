@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Nothing of the app is behind this page until the device knows the person.
+/// The app waits behind this page until the device knows the person.
 struct LockPage: View {
     @Environment(DeviceAppLock.self) private var lock
 

@@ -7,6 +7,9 @@ struct ChatMessages: View {
     /// A signed-in person can report what AI wrote.
     let canReport: Bool
     let act: (ChatAct) -> Void
+    /// On an iPad a line stays short enough to read. The message bar under it is as wide.
+    static let widest: CGFloat = 580
+    private static let question = "question"
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// What decides where the conversation stands.
@@ -24,7 +27,7 @@ struct ChatMessages: View {
                     ending
                 }
                 .padding(.horizontal, 16).padding(.vertical, 20)
-                .frame(maxWidth: 712).frame(maxWidth: .infinity)
+                .frame(maxWidth: Self.widest).frame(maxWidth: .infinity)
             }
             .modifier(StartsAtTheEnd())
             .scrollDismissesKeyboard(.interactively)
@@ -32,6 +35,10 @@ struct ChatMessages: View {
                 // The last question moves to the top, or as far as the conversation is long, so an answer reads from its start.
                 guard let asked = messages.last(where: \.isPerson)?.id else { return }
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { page.scrollTo(asked, anchor: .top) }
+            }
+            // The button of a design can stand far above the question.
+            .onChange(of: chats.asksAboutDesigns) { _, asks in
+                if asks { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { page.scrollTo(Self.question, anchor: .bottom) } }
             }
         }
         .onChange(of: messages.last?.id) { announce() }
@@ -46,17 +53,23 @@ struct ChatMessages: View {
         if let work = chats.work {
             Working(work: work)
         } else if chats.asksAboutAI(reach) {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Let Aries AI answer?").vayadFont(.title3).foregroundStyle(Look.ink).accessibilityAddTraits(.isHeader)
-                AiConsentQuestion { act(.allowAI) } later: { act(.notNow) }
-            }
-            .card().frame(maxWidth: 520)
+            question("Let Aries AI answer?", .answers) { act(.allowAI) } later: { act(.notNow) }
+        } else if chats.asksAboutDesigns {
+            question("Let AI make the design?", .designs) { act(.allowDesigns) } later: { act(.noDesigns) }.id(Self.question)
         } else if chats.isUnanswered(reach) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("This wasn’t answered yet.").vayadFont(.body).foregroundStyle(Look.ink)
                 Button("Answer it now") { act(.again) }.buttonStyle(.vayadQuiet)
             }
         }
+    }
+
+    private func question(_ title: LocalizedStringKey, _ use: AiConsent.Use, allow: @escaping () -> Void, later: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).vayadFont(.title3).foregroundStyle(Look.ink).accessibilityAddTraits(.isHeader)
+            AiConsentQuestion(use, allow: allow, later: later)
+        }
+        .card().frame(maxWidth: 520)
     }
 
     /// Someone who hears the screen learns that the answer is there.
@@ -175,7 +188,7 @@ private struct AnswerRow: View {
         } else if offersAI, answer.source == .device {
             Button("Ask Aries AI") { act(.askAI) }.buttonStyle(.vayadQuiet)
         }
-        if answer.source == .model { MoreForAnswer(words: answer.words, report: canReport ? { act(.report(.chat, answer.words)) } : nil) }
+        if answer.source == .model { MoreForAnswer(words: answer.words, reports: canReport ? [.init(id: .chat, name: "Report this") { act(.report(.chat, answer.words)) }] : []) }
     }
 }
 
@@ -210,19 +223,23 @@ private struct AnswerWords: View {
 
 /// Copy or report something that AI made.
 struct MoreForAnswer: View {
+    struct Report: Identifiable {
+        let id: AnswerReport.Feature
+        let name: LocalizedStringKey
+        let send: () -> Void
+    }
     var name: LocalizedStringKey = "More for this answer"
     var words: String?
-    var reportName: LocalizedStringKey = "Report this"
-    let report: (() -> Void)?
+    let reports: [Report]
     @State private var copies = 0
     @State private var isCopied = false
 
     var body: some View {
-        if words != nil || report != nil {
+        if words != nil || !reports.isEmpty {
             HStack(spacing: 4) {
                 Menu {
                     if let words { Button { copy(words) } label: { Label("Copy", systemSized: .copy) } }
-                    if let report { Button(action: report) { Label(reportName, systemSized: .flag) } }
+                    ForEach(reports) { report in Button(action: report.send) { Label(report.name, systemSized: .flag) } }
                 } label: {
                     VayadIcon(.more, size: 20).foregroundStyle(Look.muted)
                         .frame(minWidth: Look.control, minHeight: Look.control).contentShape(Rectangle())

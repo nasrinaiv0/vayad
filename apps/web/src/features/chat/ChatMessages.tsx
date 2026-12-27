@@ -1,11 +1,12 @@
-import {useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Copy, Ellipsis, Flag} from 'lucide-react';
 import {useToast} from '../../components/ui/Toast';
 import {AnswerCard, type CardActions} from './AnswerCard';
 import {AnswerText} from './AnswerText';
-import {Consent, CONSENT_TITLE, Working, WrittenByAi} from './AriesParts';
+import {AI_QUESTIONS, Consent, Working, WrittenByAi} from './AriesParts';
 import {DesignReply} from './DesignReply';
 import {MenuButton} from '../../components/ui/MenuButton';
+import type {AiUse} from '../../lib/chatStore';
 import type {Chat, Message} from './model';
 import {ReportAnswer} from './ReportAnswer';
 import type {AiAnswer} from './aiReport';
@@ -26,6 +27,26 @@ function useCopy() {
   };
 }
 
+/** Stands at the end of the chat. When a button further up asked for it, the page and the focus go there. */
+function Question({use, chat, consent}: {use: AiUse; chat: Chat; consent: {allow: (chat: Chat) => void; later: (chat: Chat) => void}}) {
+  const card = useRef<HTMLElement>(null);
+  const justSaid = chat.messages.at(-1)?.kind === 'person';
+  useEffect(() => {
+    if (justSaid) return;
+    card.current?.focus({preventScroll: true});
+    card.current?.scrollIntoView({block: 'nearest'});
+  }, [justSaid]);
+  const answer = (act: (chat: Chat) => void) => () => {
+    // The pressed button goes away with the question.
+    card.current?.closest<HTMLElement>('.chat-log')?.focus({preventScroll: true});
+    act(chat);
+  };
+  return <section className="answer-card" ref={card} tabIndex={-1} aria-label={AI_QUESTIONS[use].title}>
+    <h3>{AI_QUESTIONS[use].title}</h3>
+    <Consent use={use} onAllow={answer(consent.allow)} onLater={answer(consent.later)}/>
+  </section>;
+}
+
 export function ChatMessages({account, chat, chats, aries, backgrounds, actions}: {
   /** Signed-in account, which can report what AI wrote. */
   account: string | null;
@@ -42,7 +63,7 @@ export function ChatMessages({account, chat, chats, aries, backgrounds, actions}
     <AnswerText text={message.text}/>
     {message.nothingDone && <p className="answer-note">Aries can’t send, issue, pay or delete anything. Nothing was changed.</p>}
     {message.card && <AnswerCard card={message.card} latest={message.id === latest} busy={working !== null} actions={actions}/>}
-    {message.source === 'device' && !message.card && message.id === latest && aries.consent.offered(chat) &&
+    {message.source === 'device' && message.id === latest && aries.consent.offered(chat) &&
       <button type="button" className="button secondary answer-page" onClick={() => aries.consent.open(chat)}>Ask Aries AI</button>}
     {message.source === 'model' && <div className="answer-more"><MenuButton label="More for this answer" icon={Ellipsis} className="answer-menu"
       items={[{label: 'Copy', icon: Copy, act: () => copy(wordsOf(message))},
@@ -52,7 +73,7 @@ export function ChatMessages({account, chat, chats, aries, backgrounds, actions}
   const answer = (message: Answer) => {
     switch (message.kind) {
       case 'text': return words(message);
-      case 'designs': return <DesignReply message={message} pictures={aries.pictures} backgrounds={backgrounds} onUnlock={actions.onUnlock} onSetup={actions.onSetup}
+      case 'designs': return <DesignReply message={message} pictures={aries.pictures} onPaint={(design, index) => aries.paint(chat, message, index, design)} backgrounds={backgrounds} onUnlock={actions.onUnlock} onSetup={actions.onSetup}
         onReport={account ? setReported : null} onChoose={index => chats.edit(chat, {...message, index})}/>;
       case 'problem': return <>
         <p role={message.id === latest ? 'alert' : undefined}>{message.text}</p>
@@ -70,8 +91,8 @@ export function ChatMessages({account, chat, chats, aries, backgrounds, actions}
         {message.id === firstWritten && <WrittenByAi/>}
       </article>)}
     {working && <Working>{working === 'designing' ? 'Creating designs…' : 'Thinking…'}</Working>}
-    {aries.consent.asking(chat) && <section className="answer-card" aria-label={CONSENT_TITLE}><h3>{CONSENT_TITLE}</h3>
-      <Consent onAllow={() => aries.consent.allow(chat)} onLater={() => aries.consent.later(chat)}/></section>}
+    {aries.consent.asking(chat) && <Question use="answers" chat={chat} consent={aries.consent}/>}
+    {aries.designConsent.asking(chat) && <Question use="designs" chat={chat} consent={aries.designConsent}/>}
     {aries.unanswered(chat) && <div className="chat-answer"><p>This wasn’t answered yet.</p>
       <button type="button" className="button secondary answer-page" onClick={() => aries.askAgain(chat)}>Answer it now</button></div>}
     {account && reported && <ReportAnswer owner={account} answer={reported} onClose={() => setReported(null)}/>}

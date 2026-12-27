@@ -31,6 +31,8 @@ def run_due_drafts(database_url: str) -> int:
     with psycopg.connect(database_url, sslmode="verify-full", sslrootcert=DATABASE_CA,
                          gssencmode="disable", connect_timeout=5, prepare_threshold=None,
                          application_name="vayad-recurring-scheduler") as db:
+        # A schedule that fails is left out, so that it can't stop the others. This is where someone reads about it.
+        db.add_notice_handler(lambda notice: log.warning("%s", notice.message_primary))
         db.execute("set local statement_timeout = '8s'")
         db.execute("set local lock_timeout = '3s'")
         verify_worker_login(db, "vayad_recurring_runner")

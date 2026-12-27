@@ -82,7 +82,7 @@ export function PersonalInvoices({user, view, onView, position, canDelete, onOpe
   return <div className="card list-card invoice-list">
     <div className="invoice-tools">
       <Segmented<InvoiceView> label="Show" value={view} onChange={choose} options={VIEWS}/>
-      {!none && <SearchField label="Search invoices" placeholder="Client or number" value={query} onChange={search}/>}
+      {!none && <SearchField label="Search invoices" placeholder="Search invoices" value={query} onChange={search}/>}
     </div>
     <p role="status" className="visually-hidden">{opening ? 'Opening the invoice…' : heard}</p>
     <div ref={area} tabIndex={-1} className="invoice-rows" role="group" aria-label={LISTED[view]} aria-busy={list.busy || busy || undefined} data-late={!list.exact || undefined}>
@@ -93,7 +93,7 @@ export function PersonalInvoices({user, view, onView, position, canDelete, onOpe
         Try another client or number.</EmptyState> : <NoInvoices view={view} onNewInvoice={onNewInvoice}/>)}
       {rows && rows.length > 0 && <ul className="rows">{rows.map(invoice => <li key={invoice.root_id} className="row-item" data-invoice={invoice.root_id} data-opening={opening === invoice.id || undefined}>
         <InvoiceListRow invoice={invoice} today={today} disabled={busy} onOpen={() => openRow(invoice)}/>
-        <MenuButton label={invoice.number ? `More for invoice ${invoice.number}` : `More for the invoice of ${invoice.client_name || 'no client'}`} icon={EllipsisVertical} className="row-actions" items={actions.items(invoice)}/>
+        <MenuButton label={invoice.number ? `More for invoice ${invoice.number}` : `More for the invoice of ${invoice.client_name || 'no client'}`} icon={EllipsisVertical} className="in-row" items={actions.items(invoice)}/>
       </li>)}</ul>}
     </div>
     {list.exact && list.read?.next && <div className="button-row show-more"><button type="button" className="button secondary" disabled={busy || list.busy || list.adding === 'reading'} onClick={() => void list.more()}>

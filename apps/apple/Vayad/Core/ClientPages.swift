@@ -21,7 +21,7 @@ final class ClientList {
             (page, hasMore, state) = (0, found.hasMore, found.contacts.isEmpty ? .empty : .ready(found.contacts))
         } catch {
             guard !Task.isCancelled, asked == request else { return }
-            state = .failed("Your client directory could not be loaded.")
+            state = .failed(String(localized: "Your client directory could not be loaded."))
         }
     }
 
@@ -57,16 +57,20 @@ final class ClientPage {
     private(set) var profile: ClientProfile?
     /// The phone and the other apps are known. Before that, saving would clear them.
     private(set) var knowsWays = false
+    /// The look of the business, which this client's invoices follow until they have a design of their own.
+    private(set) var usual = ClientDesign()
 
     init(id: UUID, name: String) { card = ClientCard(id: id, name: name) }
 
     func load(_ service: AccountService, _ grant: AccountService.Grant) async {
         async let ways = try? service.card(card.id, grant: grant)
+        async let look = try? (service.businessProfile(grant))?.look ?? ClientDesign()
         do {
             let history = try await history(service, grant)
+            if let look = await look, !Task.isCancelled { usual = look }
             show(history, ways: await ways)
         } catch {
-            _ = await ways
+            _ = await (ways, look)
             guard !Task.isCancelled else { return }
             if (error as? APIError)?.status == 404 { shape = .missing } else if shape != .ready { shape = .failed }
         }
@@ -110,12 +114,14 @@ final class ClientPage {
 /// Money the person says they received, from the first tap to the service's answer.
 @MainActor @Observable
 final class PaymentForm {
-    enum Problem: Equatable, Sendable { case changed, invalid, unknown }
+    enum Problem: Equatable, Sendable { case changed, invalid, tooMuch, unknown }
     let estimate: ClientProfile.Estimate
     var amount: String
     var day = Date()
     private(set) var busy = false
     private(set) var problem: Problem?
+    /// Why the service refused, in its own words, with what to do next.
+    private(set) var refusal: String?
     /// Sent, but the answer got lost. The same payment is sent again, so it never counts twice.
     private(set) var unsettled: ReceivedPayment?
 
@@ -133,8 +139,14 @@ final class PaymentForm {
             problem = .invalid
             return nil
         }
+        // The service refuses this too. Here the person learns it before anything is sent, with the amount that is left.
+        if unsettled == nil, let left = Money.decimal(string: estimate.balance, digits: digits), value > left {
+            problem = .tooMuch
+            return nil
+        }
         busy = true
         problem = nil
+        refusal = nil
         defer { busy = false }
         do {
             let page = try await service.record(payment, for: client, grant: grant)
@@ -143,6 +155,9 @@ final class PaymentForm {
         } catch {
             let status = (error as? APIError)?.status ?? 0
             problem = status == 409 ? .changed : status == 422 ? .invalid : .unknown
+            if status == 409, case .server(_, let words?) = error as? APIError {
+                refusal = String(localized: "\(words.hasSuffix(".") ? String(words.dropLast()) : words). Close this and check the invoice.")
+            }
             // A clear refusal recorded nothing. Anything else may have reached the service.
             unsettled = (400..<500).contains(status) ? nil : payment
             return nil

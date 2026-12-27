@@ -15,7 +15,7 @@
 @media (hover: hover) { .profile:hover .face-fox { transform: rotate(-7deg) translateY(-1px); } }
 
 .profile-label strong { font-size: 1.1875rem; font-weight: 780; letter-spacing: -.032em; line-height: 1.12; }
-.profile-label small { font-size: .8125rem; font-weight: 560; }
+.profile-label small { font-size: var(--label-size); font-weight: 560; }
 
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='reduce']) .app-header {

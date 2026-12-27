@@ -37,8 +37,9 @@ export function WaysFields({value, onChange, problem, readOnly}: {value: WaysEnt
     <button type="button" className="more-ways" aria-expanded={shown} aria-controls={id + 'more'} onClick={() => setOpen(on => !on)}>
       More ways to reach them<Icon as={ChevronDown} size={18}/></button>
     <div id={id + 'more'} className="form-stack" hidden={!shown}>
+      <p className="field-hint">Type a username or paste a link to their profile.</p>
       {HANDLES.map(({app, label}) => <div key={app} className="field"><label className="field-label" htmlFor={id + app}>{label}</label>
-        <input id={id + app} name={app} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" maxLength={300} placeholder="Username or profile link"
+        <input id={id + app} name={app} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" maxLength={300} placeholder="@dirk"
           value={value[app]} readOnly={readOnly} aria-invalid={problem === app} aria-describedby={problem === app ? id + app + '-note' : undefined} onChange={event => onChange({...value, [app]: event.target.value})}/>
         {problem === app && <p id={id + app + '-note'} role="alert" className="field-error">Paste their profile link or type their username.</p>}</div>)}
       <label className="field"><span className="field-label">They like best</span>

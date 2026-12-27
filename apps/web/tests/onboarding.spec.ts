@@ -52,7 +52,7 @@ test('a failed sign-in return is reported and the code is removed from the addre
   await expect(page).toHaveURL(/#home$/);
 });
 
-test('email sign-in leads into business onboarding; only category and colours reach the designer', async ({page}) => {
+test('email sign-in leads into business onboarding; only category and colors reach the designer', async ({page}) => {
   // The chosen design reaching the invoice is the entitled path: simulate a plan that includes it.
   await page.route('**/api/v1/capabilities', async route => {
     const response = await route.fetch();
@@ -140,7 +140,9 @@ test('email sign-in leads into business onboarding; only category and colours re
   await expect(page.getByRole('heading', {name: 'You’re all set'})).toBeVisible();
   await page.getByRole('button', {name: 'Start invoicing'}).click();
 
-  // Back where the user was, with the chrome restored; the profile was saved with the chosen design.
+  // A new invoice opens, and Back returns to where the user was. The profile was saved with the chosen design.
+  await expect(page).toHaveURL(/#invoices\/new$/);
+  await page.getByRole('banner').getByRole('button', {name: 'Back to invoices'}).click();
   await expect(page).toHaveURL(/#invoices$/);
   await expect(page.getByRole('navigation', {name: 'Primary'})).toBeVisible();
   const profile = sent.profile as {owner_id: string; profile: {name: string; logo: string; website: string; taxId: string; policies: string; design: {name: string}; brandColours: string[]}};
@@ -175,6 +177,8 @@ test('guests can set up a personal profile and design from Settings', async ({pa
   await expect(page.getByRole('radiogroup', {name: 'Invoice designs'}).getByRole('radio')).toHaveCount(3);
   await page.getByRole('button', {name: 'Use this design'}).click();
   await page.getByRole('button', {name: 'Start invoicing'}).click();
+  await expect(page).toHaveURL(/#invoices\/new$/);
+  await page.getByRole('banner').getByRole('button', {name: 'Back to settings'}).click();
   await expect(page).toHaveURL(/#settings$/);
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('vayad.profile.guest') ?? 'null') as {use: string; name: string; design: {name: string} | null});
   expect(stored).toMatchObject({use: 'personal', name: 'Mara Santos'});

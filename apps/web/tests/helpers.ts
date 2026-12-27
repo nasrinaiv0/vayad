@@ -46,9 +46,18 @@ export const noHorizontalOverflow = (page: Page) => page.evaluate(() => document
 
 /** Finite, time-based entrance animations (step turns, cards dealing in) blend colours mid-flight;
  * wait them out. Infinite loops and scroll-driven animations never finish, so they are skipped. */
-export const settled = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations()
-  .filter(a => a.timeline === document.timeline && a.effect?.getComputedTiming().iterations !== Infinity)
-  .map(a => a.finished.catch(() => undefined))));
+export async function settled(page: Page) {
+  // A scroll starts the title's fade a frame or two later, so the page has to be still twice in a row.
+  for (let still = 0; still < 2;) {
+    const moving = await page.evaluate(async () => {
+      const running = document.getAnimations().filter(a => a.playState === 'running' && a.timeline === document.timeline && a.effect?.getComputedTiming().iterations !== Infinity);
+      await Promise.all(running.map(a => a.finished.catch(() => undefined)));
+      return running.length;
+    });
+    still = moving ? 0 : still + 1;
+    await page.waitForTimeout(40);
+  }
+}
 
 /** Passwordless email sign-in against mocked Supabase (/auth/v1/otp then /auth/v1/verify). */
 export async function completeEmailSignIn(page: Page, {onboarding = true}: {onboarding?: boolean} = {}) {

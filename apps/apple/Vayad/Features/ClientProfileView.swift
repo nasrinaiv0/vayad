@@ -20,11 +20,18 @@ struct ClientProfileView: View {
     @State private var page: ClientPage
     @State private var sheet: Sheet?
     @State private var notice: WorkNotice?
-    @State private var replacing = false
+    @State private var start: DraftStart?
     @State private var removing = false
     @State private var scrolled = false
+    /// Says on the page behind that this client is gone.
+    private let tell: (WorkNotice) -> Void
 
-    init(id: UUID, name: String) { _page = State(initialValue: ClientPage(id: id, name: name)) }
+    /// `isNew` when they were added a moment ago.
+    init(id: UUID, name: String, isNew: Bool = false, tell: @escaping (WorkNotice) -> Void) {
+        _page = State(initialValue: ClientPage(id: id, name: name))
+        _notice = State(initialValue: isNew ? WorkNotice("Client added") : nil)
+        self.tell = tell
+    }
 
     var body: some View {
         ScrollView {
@@ -47,10 +54,9 @@ struct ClientProfileView: View {
         .task(id: account.premium) { await load() }
         .refreshable { await load() }
         .sheet(item: $sheet) { shown($0).modifier(AppLockPrivacyCover()) }
-        .alert("Replace the current draft?", isPresented: $replacing) {
-            Button("Keep my draft", role: .cancel) {}
-            Button("Replace", role: .destructive, action: startInvoice)
-        } message: { Text("You have an open draft. Replacing it can't be undone.") }
+        .startsDraft($start) { sheet = .invoice }
+        // The editor saves when it closes, and the new invoice belongs in this list.
+        .onChange(of: draft.saved?.id) { if draft.saved != nil { Task { await load() } } }
     }
 
     @ViewBuilder private var content: some View {
@@ -61,7 +67,7 @@ struct ClientProfileView: View {
             EmptyState("Client not found", text: "They may have been deleted, or belong to another account.", button: "See all clients") { dismiss() }
         case .ready:
             ClientHeader(card: page.card, canEdit: page.knowsWays, edit: { sheet = .settings }) {
-                if draft.isBlank { startInvoice() } else { replacing = true }
+                start = .client(DraftClient(name: page.card.name, email: page.card.email, design: page.profile?.design))
             }
             .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -90 } action: { scrolled = $0 }
             if let profile = page.profile { records(profile) } else { noHistory }
@@ -70,8 +76,10 @@ struct ClientProfileView: View {
 
     @ViewBuilder private func records(_ profile: ClientProfile) -> some View {
         ClientMoney(profile: profile)
-        if page.knowsWays, profile.estimates.contains(where: \.isOpen) { ClientReminders(profile: profile, client: page.card) { notice = $0 } }
-        ClientDesignRow(design: profile.design) { sheet = .design }
+        if page.knowsWays, profile.estimates.contains(where: \.isOpen) {
+            ClientReminders(profile: profile, client: page.card, settings: { sheet = .settings }) { notice = $0 }
+        }
+        ClientDesignRow(design: profile.design, usual: page.usual) { sheet = .design }
         ClientRecords(profile: profile, busy: removing, pay: { sheet = .pay($0) }, remove: { payment in Task { await remove(payment) } })
     }
 
@@ -79,10 +87,10 @@ struct ClientProfileView: View {
         VStack(spacing: 8) {
             if account.premium {
                 Text("History isn’t available yet").vayadFont(.title3).accessibilityAddTraits(.isHeader)
-                Text("Payments and activity appear here once complete draft storage is on.").vayadFont(.subheadline).foregroundStyle(Look.muted)
+                Text("Payments and activity appear here once your account can save whole invoices.").vayadFont(.subheadline).foregroundStyle(Look.muted)
             } else {
                 Text("See what they paid and owe").vayadFont(.title3).accessibilityAddTraits(.isHeader)
-                Text("Premium keeps each client’s estimates, payments and own invoice design.").vayadFont(.subheadline).foregroundStyle(Look.muted)
+                Text("Premium keeps each client’s invoices, payments and own invoice design.").vayadFont(.subheadline).foregroundStyle(Look.muted)
                 NavigationLink("Compare plans") { PlanView() }.buttonStyle(.vayadQuiet).padding(.top, 6)
             }
         }
@@ -98,11 +106,13 @@ struct ClientProfileView: View {
                     page.show(saved: card)
                     notice = WorkNotice("Client saved")
                     Task { await load() }
-                case .deleted: dismiss()
+                case .deleted:
+                    dismiss()
+                    tell(WorkNotice("Client deleted"))
                 }
             }
         case .design:
-            ClientDesignSheet(client: page.card, current: page.profile?.design) { words in
+            ClientDesignSheet(client: page.card, current: page.profile?.design, usual: page.usual) { words in
                 notice = WorkNotice(words)
                 Task { await load() }
             }
@@ -114,12 +124,6 @@ struct ClientProfileView: View {
                 Task { await account.refreshOwed() }
             }
         }
-    }
-
-    private func startInvoice() {
-        draft.reset()
-        draft.clientName = page.card.name
-        sheet = .invoice
     }
 
     private func load() async {
@@ -146,12 +150,14 @@ private struct ClientHeader: View {
     let canEdit: Bool
     let edit: () -> Void
     let invoice: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(spacing: 6) {
             ClientAvatar(name: card.name, side: 64)
-            Text(verbatim: card.name).vayadFont(.title).accessibilityAddTraits(.isHeader).padding(.top, 4)
+            Text(verbatim: card.name).vayadFont(.title2, .bold).lineLimit(typeSize.isAccessibilitySize ? nil : 4).accessibilityAddTraits(.isHeader).padding(.top, 4)
             if !card.email.isEmpty { Text(verbatim: card.email).vayadFont(.subheadline).foregroundStyle(Look.muted).textSelection(.enabled) }
+            if !card.phone.isEmpty { Text(verbatim: PhoneNumber.shown(card.phone)).vayadFont(.subheadline).foregroundStyle(Look.muted).textSelection(.enabled) }
             if card.opted_out { StatusChip("Wants no reminders") }
             if card.ways.isEmpty {
                 if canEdit { Button("Add a way to reach them", action: edit).buttonStyle(CardLink()) }
@@ -169,8 +175,7 @@ private struct ClientWays: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let columns = [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 150 : 76, maximum: 170), spacing: 8)]
-        LazyVGrid(columns: columns, spacing: 8) {
+        CentredTiles(narrowest: typeSize.isAccessibilitySize ? 140 : 76, widest: typeSize.isAccessibilitySize ? 170 : 104) {
             ForEach(card.ways, id: \.self) { app in
                 if let chat = card.chat(app) {
                     Link(destination: chat) {
@@ -178,7 +183,7 @@ private struct ClientWays: View {
                             VayadIcon(app.icon, size: 22)
                             Text(verbatim: app.label).vayadFont(.caption, .medium).lineLimit(2)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 60).padding(.horizontal, 4)
+                        .padding(.horizontal, 4).frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity)
                         .background(Look.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .foregroundStyle(Look.ink)
@@ -186,7 +191,6 @@ private struct ClientWays: View {
                 }
             }
         }
-        .frame(maxWidth: CGFloat(max(card.ways.count, 1)) * (typeSize.isAccessibilitySize ? 170 : 100))
     }
 }
 

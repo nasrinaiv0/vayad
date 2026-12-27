@@ -19,7 +19,7 @@ import {useOpenInvoices, useStart, type ReadyOffer} from './useStart';
 
 const LONGEST_MS = 15_000;
 const onFor = (count: number) => count === 0 ? 'Nothing started' : count === 1 ? 'Reminders are on for 1 invoice' : `Reminders are on for ${count} invoices`;
-const ACTION: Partial<Record<Offer['status'], string>> = {missing: 'Add it', unknown: 'Add client', passed: 'Plan reminders'};
+const ACTION: Partial<Record<Offer['status'], string>> = {missing: 'Add it', unknown: 'Add client', passed: 'Start reminders'};
 
 /** The unpaid invoices of the chosen clients, or the one that is open, with their days. Nothing starts before the one button is pressed. */
 export function StartSheet({owner, plan, wanted, onClose, onOpen}: {owner: string; plan: Plan; wanted: Wanted; onClose: () => void; onOpen: (route: Route) => void}) {

@@ -1,5 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
-import {answerSender, setDetails} from './helpers';
+import {answerSender, editLine, setDetails} from './helpers';
 import {identity,prepare} from './sessionFixture';
 
 test.use({baseURL:'http://127.0.0.1:4174', viewport:{width:390,height:844}});
@@ -164,7 +164,7 @@ test('Android device export uses the file picker and rechecks account ownership 
   await openSettings(page);
   await page.getByRole('button',{name:/Data & storage/i}).click();
   await action(page,'Export device data').click();
-  await expect(page.getByText('Export cancelled.')).toBeVisible();
+  await expect(page.getByText('Export canceled.')).toBeVisible();
   expect(writes).toHaveLength(0);
   await action(page,'Export device data').click();
   await expect(page.getByText('File saved.')).toBeVisible();
@@ -210,6 +210,7 @@ for (const kind of ['invoice PDF','personal records'] as const) {
       });
       await signIn(page,isPdf?'invoices/new':'settings/data');
       if(isPdf) {
+        await editLine(page,1,{description:'Website'});
         await action(page,'Review').click();
         await answerSender(page);
       }
@@ -266,6 +267,7 @@ for (const change of ['reset','logout','navigate','current'] as const) {
     await login();
     await page.getByText('Skip for now').click();
     await page.goto('/#invoices/new');
+    await editLine(page,1,{description:'Website'});
     await action(page,'Review').click();
     await answerSender(page);
     await page.getByRole('button',{name:'More for this invoice'}).click();
@@ -336,14 +338,32 @@ test('an offline start keeps the draft for the same person',async({page})=>{
   await expect(page.locator('.bill-to')).toContainText('Private content');
 });
 
-test('the next person to sign in on a shared computer leaves nothing of the last one',async({page,context})=>{
+test('the next person to get in on a shared computer finds nothing of the last one',async({page,context})=>{
   const session=await leaveRecords(page);
   await context.clearCookies();
   await page.goto('/#signin');
   await expect(page.getByLabel('Email address')).toBeVisible();
   expect(await kept(page)).toContain('vayad.draft.'+identity(1));
   await session.login(2);
-  // Free keeps one account on a device. The last person's records go anyway.
+  // Free keeps one account on a device. Someone it has no place for sees nothing and takes nothing: the
+  // last person may only have mistyped their address, and nobody else has their invoice.
   await expect(page.getByRole('heading',{name:'Device limit reached'})).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Private content');
+  expect(await kept(page)).toContain('vayad.draft.'+identity(1));
+  // This account left nothing here, so leaving has nothing to ask.
+  await action(page,'Use another account').click();
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  expect(await kept(page)).toContain('vayad.draft.'+identity(1));
+  // With a place on the device, the next person starts with a clean one.
+  session.setPaid(true);
+  await session.login(2);
+  // The header can appear while the new account's profile loads. Setup replaces it.
+  const skip = action(page,'Skip for now');
+  await expect(skip).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Private content');
   await expect.poll(()=>kept(page)).toEqual([]);
+  await skip.click();
+  await expect(page.locator('.app-header')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Private content');
+  expect(await kept(page)).toEqual([]);
 });

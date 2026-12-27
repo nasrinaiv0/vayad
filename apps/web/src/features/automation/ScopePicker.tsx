@@ -65,7 +65,7 @@ export function ScopePicker({kind,source,selected,change}:PickerProps) {
       </div>
       <div onKeyDown={event=>{if(event.key==='Enter' && event.target instanceof HTMLInputElement)event.preventDefault();}}>
         <SearchField label={'Search '+unit} value={query} onChange={search}
-          placeholder={'Search '+(more?'loaded ':'')+unit}/>
+          placeholder={'Search '+unit}/>
       </div>
     </>}
     {unavailable.map(id=><label key={id}><input type="checkbox" checked

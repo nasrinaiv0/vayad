@@ -124,7 +124,7 @@ test('Gmail hands over to Google and finishes on return', async ({page}) => {
   expect(world.calls[1]?.body).toEqual({code: 'one', state: 'S'.repeat(43)});
 });
 
-test('a cancelled Google sign-in connects nothing and says so', async ({page}) => {
+test('a canceled Google sign-in connects nothing and says so', async ({page}) => {
   const world = await open(page);
   await page.context().route('https://accounts.google.com/**', route => route.fulfill({contentType: 'text/html', body: 'Consent'}));
   await choose(page, /Gmail/);

@@ -20,7 +20,7 @@ test('a Free account finds its own clients by name or email, before anything els
   const asked = requests.length;
   const search = await openSearch(page);
   const field = search.getByRole('searchbox', {name: 'Search Vayad'});
-  await expect(field).toHaveAttribute('placeholder', 'Search clients and settings…');
+  await expect(field).toHaveAttribute('placeholder', 'Search Vayad');
   await field.fill('kapenorte.ex');
   await expect(search.getByRole('region', {name: 'Clients'}).getByRole('button')).toHaveText(/Kape Norte/);
   await field.fill('river');

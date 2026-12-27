@@ -36,6 +36,15 @@ enum PhoneNumber {
         return (home, number)
     }
 
+    /// "+63 917 000 0001", so a person can check it at a glance.
+    static func shown(_ number: String) -> String {
+        guard isValid(number) else { return number }
+        let (region, rest) = split(number, home: "")
+        let last = rest.suffix(4), middle = rest.dropLast(4)
+        let groups = rest.count > 7 ? [middle.dropLast(3), middle.suffix(3), last] : [middle, last]
+        return ([code(of: region)] + groups.map(String.init)).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
     /// Where the device says it is, when that place has a calling code.
     static func home(_ locale: Locale = .current) -> String {
         let region = locale.region?.identifier ?? ""

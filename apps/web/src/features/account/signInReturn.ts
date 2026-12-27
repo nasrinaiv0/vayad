@@ -59,7 +59,7 @@ export function parseSignInReturn(href: string): ParsedSignInReturn {
 export function signInReturnMessage(result: SignInReturn): string {
   switch (result) {
     case 'expired': return 'That sign-in link has expired. Request a new code.';
-    case 'denied': return 'Sign-in was denied or cancelled. Try again or use an email code.';
+    case 'denied': return 'Sign-in was denied or canceled. Try again or use an email code.';
     case 'provider-unavailable': return 'This sign-in provider is unavailable right now. Use an email code or try again later.';
     case 'retry': return 'Your sign-in session could not be restored. Start again in the same browser, or use an email code.';
     case 'failed': return 'Sign-in did not complete. Try again or use an email code.';

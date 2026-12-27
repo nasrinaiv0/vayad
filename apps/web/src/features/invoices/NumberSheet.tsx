@@ -16,7 +16,7 @@ export function NumberSheet({number, next, used, saved, onNumber, onClose}: {
   const offered = next !== null && next !== number.trim() && (taken || (saved && !number.trim())) ? next : null;
   const hint = number.trim() ? 'The next invoice counts on from this number.'
     : saved ? 'This invoice has no number.' : 'The number is added when you save.';
-  return <Dialog open onClose={onClose} title="Invoice number" size="sm"
+  return <Dialog open live onClose={onClose} title="Invoice number" size="sm"
     footer={<button type="button" className={taken && offered ? 'button secondary block' : 'button primary block'} onClick={onClose}>Done</button>}>
     <div className="form-stack">
       <label className="field"><span className="field-label">Invoice number</span>
