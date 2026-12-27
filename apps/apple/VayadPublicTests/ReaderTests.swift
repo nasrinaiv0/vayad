@@ -11,7 +11,7 @@ final class ReaderTests: XCTestCase {
 
     /// A crowded simulator can give up before it starts the app at all. One more try tells that apart from an app that can't start.
     override func record(_ issue: XCTIssue) {
-        if isStarting, Self.gaveUp.contains(where: issue.compactDescription.contains) { neverStarted = true } else { super.record(issue) }
+        if isStarting, Self.gaveUp.contains(where: { issue.compactDescription.contains($0) }) { neverStarted = true } else { super.record(issue) }
     }
 
     @MainActor private func start(_ arguments: String...) -> XCUIApplication {
