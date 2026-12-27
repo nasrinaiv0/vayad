@@ -3,7 +3,7 @@ import {formatDecimal, localToday, symbolFor} from '../../lib/format';
 import type {SnapshotFields} from '../../lib/snapshotFields';
 import type {PaperLine} from './InvoicePaper';
 
-const COUNTED = new Set(['hour', 'day', 'week', 'month', 'session', 'piece', 'pc', 'item', 'unit']);
+const COUNTED = new Set(['hour', 'day', 'week', 'month', 'session', 'page', 'piece', 'pc', 'item', 'unit']);
 /** 1 day, 2 days. What isn't in the list, like hr or a word of the person's own, stays as it is. */
 export const unitFor = (quantity: string, unit: string): string => COUNTED.has(unit.toLowerCase()) && Number(quantity) !== 1 ? unit + 's' : unit;
 
