@@ -31,9 +31,9 @@ Upload the numbered pictures in order. One invoice folds itself into Vayad's pla
 
 ## Before you send the listing for review
 
-- **Make the pictures again first.** The pictures in this folder were made before Vayad called an invoice an invoice. `world.py`, the captions and the capture tools are ready for the new ones, see [Make them again](#make-them-again). `python3 tools/store_check.py` refuses the old ones.
-- **Picture 4 shows real reminders.** The person starts them, Vayad gets each one ready on its day, and the person sends it. The caption is "Reminders, ready to send." Never write that Vayad sends them by itself.
-- **The listing describes what every account gets.** Premium can't be bought in the app yet, so the texts leave it out (owner decision, 27 December 2026). The pictures must show only those pages too: change the panels in `art/screens.ts` before making them again. Bring Premium back into both when in-app purchases exist.
+- **The listing describes what every account gets.** Premium can't be bought in the app yet, so the texts and the pictures leave it out (owner decision, 27 December 2026). Every picture is a page of an account without a subscription, and all of them show the same invoice, INV-0104 for ₱10,000.00. `tests/test_store.py` checks the panels in `art/screens.ts` against the captures. Bring Premium back into both when in-app purchases exist.
+- **No picture shows reminders or sending.** Never write that Vayad sends an invoice or a reminder by itself.
+- **The iPhone and iPad review screen has a small *Compare plans* link** under *Download PDF* (picture 2). It is the real page of the live version. Decide with the owner whether it stays in the first release, then photograph that page again.
 - Give the reviewer a test account, and say in the review notes how the sign-in code reaches them.
 - **Leave *Custom License Agreement* empty in App Store Connect.** Apple's standard agreement then applies to the App Store app, next to our own terms for the service. A custom one has to carry clauses that Apple sets.
 - **The texts say what is true today.** Vayad makes invoices and doesn't register them with a tax authority. Email from Vayad's own address, automatic follow-ups and payment collection are off, so the texts leave them out. Change the texts when that changes. `store_check.py` refuses "draft", "estimate" and "quote", because Vayad makes neither.

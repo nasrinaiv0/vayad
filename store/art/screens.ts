@@ -7,7 +7,7 @@ import {picture, ROOT} from './render.ts';
  * Real app screens on flat colour, with one invoice that folds itself up from the first picture to the last.
  * `low` puts the caption under the screen, for screens whose story is at the bottom.
  */
-interface Panel { screen: string; caption: [string, string]; note?: string; look: keyof typeof LOOKS; low?: boolean }
+interface Panel { screen: string; caption: [string, string]; look: keyof typeof LOOKS; low?: boolean }
 interface Series {
   folder: string; captures: string; panels: Panel[];
   /** The size everything is laid out at, and the exact sizes the store takes. */
@@ -22,11 +22,10 @@ const LOOKS = {
   ink: {background: INK, ink: SNOW, edge: 'rgb(255 255 255 / .22)'},
 } as const;
 
-function panel(series: Series, {screen, caption, note, look, low = false}: Panel, at: number): string {
+function panel(series: Series, {screen, caption, look, low = false}: Panel, at: number): string {
   const {ink, edge} = LOOKS[look], {text, width, height} = series, frame = series.screen;
   const top = low ? text.low : text.y, place = low ? `bottom:${height - frame.low}px` : `top:${frame.y}px`;
   return `<h1 style="position:absolute;left:${text.x}px;top:${top}px;font-size:${text.size}px;line-height:1.02;font-weight:900;letter-spacing:-.04em;color:${ink}">${caption.join('<br>')}</h1>
-    ${note ? `<p style="position:absolute;left:${text.x + text.size * 0.04}px;top:${top + text.size * 2.22}px;font-size:${text.size * 0.33}px;font-weight:700;color:${ink};opacity:.72">${note}</p>` : ''}
     <img src="${picture(`store/build/${series.captures}${screen}.png`)}" style="position:absolute;left:${frame.x}px;${place};width:${frame.width}px;border-radius:${frame.radius}px;box-shadow:0 0 0 ${width / 660}px ${edge}">
     <svg class="art" viewBox="${at * width} 0 ${width} ${height}">${series.papers}</svg>`;
 }
@@ -39,37 +38,26 @@ function artworks(series: Series): Artwork[] {
   })));
 }
 
-const PREMIUM = 'With Vayad Premium';
-/** Vayad gets each reminder ready and the person sends it, so the caption never says that Vayad does. */
-const REMINDERS: Panel = {screen: 'automation', caption: ['Reminders,', 'ready to send.'], note: PREMIUM, look: 'sun'};
+/** Every panel is a page that every account has. Plans that can't be bought in the app yet stay out of the listing. */
 const APPLE: Panel[] = [
-  {screen: 'chat', caption: ['Type one line.', 'Get an invoice.'], note: PREMIUM, look: 'sun', low: true},
-  {screen: 'invoice', caption: ['Check the total.', 'Save the PDF.'], look: 'mist'},
-  {screen: 'home', caption: ['See who', 'owes you.'], note: PREMIUM, look: 'ink'},
-  REMINDERS,
-  {screen: 'client', caption: ['Every client', 'on one page.'], note: PREMIUM, look: 'mist'},
-  {screen: 'notices', caption: ['Know what’s', 'due today.'], note: PREMIUM, look: 'ink'},
-  // The New invoice widget works on every plan.
-  {screen: 'widget-settings', caption: ['Add a widget.', 'Or ask Siri.'], note: 'Owed to you: with Vayad Premium', look: 'sun'},
-  {screen: 'home-dark', caption: ['Easy on', 'the eyes.'], note: PREMIUM, look: 'ink'},
+  {screen: 'invoice', caption: ['Make an invoice', 'in minutes.'], look: 'sun'},
+  {screen: 'preview', caption: ['Check the total.', 'Save the PDF.'], look: 'mist'},
+  {screen: 'line', caption: ['Quantity, price,', 'discount, tax.'], look: 'ink'},
+  {screen: 'dates', caption: ['Your terms.', 'Your due date.'], look: 'sun'},
+  {screen: 'import', caption: ['Bring items in', 'from a sheet.'], look: 'mist'},
+  {screen: 'number', caption: ['Your own', 'numbering.'], look: 'ink'},
+  {screen: 'sender', caption: ['Your name', 'on the invoice.'], look: 'sun'},
+  {screen: 'invoice-dark', caption: ['Easy on', 'the eyes.'], look: 'ink'},
 ];
-const PLAY: Panel[] = [
-  {screen: 'chat', caption: ['Type one line.', 'Get an invoice.'], note: PREMIUM, look: 'sun'},
-  {screen: 'invoice', caption: ['Every total,', 'worked out.'], look: 'mist'},
-  {screen: 'preview', caption: ['Dressed for', 'the client.'], note: PREMIUM, look: 'ink'},
-  REMINDERS,
-  {screen: 'client', caption: ['Every client', 'on one page.'], note: PREMIUM, look: 'mist'},
-  {screen: 'designs', caption: ['Nine designs', 'to pick from.'], note: PREMIUM, look: 'sun'},
-  {screen: 'client-dark', caption: ['Easy on', 'the eyes.'], note: PREMIUM, look: 'ink'},
-];
+const PLAY: Panel[] = [...APPLE.slice(0, 5), {screen: 'number', caption: ['Your own', 'numbering.'], look: 'sun'}, ...APPLE.slice(7)];
 
 interface Spot { y: number; size: number; /** How far left of the seam, so the paper stays off the next caption. */ back: number }
 
-/** The folds, one at each seam. `gap` is one picture's width. The first can fly elsewhere. */
-function story(gap: number, spot: Spot, first: Spot = spot): string {
+/** The folds, one at each seam, clear of every screen. `gap` is one picture's width. */
+function story(gap: number, spot: Spot): string {
   const steps = [FOLDS.flat, FOLDS.lifting, FOLDS.house, FOLDS.narrowing, FOLDS.dart, FOLDS.rising, FOLDS.plane];
   return steps.map((fold, at) => {
-    const {y, size, back} = at ? spot : first;
+    const {y, size, back} = spot;
     return paper(gap * (at + 1) - back, y - at * size * 0.06, fold, {turn: 18 + at * 5, lean: 34 + at * 3, roll: -10 - at, size}, 'close');
   }).join('');
 }
@@ -77,12 +65,12 @@ function story(gap: number, spot: Spot, first: Spot = spot): string {
 const iphone: Series = {
   folder: 'app-store/iphone', captures: 'iPhone/', panels: APPLE, width: 1320, height: 2870,
   sizes: [{name: '6.9-inch/', width: 1320, height: 2868}, {name: '6.3-inch/', width: 1206, height: 2622}],
-  text: {x: 100, y: 150, low: 2390, size: 138}, screen: {x: 155, y: 590, low: 2290, width: 1010, radius: 128}, papers: story(1320, {y: 385, size: 250, back: 88}, {y: 1010, size: 430, back: 185}),
+  text: {x: 100, y: 150, low: 2390, size: 138}, screen: {x: 155, y: 590, low: 2290, width: 1010, radius: 128}, papers: story(1320, {y: 385, size: 250, back: 88}),
 };
 const ipad: Series = {
   folder: 'app-store/ipad', captures: 'iPad/', panels: APPLE, width: 2064, height: 2752,
   sizes: [{name: '', width: 2064, height: 2752}],
-  text: {x: 242, y: 130, low: 2230, size: 150}, screen: {x: 242, y: 600, low: 2130, width: 1580, radius: 42}, papers: story(2064, {y: 390, size: 380, back: 70}, {y: 1080, size: 620, back: 260}),
+  text: {x: 242, y: 130, low: 2230, size: 150}, screen: {x: 242, y: 600, low: 2130, width: 1580, radius: 42}, papers: story(2064, {y: 390, size: 380, back: 70}),
 };
 const phone: Series = {
   folder: 'google-play/phone', captures: 'android/phone-', panels: PLAY, width: 1440, height: 2560,
@@ -92,7 +80,7 @@ const phone: Series = {
 const tablet: Series = {
   folder: 'google-play/tablet', captures: 'android/tablet-', panels: PLAY, width: 2560, height: 1440,
   sizes: [{name: '', width: 2560, height: 1440}],
-  text: {x: 110, y: 420, low: 420, size: 116}, screen: {x: 900, y: 233, low: 1208, width: 1560, radius: 40}, papers: story(2560, {y: 1170, size: 340, back: 40}),
+  text: {x: 110, y: 380, low: 380, size: 108}, screen: {x: 1010, y: 190, low: 1096, width: 1450, radius: 40}, papers: story(2560, {y: 1290, size: 250, back: 40}),
 };
 
 export const screens: Artwork[] = [iphone, ipad, phone, tablet].flatMap(artworks);
