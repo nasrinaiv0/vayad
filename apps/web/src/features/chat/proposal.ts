@@ -52,6 +52,8 @@ const MARKED = new RegExp(String.raw`${MONEY}\s*${NUMBER}|${NUMBER}\s?${MONEY}`,
 const AT_THE_END = new RegExp(String.raw`(?:^|[,:=–]|\b(?:for|at|is|total|price)\b)\s*${NUMBER}\s*[.!]?\s*$`, 'iu');
 const AFTER_NAME = new RegExp(String.raw`^\s+${NUMBER}(?=\s*(?:[,.;!]|for\b|$))`, 'iu');
 const JOB = /\b(?:an?|the)\s+([\p{L}\- ]{3,40}?)\s+(?:invoice|bill|estimate)\b/iu;
+/** A currency written as a word belongs to several countries, or to another one than the person's own. It is asked about, never guessed. */
+const MONEY_WORD = /\d\s*(?:dollars?|bucks|euros?|pounds?|pesos?|yen|rupees?|dirhams?|riyals?|francs?)\b/i;
 const EVERY_INVOICE = new Set(['new', 'draft', 'quick', 'simple', 'first', 'next', 'blank']);
 
 /** "horizon studio" as "Horizon Studio". Capitals that were typed stay. */
@@ -84,7 +86,7 @@ function readDraft(text: string, knownClients: readonly string[], currency: stri
   // A price that is asked for already says that something is open. Any other number that isn't on the invoice is named.
   const left = priced ? sums.replace((line ?? single)?.[0] ?? '', ' ').match(/(?<![\p{L}\d.,])\d(?:[\d.,]*\d)?/gu) ?? [] : [];
   const unread = left.filter(number => !mentions(client + ' ' + (description ?? ''), number)).slice(0, 3);
-  const asks = [...(priced || !(client || description) ? [] : [`What is the price of one for ${description ?? 'the item'}? I left it blank.`]), ...(unclear ? [WHICH_CURRENCY] : []),
+  const asks = [...(priced || !(client || description) ? [] : [`What is the price of one for ${description ?? 'the item'}? I left it blank.`]), ...(unclear || (!currency && MONEY_WORD.test(rest)) ? [WHICH_CURRENCY] : []),
     ...(due.unclear ? [WHEN_DUE] : []), ...unread.map(number => `I didn’t use ${number}.`)];
   return {
     kind: 'draft', client: client.slice(0, 120), description: titled(description ?? 'Services').slice(0, 200), quantity: plain(amount?.[1] ?? '1'),

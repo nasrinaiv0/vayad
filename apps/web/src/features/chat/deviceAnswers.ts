@@ -30,7 +30,7 @@ const ONLY_INVOICE = /^(?:(?:please|can you|create|make|write|start|prepare|draf
 const WANTS_TERMS = /\b(?:terms|polic(?:y|ies)|refunds?|cancell?ations?|late fees?|deposits?)\b/i;
 const WANTS_REMINDERS = /\b(?:remind(?:ers?)?|follow[- ]?ups?|chase)\b/i;
 const WANTS_PAGE = new RegExp(String.raw`^\s*(?:please\s+)?(?:(?:(?:can|could) (?:you|i)|i (?:want|need) to|let me)\s+)?(?:show|open|find|go to|take me to|see|browse)\b`
-  + String.raw`|^\s*where (?:is|are|can i (?:find|see))\b|^\s*(?:which|how many|do i have)\b.*\b(?:overdue|unpaid|outstanding)\b`, 'i');
+  + String.raw`|^\s*where (?:is|are|can i (?:find|see))\b|^\s*(?:which|what invoices?|how many|do i have)\b.*\b(?:overdue|unpaid|outstanding)\b`, 'i');
 /** "Overdue invoices" names a page. "How do I raise my price with an old client?" only mentions one. */
 const namesPage = (text: string) => WANTS_PAGE.test(text) || (!text.includes('?') && text.trim().split(/\s+/).length <= 3);
 

@@ -1,7 +1,7 @@
 import {expect, test, type Page} from '@playwright/test';
 import shared from '../../../contracts/messages/requests.json' with {type: 'json'};
 import {answerHere} from '../src/features/chat/deviceAnswers';
-import {parseRequest} from '../src/features/chat/proposal';
+import {parseRequest, WHICH_CURRENCY} from '../src/features/chat/proposal';
 import {unitFor} from '../src/features/invoices/draftText';
 import {answerSender, reviewPage} from './helpers';
 import {prepare} from './sessionFixture';
@@ -47,13 +47,23 @@ test('an invoice that says nothing yet is asked about, not shown empty', () => {
 });
 
 test('a page is offered to someone who asks for it, in their own words', () => {
-  for (const [text, page] of [['Can you show me my unpaid invoices?', 'invoices'], ['Which invoices are overdue', 'invoices'], ['How many invoices are unpaid?', 'invoices'], ['I want to see my clients', 'clients'],
+  for (const [text, page] of [['Can you show me my unpaid invoices?', 'invoices'], ['Which invoices are overdue', 'invoices'], ['What invoices are overdue?', 'invoices'], ['How many invoices are unpaid?', 'invoices'], ['I want to see my clients', 'clients'],
     ['Where can I find my templates?', 'templates'], ['Take me to automation', 'automation'], ['Show my reminders', 'automation']] as const) {
     const {card, clear} = read(text);
     expect({card, clear}, text).toEqual({card: {kind: 'page', page}, clear: true});
   }
   expect(read('What should I say about an overdue invoice?').card).toBeUndefined();
   expect(read('How do I print an invoice').text).toContain('Print is in the menu');
+});
+
+test('a currency written as a word is asked about, not taken for the person’s own', () => {
+  for (const text of ['Invoice for Dirk, 5 hours at 20 dollars', 'Bill Dirk 300 euros for a poster', 'Invoice Dirk 2 days x 4000 pesos']) {
+    const {card} = read(text);
+    if (card?.kind !== 'draft') throw new Error('Not an invoice: ' + text);
+    expect(card.proposal.asks, text).toContain(WHICH_CURRENCY);
+  }
+  expect(read('Invoice for Dirk, 5 hours at USD 20').card).toMatchObject({currency: 'USD', proposal: {unitPrice: '20'}});
+  expect(read('Invoice for Dirk, 5 hours at 20').card).toMatchObject({currency: 'PHP', proposal: {unitPrice: '20'}});
 });
 
 test('the first of two jobs keeps its own name', () => {
