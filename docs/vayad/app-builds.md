@@ -42,20 +42,23 @@ No certificate or profile is needed at first. Apple makes and keeps the store ce
 
 Some builds stop with `Cloud signing permission error`. First check that the saved Key ID is the one in the **Admin** row. The `.p8` file has that ID in its name.
 
-Apple can still refuse an Admin key. Then Vayad signs with a certificate of its own. Make its key once, on a Mac or Linux computer or in the iSH app on an iPhone:
+Apple can still refuse an Admin key. First look for an existing, valid Apple Distribution or iOS Distribution certificate whose private key the owner controls. Use that unencrypted RSA key in PEM format in `APPLE_CERTIFICATE_KEY`. Both `BEGIN PRIVATE KEY` and `BEGIN RSA PRIVATE KEY` are supported. The API key, a public certificate and a password-protected .p12 cannot replace this private key. Never send keys in a chat, issue or pull request.
+
+If there is no existing key and the owner has approved requesting a new certificate, a new RSA key can be generated on the owner's computer with a private file mode.
 
 ```sh
+umask 077
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out ~/vayad-apple.pem
 ```
 
 Add the whole file to the `app-stores` environment as `APPLE_CERTIFICATE_KEY`, and keep a private copy. The next build does the rest:
 
-- It asks Apple for one **Apple Distribution** certificate and reuses it for every later build. It makes a new one only after the old one expires.
+- It asks Apple for one **Apple Distribution** certificate and reuses it for every later build. A new key can request a new certificate even when the old one is valid.
 - If the team has no place left for that kind, it asks for an **iOS Distribution** certificate instead. Apple lists the two as separate kinds, and both can sign an iPhone app for the store.
 - It makes a fresh store profile for each part of the app, named `Vayad GitHub com.nasrinai.vayad…`, and replaces only those.
 - It never revokes a certificate. Apple can reject builds that wait for review once theirs is revoked.
 
-Apple allows a team only a few certificates of each kind. If both are full, the first job stops with `The Apple team has no place for Vayad's certificate` and says how many there are and when they end. It costs no Mac. Then free a place. At developer.apple.com, open **Certificates** and look at the **Distribution** rows. Revoke one only when no app or build service still signs with it. Apps already on the App Store aren't affected, but Apple can reject builds that wait for review.
+Apple allows a team only a few certificates of each kind. If both are full, the first job stops with `The Apple team has no place for Vayad's certificate` and says how many there are and when they end. It costs no Mac. Check existing keys or ask Apple to review cloud signing access. Never revoke a certificate as part of a retry. Other apps and pending reviews can depend on it.
 
 ### 3. Android
 
@@ -72,7 +75,7 @@ Apple allows a team only a few certificates of each kind. If both are full, the 
 
 ## Use it
 
-- **iPhone.** Nothing to do after a merge. Apple usually needs a few minutes before the build shows in TestFlight.
+- **iPhone.** Check the signing and delivery job after a merge, then confirm the same build number finished processing in TestFlight. A successful archive alone does not send an app.
 - **Android.** Open the finished run under **Actions**, download `Vayad-android-….aab`, and add it to a release in Play Console. The repository is public, so anyone signed in to GitHub can download it too. It holds no secret.
 - **A new build by hand.** Open **Actions**, choose the workflow, then **Run workflow** on `main`.
 
@@ -87,6 +90,20 @@ Build numbers are 100 plus the number of the run, so each one is higher than the
 - Pull requests that change the Apple app build the same release archive without a key, so a mistake shows before the merge.
 
 Without `APPLE_CERTIFICATE_KEY`, the same first job says whether the saved App Store Connect key has Admin access and how many certificates the team has. Apple can refuse an Admin key too. Some developers report that only Apple could change that.
+
+## TestFlight audit on 27 December 2026
+
+**The current blocker is Apple signing.** Main `c908385` [built the archive](https://github.com/nasrinaiv0/vayad/actions/runs/51985727306/job/160739145844) for 106.2. Apple refused cloud signing and Xcode found no store profiles for the app and widget. That run used an Admin API key and reported no distribution key in the job. The earlier [certificate request](https://github.com/nasrinaiv0/vayad/actions/runs/51732073627) hit the team's certificate limit. Check current settings in the private GitHub environment. The run history cannot verify what has been changed since.
+
+1. Confirm that `com.nasrinai.vayad` has Sign in with Apple and App Groups. Confirm that `com.nasrinai.vayad.widgets` has App Groups. Associate both with `group.com.nasrinai.vayad`. Restore the matching certificate key or confirm Apple has restored cloud signing access. The signing job first checks both registered IDs when a private key is supplied.
+2. Inspect the current PR checks and head, including the iOS device archive and both simulator jobs. Review the current provisioning and [SDK requirements](https://developer.apple.com/support/upcoming-requirements/). Check the signed-in app on devices for Apple login, invoice creation, cancellation, export, account deletion, logout, offline behavior and the widget after relaunch. Use synthetic data and authorized accounts. Keep store listing images and the reviewer's access under separate review.
+3. Obtain the owner's approval for the actual production deployment and TestFlight signing and upload. This release tooling needs no database change and does not start Android signing by itself. If combined with other changes, recheck all migrations and workflow triggers first. Run only the approved main revision in the protected workflow.
+4. The scripts check the archive, then compare the exported app and its widget with the expected build, their identifiers, shared capabilities and privacy manifest. The signed payload also needs a valid code seal, a current store profile for each target, the expected team, API origin and publishable sign-in key. The app identifier prefix is read separately from the profile. The keychain and API key files are temporary.
+5. The job exports **one** IPA. It logs the SHA-256, checks it before each [App Store Connect command](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/), validates the package and sends the same file only after success. Check Apple's response and confirm the build status in TestFlight. If transport disconnects, look for the build in App Store Connect before deciding whether to resubmit. Keep the workflow link, commit, version, build number, digest and processing result. Leave signing material and private logs out of the public repo.
+
+For offline checks, run `python3 -m unittest tests.test_app_release tests.test_apple_signing tests.test_flight_package tests.test_flight_upload` from the repository root. They use disposable keys, local fixtures and simulated Apple commands. The Mac PR job also builds a real device archive, rehearses signing with a temporary key and checks the installed delivery commands. Neither path contacts the owner's Apple account. A failed check keeps the build out of TestFlight.
+
+On failure, leave the previous TestFlight build available and correct the release branch. A revert on main also deploys and may trigger a new upload. Get approval for that action. No build here is an App Review submission.
 
 ## State on 26 December 2026
 

@@ -22,4 +22,4 @@ for extension in "$app"/PlugIns/*.appex; do
   codesign --force --sign - --entitlements "$name/$name.entitlements" "$extension"
 done
 codesign --force --sign - --entitlements SignIn-iOS.entitlements "$app"
-python3 scripts/check_entitlements.py "$app"
+python3 scripts/check_entitlements.py --build "$number" "$app"

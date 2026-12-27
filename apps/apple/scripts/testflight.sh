@@ -1,38 +1,59 @@
 #!/usr/bin/env bash
-# Sign the archive for the store, check the finished app, then upload it to TestFlight.
-# With APPLE_CERTIFICATE_KEY it is signed with Vayad's own certificate. Without it, with the one Apple keeps.
-# Every key is deleted again here.
+# Sign once. Check, validate and upload exactly that IPA using the protected main workflow.
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.."
-build=apps/apple/build
+umask 077
+archive=apps/apple/build/Vayad.xcarchive
+app=$archive/Products/Applications/Vayad.app
+: "${BUILD:?Missing the expected TestFlight build number}"
+if [[ ! ${APP_STORE_CONNECT_KEY_ID:-} =~ ^[A-Z0-9]{10}$ ]]; then
+  echo "Check APP_STORE_CONNECT_KEY_ID in app-stores." >&2
+  exit 2
+fi
 scratch=$(mktemp -d "${RUNNER_TEMP:-/tmp}/testflight.XXXXXX")
 trap 'security delete-keychain "$scratch/signing/signing.keychain-db" 2> /dev/null || true; rm -rf -- "$scratch"' EXIT
-umask 077
-python3 -m tools.app_release apple-key > "$scratch/key.p8"
+export API_PRIVATE_KEYS_DIR="$scratch/private_keys"
+mkdir "$API_PRIVATE_KEYS_DIR"
+key="$API_PRIVATE_KEYS_DIR/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
+python3 -m tools.app_release apple-key > "$key"
+python3 apps/apple/scripts/check_entitlements.py --build "$BUILD" "$app"
 
 own=
 if [[ ${APPLE_CERTIFICATE_KEY:-} == *[![:space:]]* ]]; then
   own=$scratch/signing
-  app=$build/Vayad.xcarchive/Products/Applications/Vayad.app
   mkdir "$own"
   python3 -m tools.apple_signing prepare "$app" "$own"
-  python3 apps/apple/scripts/check_entitlements.py --profiles "$own" "$app"
+fi
+unset APPLE_CERTIFICATE_KEY APP_STORE_CONNECT_PRIVATE_KEY
+if [[ -n $own ]]; then
+  python3 apps/apple/scripts/check_entitlements.py --profiles "$own" --build "$BUILD" "$app"
   bash apps/apple/scripts/signing-keychain.sh "$own"
-  unset APPLE_CERTIFICATE_KEY
 fi
 
-export_app() {
-  python3 -m tools.app_release options "$1" ${own:+"$own"} > "$scratch/$1.plist"
-  xcodebuild -exportArchive -archivePath "$build/Vayad.xcarchive" -exportPath "$scratch/$1" \
-    -exportOptionsPlist "$scratch/$1.plist" -allowProvisioningUpdates -authenticationKeyPath "$scratch/key.p8" \
-    -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"
-}
-
-if ! export_app export; then
-  [[ -n $own ]] || echo "::error title=Apple didn't share its store certificate::Add APPLE_CERTIFICATE_KEY. See docs/vayad/app-builds.md."
+python3 -m tools.app_release options export ${own:+"$own"} > "$scratch/options.plist"
+if ! xcodebuild -exportArchive -archivePath "$archive" -exportPath "$scratch/export" \
+    -exportOptionsPlist "$scratch/options.plist" -allowProvisioningUpdates -authenticationKeyPath "$key" \
+    -authenticationKeyID "$APP_STORE_CONNECT_KEY_ID" -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID"; then
+  [[ -n $own ]] || echo "::error title=Store export failed::If Apple refused cloud signing, check APPLE_CERTIFICATE_KEY. See docs/vayad/app-builds.md."
   exit 1
 fi
-python3 tools/mobile_auth.py apple "$scratch/export/Vayad.ipa"
-unzip -q "$scratch/export/Vayad.ipa" -d "$scratch/opened"
-python3 apps/apple/scripts/check_entitlements.py --store "$scratch/opened/Payload/Vayad.app"
-export_app upload
+
+ipa=$scratch/export/Vayad.ipa
+digest() { shasum -a 256 "$ipa" | cut -d' ' -f1; }
+checked=$(digest)
+python3 tools/mobile_auth.py apple "$ipa"
+unzip -q "$ipa" -d "$scratch/opened"
+python3 apps/apple/scripts/check_entitlements.py --store --build "$BUILD" "$scratch/opened/Payload/Vayad.app"
+echo "Checked build $BUILD, IPA SHA-256 $checked"
+
+deliver() {
+  if [[ -z $checked || $(digest) != "$checked" ]]; then
+    echo "The IPA changed after the package check. Stopping." >&2
+    exit 1
+  fi
+  # altool also looks for private_keys in the working directory.
+  (cd "$scratch" && xcrun altool "$1" -f "$ipa" -t ios \
+    --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID")
+}
+deliver --validate-app
+deliver --upload-app

@@ -11,10 +11,10 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
+from tests.apple_package import Package
 from tests.test_app_release import APPLE
 from tools import app_release, apple_signing
 
-ROOT = Path(__file__).resolve().parents[1]
 APP, WIDGETS = "com.nasrinai.vayad", "com.nasrinai.vayad.widgets"
 
 
@@ -34,7 +34,8 @@ class Apple:
 
     def __init__(self, folder):
         self.folder, self.certificates, self.profiles, self.changes = Path(folder), [], [], []
-        self.ids, self.rights = [APP, WIDGETS], {"com.apple.developer.applesignin": ["Default"]}
+        self.ids = [APP, WIDGETS]
+        self.package = Package(folder)
         self.full, self.admin = set(), True
         self.authority = self.folder / "authority.pem"
         self.authority.write_text(new_key())
@@ -68,7 +69,9 @@ class Apple:
             name = data["attributes"]["name"]
             assert name not in [item["attributes"]["name"] for item in self.profiles], "Apple refuses a second one with this name"
             links = data["relationships"]
-            plist = plistlib.dumps({"Name": name, "Entitlements": self.rights})
+            identifier = links["bundleId"]["data"]["id"].removeprefix("ID-")
+            profile = self.package.profiles / f"{identifier}.mobileprovision"
+            plist = plistlib.dumps(plistlib.loads(profile.read_bytes()))
             self.profiles.append({"id": f"PROFILE{len(self.changes)}", "attributes": {
                 "name": name, "uuid": f"UUID-{links['bundleId']['data']['id']}", "profileType": data["attributes"]["profileType"],
                 "profileContent": base64.b64encode(b"\x30\x82signed" + plist + b"end").decode()}, "links": links})
@@ -80,6 +83,9 @@ class Apple:
         if path.startswith("certificates?"):
             kinds = path.split("filter[certificateType]=")[1].split("&")[0].split(",")
             return {"data": [item for item in self.certificates if item["attributes"]["certificateType"] in kinds]}
+        if path.startswith("bundleIds/"):
+            requested = path.split("/")[1]
+            return {"data": [item for item in self.profiles if item.get("links", {}).get("bundleId", {}).get("data", {}).get("id") == requested]}
         if path.startswith("profiles?"):
             return {"data": self.profiles}
         assert path.startswith("bundleIds?"), path
@@ -92,10 +98,7 @@ class SigningTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         self.apple = Apple(folder.name)
-        self.app = self.folder / "Vayad.app"
-        for bundle, name in ((self.app, APP), (self.app / "PlugIns/VayadWidgets.appex", WIDGETS)):
-            bundle.mkdir(parents=True)
-            (bundle / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": name}))
+        self.app = self.apple.package.app
 
     def run_tool(self, *arguments, key=KEY):
         with mock.patch.dict(os.environ, {**APPLE, "APPLE_CERTIFICATE_KEY": key}), \
@@ -196,6 +199,17 @@ class SigningTests(unittest.TestCase):
         self.prepare()
         self.assertEqual([item["id"] for item in self.apple.profiles][:2], ["Movo Store", f"Vayad GitHub {APP}.other"])
 
+    def test_only_our_own_app_store_profile_is_ever_replaced(self):
+        for app_id, kind in (("ID-another.app", "IOS_APP_STORE"), (f"ID-{APP}", "IOS_APP_ADHOC")):
+            with self.subTest(kind=kind):
+                self.apple.changes.clear()
+                self.apple.profiles = [{"id": "unrelated", "attributes": {"name": f"Vayad GitHub {APP}", "profileType": kind},
+                                        "links": {"bundleId": {"data": {"id": app_id}}}}]
+                # A name collision is a failed request. It does not authorize deleting someone else's profile.
+                with self.assertRaisesRegex(AssertionError, "second one"):
+                    self.prepare()
+                self.assertNotIn(("DELETE", "profiles"), self.apple.changes)
+
     def test_the_packed_key_opens_and_belongs_to_the_certificate(self):
         signing = self.prepare()
         password = f"file:{signing / 'password'}"
@@ -216,20 +230,57 @@ class SigningTests(unittest.TestCase):
             self.assertNotIn("SECRET-VALUE", str(stop.exception))
 
     def test_a_missing_permission_is_named_before_signing(self):
-        script = str(ROOT / "apps/apple/scripts/check_entitlements.py")
-        for extension in self.app.glob("PlugIns/*"):
-            for file in extension.iterdir():
-                file.unlink()
-            extension.rmdir()
-        signing = self.prepare()
-        wanted = plistlib.loads((ROOT / "apps/apple/SignIn-iOS.entitlements").read_bytes())
-        for rights, passes in ((wanted, True), ({}, False)):
-            self.apple.rights = rights
-            signing = self.prepare()
-            done = subprocess.run([sys.executable, script, "--profiles", str(signing), str(self.app)], capture_output=True, text=True, check=False)
+        package = self.apple.package
+        # Stand in for security cms decoding the fake signed envelope.
+        package.tool("security", f'"{sys.executable}" -c "import sys; sys.stdout.buffer.write(open(sys.argv[1], \'rb\').read()[8:-3])" "$4"')
+        profile = package.profiles / f"{APP}.mobileprovision"
+        rights = plistlib.loads(profile.read_bytes())
+        for passes in (True, False):
+            if not passes:
+                del rights["Entitlements"]["com.apple.developer.applesignin"]
+                profile.write_bytes(plistlib.dumps(rights))
+            done = package.check("--profiles", self.prepare())
             self.assertEqual(done.returncode == 0, passes, done.stderr)
         self.assertIn("Sign in with Apple", done.stderr)
         self.assertIn(APP, done.stderr)
+
+    def test_existing_traditional_distribution_key_is_reused(self):
+        self.run_tool("certificate")
+        old = run("openssl", "rsa", "-traditional", input=KEY.encode()).decode()
+        self.assertIn("BEGIN RSA PRIVATE KEY", old)
+        self.apple.changes.clear()
+        self.run_tool("certificate", key=old.replace("\n", " "))
+        self.assertEqual(self.apple.changes, [])
+        with self.assertRaises(SystemExit):
+            app_release.private_key(old)  # Connect API still requires a .p8 file.
+
+    def test_registration_is_checked_before_making_a_certificate(self):
+        self.apple.ids.remove(WIDGETS)
+        with self.assertRaisesRegex(SystemExit, WIDGETS):
+            self.run_tool("certificate")
+        self.assertEqual(self.apple.changes, [])
+
+    def test_incomplete_archive_or_other_bundle_cannot_request_a_profile(self):
+        info = self.apple.package.widget / "Info.plist"
+        for wrong in ("com.example.other", APP):
+            info.write_bytes(plistlib.dumps({"CFBundleIdentifier": wrong}))
+            with self.assertRaises(SystemExit):
+                self.prepare()
+        self.apple.package.widget.rename(self.apple.package.app / "missing")
+        with self.assertRaises(SystemExit):
+            self.prepare()
+        self.assertEqual(self.apple.changes, [])
+
+    def test_certificate_request_refusal_is_not_always_a_capacity_error(self):
+        ask = self.apple.ask
+
+        def decline(path, *args, **kwargs):
+            if path == "certificates":
+                raise app_release.Refused("Apple refused the certificate request format.", 409)
+            return ask(path, *args, **kwargs)
+
+        with mock.patch.object(self.apple, "ask", side_effect=decline), self.assertRaisesRegex(SystemExit, "request format"):
+            self.run_tool("certificate")
 
 
 if __name__ == "__main__":
