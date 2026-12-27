@@ -163,7 +163,7 @@ test('retrying a temporary Android vault failure preserves the saved session',as
   expect(value).toEqual(saved);
 });
 
-test('a rejected totals session closes an open editor and blocks pending writes',async({page})=>{
+test('a rejected totals session closes an open editor, keeps what was typed and writes nothing afterwards',async({page})=>{
   const {login}=await prepare(page);
   await login();
   await page.getByText('Skip for now').click();
@@ -183,8 +183,12 @@ test('a rejected totals session closes an open editor and blocks pending writes'
   release();
   await expect(page.getByRole('button',{name:'Sign in again'})).toBeVisible({timeout:3500});
   await expect(page.locator('.bill-to,.app-header,[role=dialog]')).toHaveCount(0);
+  // What was typed until then waits for the same person. After the lock nothing is written anymore.
+  const stored=()=>page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),identity(1));
+  const locked=await stored();
+  expect(locked).toContain('Not for another session');
   await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
-  expect(await page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),identity(1))).toBeNull();
+  expect(await stored()).toBe(locked);
   await page.getByRole('button',{name:'Sign in again'}).click();
   await expect(page.getByLabel('Email address')).toBeEditable();
 });
