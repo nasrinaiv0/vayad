@@ -1,5 +1,11 @@
 # Vayad implementation queue
 
+**27 December 2026 — the iPad check of PR #63, and two owner decisions**
+
+Mobile verification run 52167651932 on `384bc63`: the iPhone job got no Mac in two attempts. The iPad job built the app with the Google button and passed all 498 tests, then `ReaderTests.testAppLockHidesWelcomeAndEditorOnColdLaunch` failed with "Timed out while launching application via Xcode" after 196 seconds. The next two tests started the same build in ten seconds and passed. `ReaderTests` already starts the app once more when the simulator reports "does not have a process ID"; it now does the same for this message. An app that can't start still fails at the second start.
+
+The owner decided on 27 December: "Compare plans" and the "With Premium" sections stay in the iPhone app. The owner also states that all legal documents are approved, by the owner's own approval; no lawyer's review is recorded and the texts are unchanged.
+
 **27 December 2026 — "Continue with Google" on iPhone and iPad.** Executor: Claude Fable 5.2, who also checked it. Not on `main`, not pushed.
 
 - *Owner:* "fix vayad in ios why the google sign in is not showing".
