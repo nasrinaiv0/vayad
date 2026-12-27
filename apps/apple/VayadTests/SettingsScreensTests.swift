@@ -144,6 +144,9 @@ import XCTest
         try await picture("signin", shown(SignInView(), nobody))
         try await picture("signin-dark", dark: true, shown(SignInView(), nobody))
         try await picture("signin-large", shown(SignInView(), nobody).environment(\.dynamicTypeSize, .accessibility2))
+        try await picture("password", shown(SignInView(usingPassword: true), nobody))
+        try await picture("password-dark", dark: true, shown(SignInView(usingPassword: true), nobody))
+        try await picture("password-large", shown(SignInView(usingPassword: true), nobody).environment(\.dynamicTypeSize, .accessibility2))
         try await picture("code", shown(ScrollView { SignInCode(email: "dirk@nasrinai.example").padding(24) }.background(Look.canvas), nobody))
     }
 

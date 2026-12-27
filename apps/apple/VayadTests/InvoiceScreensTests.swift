@@ -110,6 +110,51 @@ import XCTest
                        DraftLine(description: "Care plan, 3 months", quantity: "3", unit: "month", unitPrice: "4000.00", taxPercent: "12")]
     }
 
+    /// Exercise the password session all the way through a new invoice, an edit and the PDF request.
+    /// The test service only returns the fixed, synthetic page above. No live account or mail client is used.
+    func testInvoiceAfterPasswordSignIn() async throws {
+        let person = UUID(), token = UUID().uuidString, suite = "vayad-login." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let service = ServiceStub.service { seen in
+            let path = seen.request.url?.path ?? ""
+            if path == "/auth/v1/token", seen.request.url?.query == "grant_type=password" {
+                return .init(body: "{\"user\":{\"id\":\"\(person)\"},\"access_token\":\"\(token)\",\"expires_in\":600}")
+            }
+            guard seen.token == "Bearer " + token else { return .init(status: 401) }
+            if path == "/auth/v1/user" { return .init(body: "{\"id\":\"\(person)\"}") }
+            if path.hasPrefix("/api/v1/personal/drafts/") {
+                return .init(body: """
+                {"status":"complete","snapshot":{"version":1,"content":\(String(decoding: seen.body, as: UTF8.self))}}
+                """)
+            }
+            return Self.answer(seen)
+        }
+        let app = NativeAccount(service: service, vault: NoVault(), slots: AccountSlots(defaults: defaults))
+        await app.signInWithPassword(email: "\(person)@example.test", password: UUID().uuidString)
+        defer { app.logout() }
+        let grant = try XCTUnwrap(app.grant), draft = try XCTUnwrap(app.draft)
+        XCTAssertEqual(draft.owner, person)
+        XCTAssertTrue(app.premium)
+        await draft.follow(premium: app.premium, service: service)
+        fill(draft)
+        draft.fields.number = "INV-0104"
+        let first = PendingDraft(draft.content, after: nil)
+        try await service.commit(first, grant: grant)
+        draft.notes = "Revised delivery date"
+        let edit = PendingDraft(draft.content, after: SavedLink(id: first.id, content: first.content))
+        try await service.commit(edit, grant: grant)
+        try await app.confirmShare()
+        let pdf = try await service.draftPDF(draft.content, grant: grant)
+        XCTAssertTrue(pdf.starts(with: Data("%PDF-".utf8)))
+        let saves = ServiceStub.requests.filter { $0.request.url?.path.hasPrefix("/api/v1/personal/drafts/") == true }
+        XCTAssertEqual(saves.count, 2)
+        XCTAssertNil(saves.first?.json?["previous_draft_id"])
+        XCTAssertEqual(saves.last?.json?["previous_draft_id"] as? String, first.id.uuidString.lowercased())
+        let sent = ServiceStub.requests.last { $0.request.url?.path.hasSuffix("/draft.pdf") == true }
+        XCTAssertEqual((sent?.json?["invoice"] as? [String: Any])?["notes"] as? String, draft.notes)
+    }
+
     func testTheListOfInvoices() async throws {
         let paid = try await account(paid: true)
         let draft = try XCTUnwrap(paid.draft)

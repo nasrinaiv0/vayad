@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A text field of Settings and the setup: its name, its box and the keyboard that fits.
 struct SettingsField: View {
-    enum Kind { case words, email, phone, website, digits }
+    enum Kind { case words, email, username, phone, website, digits }
 
     private let name: LocalizedStringKey
     private let prompt: LocalizedStringKey?
@@ -46,6 +46,7 @@ private struct TypingKind: ViewModifier {
         switch kind {
         case .words: content
         case .email: content.keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+        case .username: content.keyboardType(.emailAddress).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
         case .phone: content.keyboardType(.phonePad).textContentType(.telephoneNumber)
         case .website: content.keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
         case .digits: content.keyboardType(.numbersAndPunctuation).autocorrectionDisabled()
