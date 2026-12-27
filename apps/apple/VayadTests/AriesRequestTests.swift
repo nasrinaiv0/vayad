@@ -142,6 +142,18 @@ final class AriesRequestTests: XCTestCase {
         XCTAssertFalse(answer("Tell me a story").isClear)
     }
 
+    /// On the web "2 days x 1500,50" became an invoice of 300,100. A comma before two digits is cents everywhere.
+    func testADecimalCommaIsNeverReadAsThousands() throws {
+        for (text, price) in [("Invoice for Horizon Studio, 2 days x 1500,50", "1500.5"), ("Invoice for Horizon Studio, 2 days x 1.500,50", "1500.5"),
+                              ("Invoice for Horizon Studio, 2 days x 1,500.50", "1500.5"), ("Invoice for Horizon Studio, 2 days x 1,500", "1500")] {
+            let item = try XCTUnwrap(invoice(text).items.first, text)
+            XCTAssertEqual(item.quantity, "2", text)
+            XCTAssertEqual(item.price.flatMap { Money.decimal(string: $0, digits: 4) }, Money.decimal(string: price, digits: 4), text)
+        }
+        // Nobody can tell 1500 from 1.50 here, so no price is guessed.
+        XCTAssertNil(try invoice("Invoice for Horizon Studio, 2 days x 1.500").items.first?.price)
+    }
+
     /// "How should I answer a client who says the price is too high?" got "I can take you there." and a button to the clients.
     func testAQuestionForAdviceIsNotAnsweredWithAPage() {
         func answer(_ text: String, ai: Bool = true) -> DeviceAnswer { DeviceAnswer(to: text, read(text), ai: ai) }
