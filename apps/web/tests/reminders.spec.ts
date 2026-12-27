@@ -119,6 +119,24 @@ test('own words stay with a reminder until it is sent, also when its app is open
   expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('vayad.unsaved.')))).toEqual([]);
 });
 
+test('own words go with a reminder that is skipped, and stay when the skip is undone', async ({page}) => {
+  const state = await world(page, {plans: [plan(1)]});
+  const row = ready(page).getByRole('listitem'), letter = page.getByRole('dialog', {name: 'WhatsApp'});
+  const waiting = () => page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith('vayad.unsaved.')).map(([, value]) => value).join());
+  const skip = async () => { await row.getByRole('button', {name: 'More for Dirk'}).click(); await page.getByRole('menuitem', {name: 'Skip this one'}).click(); };
+  await row.getByRole('button', {name: 'More for Dirk'}).click();
+  await page.getByRole('menuitem', {name: 'Edit the message'}).click();
+  await letter.getByLabel('Your message').fill('Good morning Dirk');
+  await letter.getByRole('button', {name: 'Close'}).click();
+  await skip();
+  await page.getByRole('button', {name: 'Undo'}).click();
+  await expect(row).toBeVisible();
+  expect(await waiting()).toContain('Good morning Dirk');
+  await skip();
+  await expect.poll(() => state.sent, {timeout: 15_000}).toHaveLength(1);
+  await expect.poll(waiting).toBe('');
+});
+
 test('nothing opens when a payment arrived meanwhile', async ({page}) => {
   const state = await world(page, {plans: [plan(1)]});
   await expect(ready(page)).toBeVisible();
