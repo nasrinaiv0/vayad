@@ -56,7 +56,7 @@ Apple counts data as collected when it leaves the device and we, or a company we
 
 | Data type | Linked to the person | What it is | Where it comes from |
 | --- | --- | --- | --- |
-| Email Address | Yes | The address used to sign in, the business's own and those of clients. Sign in with Apple asks for the email only | `Features/SignInView.swift`, `Core/BusinessProfile.swift`, `Core/Clients.swift` |
+| Email Address | Yes | The address used to sign in, the business's own and those of clients. Sign in with Apple asks for the email only. Google gives the account service the email, the name and the picture of the Google Account | `Features/SignInView.swift`, `Core/BusinessProfile.swift`, `Core/Clients.swift` |
 | User ID | Yes | The account number that Supabase gives each account | `Core/AccountService.swift` |
 | Name | Yes | The names of the person, the business and clients | `Core/AccountProfile.swift`, `Core/BusinessProfile.swift`, `Core/Clients.swift` |
 | Phone Number | Yes | The number of the business and of clients | `Core/BusinessProfile.swift`, `Core/Clients.swift` |
@@ -124,7 +124,7 @@ What a reviewer is likely to check, and where Vayad stands. **Missing** means do
 | 3.1.1 | Unlock features only with in-app purchase | Nothing is sold anywhere yet. The app has no link to buy elsewhere. Tell the reviewer that QR codes on an invoice are how a client pays the business. They unlock nothing in Vayad |
 | 3.1.2 | Say what a subscription gives, its price and its length before asking | **Missing** with purchases, together with *Restore* and *Manage subscription* |
 | 4.2 | More than a website in a frame | A native SwiftUI app with widgets, Siri and on-device reading |
-| 4.8 | Another private way to sign in next to a social login | Sign in with Apple and an email code. No Google button on iPhone |
+| 4.8 | Another private way to sign in next to a social login | Sign in with Apple stands first, above "Continue with Google" and the email code |
 | 5.1.1(i) | Privacy policy in the app and in App Store Connect. It says what is collected, how long it is kept, and that companies we use protect it equally | In both places, `https://vayad.nasrinai.com/privacy`. **Missing**: the equal protection sentence. It can go in once the provider agreements are accepted |
 | 5.1.1(v), account | Let people in without a login, unless accounts matter | Templates open without one. Tell the reviewer that totals, PDFs and saved records are worked out and kept by our service |
 | 5.1.1(v), deletion | Delete the whole account from inside the app, say how long it takes and confirm it. No email needed | The request, its status and *Cancel* are in the app. The page promises 30 days. **Missing**: online requests are closed in the database until the owner agrees to open them, and one deletion has to be rehearsed from start to end ([details](https://developer.apple.com/support/offering-account-deletion-in-your-app/)) |

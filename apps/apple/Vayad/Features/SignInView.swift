@@ -2,11 +2,12 @@ import AuthenticationServices
 import CryptoKit
 import SwiftUI
 
-/// Sign in with Apple or with a code by email. New people get an account the same way.
+/// Sign in with Apple, with Google or with a code by email. New people get an account the same way.
 struct SignInView: View {
     @Environment(NativeAccount.self) private var account
     @State private var policy: PolicyDraftView.Document?
     @State private var isWithApple = false
+    @State private var isWithGoogle = false
     @State private var isDeleting = false
 
     var body: some View {
@@ -19,7 +20,7 @@ struct SignInView: View {
                 if isAsking && !account.deletionOnly { TermsLine() }
                 links
             }
-            .disabled(account.busy || isWithApple)
+            .disabled(account.busy || isWithApple || isWithGoogle)
             .padding(24).frame(maxWidth: 440).frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -62,6 +63,7 @@ struct SignInView: View {
         } else {
             if !account.deletionOnly {
                 AppleSignIn(isOpen: $isWithApple)
+                GoogleSignIn(isOpen: $isWithGoogle)
                 Text("or").vayadFont(.subheadline).foregroundStyle(Look.muted)
             }
             SignInEmail()

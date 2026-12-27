@@ -158,6 +158,29 @@ final class NativeAccount {
         endSignIn()
         message = String(localized: "Apple access ended. Sign in again to continue.")
     }
+    private var googleLogin = GoogleSignInAttempt()
+
+    func beginGoogleSignIn() -> GoogleSignInAttempt.Request {
+        message = ""
+        return googleLogin.begin()
+    }
+
+    func cancelGoogleSignIn(_ state: String) {
+        googleLogin.cancel(state:state)
+    }
+
+    /// `returned` is the address that Google's page came back to. Only its one-time code leaves here, with the verifier
+    /// of this attempt, and the account service decides who that is. From there on it is a sign-in like every other.
+    func completeGoogleSignIn(state: String, returned: URL?) async {
+        let body = googleLogin.consume(state:state, returned:returned)
+        guard !busy, !deletionOnly, activeGrant == nil, awaitingPlan == nil,
+              pending == nil, codeEmail == nil else { return }
+        guard let body else {
+            message = String(localized: "Google sign-in expired or didn’t finish. Try again.")
+            return
+        }
+        await authenticate("/auth/v1/token?grant_type=pkce", body:body)
+    }
     private(set) var deletionOnly = false
     var deletionGrant: AccountService.Grant? { deletionOnly && awaitingPlan?.isCurrent == true ? awaitingPlan : nil }
 
@@ -197,6 +220,7 @@ final class NativeAccount {
     func authenticate(_ path: String, body: [String:String]) async {
         guard !busy, grant == nil, awaitingPlan == nil, pending == nil || body["code"] != nil else { return }
         appleLogin = AppleSignInAttempt()
+        googleLogin = GoogleSignInAttempt()
         if pending == nil && body["provider"] != "apple" { appleCredential = nil }
         let attempt = generation
         busy = true
@@ -325,6 +349,7 @@ final class NativeAccount {
     private func lock() {
         generation = UUID()
         appleLogin = AppleSignInAttempt()
+        googleLogin = GoogleSignInAttempt()
         appleCredential = nil
         // Behind Face ID the widgets and the bell go on. Without a saved sign-in nobody may be coming back.
         if staysSignedIn {
