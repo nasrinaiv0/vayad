@@ -1,4 +1,4 @@
-import {amountToType, moneyRule, PERCENT, QUANTITY, readAmount, type AmountRule} from './amount';
+import {amountToType, EXACT, moneyRule, PERCENT, QUANTITY, readAmount, type AmountRule} from './amount';
 import type {DraftLine} from './draft';
 import {currencyDigits} from './markets';
 
@@ -16,10 +16,12 @@ export function lineProblem(line: DraftLine, field: LineAmount, currency: string
   const text = line[field] ?? '';
   if (!text.trim() && field !== 'quantity' && field !== 'unit_price') return '';
   if (text === '…') return 'Number too long. Replace the … with a shorter number.';
-  const read = readAmount(text, lineRule(field, currency));
+  const rule = lineRule(field, currency), read = readAmount(text, rule);
   if ('problem' in read) return read.problem;
-  // The service reads 1.500 as 1.50. A kept number that means something else here is asked about first.
-  return Number(read.value) === Number(text) ? '' : `Is this ${amountToType(read.value)}? Write it that way.`;
+  // What the field understood is kept as an exact decimal, and so 1.500 dinars stay one and a half where a dot stands between thousands.
+  // Anything else that the service would read in another way is asked about first: it takes 1.500 pesos for 1.50.
+  const kept = /^\d+(?:\.\d+)?$/.test(text) ? readAmount(text, rule, EXACT) : null;
+  return kept && 'value' in kept ? '' : `Is this ${amountToType(read.value)}? Write it that way.`;
 }
 
 /** The first number that can't be used, for the places that show the whole invoice. */
