@@ -149,16 +149,20 @@ struct ItemSheet: Hashable {
     // MARK: Numbers and cells
 
     /// A number of a sheet as exact text, or nil. It takes currency signs and codes, %, spaces, and both "1,234.50" and "1.234,50".
-    static func number(_ cell: String) -> String? {
+    /// "15.000" is fifteen thousand where the person's own numbers have a dot between thousands, and 15 anywhere else.
+    static func number(_ cell: String, locale: Locale = .current) -> String? {
         var text = cell.filter { !$0.isWhitespace }
-        if let code = text.range(of: "^[A-Za-z]{3}(?=[0-9.,])|[A-Za-z]{3}$", options: .regularExpression) { text.removeSubrange(code) }
+        // Another word beside it, as in "5 mil", is no number.
+        if let code = text.range(of: "^[A-Za-z]{3}(?=[0-9.,])|[A-Za-z]{3}$", options: .regularExpression), Money.minorDigits[text[code].uppercased()] != nil {
+            text.removeSubrange(code)
+        }
         text.removeAll { "%$€£¥₱₹₩₦₫฿₺₴₽¢".contains($0) }
         if let dot = text.lastIndex(of: "."), let comma = text.lastIndex(of: ",") {
             text = text.replacingOccurrences(of: dot > comma ? "," : ".", with: "").replacingOccurrences(of: ",", with: ".")
         } else if text.contains(",") {
             // "1,234,567" has thousands. One comma with other digits behind it is a decimal mark.
             text = text.replacingOccurrences(of: ",", with: text.fits(#"[0-9]{1,3}(,[0-9]{3})+"#) ? "" : text.fits("[0-9]+,[0-9]{1,4}") ? "." : " ")
-        } else if text.fits(#"[0-9]{1,3}(\.[0-9]{3}){2,}"#) {
+        } else if text.fits(#"[0-9]{1,3}(\.[0-9]{3}){2,}"#) || (text.fits(#"[1-9][0-9]{0,2}\.[0-9]{3}"#) && locale.groupingSeparator == ".") {
             text = text.replacingOccurrences(of: ".", with: "")
         }
         guard text.fits(#"[0-9]+(\.[0-9]+)?"#) else { return nil }

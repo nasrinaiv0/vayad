@@ -15,6 +15,10 @@ test('spreadsheet numbers are read exactly, in either thousands style', () => {
   expect(decimal('-5')).toBeNull();
   expect(decimal('(5.00)')).toBeNull();
   expect(decimal('abc')).toBeNull();
+  // A dot before three digits follows the person's own format. A word that is no currency makes it no number.
+  expect([decimal('15.000', 'id-ID'), decimal('15.000', 'en-US'), decimal('1.500.000', 'en-US'), decimal('15.000,50', 'en-US'), decimal('0.125', 'de-DE'), decimal('2.1250', 'de-DE')])
+    .toEqual(['15000', '15', '1500000', '15000.5', '0.125', '2.125']);
+  expect([decimal('5 mil'), decimal('2 mio'), decimal('99.90 EUR'), decimal('php 500')]).toEqual([null, null, '99.9', '500']);
 });
 
 test('CSV parsing handles quotes, embedded commas and newlines, and guesses headers', () => {

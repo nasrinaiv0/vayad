@@ -18,6 +18,11 @@ final class ItemSheetTests: XCTestCase {
             XCTAssertEqual(ItemSheet.number(cell), number, cell)
         }
         for cell in ["-5", "(5.00)", "abc", "", "1,2,3", "1.2.3", "٣"] { XCTAssertNil(ItemSheet.number(cell), cell) }
+        // A dot before three digits follows the person's own format. A word that is no currency makes it no number.
+        XCTAssertEqual(ItemSheet.number("15.000", locale: Locale(identifier: "id_ID")), "15000")
+        XCTAssertEqual(ItemSheet.number("15.000", locale: Locale(identifier: "en_PH")), "15")
+        XCTAssertEqual(ItemSheet.number("0.125", locale: Locale(identifier: "de_DE")), "0.125")
+        for cell in ["5 mil", "2 mio", "5mil"] { XCTAssertNil(ItemSheet.number(cell), cell) }
     }
 
     func testCellsKeepQuotesCommasAndLines() throws {
