@@ -1,5 +1,15 @@
 # Vayad implementation queue
 
+**27 December 2026 — everyday journeys, from the fifth reviewer, and one way to read an amount.** 23 points, all corrected, then joined with the other four groups. The whole browser suite ran on the joined version: 1149 of 1159 passed, and the ten others were tests that still described the old behavior. They are corrected.
+
+- *Amounts.* `lib/amount.ts` is the only reader of a typed amount on the web: payment, item, discount, tax. It reads and shows the marks of the person's own format (`amountToType`), also in other scripts, and asks when 1.500 could be two amounts. `lib/typedAmount.ts` is gone. Sentences to Aries read 1500,50 and 1.500,50 the same way on the web (`features/chat/sentence.ts`) and the iPhone (`Core/SentenceNumbers.swift`); both run the examples in `contracts/messages/requests.json`.
+- *Database, before the merge and with the owner's yes:* `20261226031500_larger_prices` joins the list, between `020000` and `041500`. A price can have nine digits before the decimals, as the total already allowed.
+- *Nothing typed is lost.* An invoice stays on the device when a sign-in ends by itself (`lib/leftRecords.ts`), a failed read of business details never overwrites them, two tabs show the same invoice and ask when both changed it (`ChangedElsewhere`), a save finishes after the person leaves the review (`useCutOffSave`), and unsaved terms, names and reminder words wait for the same account.
+- *Review.* It lists what is missing (`StillMissing`), and Send, Print and the PDF wait for a first item.
+- *American English* in every text a person reads, on every platform. `tools/words.ts` and `tests/test_spelling.py` hold it.
+- *iPhone and iPad.* Bars with words over a page have a surface in front of their glass (`vayadReadingGlass`), so text that scrolls below no longer mixes with the total.
+- *Open:* four sessions are checking the 23 points again on the joined version. Their corrections follow in their own commits.
+
 **26 December 2026 — accessibility and speed of the web app, from the fourth reviewer.** 13 points, 11 corrected. Web and Android share this code. No database, contract or server change. All 1080 browser tests passed in that copy.
 
 - *Keyboard on a phone held sideways.* While the keyboard is open and the window is low, the top and bottom of a sheet scroll with it, so the field in use stays visible.
