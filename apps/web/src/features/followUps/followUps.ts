@@ -87,7 +87,7 @@ export function defaultWording(client: string): Wording {
 type Tone = 'quiet' | 'good' | 'attention';
 const REASON: Record<NonNullable<FollowUp['reason']>, {text: string; tone: Tone}> = {
   person: {text: 'Paused by you', tone: 'quiet'},
-  paid: {text: 'They say it’s paid. Paused', tone: 'good'},
+  paid: {text: 'Reported as paid. Paused', tone: 'good'},
   question: {text: 'They have a question. Paused', tone: 'attention'},
   stop: {text: 'They asked to stop. Paused', tone: 'attention'},
   unclear: {text: 'Read their email. Paused', tone: 'attention'},
