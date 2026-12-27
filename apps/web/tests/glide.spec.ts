@@ -33,7 +33,8 @@ test.describe('pointed at', () => {
     await expect(bell).toBeFocused();
     await expect(layer(capsule)).toHaveCSS('opacity', '1');
     await expect.poll(() => state(capsule, bell)).toMatchObject({off: 0});
-    await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
+    // The focus moves on, as it does for a person. Taking it away by script leaves it nowhere, and the page then gives it back to the button.
+    await page.locator('#content').focus();
     await expect(layer(capsule)).toHaveCSS('opacity', '0');
     await bell.tap();
     await expect(page.getByRole('region', {name: 'Notifications'})).toBeVisible();
