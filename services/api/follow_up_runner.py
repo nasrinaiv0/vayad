@@ -11,11 +11,12 @@ from contextlib import contextmanager
 from datetime import date, datetime
 from decimal import Decimal
 from hashlib import sha256
-from typing import Any, NamedTuple
+from typing import Any, Literal, NamedTuple
 from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import TypeAdapter
 
 from .client_mail import ReadFailed, ReadRefused, read_client
 from .client_reply import Outcome, decide
@@ -68,6 +69,14 @@ class SavedInvoice(StrictModel):
     snapshot: DraftSnapshot
     paid: str
     balance: str
+
+
+class Settled(StrictModel):
+    """The person recorded the whole total as paid."""
+    settled: Literal["paid"]
+
+
+_found: TypeAdapter[SavedInvoice | Settled] = TypeAdapter(SavedInvoice | Settled)
 
 
 class RunResult(StrictModel):
@@ -127,25 +136,27 @@ def _access(setup: FollowUpSetup, due: Due) -> Access:
     return access
 
 
-def _summary(setup: FollowUpSetup, due: Due) -> Summary | None:
-    """The saved invoice this reminder is about. When it can't be read, the reminder goes out without it."""
+def _summary(setup: FollowUpSetup, due: Due) -> Summary | Settled | None:
+    """The saved invoice this reminder is about, or that it is paid. When it can't be read, the reminder goes out without it."""
     try:
         with runner_database(setup) as db:
             row = db.execute("select vayad_private.read_follow_up_invoice(%s,%s)::text", (due.id, due.lease)).fetchone()
         if row is None or row[0] is None:
             return None
-        saved = SavedInvoice.model_validate_json(row[0])
+        saved = _found.validate_json(row[0])
+        if isinstance(saved, Settled):
+            return saved
         return summarize(saved.snapshot, Owed(Decimal(saved.paid), Decimal(saved.balance)), pdf="the PDF of the invoice in the first email")
     except Exception as error:  # noqa: BLE001 - the summary is an addition, and a reminder never waits for it
         log.warning("follow-up invoice was not read (%s)", type(error).__name__)
         return None
 
 
-def _reminder(setup: FollowUpSetup, due: Due) -> OutgoingMail:
+def _reminder(setup: FollowUpSetup, due: Due, summary: Summary | None) -> OutgoingMail:
     link = f"{setup.origin}/#pay-date/{choice_token(setup.mailboxes.state_key, due.id)}"
     return compose_reminder(business=due.business, address=due.mailbox_address, to=due.client_address, subject=due.subject,
                             message_id=due.message_id, label=due.label, amount=due.amount, due_date=due.due_date,
-                            words=due.wording[due.kind], link=link, summary=_summary(setup, due))
+                            words=due.wording[due.kind], link=link, summary=summary)
 
 
 def _check(setup: FollowUpSetup, due: Due) -> tuple[Access, Outcome]:
@@ -157,8 +168,11 @@ def _check(setup: FollowUpSetup, due: Due) -> tuple[Access, Outcome]:
 
 
 def _handle(setup: FollowUpSetup, due: Due) -> bool:
+    invoice = _summary(setup, due)
+    if isinstance(invoice, Settled):  # the person's own record. It pauses the follow-up as a client's "I paid" does.
+        return _claimed(setup, due, invoice.settled)
     try:
-        mail = _reminder(setup, due)
+        mail = _reminder(setup, due, invoice)
         access, outcome = _check(setup, due)
     except ReadRefused:
         return _claimed(setup, due, "refused")

@@ -1,16 +1,21 @@
 -- A reminder shows the saved invoice it is about: its logo, items, total, what was paid and how to pay. Read only. Forward only.
+-- No reminder goes out for an invoice that the person recorded as paid in full.
 -- The job gets the invoice only for a follow-up it holds right now, and only when it is clearly the same invoice.
 begin;
 set local lock_timeout = '3s';
 set local statement_timeout = '30s';
 
 -- Nothing comes back when the match is not certain, and the reminder then goes out without the summary.
+-- When the person recorded the whole total as paid, only that comes back, and the job sends no reminder.
 -- The logo comes along, because it tops the message. The page background is large and stays behind.
 create function vayad_private.read_follow_up_invoice(p_id uuid, p_lease uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object(
-      'snapshot', s.snapshot #- '{content,presentation,background}',
-      'paid', p.paid::text, 'balance', (e.total - p.paid)::text)
+  select case
+      when p.paid >= e.total then jsonb_build_object('settled', 'paid')
+      when not exists (select from public.invoice_draft_archive a where a.draft_id = e.draft_id and a.owner_id = f.owner_id)
+        then jsonb_build_object(
+          'snapshot', s.snapshot #- '{content,presentation,background}',
+          'paid', p.paid::text, 'balance', (e.total - p.paid)::text) end
     from vayad_private.follow_ups f
     join vayad_private.client_estimates e on e.owner_id = f.owner_id and e.latest and lower(e.draft_number) = lower(f.label)
     join public.invoice_draft_snapshots s on s.draft_id = e.draft_id and s.owner_id = f.owner_id
@@ -27,8 +32,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
       and f.amount like e.currency || ' %'
       and (select count(*) from vayad_private.client_estimates other
         where other.owner_id = f.owner_id and other.latest and lower(other.draft_number) = lower(f.label)) = 1
-      and not exists (select from public.invoice_draft_archive a where a.draft_id = e.draft_id and a.owner_id = f.owner_id)
-      and e.total > p.paid
+      and e.total > 0
 $$;
 
 revoke all on function vayad_private.read_follow_up_invoice(uuid, uuid) from public, anon, authenticated;

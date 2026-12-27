@@ -229,7 +229,8 @@ def test_a_reminder_carries_the_saved_invoice_between_the_words_and_the_button(j
     assert [picture.get("Content-ID") for picture in pictures(job)] == ["<pay-1>"]
 
 
-@pytest.mark.parametrize("invoice", [None, psycopg.OperationalError("down"), "{}", '{"snapshot": {"version": 1}, "paid": "0", "balance": "1"}', "not json"])
+@pytest.mark.parametrize("invoice", [None, psycopg.OperationalError("down"), "{}", '{"snapshot": {"version": 1}, "paid": "0", "balance": "1"}', "not json",
+                                     '{"settled": "archived"}', '{"settled": "paid", "more": 1}'])
 def test_a_reminder_goes_out_as_before_when_the_invoice_cannot_be_read(job: Job, invoice: str | None | Exception) -> None:
     item = job.add()
     job.invoice = invoice
@@ -237,6 +238,14 @@ def test_a_reminder_goes_out_as_before_when_the_invoice_cannot_be_read(job: Job,
     html, text = parts(job)
     assert "Invoice EST-22: PHP 224.00, due Jan 10, 2027" in html and "Invoice EST-22: PHP 224.00, due Jan 10, 2027" in text
     assert "How to pay" not in html + text and html.count("<a ") == 1
+
+
+def test_no_reminder_goes_out_for_an_invoice_the_person_recorded_as_paid(job: Job) -> None:
+    item = job.add()
+    job.invoice = '{"settled": "paid"}'
+    assert run() == {"handled": 1, "sent": 0}
+    assert job.decided == [(item, "paid")] and job.finished == [] and job.smtp == [] and job.posts == []
+    assert job.reads == [], "the client's emails are not read for a reminder that will not go out"
 
 
 def test_an_invoice_whose_stored_total_does_not_add_up_is_never_shown(job: Job) -> None:

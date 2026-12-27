@@ -34,7 +34,8 @@ declare
   person text;
 begin
   perform pg_temp.must(has_function_privilege('vayad_follow_up_runner', fn, 'execute'), 'The job cannot read the invoice');
-  foreach person in array array['anon','authenticated','vayad_mailbox_api','vayad_draft_api'] loop
+  -- Every other login and role, also those made later.
+  for person in select rolname from pg_roles where not rolsuper and rolname !~ '^pg_' and rolname <> 'vayad_follow_up_runner' loop
     perform pg_temp.must(not has_function_privilege(person, fn, 'execute'), person || ' can read the invoice of a follow-up');
   end loop;
   foreach person in array array['vayad_private.client_estimates','vayad_private.recorded_payments','public.invoice_draft_snapshots','public.invoice_draft_archive'] loop
@@ -109,12 +110,23 @@ begin
   perform pg_temp.must(pg_temp.read() is null, 'One of two invoices with the same number was picked');
   update vayad_private.client_estimates set draft_number = 'INV-0777' where draft_id = pg_temp.did(3);
 
-  -- Nothing is left to pay, or the invoice is in the archive.
   perform vayad_private.record_payment(one, s1, 'aal1', gen_random_uuid(), pg_temp.did(2), 110, pg_temp.today());
-  perform pg_temp.must(pg_temp.read() is null, 'A paid invoice was shown as owed');
-  delete from vayad_private.recorded_payments where owner_id = one and amount = 110;
-  perform pg_temp.must(pg_temp.read() is not null, 'The same invoice was not found again');
+  -- Nothing is left to pay: the job is told so and nothing else, and it sends no reminder.
+  perform pg_temp.must(pg_temp.read() = '{"settled": "paid"}', 'A paid invoice was not reported as paid: ' || coalesce(pg_temp.read()::text, 'nothing'));
+  -- Paid is only said of the one certain invoice.
+  update vayad_private.follow_ups set client_address = 'other@example.test' where id = item;
+  update vayad_private.client_estimates set client_email = 'dirk@example.test' where owner_id = one;
+  perform pg_temp.must(pg_temp.read() is null, 'Another client''s invoice was reported as paid');
+  update vayad_private.follow_ups set client_address = 'dirk@example.test' where id = item;
   insert into public.invoice_draft_archive(draft_id, owner_id) values (pg_temp.did(2), one);
+  perform pg_temp.must(pg_temp.read() = '{"settled": "paid"}', 'A paid invoice in the archive was not reported as paid');
+  delete from vayad_private.recorded_payments where owner_id = one and amount = 110;
   perform pg_temp.must(pg_temp.read() is null, 'An archived invoice was shown');
+  delete from public.invoice_draft_archive where owner_id = one;
+  perform pg_temp.must(pg_temp.read() ? 'snapshot', 'The same invoice was not found again');
+  -- An invoice of nothing was never paid.
+  update vayad_private.client_estimates set total = 0 where owner_id = one and latest and draft_number = 'INV-0103';
+  delete from vayad_private.recorded_payments where owner_id = one;
+  perform pg_temp.must(pg_temp.read() is null, 'An invoice of nothing was shown or reported as paid');
 end $$;
 rollback;
