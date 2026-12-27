@@ -33,8 +33,8 @@ Upload the numbered pictures in order. One invoice folds itself into Vayad's pla
 
 - **Make the pictures again first.** The pictures in this folder were made before Vayad called an invoice an invoice. `world.py`, the captions and the capture tools are ready for the new ones, see [Make them again](#make-them-again). `python3 tools/store_check.py` refuses the old ones.
 - **Picture 4 shows real reminders.** The person starts them, Vayad gets each one ready on its day, and the person sends it. The caption is "Reminders, ready to send." Never write that Vayad sends them by itself.
-- **Premium can't be bought in the app yet.** Most pictures show Premium features and say so. Add in-app purchases first, or a reviewer can reject the app for showing something nobody can buy.
-- Give the reviewer a test account with Premium.
+- **The listing describes what every account gets.** Premium can't be bought in the app yet, so the texts leave it out (owner decision, 27 December 2026). The pictures must show only those pages too: change the panels in `art/screens.ts` before making them again. Bring Premium back into both when in-app purchases exist.
+- Give the reviewer a test account, and say in the review notes how the sign-in code reaches them.
 - **Leave *Custom License Agreement* empty in App Store Connect.** Apple's standard agreement then applies to the App Store app, next to our own terms for the service. A custom one has to carry clauses that Apple sets.
 - **The texts say what is true today.** Vayad makes invoices and doesn't register them with a tax authority. Email from Vayad's own address, automatic follow-ups and payment collection are off, so the texts leave them out. Change the texts when that changes. `store_check.py` refuses "draft", "estimate" and "quote", because Vayad makes neither.
 - `whats-new.txt` describes the update of 26 December 2026. Write a new one for every release, at most 500 letters for Google.

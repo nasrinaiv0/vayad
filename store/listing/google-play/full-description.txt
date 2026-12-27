@@ -1,30 +1,20 @@
 Vayad makes your invoices. Add a client and list what you did. Vayad works out the total and fills in the next invoice number.
 
-WITH EVERY ACCOUNT
+WHAT YOU CAN DO
 • Make invoices with up to 50 items
 • Bring in items from a spreadsheet
 • Add discounts and tax to any item
 • Let the number count on: INV-0103 is followed by INV-0104
 • Choose the title your client reads, such as Invoice or Billing statement
 • Use your logo, or your business name in its place
+• Add how your client can pay you
+• Check the whole page before it goes out
 • Save a clean PDF
-
-WITH VAYAD PREMIUM
-• Type one line, such as "Invoice Dirk for web design, 3 hours x 1500". Aries, the assistant in Vayad, turns it into an invoice for you to check
-• Send an invoice with WhatsApp, Viber, email or another app on your device
-• Plan reminders for unpaid invoices. Each one is ready on its day, and you send it with a tap
-• See which invoices are due, overdue and paid
-• Open a client to see their invoices, the payments you recorded and their history
-• Show up to three ways to pay you, each with its own QR code
-• Pick from eight more invoice designs and make the colors your own
-• Repeat an invoice every day, week or month
-• Keep your invoices and clients in your account, on all your devices
+• Use it in light or dark, in the way your country writes dates and money
 
 GOOD TO KNOW
-• A clear line is read on your device. For other questions, Aries asks you before it uses an AI service.
-• Aries can make mistakes. Check every invoice before you send it.
-• You send every reminder yourself. Vayad gets it ready and opens the app you chose.
-• Vayad doesn't take payments. What is due, overdue and paid comes from your dates and the payments you record.
+• Vayad works out every total. Check each invoice before you send it.
+• Vayad doesn't take payments.
 • Vayad doesn't register invoices with a tax authority. Check what your country asks an invoice to show.
 • Vayad is for people aged 18 and over.
 

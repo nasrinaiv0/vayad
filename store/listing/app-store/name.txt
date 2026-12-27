@@ -1,1 +1,1 @@
-Vayad: Invoices & Reminders
+Vayad: Invoice Maker

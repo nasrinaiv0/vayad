@@ -1,1 +1,1 @@
-Make an invoice, send it your way and see which clients still owe you.
+Make an invoice with the right number and total, and save a clean PDF.

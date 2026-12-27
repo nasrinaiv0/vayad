@@ -1,10 +1,7 @@
 Your invoices now get their number by themselves, and you choose the title your client reads.
 
-With Vayad Premium you can also:
-• see every invoice as due, overdue or paid
-• plan reminders and send each one with a tap
-• send an invoice with WhatsApp, Viber, email or another app
-• show up to three ways to pay you, each with a QR code
-• change the colors of your design
-
-Every page now has a Back button, and notifications have a page of their own.
+Also new:
+• bring in items from a spreadsheet
+• check the whole invoice on one page before it goes out
+• amounts are read the way your country writes them
+• every page has a Back button, and notifications have a page of their own
