@@ -14,8 +14,8 @@ enum AriesRequest: Equatable, Sendable {
     /// Stands for any currency sign or code while the parts of a sentence are looked up.
     private static let money = "¤"
     private static let units = #"(hours?|hrs?|h|days?|weeks?|months?|pcs?|pieces?|items?|units?|sessions?|pages?)"#
-    /// "1500,20 pages" can be two numbers, so it is not guessed.
-    private static let number = #"(?!\d+,\d\d\s*(?:"# + units.replacingOccurrences(of: "(", with: "(?:") + #")\b)(\d[\d.,]*\d|\d)(?![\d.,]*\d|\s?%|k\b)"#
+    /// "1500,20 pages" can be two numbers, so it is not guessed. A number never starts or stops inside a longer one: 45 of 45 414 or of 45’414 is no price.
+    private static let number = #"(?<!\d[.,\s'’]?)(?!\d+,\d\d\s*(?:"# + units.replacingOccurrences(of: "(", with: "(?:") + #")\b)(\d[\d.,]*\d|\d)(?![\d.,]*\d|[\s'’]\d{3}\b|\s?%|k\b)"#
     private static let quantity = #"(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d{1,3}|,\d{1,2})?)\s*"#
     private static let ofWork = #"(?:\b\s*of\s+([\p{L}][\p{L}\- ]{1,60}?))?"#
     /// "3 hours of design at 1,500": the quantity, its unit, the work and the price of one.

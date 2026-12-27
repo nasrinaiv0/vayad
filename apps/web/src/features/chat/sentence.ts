@@ -8,9 +8,10 @@ import {PAYMENT_TERMS} from '../../lib/preferences';
 export const MONEY = '¤';
 export const UNITS = 'hours?|hrs?|h|days?|weeks?|months?|pcs?|pieces?|items?|units?|sessions?|pages?';
 /** A whole number, or nothing. 1500,50 and 1.500,50 have cents. "1.500" is 1500 in one place and 1.50 in another, and "1500,20 pages"
-    can be two numbers, so those are not guessed. */
-const COMMAS = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?`, DOTS = String.raw`\d{1,3}(?:\.\d{3})+,\d\d|\d{1,3}(?:\.\d{3}){2,}`;
-export const NUMBER = String.raw`(?!\d+,\d\d\s*(?:${UNITS})\b)(${COMMAS}|${DOTS}|\d+(?:\.\d{1,2}|,\d\d)?)(?![\d.,]*\d|\s?%|k\b)`;
+    can be two numbers, so those are not guessed. A number never starts or stops inside a longer one: the end of 28,376,169 or of 7307,2
+    or of 55 861 or of 64’169 is no price. */
+const COMMAS = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?`, DOTS = String.raw`\d{1,3}(?:\.\d{3})+,\d{1,2}|\d{1,3}(?:\.\d{3}){2,}`;
+export const NUMBER = String.raw`(?<!\d[.,\s'’]?)(?!\d+,\d{1,2}\s*(?:${UNITS})\b)(${COMMAS}|${DOTS}|\d+(?:\.\d{1,2}|,\d{1,2})?)(?![\d.,]*\d|[\s'’]\d{3}\b|\s?%|k\b)`;
 /** The number as the service reads it: a comma before one or two last digits, and dots between thousands, belong to 1.500,50. */
 export const plain = (number: string) => /,\d{1,2}$|\..*\./.test(number) ? number.replace(/\./g, '').replace(',', '.') : number.replace(/,/g, '');
 
