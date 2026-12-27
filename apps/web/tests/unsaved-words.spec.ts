@@ -50,7 +50,7 @@ test('a sender name that wasn’t saved waits on the page, and goes with the acc
   await page.goto('/#settings/invoice-defaults');
   await expect(sender).toHaveValue('Haven Coffee');
   await page.goto('/#home');
-  await page.getByRole('banner').getByRole('button', {name: /Switch account/}).click();
+  await page.getByRole('banner').getByRole('button', {name: /Your account/}).click();
   await page.getByRole('dialog').getByRole('button', {name: 'Log out'}).click();
   await expect.poll(() => unsaved(page)).toBe('');
 });

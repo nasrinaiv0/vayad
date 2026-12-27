@@ -155,12 +155,11 @@ test('Automation on Free is a page of its own that says what Premium does today'
 
 test('a person without a shared business sees no link to its history',async ({page})=>{
   const {login}=await prepare(page,true);
-  const asked=page.waitForResponse(answer=>answer.url().includes('/rest/v1/workspaces'));
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#clients');
   await expect(page.getByRole('button',{name:'Add client'})).toBeVisible();
-  await asked;
+  // The history is asked for only where a shared business exists, so nothing can arrive late.
   await page.waitForTimeout(300);
   await expect(page.getByRole('button',{name:'Business collection history'})).toHaveCount(0);
 });

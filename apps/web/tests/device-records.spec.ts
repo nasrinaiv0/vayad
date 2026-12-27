@@ -1,5 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
-import {answerSender, setDetails} from './helpers';
+import {answerSender, editLine, setDetails} from './helpers';
 import {identity,prepare} from './sessionFixture';
 
 test.use({baseURL:'http://127.0.0.1:4174', viewport:{width:390,height:844}});
@@ -210,6 +210,7 @@ for (const kind of ['invoice PDF','personal records'] as const) {
       });
       await signIn(page,isPdf?'invoices/new':'settings/data');
       if(isPdf) {
+        await editLine(page,1,{description:'Website'});
         await action(page,'Review').click();
         await answerSender(page);
       }
@@ -266,6 +267,7 @@ for (const change of ['reset','logout','navigate','current'] as const) {
     await login();
     await page.getByText('Skip for now').click();
     await page.goto('/#invoices/new');
+    await editLine(page,1,{description:'Website'});
     await action(page,'Review').click();
     await answerSender(page);
     await page.getByRole('button',{name:'More for this invoice'}).click();
