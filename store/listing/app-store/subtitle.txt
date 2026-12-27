@@ -1,1 +1,1 @@
-Make and send clean invoices
+Clean invoices, saved as PDF

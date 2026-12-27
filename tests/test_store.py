@@ -85,6 +85,20 @@ class ListingTests(unittest.TestCase):
         for promise in (store_check.UNAVAILABLE, store_check.OLD_WORDS, re.compile(r"automatic|sends? (it|them)|\bnote:", re.IGNORECASE)):
             self.assertIsNone(promise.search(panels), promise.pattern)
 
+    def test_the_texts_claim_only_what_every_account_gets(self):
+        listing = store_check.STORE / "listing"
+        texts = {f"{path.parent.name}/{path.stem}": path.read_text(encoding="utf-8") for path in listing.rglob("*.txt")}
+        # QR codes, more designs and sharing from the app come with a subscription.
+        paid = re.compile(r"\bqr\b|template|design|\bshare", re.IGNORECASE)
+        for field, text in texts.items():
+            self.assertIsNone(paid.search(text), field)
+            # The web and Android apps print a logo only for an account with a subscription.
+            if field.startswith("google-play/"):
+                self.assertNotRegex(text.lower(), r"\blogo\b", field)
+        # An account without a subscription downloads the PDF. The person sends it, not the app.
+        for field in ("app-store/name", "app-store/subtitle", "google-play/title", "google-play/short-description"):
+            self.assertNotRegex(texts[field].lower(), r"\bsend", field)
+
     def test_every_panel_is_a_capture_of_the_free_account(self):
         panels = (store_check.STORE / "art/screens.ts").read_text()
         apple = re.findall(r"screen: '([\w-]+)'", panels[panels.index("const APPLE"):panels.index("const PLAY")])

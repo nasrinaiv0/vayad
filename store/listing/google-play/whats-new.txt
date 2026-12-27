@@ -1,7 +1,6 @@
-Your invoices now get their number by themselves, and you choose the title your client reads.
+The first Vayad in Google Play.
 
-Also new:
+• make an invoice with up to 50 items
 • bring in items from a spreadsheet
-• check the whole invoice on one page before it goes out
-• amounts are read the way your country writes them
-• every page has a Back button, and notifications have a page of their own
+• the next invoice number fills itself in
+• check the whole page, then save a clean PDF
