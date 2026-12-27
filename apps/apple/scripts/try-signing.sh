@@ -37,3 +37,10 @@ security find-certificate -a -c "Apple Worldwide Developer Relations Certificati
 for file in "$scratch"/apple*.pem; do openssl x509 -in "$file" -noout -subject -enddate; done | tee "$scratch/apple.txt"
 grep -q 'OU *= *G3' "$scratch/apple.txt"
 echo "Signing works on this Mac."
+# Confirm that this Xcode installation has the App Store delivery commands. No validation or upload in a PR.
+xcrun --find altool
+xcrun altool --help > "$scratch/altool.txt" 2>&1
+for option in --validate-app --upload-app --apiKey --apiIssuer; do
+  grep -Fq -- "$option" "$scratch/altool.txt" || { echo "altool is missing $option" >&2; exit 1; }
+done
+echo "App Store validation and upload commands are available."

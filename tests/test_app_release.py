@@ -7,7 +7,6 @@ import plistlib
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 import urllib.error
@@ -17,6 +16,7 @@ from pathlib import Path
 from typing import ClassVar
 from unittest import mock
 
+from tests.apple_package import Package, save, update
 from tools import app_release
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,35 +168,32 @@ class PackageTests(unittest.TestCase):
                 app_release.export_options(*wrong)
 
     def check(self, signed, *flags, widget=None):
-        """Runs the real check with a stand-in for Apple's codesign."""
+        """Exercise the real check with the complete app and widget."""
         with tempfile.TemporaryDirectory() as folder:
-            app = Path(folder, "Vayad.app")
-            app.mkdir()
-            (app / "embedded.mobileprovision").touch()
-            Path(folder, "Vayad.app.plist").write_bytes(plistlib.dumps(signed) if signed is not None else b"")
+            package = Package(folder)
+            file = package.signature(package.app)
+            if signed is None:
+                file.write_bytes(b"")
+            elif "--store" in flags:
+                update(file, **signed)
+            else:
+                save(file, signed)
             if widget is not None:
-                (app / "PlugIns/VayadWidgets.appex").mkdir(parents=True)
-                (app / "PlugIns/VayadWidgets.appex/embedded.mobileprovision").touch()
-                Path(folder, "VayadWidgets.appex.plist").write_bytes(plistlib.dumps(widget))
-            tool = Path(folder, "codesign")
-            tool.write_text(f'#!/bin/bash\ncat "{folder}/$(basename "${{!#}}").plist"\n')
-            tool.chmod(0o755)
-            script = ROOT / "apps/apple/scripts/check_entitlements.py"
-            return subprocess.run([sys.executable, str(script), *flags, str(app)], capture_output=True, text=True, check=False,
-                                  env={**os.environ, "PATH": f"{folder}:{os.environ['PATH']}"})
+                save(package.signature(package.widget), widget)
+            return package.check(*flags)
 
     def test_an_app_that_lost_sign_in_with_apple_is_never_uploaded(self):
         wanted = plistlib.loads((ROOT / "apps/apple/SignIn-iOS.entitlements").read_bytes())
         self.assertEqual(self.check(wanted).returncode, 0)
-        self.assertEqual(self.check({**wanted, "application-identifier": "TEAM123456.com.nasrinai.vayad"}, "--store").returncode, 0)
+        self.assertEqual(self.check(wanted, "--store").returncode, 0)
         for lost in (None, {}, {**wanted, "com.apple.developer.applesignin": []}):
             result = self.check(lost)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("com.apple.developer.applesignin", result.stderr)
+            self.assertIn("signature" if lost is None else "com.apple.developer.applesignin", result.stderr)
         self.assertIn("debug", self.check({**wanted, "get-task-allow": True}, "--store").stderr)
         unknown = self.check(wanted, widget={})
-        if not (ROOT / "apps/apple/VayadWidgets/VayadWidgets.entitlements").exists():
-            self.assertIn("VayadWidgets", unknown.stderr)
+        self.assertNotEqual(unknown.returncode, 0)
+        self.assertIn("VayadWidgets", unknown.stderr)
 
 
 class WorkflowTests(unittest.TestCase):
@@ -237,9 +234,10 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_iphone_app_is_checked_before_it_is_uploaded(self):
         script = (ROOT / "apps/apple/scripts/testflight.sh").read_text()
-        order = [script.index(step) for step in ("export_app export", "mobile_auth.py apple", "check_entitlements.py --store", "export_app upload")]
+        order = [script.index(step) for step in ("xcodebuild -exportArchive", "mobile_auth.py apple", "check_entitlements.py --store",
+                                                     "deliver --validate-app", "deliver --upload-app")]
         self.assertEqual(order, sorted(order))
-        self.assertLess(script.index("check_entitlements.py --profiles"), script.index("export_app export"))
+        self.assertLess(script.index("check_entitlements.py --profiles"), script.index("xcodebuild -exportArchive"))
         self.assertIn("bash apps/apple/scripts/archive.sh", (ROOT / ".github/workflows/mobile-verification.yml").read_text())
         self.assertIn("CODE_SIGNING_ALLOWED=NO", (ROOT / "apps/apple/scripts/archive.sh").read_text())
 
