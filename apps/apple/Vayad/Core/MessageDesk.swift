@@ -13,8 +13,55 @@ final class MessageDesk {
     /// Counts the changes that worked, so a list that was asked for before one of them is not shown after it.
     @ObservationIgnored private var changes = 0
 
+    /// The person's own words for a reminder that is ready, by plan and place. They stay until it goes out, also when
+    /// its sheet is closed in between.
+    private var ownWords: [String: String] = [:]
+    /// Reminders that were just skipped or marked as sent. The service can't take that back, so it hears of it when
+    /// Undo is gone.
+    private var away: [UUID: Away] = [:]
+
+    private struct Away {
+        var isSending = false
+        let wait: Task<Void, Never>
+    }
+
     /// The messages to send now.
-    var ready: [MessagePlan] { MessagePlan.ready(among: plans) }
+    var ready: [MessagePlan] { MessagePlan.ready(among: plans).filter { away[$0.id] == nil } }
+    /// The message of a plan to send now, in the person's own words when they wrote some.
+    func readyStep(of plan: MessagePlan) -> MessagePlan.Step? {
+        guard away[plan.id] == nil, var step = plan.readyStep else { return nil }
+        step.words = ownWords[Self.key(plan, step)] ?? step.words
+        return step
+    }
+    /// Keeps other words for the message that is ready. The plan's own words, or none, end that.
+    func write(_ words: String?, for plan: MessagePlan) {
+        guard let step = plan.readyStep else { return }
+        ownWords[Self.key(plan, step)] = words == step.words ? nil : words
+    }
+    private static func key(_ plan: MessagePlan, _ step: MessagePlan.Step) -> String { "\(plan.id)/\(step.position)" }
+
+    /// Takes a reminder off every list at once and tells the service after `wait`. The answer takes it back, and is
+    /// false when that is too late. `failed` hears why the service didn't take it.
+    func putAway(_ step: MessagePlan.Step, of plan: MessagePlan, in app: MessagePlan.App, sent: Bool, _ service: AccountService,
+                 _ grant: AccountService.Grant, wait: Duration = .seconds(8), failed: @escaping @MainActor (String) -> Void) -> () -> Bool {
+        let id = plan.id
+        guard away[id] == nil else { return { false } }
+        let waiting = Task { [weak self] in
+            try? await Task.sleep(for: wait)
+            guard !Task.isCancelled, let self else { return }
+            self.away[id]?.isSending = true
+            let problem = await self.settle(step, of: plan, in: app, sent: sent, service, grant)
+            self.away[id] = nil
+            if let problem { failed(problem) }
+        }
+        away[id] = Away(wait: waiting)
+        return { [weak self] in
+            guard let self, let one = self.away[id], !one.isSending else { return false }
+            one.wait.cancel()
+            self.away[id] = nil
+            return true
+        }
+    }
     /// Plans that still have something to send, or that wait for the person.
     var open: [MessagePlan] { plans.filter { $0.state != .finished } }
 
@@ -73,7 +120,9 @@ final class MessageDesk {
 
     func settle(_ step: MessagePlan.Step, of plan: MessagePlan, in app: MessagePlan.App, sent: Bool,
                 _ service: AccountService, _ grant: AccountService.Grant) async -> String? {
-        await ask { try await service.settle(step, of: plan.id, in: app, sent: sent, grant: grant) }
+        let problem = await ask { try await service.settle(step, of: plan.id, in: app, sent: sent, grant: grant) }
+        if problem == nil { ownWords[Self.key(plan, step)] = nil }
+        return problem
     }
 
     func change(_ plan: MessagePlan, _ change: Change, _ service: AccountService, _ grant: AccountService.Grant) async -> String? {

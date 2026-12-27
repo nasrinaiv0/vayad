@@ -17,6 +17,9 @@ import Observation
     private(set) var isKept = true
     /// The names of the chosen clients, as far as they are known.
     private(set) var names: [UUID: String] = [:]
+    /// Words of a reminder from a sheet that was closed without saving, by the reminder's number. They come back when
+    /// its sheet opens again.
+    private(set) var unsavedWords: [Int: String] = [:]
     private var past: [OwnPlan] = []
     private var future: [OwnPlan] = []
     /// The made-up invoice that shows the way through the map.
@@ -81,8 +84,12 @@ import Observation
         }
     }
 
+    /// Nil lets them go: they were saved, or they are the saved words again.
+    func keep(unsaved words: String?, for key: Int) { unsavedWords[key] = words }
+
     func run(_ command: Command, on key: Int) {
         guard let index = plan.index(of: key) else { return }
+        unsavedWords[key] = nil
         switch command {
         case .earlier: apply(plan.moving(index, by: -1), .earlier)
         case .later: apply(plan.moving(index, by: 1), .later)
