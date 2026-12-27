@@ -61,6 +61,27 @@ test('terms that couldn’t reach the account don’t pretend they did', async (
   expect(kept.profile).toMatchObject({name: 'Haven Coffee', taxId: '000-111-222', policies: 'Pay within 15 days.'});
 });
 
+test('terms that only reached this device are still there after a reload, and reach the account then', async ({page}) => {
+  const {kept, login} = await account(page, {use: 'business', name: 'Haven Coffee', policies: 'Pay within 15 days.'});
+  await login();
+  await page.goto('/#settings/terms-policies');
+  const terms = page.getByLabel('Terms and policies on your invoices');
+  await terms.fill('Pay within 7 days.');
+  kept.failing = true;
+  await page.getByRole('button', {name: 'Save terms'}).click();
+  await expect(page.getByText('Saved on this device only.', {exact: false})).toBeVisible();
+  // Another device changes something else meanwhile.
+  kept.profile = {...kept.profile, taxId: '000-111-222'};
+  kept.failing = false;
+  await page.reload();
+  await expect(terms).toHaveValue('Pay within 7 days.');
+  await expect.poll(() => kept.profile).toMatchObject({name: 'Haven Coffee', taxId: '000-111-222', policies: 'Pay within 7 days.'});
+  // Once it is there, nothing waits anymore: a later change on another device is the newest.
+  kept.profile = {...kept.profile, policies: 'Pay within 30 days.'};
+  await page.reload();
+  await expect(terms).toHaveValue('Pay within 30 days.');
+});
+
 test('a name saved in one tab is in the other one at once', async ({page, context}) => {
   const {kept, login} = await account(page, {use: 'business', name: 'Haven Coffee', taxId: ''});
   await login();

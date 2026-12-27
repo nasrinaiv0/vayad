@@ -91,8 +91,16 @@ export function paymentText(p: BusinessProfile, premium: boolean): string {
 }
 
 export const profileKey = (owner: string) => 'vayad.profile.' + owner;
+/** What a save changed and the account doesn't have yet. It is sent the next time the profile loads. */
+const waitingKey = (owner: string) => 'vayad.profile-waiting.' + owner;
 export function clearProfile(owner: string): void {
-  try { localStorage.removeItem(profileKey(owner)); } catch { /* storage unavailable */ }
+  try { for (const key of [profileKey(owner), waitingKey(owner)]) localStorage.removeItem(key); } catch { /* storage unavailable */ }
+}
+function readWaiting(owner: string): Partial<BusinessProfile> | null {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(waitingKey(owner)) ?? 'null');
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch { return null; }
 }
 
 function readLocal(owner: string): BusinessProfile | null {
@@ -143,13 +151,36 @@ export function ProfileProvider({owner, user, children, available=true}: {owner:
   const synced = useRef<BusinessProfile | null>(null);
   const saves = useRef<{count: number; last: Promise<unknown>}>({count: 0, last: Promise.resolve()});
 
+  /** Writes what `next` changes on top of what the account holds by now. Answers null when it didn't get there: the changes wait then. */
+  const send = useCallback(async (user: User, next: BusinessProfile): Promise<BusinessProfile | null> => {
+    const changes = {...readWaiting(owner), ...changedFields(synced.current ?? emptyProfile(next.use), next)};
+    const stillHere = () => { try { assertCurrent(); return true; } catch { return false; } };
+    try {
+      if (!workspace) throw new Error('No storage');
+      const remote = await readAccount(user, false);
+      const profile = remote ? parseProfile({...remote, ...changes}) ?? next : next;
+      const {error} = await workspace.from('business_profiles').upsert({owner_id: user.id, profile, updated_at: new Date().toISOString()});
+      if (error) throw error;
+      synced.current = profile;
+      if (stillHere()) localStorage.removeItem(waitingKey(owner));
+      return profile;
+    } catch {
+      try { if (stillHere()) localStorage.setItem(waitingKey(owner), JSON.stringify(changes)); } catch { /* storage unavailable */ }
+      return null;
+    }
+  }, [owner, assertCurrent]);
+
   useEffect(() => {
     if (!user) return undefined;
     let live = true;
     readAccount(user, true).then(remote => {
       if (!live) return;
       synced.current = remote;
-      setState({status: 'ready', profile: remote ?? readLocal(owner)});
+      // A save that stayed on this device is still the newest word on what it changed.
+      const waiting = remote && readWaiting(owner);
+      const profile = waiting ? parseProfile({...remote, ...waiting}) ?? remote : remote ?? readLocal(owner);
+      setState({status: 'ready', profile});
+      if (waiting && profile) saves.current.last = saves.current.last.then(() => send(user, profile));
     }).catch(() => {
       if (!live) return;
       const local = readLocal(owner);
@@ -157,7 +188,7 @@ export function ProfileProvider({owner, user, children, available=true}: {owner:
       setState(local ? {status: 'ready', profile: local} : {status: 'failed'});
     });
     return () => { live = false; };
-  }, [owner, user, available, attempt]);
+  }, [owner, user, available, attempt, send]);
   // Another tab saved. The account's copy stays the one this tab last read, so a save here still counts as its own.
   useEffect(() => {
     if (!available) return undefined;
@@ -183,24 +214,19 @@ export function ProfileProvider({owner, user, children, available=true}: {owner:
       setState({status: 'ready', profile});
     };
     try { show(next); } catch (error) { return Promise.reject(error); }
-    const client = workspace;
-    if (!user || !client) return Promise.resolve('device-only' as const);
+    if (!user || !workspace) return Promise.resolve('device-only' as const);
     // One after the other, so each save starts from what the one before it wrote.
     const turn = ++saves.current.count;
     const saved = saves.current.last.then(async () => {
-      let remote: BusinessProfile | null;
-      try { remote = await readAccount(user, false); } catch { return 'device-only' as const; }
-      const profile = remote ? {...remote, ...changedFields(synced.current ?? emptyProfile(next.use), next)} : next;
-      const {error} = await client.from('business_profiles').upsert({owner_id: user.id, profile, updated_at: new Date().toISOString()});
-      if (error) return 'device-only' as const;
-      synced.current = profile;
+      const profile = await send(user, next);
+      if (!profile) return 'device-only' as const;
       // A later save already shows more than this one wrote.
       if (turn === saves.current.count) { try { show(profile); } catch { /* the person has left */ } }
       return 'saved' as const;
     });
     saves.current.last = saved.catch(() => undefined);
     return saved;
-  }, [owner, user, available, failed, assertCurrent]);
+  }, [owner, user, available, failed, assertCurrent, send]);
 
   const forgetOnDevice = useCallback(() => {
     clearProfile(owner);
