@@ -198,6 +198,26 @@ import XCTest
             XCTAssertEqual(form.problem, .invalid, wrong)
         }
         XCTAssertTrue(ServiceStub.requests.isEmpty, "A wrong amount never leaves the device")
+        // 500.00 is left to pay. More than that is said at once, with the amount, and nothing is sent.
+        form.amount = "500.01"
+        let over = await form.send(for: client, service, grant)
+        XCTAssertNil(over)
+        XCTAssertEqual(form.problem, .tooMuch)
+        XCTAssertTrue(ServiceStub.requests.isEmpty)
+    }
+
+    /// The service says why it refused. "The balance changed" was said to someone who had only typed too much.
+    func testARefusalSaysTheServicesReason() async throws {
+        let estimate = try XCTUnwrap(ClientProfile.decode(Data(page.utf8)).estimates.first)
+        let form = PaymentForm(estimate)
+        let refusing = ServiceStub.service { _ in .init(status: 409, body: #"{"detail":"That is more than the balance left to pay"}"#) }
+        _ = await form.send(for: client, refusing, grant)
+        XCTAssertEqual(form.problem, .changed)
+        XCTAssertEqual(form.refusal, "That is more than the balance left to pay. Close this and check the invoice.")
+        _ = await form.send(for: client, ServiceStub.service { _ in .init(status: 409, body: #"{"detail":"This payment changed. Refresh and try again."}"#) }, grant)
+        XCTAssertEqual(form.refusal, "This payment changed. Refresh and try again. Close this and check the invoice.")
+        _ = await form.send(for: client, ServiceStub.service { _ in .init(status: 403) }, grant)
+        XCTAssertNil(form.refusal)
     }
 
     // MARK: The list
