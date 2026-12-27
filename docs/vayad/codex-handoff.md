@@ -1,5 +1,19 @@
 # Vayad implementation queue
 
+**27 December 2026 — Codex, account switching and free store capture on PR #60**
+
+Codex kept the concurrent `f3381a83` work on PR #60 and extended the shared-computer test through setup. The Firefox failure at `f2f4aa01` reproduced once in 12 runs locally. The new test passed 12 Firefox, 5 Chromium and 5 WebKit runs, with the prior account’s records absent before and after setup. No change to admission, identity or the free device limit.
+
+Store captures use one free account and the same INV-0104 and PHP 10,000.00 as the service. Separate Premium journeys still run. The Apple workflow draws the Standard PDF locally with locked dependencies and exposes only the eight listing pictures. The checker refuses Premium or Aries claims and invalidates the review when any picture changes. Both new guard tests failed before the fix. Local checks passed for 10 Android web capture tests, 9 example business tests, 158 repository tests (one Java fixture skipped), TypeScript, mypy, Ruff, the PDF renderer, Swift parsing and shell syntax. Next, inspect both Apple artifacts on this head, render all sizes and check the store gate again. The old pictures remain blocked.
+
+Read-only comparison with Supabase ended at `20261226010000_real_invoices`. Restoring a disposable PostgreSQL 17.12 database built through that file, then applying all eight newer migrations, passed 22 SQL checks and the concurrent message test. This was synthetic data. No live migration, signing, publication or release.
+
+**27 December 2026 — Codex, PR #60 follow-up.**
+
+The owner asked to fix the blockers and failed tests against the advanced branch. Starting from `846cf420` and checking against main `e787bf06`. Reproduce the stale store pictures and free-account mismatch, check recent Apple and browser failures, compare the database ledger, rehearse the unapplied changes privately, and check the remaining financial and release risks. Keep this PR unmerged. No live writes, signing, deployment or publication.
+
+Codex · [Firefox failure on the new head](https://github.com/nasrinaiv0/vayad/actions/runs/52047453091/job/160930333522) at `f2f4aa01`. The captured page is the second account’s first-run setup. Check isolation at the moment that account gets in, then finish setup and check its workspace too. Exercise the same journey in Firefox, Chromium and WebKit.
+
 **27 December 2026 — the 23 journey points checked again by four sessions, and the invoice inside the reminder email.** Executors: Claude Fable 5.2 (checks, joining, review of the email) and Claude Opus 5.6 (design of the email). Checked by the implementer's side, not by a second person.
 
 - *Owner, 27 December:* "now make sure in automation, it will send automated the invoice summary in html form inside the email. it should be premium layouts that shows the items and the total invoice and the mode of payment add button for any link added for payment." Then: "is it premium enough? where are the logos?" and "make it premium now".

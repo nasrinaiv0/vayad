@@ -56,6 +56,11 @@ class WordTests(unittest.TestCase):
             self.assertEqual(len(store_check.word_problems("app-store/description", text)), 1, text)
         self.assertEqual(store_check.word_problems("app-store/description", "Make an invoice and send it"), [])
 
+    def test_the_listing_cannot_advertise_a_plan_that_cannot_be_bought(self):
+        for record in ("Vayad Premium", "Chat with Aries", "PREMIUM"):
+            self.assertTrue(store_check.word_problems("app-store/description", record))
+            self.assertTrue(store_check.word_problems("google-play/full-description", record))
+
     def test_what_is_new_is_short_enough_for_google(self):
         self.assertEqual(store_check.word_problems("google-play/whats-new", "a" * 500), [])
         self.assertIn("500", store_check.word_problems("google-play/whats-new", "a" * 501)[0])
@@ -77,6 +82,17 @@ class ListingTests(unittest.TestCase):
     def test_only_the_premium_widget_is_called_premium(self):
         panel = next(line for line in (store_check.STORE / "art/screens.ts").read_text().splitlines() if "'widget-settings'" in line)
         self.assertIn("note: 'Owed to you: with Vayad Premium'", panel)
+
+    def test_replacing_an_approved_picture_requires_another_review(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = Path(folder)
+            image = store / "app-store/ipad/1-invoice.png"
+            image.parent.mkdir(parents=True)
+            image.write_bytes(png(2064, 2752))
+            (store / store_check.LOOKED_AT).write_text(store_check.sources(store) + "\n")
+            self.assertEqual(store_check.old_pictures(store), [])
+            image.write_bytes(png(2064, 2752, extra=b"different"))
+            self.assertTrue(store_check.old_pictures(store))
 
     def test_pictures_older_than_their_captions_are_refused(self):
         with tempfile.TemporaryDirectory() as folder:

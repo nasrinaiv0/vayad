@@ -11,7 +11,7 @@ case "$family" in
 esac
 out="$root/store/build/$family"
 rm -rf "$out" && mkdir -p "$out"
-python3 "$root/store/world.py" > "$out/world.json"
+(cd "$root" && uv run --locked --no-dev --python 3.14.4 python -m store.apple.preview "$out")
 cp "$root/store/apple/StoreScreensTests.swift" "$root/apps/apple/VayadTests/"
 trap 'rm -f "$root/apps/apple/VayadTests/StoreScreensTests.swift"' EXIT
 bash "$root/apps/apple/scripts/generate_project.sh"
@@ -52,4 +52,10 @@ for picture in "$out"/*.png; do
   read -r width height < <(sips -g pixelWidth -g pixelHeight "$picture" | awk '/pixel/{print $2}' | xargs)
   [[ "$width $height" == "$size" ]] || { echo "$picture is $width x $height, not $size" >&2; exit 1; }
 done
-ls -l "$out"/*.png
+# The Premium regression tests also visit screens. Only these free captures belong in the listing.
+mkdir -p "$out/listing"
+for name in preview invoice line dates import number sender invoice-dark; do
+  test -s "$out/$name.png"
+  mv "$out/$name.png" "$out/listing/"
+done
+ls -l "$out/listing/"*.png

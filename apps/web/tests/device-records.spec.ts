@@ -357,7 +357,13 @@ test('the next person to get in on a shared computer finds nothing of the last o
   // With a place on the device, the next person starts with a clean one.
   session.setPaid(true);
   await session.login(2);
-  // A new account is offered the setup, which can stand in front before the header is drawn.
-  await expect(page.locator('.app-header').or(page.getByRole('heading',{name:'How will you use Vayad?'})).first()).toBeVisible();
+  // The header can appear while the new account's profile loads. Setup replaces it.
+  const skip = action(page,'Skip for now');
+  await expect(skip).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Private content');
   await expect.poll(()=>kept(page)).toEqual([]);
+  await skip.click();
+  await expect(page.locator('.app-header')).toBeVisible();
+  await expect(page.locator('body')).not.toContainText('Private content');
+  expect(await kept(page)).toEqual([]);
 });

@@ -18,10 +18,10 @@ function replyTo(url: URL): unknown {
   return about.map(name => world[name]).find(Boolean) ?? world[url.pathname];
 }
 
-async function open(page: Page) {
+async function open(page: Page, paid = true) {
   // The pictures can be made on a computer without a network, where the page would say that it is offline.
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', {get: () => true}));
-  const session = await prepare(page, true, SELLER);
+  const session = await prepare(page, paid, SELLER);
   await page.context().route('**/api/v1/personal/**', route => {
     const reply = replyTo(new URL(route.request().url()));
     return reply ? route.fulfill({json: reply}) : route.fulfill({status: 404, json: {detail: 'Not in the made-up business'}});
@@ -36,10 +36,11 @@ async function open(page: Page) {
 
 for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () => {
   test.use({baseURL: 'http://127.0.0.1:4174', ...use, hasTouch: true, contextOptions: {reducedMotion: 'reduce'}});
+  // Keep the Premium journey checks separate from the pictures a store can publish.
   const save = async (page: Page, name: string) => {
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(700);
-    await page.screenshot({path: `store/build/android/${device}-${name}.png`});
+    await page.screenshot({path: `store/build/android/regression/${device}-${name}.png`});
   };
 
   test('home, notices and a client', async ({page}) => {
@@ -99,5 +100,66 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () =>
     const chat = page.getByRole('dialog', {name: 'Chat with Aries'});
     await expect(chat.getByRole('region', {name: /^Invoice/})).toContainText('4,500.00');
     await save(page, 'chat');
+  });
+});
+
+
+const invoice = world['store-invoice'] as {
+  client_name: string; payment_terms_days: number; draft_number: string; payment_instructions: string;
+  sender: {name: string}; invoice: {issue_date: string; currency: string; terms: string; notes: string; items: Record<string, string>[]};
+};
+
+for (const [device, use] of Object.entries(DEVICES)) test.describe(`listing on ${device}`, () => {
+  test.use({baseURL: 'http://127.0.0.1:4174', ...use, hasTouch: true, contextOptions: {reducedMotion: 'reduce'}});
+
+  test('make and review the Standard invoice without a subscription', async ({page}) => {
+    const capture = async (name: string) => {
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity)
+          .map(a => a.finished.catch(() => {})));
+      });
+      await expect(page.getByText(/Premium|Aries/).filter({visible: true})).toHaveCount(0);
+      await page.screenshot({path: `store/build/android/${device}-${name}.png`, animations: 'disabled', caret: 'hide'});
+    };
+    await open(page, false);
+    await page.evaluate(([owner, example]) => {
+      const {sender, invoice: bill, payment_instructions, draft_number} = example;
+      localStorage.setItem('vayad.profile.' + owner, JSON.stringify({use: 'business', name: sender.name, category: 'technology'}));
+      localStorage.setItem('vayad.draft.' + owner, JSON.stringify({
+        currency: bill.currency, clientName: example.client_name, issueDate: bill.issue_date, termsDays: example.payment_terms_days,
+        printedTerms: bill.terms, notes: bill.notes, snapshot: {draft_number, sender, payment_instructions},
+        lines: bill.items.map(item => ({...item, tax_inclusive: false})),
+      }));
+    }, [identity(1), invoice] as const);
+    await page.goto('/#invoices/new');
+    await page.reload();
+    await expect(page.getByTestId('quote-total')).toHaveText('₱10,000.00');
+    await expect(page.getByRole('button', {name: /^Edit line 1: Web design/})).toBeVisible();
+    await capture('invoice');
+    for (const [name, row, title] of [
+      ['line', /^Edit line 1:/, 'Line item 1'],
+      ['dates', /^Dates and currency/, 'Dates and currency'],
+      ['import', /^Import line items/, 'Import line items'],
+      ['number', /^Invoice number/, 'Invoice number'],
+    ] as const) {
+      await page.getByRole('button', {name: row}).click();
+      const sheet = page.getByRole('dialog', {name: title});
+      await expect(sheet).toBeVisible();
+      await capture(name);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+    }
+    await page.emulateMedia({colorScheme: 'dark', reducedMotion: 'reduce'});
+    await page.reload();
+    await expect(page.getByTestId('quote-total')).toHaveText('₱10,000.00');
+    await expect(page.getByRole('heading', {name: 'New invoice'})).toBeInViewport();
+    await capture('invoice-dark');
+    await page.emulateMedia({colorScheme: 'light', reducedMotion: 'reduce'});
+    await page.getByRole('button', {name: 'Review', exact: true}).click();
+    const review = page.getByRole('region', {name: 'Review', exact: true});
+    await expect(review).toContainText('INV-0104');
+    await expect(review).toContainText('10,000.00');
+    await capture('preview');
   });
 });
