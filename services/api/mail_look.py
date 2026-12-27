@@ -148,7 +148,7 @@ def logo_picture(draft: DraftContent, look: Look) -> Picture | None:
     """The invoice's logo, drawn anew on the design's paper. It keeps that ground when a mail app turns the page dark."""
     stored = draft.presentation.logo_png if draft.presentation else None
     mark = _read(stored) if stored else None
-    if mark is None:
+    if mark is None or mark.logo.getchannel("A").getbbox() is None:  # nothing to see: an empty tile is no mark
         return None
     tiled = look.banded or mark.light
     edge = LOGO_ROOM if tiled else 0

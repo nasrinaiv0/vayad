@@ -124,6 +124,12 @@ def test_without_a_logo_the_name_is_the_mark() -> None:
     assert size(None) > size(SAMPLE)
 
 
+def test_a_logo_with_nothing_to_see_leaves_the_name_as_the_mark() -> None:
+    empty = view("emerald", png(Image.new("RGBA", (64, 64), (0, 0, 0, 0))))
+    assert reminder(**empty).attachments == [] and "<img" not in reminder(**empty).html
+    assert summarize(saved(**empty)).head == summarize(saved(**view("emerald", None))).head
+
+
 @pytest.mark.parametrize(("size", "shown"), [((200, 200), LOGO), ((60, 180), LOGO), ((256, 60), LONG_LOGO), ((20, 20), LOGO)])
 def test_the_logo_takes_a_tenth_to_a_seventh_of_the_message(size: tuple[int, int], shown: int) -> None:
     draft = content("imperial", png(Image.new("RGBA", size, "#C02040")))
