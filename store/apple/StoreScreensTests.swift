@@ -62,16 +62,17 @@ import XCTest
 
     func testStoreScreens() async throws {
         try await writeTheInvoice()
-        // A widget opens a locked app in this order: the request, the lock, then the app.
+        // Resume the populated invoice after unlocking. Starting another invoice
+        // deliberately offers to replace it, which would cover the next pictures too.
         // Pictures that need a request come first and share one window: a closed window can still take the next request.
-        AppRouter.shared.open(.newInvoice)
+        AppRouter.shared.open(.openInvoice)
         let window = try show(ready(Unlocking { self.app }))
         try await shoot("invoice-after-unlock", window, needsSheet: true)
         AppRouter.shared.open(.notices)
         try await shoot("notices", window)
         AppRouter.shared.open(.client("River Lane Studio"))
         try await shoot("client", window, needs: "/api/v1/personal/clients/")
-        AppRouter.shared.open(.newInvoice)
+        AppRouter.shared.open(.openInvoice)
         try await Task.sleep(for: .seconds(2.5))
         try Self.scrollToEnd(XCTUnwrap(window.rootViewController?.presentedViewController?.view))
         try await shoot("invoice", window, needsSheet: true)
@@ -127,7 +128,14 @@ import XCTest
     private func shoot(_ name: String, _ window: UIWindow, needs path: String? = nil, needsSheet: Bool = false) async throws {
         if let path { for _ in 0..<80 where !Replies.wasAsked(for: path) { try await Task.sleep(for: .milliseconds(250)) } }
         try await Task.sleep(for: .seconds(4))
-        if needsSheet { XCTAssertNotNil(window.rootViewController?.presentedViewController, "\(name) shows no form") }
+        let presented = window.rootViewController?.presentedViewController
+        if needsSheet {
+            let editor = try XCTUnwrap(presented, "\(name) shows no form")
+            XCTAssertFalse(editor is UIAlertController, "\(name) shows a confirmation instead of the invoice")
+            XCTAssertEqual(draft.lines.count, 3, "\(name) lost the invoice being photographed")
+        } else if name == "notices" || name == "client" {
+            XCTAssertNil(presented, "\(name) is covered by a sheet or alert")
+        }
         if let path { XCTAssertTrue(Replies.wasAsked(for: path), "\(name) shows another screen") }
         try Data().write(to: folder.appending(path: name + ".ready"))
         let taken = folder.appending(path: name + ".taken")

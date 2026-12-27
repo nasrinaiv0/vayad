@@ -29,6 +29,9 @@ test('the header greets by name and changes when someone comes back later in the
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await expect(greeting).toHaveText('Good afternoonDana');
   await expect(page.locator('.profile-avatar')).toHaveAttribute('data-sky', 'day');
+  // Returning to the page also refreshes the plan. Finish intercepted requests before
+  // Playwright closes the context and disposes the fixture's response.
+  await page.context().unrouteAll({behavior: 'wait'});
 });
 
 for (const width of [320, 390, 834, 1440]) test(`at ${width}px the greeting stands between the account and the tools`, async ({page}) => {

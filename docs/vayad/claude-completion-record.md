@@ -14,6 +14,12 @@ Both layouts failed the original overlap test. The independent `review_mobile_va
 
 Codex integrated #42 into the signed-in candidate and verified #43 at `a96e526` and the Apple preview changes on #44. The [handoff](continue.md) identifies the next actions and the [change map](change-map.md) records implementation decisions. Keep [per-revision test results and review findings](verification-2026-12-21.md) separate from deployment, provider and physical-device acceptance.
 
+## 27 December 2026 — store capture and account refresh
+
+Codex checked the [iPhone and iPad captures](https://github.com/nasrinaiv0/vayad/actions/runs/52036746981) from `aab867ed`. A replacement prompt covered the invoice, client and notices. The store test now asks to open the existing three-line invoice, checks that its contents remain and refuses an alert or covered pages. The customer confirmation when starting a new invoice is unchanged.
+
+The greeting test now waits for the background plan check before closing the browser. A local 300 ms delay reproduced the disposed response [seen in CI](https://github.com/nasrinaiv0/vayad/actions/runs/52037737060/job/160899034999). Four delayed repetitions passed with the change. TypeScript and the 13 store checks passed. The separate artwork freshness check still needs the new captures and visual inspection. See the PR for the exact revision and run results. No production code, migration, deployment or signing change in this checkpoint.
+
 ## 20 December 2026 — source and database verification
 
 Independent audit36 review of d12f1ea identified untrusted Git rewrites, duplicate or conflicting flags and stale export wrappers. Codex reproduced eight response or ref failures plus a stale wrapper. The tool now verifies the public GitHub main ref directly and checks schemas precisely. The read-only SQL pins both function bodies, safe search paths and privileges. Checks passed with PR 35 on clean and restored synthetic databases. The 019 baseline failed every required flag as expected. 21 repository tests, 388 API tests, OpenAPI, mypy and Ruff passed on the integrated mail branch. No deployment or remote SQL.

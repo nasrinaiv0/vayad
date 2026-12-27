@@ -65,6 +65,8 @@
 - *iPhone and iPad.* Bars with words over a page have a surface in front of their glass (`vayadReadingGlass`), so text that scrolls below no longer mixes with the total.
 - *Open:* four sessions are checking the 23 points again on the joined version. Their corrections follow in their own commits.
 
+**27 December 2026 — Codex, release evidence.** The picture test now uses `.openInvoice` for an existing invoice. The replacement prompt obscured three listing screens on both devices in the previous evidence. Check fresh iPhone and iPad captures, rebuild the store artwork, inspect each image and run the separate freshness check in `store/README.md`. The browser greeting test also waits for active handlers after the simulated return to the app. No product behavior changed. See the PR for commit and CI receipts. All seven database migrations on this branch need approval and verification first. Apple still needs working signing access on main.
+
 **26 December 2026 — accessibility and speed of the web app, from the fourth reviewer.** 13 points, 11 corrected. Web and Android share this code. No database, contract or server change. All 1080 browser tests passed in that copy.
 
 - *Keyboard on a phone held sideways.* While the keyboard is open and the window is low, the top and bottom of a sheet scroll with it, so the field in use stays visible.
