@@ -357,6 +357,7 @@ test('the next person to get in on a shared computer finds nothing of the last o
   // With a place on the device, the next person starts with a clean one.
   session.setPaid(true);
   await session.login(2);
-  await expect(page.locator('.app-header')).toBeVisible();
+  // A new account is offered the setup, which can stand in front before the header is drawn.
+  await expect(page.locator('.app-header').or(page.getByRole('heading',{name:'How will you use Vayad?'})).first()).toBeVisible();
   await expect.poll(()=>kept(page)).toEqual([]);
 });
