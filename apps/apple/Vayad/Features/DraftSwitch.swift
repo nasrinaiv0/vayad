@@ -49,7 +49,7 @@ private struct DraftSwitch: ViewModifier {
             Text("Opening your invoice…").vayadFont(.callout, .medium)
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
-        .vayadGlass()
+        .vayadReadingGlass()
         .padding(.bottom, 16)
         .accessibilityElement(children: .combine)
     }

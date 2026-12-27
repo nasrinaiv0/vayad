@@ -157,18 +157,24 @@ private struct EditorItems: View {
                     }
             }
             Button(action: add) {
-                Label("Add line item", icon: .add).vayadFont(.callout, .semibold).foregroundStyle(Look.link)
-                    .frame(maxWidth: .infinity, minHeight: Look.control)
+                centred("Add line item", .add)
             }
             .disabled(draft.lines.count >= DraftForm.mostLines)
             Button(action: importSheet) {
-                Label("Import", icon: .spreadsheet).vayadFont(.callout, .semibold).foregroundStyle(Look.link)
-                    .frame(maxWidth: .infinity, minHeight: Look.control)
+                centred("Import", .spreadsheet)
             }
             .accessibilityLabel("Import line items from a spreadsheet")
             .disabled(draft.room == 0)
         } header: { Text("Items").vayadFont(.headline).foregroundStyle(Look.ink).textCase(nil) }
         .listRowBackground(Look.surface)
+    }
+
+    /// A label in a list keeps a column for its icon, and the line below starts at its words. In the middle of a row both look wrong.
+    private func centred(_ words: LocalizedStringKey, _ icon: VayadIcon.Name) -> some View {
+        HStack(spacing: 8) { VayadIcon(icon, size: 20); Text(words) }
+            .vayadFont(.callout, .semibold).foregroundStyle(Look.link)
+            .frame(maxWidth: .infinity, minHeight: Look.control)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 
     private var untouched: Bool { draft.lines.count == 1 && draft.lines[0].isBlank }
@@ -296,7 +302,7 @@ private struct TotalBar: View {
             }
         }
         .padding(.leading, 20).padding(.trailing, 10).padding(.vertical, 10)
-        .vayadGlass(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .vayadReadingGlass(in: RoundedRectangle(cornerRadius: 28, style: .continuous))
         // The page behind it needs the room at the largest sizes.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }

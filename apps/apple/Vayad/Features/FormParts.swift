@@ -162,7 +162,7 @@ struct NoteBar: View {
             if let undo { Button("Undo", action: undo).vayadFont(.callout, .semibold).frame(minHeight: Look.control) }
         }
         .padding(.horizontal, 18).padding(.vertical, undo == nil ? 12 : 4)
-        .vayadGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .vayadReadingGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .frame(maxWidth: 480)
         // The page behind it needs the room at the largest sizes.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)

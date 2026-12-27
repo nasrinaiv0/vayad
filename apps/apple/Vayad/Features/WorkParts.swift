@@ -145,7 +145,7 @@ private struct NoticeBar: View {
             } else if notice.isProblem { IconButton("Dismiss", icon: .close, action: close) }
         }
         .padding(.horizontal, 16).padding(.vertical, 4).frame(minHeight: 48)
-        .vayadGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .vayadReadingGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .frame(maxWidth: 480).padding(.horizontal, 16).padding(.top, 6)
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onAppear { AccessibilityNotification.Announcement(notice.words).post() }

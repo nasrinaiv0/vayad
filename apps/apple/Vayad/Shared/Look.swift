@@ -113,6 +113,11 @@ extension View {
     func vayadGlass(in shape: some InsettableShape = Capsule(), interactive: Bool = false) -> some View {
         modifier(VayadGlass(shape: shape, interactive: interactive))
     }
+
+    /// The same glass behind words or an amount. The surface in front of it keeps the page that passes below from mixing with them.
+    func vayadReadingGlass(in shape: some InsettableShape = Capsule()) -> some View {
+        background(Look.surface.opacity(0.86), in: shape).vayadGlass(in: shape)
+    }
 }
 
 private struct VayadGlass<Outline: InsettableShape>: ViewModifier {
@@ -180,7 +185,7 @@ extension Look {
             Text("River Lane Studio").vayadFont(.headline)
             Text("₱62,400.00 is due on 14 January.").vayadFont(.body)
             Text("Saved a moment ago").vayadFont(.footnote).foregroundStyle(Look.muted)
-            Label("Glass is for bars and menus", icon: .layers).padding(14).vayadGlass()
+            Label("Glass is for bars and menus", icon: .layers).padding(14).vayadReadingGlass()
         }
         .padding().frame(maxWidth: .infinity, alignment: .leading)
     }
