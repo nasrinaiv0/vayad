@@ -1,4 +1,5 @@
 import {completeEmailSignIn, emptyAccount} from './helpers';
+import {prepare} from './sessionFixture';
 import {readFile} from 'node:fs/promises';
 import {expect, test} from '@playwright/test';
 
@@ -120,7 +121,7 @@ test('private schedules can be created, paused and canceled, and personal record
 
   await page.goto('/#settings/automation-history');
   await expect(page.getByText('Invoice ready to check')).toBeVisible();
-  await expect(page.getByText('Scheduled for 1 Jan 2027, 00:00')).toBeVisible();
+  await expect(page.getByText('Scheduled for Jan 1, 2027')).toBeVisible();
   await page.screenshot({path: test.info().outputPath('automation-history.png')});
 
   await page.goto('/#settings/export');
@@ -154,4 +155,34 @@ test('private schedules can be created, paused and canceled, and personal record
   expect(result.mailboxes).toEqual([]);
   expect(result).toMatchObject({follow_ups_paused: true, plan: null});
   expect(result).not.toHaveProperty('account');
+});
+
+test.describe('with an account that has invoices', () => {
+  test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}});
+  test('a schedule names the invoice it copies, also after that invoice was changed or when it is an old one', async ({page}) => {
+    const id = (n: number) => `8${n}000000-0000-4000-8000-000000000001`, [changed, latest, old] = [id(1), id(2), id(3)];
+    const names: Record<string, [string, string, string]> = {[changed]: ['INV-0102', 'Haven Coffee', '1500.00'], [latest]: ['INV-0102', 'Haven Coffee', '1700.00'], [old]: ['INV-0001', 'Amihan Studio', '300.00']};
+    const {login} = await prepare(page, true);
+    await page.context().route('https://vayad-fixture.supabase.co/rest/v1/**', route => {
+      const {pathname, searchParams} = new URL(route.request().url()), table = pathname.split('/').at(-1);
+      const asked = (column: string) => Object.keys(names).filter(one => searchParams.get(column)?.includes(one));
+      // The old one is past the first page of saved invoices, so only its id finds it.
+      if (table === 'invoice_drafts') return route.fulfill({json: (searchParams.has('id') ? asked('id') : [latest, changed]).map(one => ({id: one, created_at: '2026-12-08T00:00:00Z', currency: 'PHP', items: [{quantity: '1', unit_price: '300.00'}]}))});
+      if (table === 'invoice_draft_snapshots') return route.fulfill({json: searchParams.has('previous_draft_id') ? [{previous_draft_id: changed}]
+        : asked('draft_id').map(one => ({draft_id: one, number: names[one]![0], client: names[one]![1], total: names[one]![2]}))});
+      if (table === 'recurring_drafts_worker_available') return route.fulfill({json: true});
+      if (table === 'recurring_draft_rules') return route.fulfill({json: [changed, old].map(one => ({id: 'rule-' + one, source_draft_id: one, cadence: 'monthly', timezone: 'Asia/Manila',
+        next_run_at: '2026-12-31T16:00:00Z', last_generated_at: null, enabled: true}))});
+      return route.fallback();
+    });
+    await login();
+    await page.getByText('Skip for now').click();
+    await page.goto('/#settings/recurring');
+    const schedules = page.getByRole('region', {name: 'Saved schedules'}).getByRole('listitem');
+    await expect(schedules).toHaveCount(2);
+    await expect(schedules.nth(0)).toContainText('INV-0102 · Haven Coffee · ₱1,500.00');
+    await expect(schedules.nth(1)).toContainText('INV-0001 · Amihan Studio · ₱300.00');
+    // A day in the person's own format. The job has no hour of its own.
+    await expect(schedules.nth(0)).toContainText('Next run Jan 1, 2027 · Asia/Manila');
+  });
 });
