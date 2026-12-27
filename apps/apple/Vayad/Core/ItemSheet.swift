@@ -171,6 +171,13 @@ struct ItemSheet: Hashable {
         return (whole.isEmpty ? "0" : String(whole)) + (fraction.isEmpty ? "" : "." + fraction)
     }
 
+    /// A number cell of a workbook as text. Excel keeps 0.3 as 0.30000000000000004 and shows 15 digits, so this does too.
+    /// The number is exact: with a fourth decimal, 2.125 is not taken for two thousand where a dot stands between thousands.
+    static func exact(_ value: String) -> String {
+        guard let text = Double(value).map({ String(format: "%.15g", $0) }) else { return value }
+        return text.fits(#"[0-9]{1,3}\.[0-9]{3}"#) ? text + "0" : text
+    }
+
     private static func percent(_ cell: String) -> String? {
         if cell.isEmpty { return "0" }
         guard let value = number(cell), let size = Decimal(string: value, locale: Locale(identifier: "en_US_POSIX")), size <= 100 else { return nil }

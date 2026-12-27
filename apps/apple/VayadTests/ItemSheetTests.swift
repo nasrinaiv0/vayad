@@ -12,6 +12,16 @@ final class ItemSheetTests: XCTestCase {
         Dictionary(uniqueKeysWithValues: sheet.rows.compactMap { if case .skipped(_, let reason) = $0.outcome { ($0.id, reason) } else { nil } })
     }
 
+    func testANumberCellOfAWorkbookIsNeverTakenForThousands() {
+        for place in ["id_ID", "de_DE", "en_PH"] {
+            let locale = Locale(identifier: place)
+            XCTAssertEqual(ItemSheet.number(ItemSheet.exact("2.125"), locale: locale), "2.125", place)
+            XCTAssertEqual(ItemSheet.number(ItemSheet.exact("15"), locale: locale), "15", place)
+            XCTAssertEqual(ItemSheet.number(ItemSheet.exact("0.30000000000000004"), locale: locale), "0.3", place)
+            XCTAssertEqual(ItemSheet.number(ItemSheet.exact("15000"), locale: locale), "15000", place)
+        }
+    }
+
     func testNumbersAreReadExactly() {
         for (cell, number) in ["₱12,000.00": "12000", "1.234,50": "1234.5", "1 234,5": "1234.5", "1\u{00A0}234,5": "1234.5", "USD 99.90": "99.9", "99.90 EUR": "99.9",
                                "12%": "12", "0.10": "0.1", "007": "7", "0": "0", "1,234": "1234", "1,234,567": "1234567", "1.234.567": "1234567", "0,5": "0.5"] {
