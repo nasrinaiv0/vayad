@@ -10,6 +10,11 @@ function readAll(owner: string): Record<string, unknown> {
   } catch { return {}; }
 }
 
+/** Whether anything this account typed still waits to be saved. When that can't be read, it may. */
+export function hasUnsaved(owner: string): boolean {
+  try { return localStorage.getItem(unsavedKey(owner)) !== null; } catch { return true; }
+}
+
 /**
  * What a person typed on a page that has its own Save. It waits on this device, so leaving the page or a reload
  * loses nothing. `forget` belongs after saving, and where the person says they don't want it.
