@@ -230,6 +230,18 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         }
     }
 
+    /// One mistyped digit was answered with "Check your connection or try another sign-in method".
+    func testAMistypedCodeSaysToCheckTheDigits() async throws {
+        let refusing = ServiceStub.service { _ in .init(status: 403, body: #"{"code":403,"error_code":"otp_expired","msg":"Token has expired or is invalid"}"#) }
+        let account = try account(service: refusing, renew: { _ in throw APIError.server(400) })
+        await signIn(account, as: person)
+        XCTAssertNil(account.grant)
+        XCTAssertEqual(account.message, "That code didn’t work. Check the digits, or send a new one.")
+        let down = try self.account(service: ServiceStub.service { _ in throw URLError(.notConnectedToInternet) }, renew: { _ in throw APIError.server(400) })
+        await signIn(down, as: person)
+        XCTAssertEqual(down.message, "Couldn’t sign in. Check your connection or try another sign-in method.")
+    }
+
     func testAnEnrolledSecondFactorIsStillAsked() async throws {
         keep()
         let factor = AccountService.Factor(id: UUID(), factor_type: "totp", status: "verified")

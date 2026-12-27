@@ -237,7 +237,10 @@ final class NativeAccount {
         } catch {
             if generation == attempt {
                 if pending == nil { appleCredential = nil }
-                message = String(localized: "Couldn’t sign in. Check your connection or try another sign-in method.")
+                // The provider answers a mistyped code, a used one and an expired one the same way.
+                let wrongCode = path == "/auth/v1/verify" && (error as? APIError)?.status == 403
+                message = wrongCode ? String(localized: "That code didn’t work. Check the digits, or send a new one.")
+                    : String(localized: "Couldn’t sign in. Check your connection or try another sign-in method.")
             }
         }
     }
