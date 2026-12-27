@@ -140,4 +140,29 @@ test.describe('a payment', () => {
     await expect(sheet).toBeHidden();
     expect(amounts).toEqual(['1500.50', '1500.50']);
   });
+
+  test('of an invoice above a billion can be recorded in full', async ({page}) => {
+    const {login} = await prepare(page, true);
+    const profile = {id: CLIENT, name: 'Amihan Studio', email: 'hello@amihan.example', design: null, estimate_count: 1,
+      money: [{currency: 'IDR', collected: '0.00', due: '5000000000.00', overdue: '0.00'}], activity: [],
+      estimates: [{id: INVOICE, root_id: INVOICE, number: 'INV-0008', issue_date: '2026-12-01', due_date: '2026-12-31', currency: 'IDR', total: '5000000000.00', balance: '5000000000.00', state: 'due'}]};
+    const amounts: string[] = [];
+    await page.route('**/api/v1/personal/clients/**', route => {
+      if (route.request().method() === 'GET') return route.fulfill({json: profile});
+      amounts.push(route.request().postDataJSON().amount);
+      return route.fulfill({json: profile});
+    });
+    await login();
+    await page.getByText('Skip for now').click();
+    await page.goto('/#clients/' + CLIENT);
+    await page.getByRole('button', {name: /Record a payment for INV-0008/}).click();
+    const sheet = page.getByRole('dialog', {name: 'Record a payment'}), amount = sheet.getByLabel(/Amount received/);
+    await expect(amount).toHaveAccessibleDescription('IDR 5,000,000,000.00 will be recorded.');
+    await amount.fill('5,000,000,000.01');
+    await expect(amount).toHaveAccessibleDescription('That is more than the IDR 5,000,000,000.00 left to pay.');
+    await amount.fill('5.000.000.000');
+    await sheet.getByRole('button', {name: 'Record payment'}).click();
+    await expect(sheet).toBeHidden();
+    expect(amounts).toEqual(['5000000000']);
+  });
 });

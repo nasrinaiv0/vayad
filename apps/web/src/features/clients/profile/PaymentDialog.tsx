@@ -2,7 +2,7 @@ import {useEffect, useId, useRef, useState, type FormEvent} from 'react';
 import {AmountField} from '../../../components/ui/AmountField';
 import {Dialog} from '../../../components/ui/Dialog';
 import {ApiError} from '../../../lib/api';
-import {isMore, moneyRule, readAmount} from '../../../lib/amount';
+import {HIGHEST_TOTAL, isMore, moneyRule, readAmount} from '../../../lib/amount';
 import {formatDecimal, localToday} from '../../../lib/format';
 import {currencyDigits} from '../../../lib/markets';
 import {recordPayment, type ClientEstimate, type ClientProfile} from './clientProfile';
@@ -22,7 +22,7 @@ export function PaymentDialog({owner, clientId, estimate, onClose, onSaved}: {
   const form = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const rule = moneyRule(currencyDigits(estimate.currency) ?? 2, false);
+  const rule = moneyRule(currencyDigits(estimate.currency) ?? 2, false, HIGHEST_TOTAL);
   const [amount, setAmount] = useState(estimate.balance);
   const read = readAmount(amount, rule);
   const problem = 'problem' in read ? read.problem

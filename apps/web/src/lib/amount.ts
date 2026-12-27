@@ -11,7 +11,9 @@ export interface AmountRule {
   /** How to write it, for the message. */
   like: string;
 }
-export const moneyRule = (digits: number, zero = true): AmountRule => ({digits, most: 999_999_999.9999, zero, like: digits ? '1500 or 1500.50' : '1500'});
+export const moneyRule = (digits: number, zero = true, most = 999_999_999.9999): AmountRule => ({digits, most, zero, like: digits ? '1500 or 1500.50' : '1500'});
+/** The total of an invoice can be this much, and so can what is paid of it. A price stops at nine digits. */
+export const HIGHEST_TOTAL = 999_999_999_999.9999;
 export const QUANTITY: AmountRule = {digits: 3, most: 999_999.999, zero: false, like: '2 or 2.5'};
 /** The format of a number as the service keeps it: 1500.50. */
 export const EXACT = 'en-US';
@@ -25,6 +27,11 @@ const count = (text: string, mark: Mark) => text.split(mark).length - 1;
 /** A mark the person's own format uses, such as the comma in 1.234,50. */
 const markOf = (type: 'group' | 'decimal', locale: string) => new Intl.NumberFormat(locale, {useGrouping: true}).formatToParts(1_234_567.8).find(part => part.type === type)?.value;
 const LATIN_MARK: ReadonlyMap<string, string> = new Map([['٫', '.'], ['٬', ',']]);
+/** Whether this person writes the mark between thousands, as the dot of 1.500.000 is in Jakarta and in Berlin. */
+export function isBetweenThousands(mark: string, locale = displayLocale()): boolean {
+  const group = markOf('group', locale) ?? '';
+  return (LATIN_MARK.get(group) ?? group) === mark;
+}
 
 const moneyWords = new Map<string, ReadonlySet<string>>();
 /** Whether letters beside a number name money, as PHP, Rp and kr do. "5 mil" is five thousand to many people, so other words are asked about. */
@@ -76,8 +83,7 @@ export function readAmount(typed: string, rule: AmountRule, locale = displayLoca
   }
   if (count(text, mark) > 1) return GROUPED[mark].test(text) ? plain(text.replaceAll(mark, ''), '', rule, locale) : unclear(rule, locale);
   if (fraction.length === 3 && /^[1-9]\d{0,2}$/.test(whole)) {
-    const group = markOf('group', locale) ?? '';
-    if (rule.digits === 0 || (LATIN_MARK.get(group) ?? group) === mark) return plain(whole + fraction, '', rule, locale);
+    if (rule.digits === 0 || isBetweenThousands(mark, locale)) return plain(whole + fraction, '', rule, locale);
     if (rule.digits < 3) return {problem: `Is this ${whole + fraction} or ${amountToType(`${whole}.${fraction.slice(0, rule.digits)}`, locale)}? Write it that way.`};
   }
   return plain(whole, fraction, rule, locale);
