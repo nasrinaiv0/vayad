@@ -210,6 +210,7 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/personal-mailboxes.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/daily-email-limit.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/automatic-follow-ups.sql
+          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/follow-up-invoice.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/client-profiles.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/open-estimates.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/ai-reports.sql

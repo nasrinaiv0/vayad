@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from services.api import follow_up_runner, mailbox_send, main
 from services.api.client_mail import ReadFailed, Reading, ReadRefused
 from services.api.client_reply import ClientEmail
+from services.api.draft_snapshots import DraftContent, create_snapshot
 from services.api.follow_ups import VERSION, choice_token
 from services.api.mail import GMAIL_SCOPES, OUTLOOK_SCOPES
 from services.api.mail_connections import decode_key
@@ -41,6 +42,8 @@ class Job:
         self.renewed: list[tuple[bytes, bytes]] = []
         self.asked: list[tuple[Any, ...]] = []
         self.allow = True
+        self.invoices: list[tuple[UUID, UUID]] = []
+        self.invoice: str | None | Exception = None
         self.failure: Exception | None = None
         self.open = 0
         self.reads: list[tuple[str, Any, str, datetime]] = []
@@ -81,6 +84,12 @@ class Job:
     def finish_follow_up(self, item: UUID, lease: UUID, result: str) -> tuple[None]:
         self.finished.append((item, result))
         return (None,)
+
+    def read_follow_up_invoice(self, item: UUID, lease: UUID) -> tuple[str | None]:
+        self.invoices.append((item, lease))
+        if isinstance(self.invoice, Exception):
+            raise self.invoice
+        return (self.invoice,)
 
     def renew_follow_up_mailbox(self, item: UUID, lease: UUID, old: bytes, new: bytes) -> tuple[bool]:
         self.renewed.append((old, new))
@@ -174,6 +183,60 @@ def test_a_reminder_goes_out_in_the_same_conversation(job: Job) -> None:
         assert name in part and link in part and "Choose when to pay" in part and "PHP 224.00" in part and "Jan 10, 2027" in part
         assert "Invoice EST-22: PHP 224.00" in part and "not a tax invoice" not in part
     assert "<Ana>" not in html.get_content() and "<Studio>" not in html.get_content()
+
+
+def saved_invoice(paid: str = "0", balance: str = "250.00") -> str:
+    content = DraftContent.model_validate({
+        "client_name": "Dirk", "payment_terms_days": 30, "draft_number": "EST-22", "sender": {"name": "NasrinAI <Software> Development"},
+        "invoice": {"currency": "PHP", "issue_date": "2026-12-11", "due_date": "2027-01-10",
+                    "items": [{"description": "Website <design>", "quantity": "2", "unit_price": "125"}]},
+        "payment_methods": [{"name": "PayPal", "details": "", "code": "https://paypal.example/nasrinai"}]})
+    return json.dumps({"snapshot": create_snapshot(content).model_dump(mode="json"), "paid": paid, "balance": balance})
+
+
+def parts(job: Job) -> tuple[str, str]:
+    [(_, _, raw)] = job.smtp
+    message = message_from_bytes(raw, policy=policy.default)
+    assert isinstance(message, EmailMessage)
+    html, text = message.get_body(("html",)), message.get_body(("plain",))
+    assert html is not None and text is not None
+    return html.get_content(), text.get_content().replace("\r\n", "\n")
+
+
+def test_a_reminder_carries_the_saved_invoice_between_the_words_and_the_button(job: Job) -> None:
+    item = job.add()
+    job.invoice = saved_invoice("100.0000", "150.0000")
+    assert run() == {"handled": 1, "sent": 1}
+    [(asked, lease)] = job.invoices
+    assert asked == item and isinstance(lease, UUID)
+    html, text = parts(job)
+    for part in (html, text):
+        assert part.index("due text") < part.index("Invoice EST-22") < part.index("Balance due") < part.index("Pay with PayPal") < part.index("Choose when to pay")
+        for said in ("2 × 125.00", "PHP 250.00", "-PHP 100.00", "PHP 150.00", "Dirk", "Jan 10, 2027", "https://paypal.example/nasrinai"):
+            assert said in part, said
+        assert "Invoice EST-22: PHP 224.00" not in part
+    assert "Website &lt;design&gt;" in html and "NasrinAI &lt;Software&gt; Development" in html and "<design>" not in html
+    assert "background:#16191D" in html.split("Choose when to pay")[0].rsplit("<a ", 1)[1], "the client's choice stays the one dark button"
+    assert "background:#FFFFFF" in html.split("Pay with PayPal")[0].rsplit("<a ", 1)[1]
+    assert "The code to scan" not in html
+
+
+@pytest.mark.parametrize("invoice", [None, psycopg.OperationalError("down"), "{}", '{"snapshot": {"version": 1}, "paid": "0", "balance": "1"}', "not json"])
+def test_a_reminder_goes_out_as_before_when_the_invoice_cannot_be_read(job: Job, invoice: str | None | Exception) -> None:
+    item = job.add()
+    job.invoice = invoice
+    assert run() == {"handled": 1, "sent": 1} and job.finished == [(item, "sent")]
+    html, text = parts(job)
+    assert "Invoice EST-22: PHP 224.00, due Jan 10, 2027" in html and "Invoice EST-22: PHP 224.00, due Jan 10, 2027" in text
+    assert "How to pay" not in html + text and html.count("<a ") == 1
+
+
+def test_an_invoice_whose_stored_total_does_not_add_up_is_never_shown(job: Job) -> None:
+    job.add()
+    job.invoice = saved_invoice().replace('"total": "250.00"', '"total": "2.50"')
+    run()
+    html, _ = parts(job)
+    assert "2.50" not in html and "Invoice EST-22: PHP 224.00" in html
 
 
 @pytest.mark.parametrize(("text", "outcome"), [

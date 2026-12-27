@@ -34,6 +34,8 @@ from pydantic import AfterValidator, Field, Strict, StringConstraints
 from .auth import Identity, VerifiedPrincipal
 from .domain import StrictModel
 from .draft_snapshots import MAX_SNAPSHOT_BYTES, DraftContent
+from .invoice_summary import Ways, payment_ways
+from .invoice_summary import seller_of as _seller
 from .invoice_words import amount_of, day_of, file_name, name_of, sums_of
 from .invoicing import InvoiceTotals, compute_totals
 from .mail import valid_email
@@ -134,11 +136,6 @@ def _plain(value: str) -> str:
     return " ".join("".join(c if c.isprintable() and c not in '"\\<>()[]@,;:' else " " for c in value).split())
 
 
-def _seller(draft: DraftContent) -> str:
-    label = draft.presentation.sender_label if draft.presentation else ""
-    return ((draft.sender.name if draft.sender else "") or label).strip()
-
-
 def envelope(draft: DraftContent, user: VerifiedPrincipal, address: str, *, own_mailbox: bool = False) -> EmailEnvelope:
     """`own_mailbox` is the person's connected mailbox. It takes the replies, and Vayad is not named as the sender."""
     seller = _plain(_seller(draft))[:80]
@@ -188,6 +185,7 @@ def page_pictures(pdf: bytes) -> tuple[list[Page], int]:
 
 
 INK, MUTED = "#16191D", "#5B636D"
+ON_PDF = "the attached PDF"
 
 
 def _text(draft: DraftContent, message: str, head: EmailEnvelope, closing: str) -> str:
@@ -197,9 +195,16 @@ def _text(draft: DraftContent, message: str, head: EmailEnvelope, closing: str) 
     digits = len(totals.total.partition(".")[2])
     rows = [(line.description, amount.total) for line, amount in zip(invoice.items, totals.lines, strict=True)]
     rows.extend((label, "-" + value if label == "Discount" else value) for label, value in sums_of(draft, totals))
+    ways = _ways(draft)
     lines = [message, "", _headline(draft, totals), "", *(f"{label}: {amount_of(value, digits)}" for label, value in rows),
-             "", f"The PDF is attached: {head.attachment}", "", closing]
+             *(["", ways.text] if ways else []), "", f"The PDF is attached: {head.attachment}", "", closing]
     return "\n".join(lines).strip() + "\n"
+
+
+def _ways(draft: DraftContent) -> Ways | None:
+    """The pages already show how to pay. A page can't be pressed, so each payment link gets a button under them."""
+    ways = payment_ways(draft, pdf=ON_PDF)
+    return ways if ways and ways.buttons else None
 
 
 def _headline(draft: DraftContent, totals: InvoiceTotals) -> str:
@@ -219,6 +224,9 @@ def compose(draft: DraftContent, message: str, head: EmailEnvelope, *, shown: in
         f'<img src="cid:page-{number}" width="640" alt="{escape(headline if number == 1 else f"Page {number} of the invoice")}" '
         f'style="display:block;width:100%;max-width:640px;height:auto;margin:0 0 12px;border:0;color:{INK};font-size:16px;line-height:24px">'
         for number in range(1, shown + 1))
+    ways = _ways(draft)
+    pay = (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 12px;background:#FFFFFF;border-radius:16px">'
+           f'<tr><td style="padding:20px 24px">{ways.html}</td></tr></table>' if ways else "")
     rest = f"{more} more {'page' if more == 1 else 'pages'} in the attached PDF.<br>" if more else ""
     html = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -226,7 +234,7 @@ def compose(draft: DraftContent, message: str, head: EmailEnvelope, *, shown: in
 <body style="margin:0;padding:0;background:#EEF0F3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <div style="display:none;max-height:0;overflow:hidden">{escape(headline)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF0F3"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px"><tr><td>{note}{pages}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px"><tr><td>{note}{pages}{pay}
 <p style="margin:0;padding:8px 4px;color:{MUTED};font-size:13px;line-height:19px;word-break:break-word">{rest}{escape(closing)}</p>
 </td></tr></table></td></tr></table></body></html>"""
     return html, _text(draft, message, head, closing)

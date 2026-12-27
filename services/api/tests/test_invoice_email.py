@@ -123,6 +123,22 @@ def test_the_message_adds_no_second_layout_of_the_invoice(mail: Mail) -> None:
     assert "Service 1" in mail.sent[0].mail["text"]
 
 
+def test_each_payment_link_is_a_button_under_the_pages(mail: Mail) -> None:
+    ways = [{"name": "PayPal", "details": "pay@example.test", "code": "https://paypal.example/altavera"},
+            {"name": "Bank <transfer>", "details": "Example Bank 0000 1111"}, {"name": "GCash", "details": "", "code": "upi://pay?pa=altavera@example"}]
+    mail.post(draft=invoice(SPEC, payment_methods=ways))
+    message = mail.sent[0].mail
+    html, text = message["html"], message["text"]
+    assert html.index("cid:page-1") < html.index("How to pay") < html.index("Sent by Altavera Studio")
+    assert html.count("<a ") == 1 and 'href="https://paypal.example/altavera"' in html and "Opens paypal.example" in html
+    assert "Pay with PayPal" in html and "Bank &lt;transfer&gt;" in html and "<transfer>" not in html and "upi://" not in html + text
+    assert "The code to scan for GCash is on the attached PDF." in html
+    assert "How to pay\nPayPal:\npay@example.test\nPay with PayPal: https://paypal.example/altavera" in text
+    # Without a link there is nothing to press, and the pages already say how to pay.
+    mail.post(draft=invoice(SPEC, payment_methods=ways[1:]), send_id="93000000-0000-4000-8000-000000000002")
+    assert "How to pay" not in mail.sent[1].mail["html"] + mail.sent[1].mail["text"]
+
+
 def test_the_preview_is_the_same_picture_the_client_gets(mail: Mail) -> None:
     shown = mail.post(PREVIEW_PATH)[1]["pages"]
     mail.post()
