@@ -244,9 +244,14 @@ async def verified_identity(request: Request, call_next):  # type: ignore[no-unt
         scheme, _, token = credentials[0].partition(" ")
         if scheme.lower() == "bearer" and token:
             try:
-                request.state.verified_principal = await run_in_threadpool(
+                principal = await run_in_threadpool(
                     auth.verify, token, workspaces[0], request.app.state.jwt_config,
                     request.app.state.membership_resolver)
+                if principal and principal.suspended and not (
+                    request.method in {"GET", "POST"} and request.url.path == "/api/v1/account/deletion/apple"
+                ):
+                    return JSONResponse({"detail": "Account scheduled for deletion"}, status_code=423)
+                request.state.verified_principal = principal
             except auth.MembershipUnavailable:
                 # Public catalogs remain readable without a principal. Session checks
                 # must signal an outage without converting it to a logout or Free plan.

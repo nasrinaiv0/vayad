@@ -16,3 +16,11 @@ Codex owns this draft on the main baseline `7faf1e19`. Do not enable scheduling 
 3. Add web and Android settings, scheduling, suspended sign-in and explicit reactivation. Clear only that account’s local data. Update the privacy and retention disclosures, support instructions and policy hashes. Document backup retention, legal holds, pending cloud objects and subscription management accurately.
 4. Inspect the eight new synthetic recovery captures after Xcode tests. Finish device checks. Validate sign-out, session expiry, reactivation, stale exports and the exact deadline across clients.
 5. Obtain separate approval for the migration, worker credentials and release. Rehearse on synthetic data. Confirm readiness, alerts, backups and failure recovery before accepting real requests. When rolling back, preserve existing requests and deadlines. Never reset the queue, shorten the grace period or erase production data as a test.
+
+## PR #70 continuation from 141d7641
+
+Codex owns the personal API lock, shared web and Android account gate and leased worker. Test the authenticated 423 signal and narrow Apple exception first. Then exercise status, explicit scheduling, stale sessions, deadline and reactivation with synthetic accounts. Test leased work with fake providers only. Existing manual requests must retain their own path. Never activate the worker, change a real account or publish a build from this checkpoint.
+
+### PR #70 · suspended personal API access
+
+Codex extended the verified identity middleware from 141d7641. Only a validated personal session with the exact suspended response receives 423, with GET and POST on the Apple disconnect path still subject to owner checks. The new test reproduced 503 before the fix. All 139 focused API tests, Ruff and strict mypy passed after it. Continue the [recovery handoff](account-recovery-handoff.md) with web and Android gating and the isolated worker. No live operation or release approval.
