@@ -28,6 +28,8 @@ Codex integrated #42 into the signed-in candidate and verified #43 at `a96e526` 
 
 ## 28 December 2026 — AutoFill, Paste and sign-in codes
 
+Codex traced both simulator export failures in run 52239787142 to the prefix shared by four code images. The exporter now recognizes dark, large and authenticator variants before the default. The extraction test checks all four names. Rerun the native jobs at this revision.
+
 Codex added the native Apple Paste control to the existing one-time-code field in `Features/SignInCode.swift`. The keyboard, VoiceOver and paste have one input. Six visual places react to focus and entry. Both Reduce Motion settings disable their animation. An email code and an authenticator code still use their own verification path. No app clipboard polling, persistence, new dependency or logging. The resend countdown uses its deadline when returning from Mail.
 
 The old reader took the first six digits even from longer input. `Core/VerificationDigits.swift` rejects ambiguous, mixed and oversized entries, preserves leading zeros and rejects duplicate submissions. The initial two source tests failed. All four portable XCTests passed with Swift 6.2.3. Swift syntax and 183 repository tests passed. The simulator capture suite includes code entry in light, dark, narrow large type and authenticator mode. Codex should check the run on the PR and test a real Mail suggestion and native paste on a device. Delivery is a separate hosted Auth setting.

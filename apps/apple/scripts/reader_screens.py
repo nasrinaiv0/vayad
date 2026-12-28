@@ -57,7 +57,8 @@ SCREENS = {
     "SettingsScreensTests/testSetupOfABusinessAndOfOnePerson": ("settings-setup-business-dark", "settings-setup-business"),
     "SettingsScreensTests/testSetupOnThisDevice": ("settings-setup-large", "settings-setup-side", "settings-setup"),
     "SettingsScreensTests/testSigningIn": (
-        "settings-front-dark", "settings-front", "settings-signin-dark", "settings-signin-large", "settings-signin", "settings-code",
+        "settings-front-dark", "settings-front", "settings-signin-dark", "settings-signin-large", "settings-signin",
+        "settings-code-dark", "settings-code-large", "settings-code-factor", "settings-code",
         "settings-password-dark", "settings-password-large", "settings-password"),
     "SettingsScreensTests/testTheLockAndTheWidgets": (
         "settings-locked-dark", "settings-locked-large", "settings-locked", "settings-cover", "settings-widgets-dark", "settings-widgets"),

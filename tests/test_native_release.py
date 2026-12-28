@@ -379,6 +379,8 @@ class NativeReleaseTests(unittest.TestCase):
             listed = ("ReaderTests/", "ChatScreensTests/", "PhoneScreensTests/", "IntroScreensTests/")
             work = {test: list(names) for test, names in reader.SCREENS.items() if not test.startswith(listed)}
             self.assertIn("work-home", work["WorkScreensTests/testHomeScreens"])
+            for variant in ("code", "code-dark", "code-large", "code-factor"):
+                self.assertIn("settings-" + variant, work["SettingsScreensTests/testSigningIn"])
             self.assertIn("invoice-review", work["InvoiceScreensTests/testTheReview"])
             for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, *chain(*work.values()), "debug"):
                 source = folder / (name + ".png")

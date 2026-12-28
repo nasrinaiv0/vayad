@@ -22,6 +22,8 @@ The owner decided on 27 December: "Compare plans" and the "With Premium" section
 
 **28 December 2026 — Codex, native code entry**
 
+The four code images have distinct export names. Check the new mobile run for iPhone and iPad after the duplicate-name fix.
+
 On `codex/apple-code-autofill`, see the [verification record](claude-completion-record.md). Inspect the Apple `code`, `code-dark`, `code-large` and `code-factor` captures. Verify AutoFill with Mail enabled, native Paste with one copied code, a failed attempt, a resend after leaving Mail and a second factor. Check the system's Reduce Motion switch and the app's motion setting. Use a controlled inbox after approval. Do not attach codes, addresses or credentials. A merge deploys Vercel and triggers a new TestFlight upload. The website and Android UI have no code changes in this branch.
 
 **27 December 2026 — PR #60 is live, and the store pictures were made again for the first release**
