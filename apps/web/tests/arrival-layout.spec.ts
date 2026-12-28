@@ -37,6 +37,23 @@ test('larger text fits the sign-in page and email code step', async ({page}) => 
   }
 });
 
+test('short phones keep both legal links visible with larger text', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 664});
+  await page.addInitScript(() => localStorage.setItem('vayad.preferences', JSON.stringify({textSize: 'larger', intro: false})));
+  await page.goto('/#signin');
+  await page.getByLabel('Email address').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const name of ['Terms of Service', 'Privacy Policy']) {
+    await expect(page.getByRole('button', {name, exact: true})).toBeInViewport({ratio: 1});
+  }
+  const logo = await page.getByRole('button', {name: 'Vayad home'}).boundingBox();
+  const heading = await page.getByRole('heading', {name: 'Sign in to Vayad'}).boundingBox();
+  expect(logo!.width).toBeGreaterThanOrEqual(44);
+  expect(logo!.x + logo!.width).toBeLessThanOrEqual(heading!.x);
+  expect(Math.abs(logo!.y - heading!.y)).toBeLessThan(2);
+  await expect(page.getByLabel('Password', {exact:true})).toHaveCount(0);
+});
+
 for (const [width,height] of [[320,568],[390,664],[430,764],[844,390],[834,1112],[1280,720],[1440,900]] as const) {
   test(`sign-in controls fit at ${width}×${height}`, async ({page})=>{
     await page.setViewportSize({width,height});

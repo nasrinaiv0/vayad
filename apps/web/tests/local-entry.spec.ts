@@ -1,7 +1,7 @@
 import {expect, test, type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {noHorizontalOverflow, setDetails} from './helpers';
-import {prepare,identity} from './sessionFixture';
+import {prepare,identity, skipSetupToHome} from './sessionFixture';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
 const action = (page: Page, name: string) => page.getByRole('button',{name,exact:true});
@@ -38,7 +38,7 @@ test('sign in is explicit and the brand returns to the start',async ({page})=>{
   await expect(page).toHaveURL(/#signin$/);
   await expect(page.getByLabel('Email address')).toBeEditable();
   await action(page,'Vayad home').click();
-  await expect(action(page,'Browse templates')).toBeVisible();
+  await expect(action(page,'Browse templates')).toHaveCount(0);
 });
 
 for(const colorScheme of ['dark','light'] as const) {
@@ -52,7 +52,7 @@ for(const colorScheme of ['dark','light'] as const) {
     for (const [width,height] of [[320,568],[390,844],[430,932],[834,1194],[1440,900],[844,390]] as const) {
       await page.setViewportSize({width,height});
       await expect.poll(()=>page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-      for (const label of ['Sign in','Browse templates']) {
+      for (const label of ['Sign in']) {
         const button=action(page,label);
         await expect(button).toBeVisible();
         if (height >= 568) await expect(button).toBeInViewport({ratio:1});
@@ -103,14 +103,14 @@ test('the glider completes a visible loop and the desktop header stays clear of 
   }
 });
 
-test('signed-out entry offers sign-in and preview only, with no editor or storage bootstrap',async ({page})=>{
+test('signed-out entry offers sign-in only, with no editor or storage bootstrap',async ({page})=>{
   await arrive(page);
   await expect(action(page,'Create an invoice')).toHaveCount(0);
   await expect(page.getByText('Sign in to create an invoice.')).toBeVisible();
   await expect(action(page,'Sign in')).toBeVisible();
-  await expect(action(page,'Browse templates')).toBeVisible();
+  await expect(action(page,'Browse templates')).toHaveCount(0);
   // A slow press on Android must press the control, never select its label.
-  for (const label of ['Sign in','Browse templates']) await expect(action(page,label)).toHaveCSS('user-select','none');
+  for (const label of ['Sign in']) await expect(action(page,label)).toHaveCSS('user-select','none');
   await expect(page.getByText('Sign in to create an invoice.')).toHaveCSS('user-select','auto');
   await expect(page.locator('.app-header,.bill-to,.bottom')).toHaveCount(0);
   expect(await page.evaluate(()=>localStorage.getItem('vayad.local-cleared'))).toBeNull();
@@ -124,7 +124,7 @@ test('old links, private links, browser Back and reload cannot restore an unsign
     localStorage.setItem('vayad.contacts.local-v1','local-client');
     localStorage.setItem('vayad.preferences',JSON.stringify({intro:false}));
   });
-  for(const route of ['local/invoices/new','local/clients','local/settings/backup','local/home','invoices/new','local/invoices/new?status=draft','local/automation']){
+  for(const route of ['templates','local/templates','local/invoices/new','local/clients','local/settings/backup','local/home','invoices/new','local/invoices/new?status=draft','local/automation']){
     await page.goto('/#'+route);
     await expect(page.getByRole('heading',{name:'Sign in to Vayad'})).toBeVisible();
     await expect(page.locator('.app-header,.bill-to,.bottom,.onboarding,.step-guide')).toHaveCount(0);
@@ -136,56 +136,6 @@ test('old links, private links, browser Back and reload cannot restore an unsign
   await expect(page.getByLabel('Email address')).toBeEditable();
   expect(calls).toEqual([]);
   expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBe('private-device-name');
-});
-
-for(const offline of [false,true]) {
-  test('public templates stay read-only with '+(offline?'unavailable':'available')+' premium previews',async ({page})=>{
-    if(offline)await page.route('**/api/v1/designs/collection',route=>route.abort());
-    const calls:string[]=[];
-    page.on('request',r=>{if(/\/api\/v1\/(?!designs\/collection)|supabase\.co/.test(r.url()))calls.push(new URL(r.url()).pathname);});
-    await arrive(page);
-    await action(page,'Browse templates').click();
-    await expect(page.getByRole('heading',{name:'Templates',exact:true})).toBeVisible();
-    await expect(page.locator('.bottom,.app-header,.bill-to')).toHaveCount(0);
-    const back=action(page,'Back to Vayad');
-    await expect(back).toHaveCSS('border-top-width','0px');
-    await expect(back).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-    expect(await back.evaluate(el=>el.clientHeight)).toBeGreaterThanOrEqual(44);
-    if(offline)await expect(page.getByText('More designs couldn’t load.')).toBeVisible();
-    else {
-      await action(page,'Next design').click();
-      await expect(page.locator('.carousel-caption p')).toHaveText('Imperial Navy2 of 9 · Premium');
-      await expect(page.locator('.carousel-caption p svg')).toBeVisible();
-      await expect(action(page,'Sign in to see plans')).toBeVisible();
-      await action(page,'Previous design').click();
-    }
-    await expect(action(page,'New invoice')).toHaveCount(0);
-    await expect(page.locator('.carousel')).not.toContainText('In use');
-    await action(page,'Sign in to use this').click();
-    await expect(page.getByLabel('Email address')).toBeEditable();
-    await page.goBack();
-    await expect(page.getByRole('heading',{name:'Templates',exact:true})).toBeVisible();
-    await action(page,'Back to Vayad').click();
-    await expect(action(page,'Sign in')).toBeVisible();
-    expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.includes('local-v1')))).toEqual([]);
-    expect(calls).toEqual([]);
-  });
-}
-
-test('the public support link and the old template bookmark allow previews only',async({page})=>{
-  await page.goto('/support');
-  await page.locator('summary', {hasText: 'How do I use a template?'}).click();
-  await page.getByRole('link',{name:'Browse templates'}).click();
-  await expect(page).toHaveURL(/#templates$/);
-  for(const hash of ['#templates','#local/templates']){
-    await page.goto('/'+hash);
-    await expect(action(page,'Sign in to use this')).toBeVisible();
-    await expect(page.locator('.bottom,.app-header,.bill-to')).toHaveCount(0);
-    for(const width of [320,390,834,1440]){
-      await page.setViewportSize({width,height:746});
-      expect(await noHorizontalOverflow(page)).toBe(true);
-    }
-  }
 });
 
 test('an old device link can clear only unowned records and never opens them',async({page})=>{
@@ -229,13 +179,13 @@ test('a blocked clear leaves existing records in place and reports the problem',
 test('only a verified account can start a draft and logging out protects every route',async ({page,context})=>{
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto('/#invoices/new');
   await setDetails(page,{client:'Verified client'});
   await expect.poll(()=>page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),identity(1))).toContain('Verified client');
   expect(await page.evaluate(()=>localStorage.getItem('vayad.draft.local-v1'))).toBeNull();
   await page.reload();
-  await expect(page.locator('.bill-to')).toContainText('Verified client');
+  await expect(page.locator('.bill-to')).toContainText('Verified client',{timeout:15000});
   const tab=await context.newPage();
   await tab.goto('http://127.0.0.1:4174/#invoices/new');
   await tab.getByText('Skip for now').click();
@@ -255,7 +205,7 @@ test('only a verified account can start a draft and logging out protects every r
   expect(await page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),identity(1))).toBeNull();
 });
 
-test('installed Android previews all eight locked designs without a service or an account',async({page})=>{
+test('installed Android gates bundled designs even offline',async({page})=>{
   const requests:string[]=[];
   await page.route(/\/api\/v1\/|\.supabase\.co\//,route=>{
     requests.push(new URL(route.request().url()).pathname);
@@ -266,16 +216,9 @@ test('installed Android previews all eight locked designs without a service or a
     Object.assign(window,{Capacitor:{getPlatform:()=> 'android',Plugins:{VayadSecureSession}}});
   });
   await arrive(page);
-  await action(page,'Browse templates').click();
-  await action(page,'See all').click();
-  const tiles=page.locator('.design-tile[data-locked=true]');
-  await expect(tiles).toHaveCount(8);
-  await expect(tiles.locator('.design-state')).toHaveText(Array.from({length:8},()=>'Premium locked'));
-  await expect(tiles.first()).toContainText('Imperial Navy');
-  await expect(tiles.last()).toContainText('Minimal Luxe');
-  await tiles.first().click();
-  await action(page,'Sign in to see plans').click();
+  await expect(action(page,'Browse templates')).toHaveCount(0);
+  await page.goto('/#templates');
   await expect(page.getByLabel('Email address')).toBeEditable();
-  await expect(page.locator('.bill-to,.app-header,.bottom')).toHaveCount(0);
+  await expect(page.locator('.bill-to,.app-header,.bottom,.design-tile,.designs')).toHaveCount(0);
   expect(requests).toEqual([]);
 });

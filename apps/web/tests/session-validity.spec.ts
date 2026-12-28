@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {answerSender, editLine, setDetails} from './helpers';
-import {prepare, identity} from './sessionFixture';
+import {prepare, identity, skipSetupToHome} from './sessionFixture';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
 
@@ -28,7 +28,7 @@ test('an expired account cannot keep editing offline while the provider retries 
   await page.clock.install({time:new Date('2026-12-21T02:15:00Z')});
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toBeVisible();
   await page.route('**/auth/v1/token**',route=>route.fulfill({status:503,json:{message:'Unavailable'}}));
@@ -41,7 +41,7 @@ test('an expired account cannot keep editing offline while the provider retries 
 test('clearing cookies blocks navigation and pending device writes without waiting for a refresh',async ({page})=>{
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto('/#settings/invoice-defaults');
   await page.getByLabel('Sender name').fill('Pending sender');
   await page.context().clearCookies();
@@ -55,7 +55,7 @@ test('clearing cookies blocks navigation and pending device writes without waiti
 test('a cleared browser session locks the editor on foregrounding, including a queued save',async ({page})=>{
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toBeVisible();
   await page.context().clearCookies();
@@ -65,7 +65,7 @@ test('a cleared browser session locks the editor on foregrounding, including a q
 });
 
 for(const problem of ['rejected','malformed','damaged','stalled'] as const) {
-  test('a '+problem+' Android vault read offers a reset and keeps public previews available',async ({page})=>{
+  test('a '+problem+' Android vault read offers a reset and keeps templates closed',async ({page})=>{
     const state={reset:false};
     await page.exposeFunction('readVault',()=>{
       if(state.reset)return {value:null};
@@ -85,8 +85,7 @@ for(const problem of ['rejected','malformed','damaged','stalled'] as const) {
     await expect(page.getByLabel('Email address')).toHaveCount(0);
     expect(state.reset).toBe(false);
     await page.getByRole('button',{name:'Vayad home'}).click();
-    await page.getByRole('button',{name:'Browse templates'}).click();
-    await expect(page.locator('.carousel-caption')).toContainText('Standard');
+    await expect(page.getByRole('button',{name:'Browse templates'})).toHaveCount(0);
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
     await page.getByRole('button',{name:'Reset saved sign-in'}).click();
     await page.getByRole('button',{name:'Cancel'}).click();
@@ -117,7 +116,7 @@ test('a successful refresh keeps the editor available beyond the previous expiry
   await page.clock.install({time:new Date('2026-12-21T02:15:00Z')});
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toBeVisible();
   const user={id:identity(1),role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{}};
@@ -246,7 +245,7 @@ for (const denied of ['new','previous','late plan'] as const) {
   test('a '+denied+' session denial during refresh respects the newest verification',async({page})=>{
     const {login}=await prepare(page);
     await login();
-    await page.getByText('Skip for now').click();
+    await skipSetupToHome(page);
     await page.goto('/#invoices/new');
     await expect(page.locator('.bill-to')).toBeVisible();
     // Use the installed SDK with our isolated auth server. Control when the

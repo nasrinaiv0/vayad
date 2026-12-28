@@ -1,6 +1,7 @@
 package com.nasrinai.vayad;
 
 import android.os.Bundle;
+import android.content.Intent;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -10,8 +11,48 @@ import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebViewClient;
 
 public class MainActivity extends BridgeActivity {
+    private String providerResult;
+    private FoldViewport viewport;
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        if (viewport != null) viewport.start();
+    }
+
+    @Override
+    public void onStop() {
+        if (viewport != null) viewport.stop();
+        super.onStop();
+    }
+
+    synchronized String takeProviderResult() {
+        String result = providerResult;
+        providerResult = null;
+        return result;
+    }
+
+    // Capture before Capacitor sees the intent. The WebView never navigates to the callback.
+    private synchronized boolean captureProvider(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) return false;
+        String raw = intent.getDataString();
+        intent.setData(null);
+        if (!raw.startsWith(getPackageName() + "://signed-in?") && !raw.startsWith(getPackageName() + "://signed-in#")) return false;
+        String code = ProviderFlow.code(getPackageName(), raw);
+        providerResult = code == null ? "" : code;
+        return true;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        boolean returned = captureProvider(intent);
+        super.onNewIntent(intent);
+        if (returned && bridge != null) bridge.triggerWindowJSEvent("vayadProviderReturn");
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        captureProvider(getIntent());
         registerPlugin(SecureSessionPlugin.class);
         registerPlugin(InvoicePdfPlugin.class);
         super.onCreate(savedInstanceState);
@@ -41,6 +82,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void load() {
         super.load();
+        viewport = new FoldViewport(this, bridge.getWebView());
+        // Android draws a dark contrast scrim over the application's own navigation surface.
+        if (android.os.Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         // The outer WebView indicator is separate from the document's nested scrollers.
         bridge.getWebView().setVerticalScrollBarEnabled(false);
         WebSettings settings = bridge.getWebView().getSettings();
@@ -48,6 +92,9 @@ public class MainActivity extends BridgeActivity {
         // expands each invoice label independently. Preserve system text zoom.
         settings.setMinimumFontSize(1);
         settings.setMinimumLogicalFontSize(1);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);

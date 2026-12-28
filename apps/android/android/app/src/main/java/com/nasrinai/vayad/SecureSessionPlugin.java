@@ -1,6 +1,8 @@
 package com.nasrinai.vayad;
 
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.content.SharedPreferences;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
@@ -25,6 +27,7 @@ import org.json.JSONObject;
 public class SecureSessionPlugin extends Plugin {
     private static final String KEYSTORE = "AndroidKeyStore";
     private static final String ALIAS = "com.nasrinai.vayad.session.v1";
+    private static final String PENDING = "pending_provider";
     private static final String RECORD = "encrypted_session";
     private static final String CIPHER = "AES/GCM/NoPadding";
     private static final int NONCE_BYTES = 12;
@@ -68,20 +71,7 @@ public class SecureSessionPlugin extends Plugin {
             return;
         }
         try {
-            if (encoded.length() > MAX_ENCODED_LENGTH) {
-                throw new GeneralSecurityException("Stored session exceeds the supported size");
-            }
-            ByteBuffer record = ByteBuffer.wrap(Base64.decode(encoded, Base64.NO_WRAP));
-            if (record.remaining() < NONCE_BYTES + 16) {
-                throw new GeneralSecurityException("Invalid stored session");
-            }
-            byte[] nonce = new byte[NONCE_BYTES];
-            record.get(nonce);
-            byte[] encrypted = new byte[record.remaining()];
-            record.get(encrypted);
-            Cipher cipher = Cipher.getInstance(CIPHER);
-            cipher.init(Cipher.DECRYPT_MODE, key(keyStore(), false), new GCMParameterSpec(128, nonce));
-            call.resolve(new JSObject().put("value", new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8)));
+            call.resolve(new JSObject().put("value", decrypt(encoded, false)));
         } catch (GeneralSecurityException | IOException | IllegalArgumentException error) {
             call.reject("Secure session could not be read", "SESSION_UNAVAILABLE");
         }
@@ -100,16 +90,7 @@ public class SecureSessionPlugin extends Plugin {
             return;
         }
         try {
-            Cipher cipher = Cipher.getInstance(CIPHER);
-            cipher.init(Cipher.ENCRYPT_MODE, key(keyStore(), true));
-            byte[] encrypted = cipher.doFinal(cleartext);
-            byte[] nonce = cipher.getIV();
-            if (nonce.length != NONCE_BYTES) {
-                throw new GeneralSecurityException("Invalid session cipher nonce");
-            }
-            byte[] record = ByteBuffer.allocate(nonce.length + encrypted.length)
-                .put(nonce).put(encrypted).array();
-            if (!preferences().edit().putString(RECORD, Base64.encodeToString(record, Base64.NO_WRAP)).commit()) {
+            if (!preferences().edit().remove(PENDING).putString(RECORD, encrypt(cleartext, false)).commit()) {
                 throw new IOException("Secure session write failed");
             }
             call.resolve();
@@ -122,12 +103,89 @@ public class SecureSessionPlugin extends Plugin {
     public synchronized void clear(PluginCall call) {
         try {
             keyStore().deleteEntry(ALIAS);
-            if (!preferences().edit().remove(RECORD).commit()) {
+            if (!preferences().edit().remove(RECORD).remove(PENDING).commit()) {
                 throw new IOException("Secure session removal failed");
             }
             call.resolve();
         } catch (GeneralSecurityException | IOException error) {
             call.reject("Secure session could not be cleared", "SESSION_UNAVAILABLE");
+        }
+    }
+
+    private String decrypt(String encoded, boolean pending) throws GeneralSecurityException, IOException {
+        if (encoded.length() > MAX_ENCODED_LENGTH) {
+            throw new GeneralSecurityException("Stored session exceeds the supported size");
+        }
+        ByteBuffer record = ByteBuffer.wrap(Base64.decode(encoded, Base64.NO_WRAP));
+        if (record.remaining() < NONCE_BYTES + 16) {
+            throw new GeneralSecurityException("Invalid stored session");
+        }
+        byte[] nonce = new byte[NONCE_BYTES];
+        record.get(nonce);
+        byte[] encrypted = new byte[record.remaining()];
+        record.get(encrypted);
+        Cipher cipher = Cipher.getInstance(CIPHER);
+        cipher.init(Cipher.DECRYPT_MODE, key(keyStore(), false), new GCMParameterSpec(128, nonce));
+        if (pending) cipher.updateAAD(PENDING.getBytes(StandardCharsets.UTF_8));
+        return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
+    }
+
+    private String encrypt(byte[] cleartext, boolean pending) throws GeneralSecurityException, IOException {
+        Cipher cipher = Cipher.getInstance(CIPHER);
+        cipher.init(Cipher.ENCRYPT_MODE, key(keyStore(), true));
+        if (pending) cipher.updateAAD(PENDING.getBytes(StandardCharsets.UTF_8));
+        byte[] encrypted = cipher.doFinal(cleartext);
+        byte[] nonce = cipher.getIV();
+        if (nonce.length != NONCE_BYTES) {
+            throw new GeneralSecurityException("Invalid session cipher nonce");
+        }
+        byte[] record = ByteBuffer.allocate(nonce.length + encrypted.length)
+            .put(nonce).put(encrypted).array();
+        return Base64.encodeToString(record, Base64.NO_WRAP);
+    }
+
+    @PluginMethod
+    public synchronized void openProvider(PluginCall call) {
+        try {
+            ProviderFlow flow = new ProviderFlow(getContext().getPackageName(), call.getString("provider"));
+            ((MainActivity)getActivity()).takeProviderResult();
+            String pending = System.currentTimeMillis() + ":" + flow.verifier;
+            if (!preferences().edit().putString(PENDING, encrypt(pending.getBytes(StandardCharsets.UTF_8), true)).commit()) {
+                throw new IOException();
+            }
+            getActivity().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(flow.url)).addCategory(Intent.CATEGORY_BROWSABLE));
+            call.resolve();
+        } catch (GeneralSecurityException | IOException | RuntimeException error) {
+            preferences().edit().remove(PENDING).apply();
+            call.reject("Could not start browser sign-in");
+        }
+    }
+
+    @PluginMethod
+    public synchronized void cancelProvider(PluginCall call) {
+        ((MainActivity)getActivity()).takeProviderResult();
+        if (preferences().edit().remove(PENDING).commit()) call.resolve();
+        else call.reject("Could not cancel browser sign-in");
+    }
+
+    @PluginMethod
+    public synchronized void takeProvider(PluginCall call) {
+        try {
+            String code = ((MainActivity)getActivity()).takeProviderResult();
+            String pending = preferences().getString(PENDING, null);
+            if (code == null || pending == null) {
+                call.resolve(new JSObject());
+                return;
+            }
+            if (!preferences().edit().remove(PENDING).commit()) throw new IOException();
+            String verifier = ProviderFlow.restore(decrypt(pending, true), System.currentTimeMillis());
+            if (code.isEmpty() || verifier == null) {
+                call.resolve(new JSObject().put("retry", true));
+                return;
+            }
+            call.resolve(new JSObject().put("code", code).put("verifier", verifier));
+        } catch (GeneralSecurityException | IOException | RuntimeException error) {
+            call.reject("Could not restore browser sign-in");
         }
     }
 }

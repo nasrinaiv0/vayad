@@ -36,7 +36,6 @@ import {isLocalHash, navigate, parseRoute, useHash} from './lib/router';
 import {useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
 import {captureMailReturn} from './features/mail/mailReturn';
 
-const PublicTemplates = lazy(() => import('./features/templates/DesignGallery').then(m => ({default:m.PublicTemplates})));
 const PreviousLocalData = lazy(() => import('./features/landing/PreviousLocalData'));
 const RemindersPage = lazy(() => import('./features/channels/RemindersPage').then(m => ({default: m.RemindersPage})));
 const ChoosePayDate = lazy(() => import('./features/followUps/ChoosePayDate').then(m => ({default: m.ChoosePayDate})));
@@ -146,9 +145,6 @@ function Root() {
   // Old editor links pass through the same gate as every other private route.
   if (!user && (legacy || !fixtureWorkspace)) {
     if (localData) return <Suspense fallback={<Boot/>}><PreviousLocalData/></Suspense>;
-    if (hash === '#templates' || hash === '#local/templates') {
-      return <Suspense fallback={<Boot/>}><PublicTemplates/></Suspense>;
-    }
     const signIn = !!hash && parseRoute(hash).view !== 'start';
     return <main className="content full-screen" key={hash === '#settings/delete' ? 'deletion' : signIn ? 'signin' : 'start'}>
       <div className="view"><Landing key={rejection} signIn={signIn} rejected={!!rejection}/></div>

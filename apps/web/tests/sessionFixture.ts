@@ -1,6 +1,12 @@
 import {expect, type Page} from '@playwright/test';
 import {emptyAccount} from './helpers';
 
+/** Setup may still have a pending Back. Wait for Home before testing a different bookmark. */
+export async function skipSetupToHome(page: Page) {
+  await page.getByText('Skip for now').click();
+  await expect(page.getByRole('heading', {name: 'Home', level: 1, exact: true})).toBeVisible();
+}
+
 export const identity=(n:number)=>('00000000-0000-4000-8000-'+String(n).padStart(12,'0'));
 export async function prepare(page:Page, paid=false, name='River Lane') {
   let number=1;

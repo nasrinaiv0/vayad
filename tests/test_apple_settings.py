@@ -140,7 +140,7 @@ class AppleSettingsTests(unittest.TestCase):
         words = [text for pair in re.findall(r"sub: '([^']+)',\s*text: '([^']+)'", ask) for text in pair]
         data = (WEB / "privacyRequestData.ts").read_text()
         for block in ("REQUEST_NAMES", "REQUEST_STATES"):
-            words += re.findall(r": '([^']+)'", re.search(rf"{block}[^=]*= \{{(.*?)\}}", data, re.S)[1])
+            words += re.findall(r": '([^']+)'", re.search(rf"{block}[^=]*= \{{(.*?)\}}", data, re.DOTALL)[1])
         self.assertGreater(len(words), 12)
         for text in words:
             self.assertIn(f'"{text}"', core)

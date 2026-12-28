@@ -6,6 +6,20 @@ Codex · Independent of the in-progress native work. On main `c908385`, the temp
 
 The initial configuration tests failed on the old implementation. The updated server passed 1,390 API tests with three warnings, Ruff, strict mypy on 145 files and generated contract checks. Provider replies were simulated. The artifact test covers saving the vector design with an inline picture, loading it again and printing the resulting PDF. Vercel confirmed `VAYAD_OPENROUTER_TEMPLATE_MODEL=z-ai/glm-5.3:free` in Production and Preview. No account access, generation quality or actual charge was tested with OpenRouter. The next authorized server release must include this change to use it.
 
+## 27 December 2026 — Password sign-in on web and Android
+
+On 28 December, Codex reproduced the two yellow underlines while typing. Both the icon container and the nested input rendered a focus shadow. The shared sign-in styles now use a single neutral fill, icon and label emphasis, with a system outline in forced colors. The six new sign-in focus checks failed before the change and passed after it on Chromium, Firefox and WebKit for web and simulated Android. Reviewed both dark surfaces with synthetic long text. TypeScript and the production build passed. See the current PR for hosted checks and the Android capture.
+
+Codex added **Use a password** to the shared sign-in form for existing accounts. Email codes stay first. The new path uses the installed Supabase client and the same user, MFA, plan and device checks. It cannot register an account. The form clears passwords on submit, method change, leaving the screen and backgrounding. It never stores a password in React state. Deletion keeps its existing verification.
+
+The tests reproduced a missing control, focus staying on the switch, clipped links on short phones and a disabled provider looking like a mistyped password. The Android check also used to accept a screen without the second method. It now requires both enabled buttons in the isolated WebView. In the expired sign-in tests, skipping setup traverses history. The test now follows **New invoice** from Home so a pending Back cannot replace a forced URL.
+
+On 28 December, Codex reproduced the clipped legal links at 390 × 664 with larger text. A hosted retry still clipped the first link. Below 720 pixels the plane and heading now share a row. The plane keeps its 44-pixel Home target. A screenshot revealed an extra 44 pixels above the password heading, which failed a new WebKit check before the final style change. The two methods now align.
+
+The local run passed 219 password, arrival, session, device record and entry cases plus 18 temporary screenshot checks across Chromium, Firefox and WebKit. After the alignment fix, all 54 arrival and password cases and all 18 screenshot checks passed again. The browser tests now wait for Home when skipping setup before following another route. This keeps an outstanding Back transition from replacing the test's next action.
+
+Local checks include 178 repository tests, all eight mobile access checks, Ruff on the changed Python files and a production bundle with TypeScript. See the pull request for browser results, hosted mobile verification and the commit. Before release, check autofill, keyboard dismissal, backgrounding, sign-out and Back on a clean Android install. No migration, entitlement, secret, native Apple change or new dependency.
+
 ## 22 December 2026 — Android build dependency
 
 Codex · PR #43. The [foundation failure](https://github.com/nasrinaiv0/vayad/actions/runs/50929232095/job/157217064165) at `96a77a7` reproduced on both lockfiles. Keep Capacitor 9.2.0. The scoped Android override selects MIT-licensed `plist` 5.0.1. A clean install, strict npm audit with zero findings, dependency tree, CycloneDX SBOM, CLI version, type check, web build and Capacitor sync passed. The separate `review_mobile_vayad` session verified the lock, SBOM and direct, wrapper and default-import XML checks on Node 24.22.3. The local Gradle run could not recognize the installed SDK 37.2 platform. Use the latest hosted build and emulator receipts before accepting packaging. No product, signing or release configuration changed. The updated [handover](next-agent.md) also records the 176 passing combined Chromium checks in the [verification guide](verification-2026-12-21.md).
@@ -783,6 +797,14 @@ Codex · [Firefox failure on the new head](https://github.com/nasrinaiv0/vayad/a
 ## 27 December 2026 — Codex, reconcile the PR #60 verification record
 
 In the rehearsal of `689be920` with `e787bf06`, both branches had added records in the first paragraph of the verification log. Move the PR’s notes to the end to allow Git to keep the main branch’s invoice models and TestFlight checks. No history rewrite. Review the combined source in isolation and rerun hosted checks before considering a release.
+
+## Codex · PR #66 · Signed-in mobile release candidate
+
+Supersedes earlier password, guest and public template instructions. The welcome and deep links now require sign-in for templates and work. Web and Android use email codes, Google and Apple. Android uses the system browser with single-use PKCE and protected storage. Added fold handling, app zoom lock, flat navigation, equal AI consent controls and fitting automation buttons. A 720 × 360 posture change originally put Send off screen. The focused composer now stays above the tabs. Signed-out legal, support, deletion and clear-local-data routes stay available.
+
+See [Android provider and device checks](android-provider-sign-in.md). The offline synthetic bundle built with 137 Gradle tasks and 14 native tests. Type checking passed. The repository run had one obsolete terms check, corrected with 15 settings and eight mobile checks passing. The 54-case browser run had a timeout restoring the invoice while under load. The focused rerun passed the two-tab logout, fold continuity, consent and automation checks. Repeat the signed device, real service and end-to-end checks after integration with #68 and #69. No production rollout or store upload.
+
+Codex reconciled this record with main at 7faf1e19. The following Apple password notes are historical. PR #69 removes that method from native clients.
 
 ## 27 December 2026 — Codex · App Review access on Apple
 

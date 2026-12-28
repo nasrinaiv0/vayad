@@ -7,6 +7,7 @@ from xml.etree import ElementTree
 
 PACKAGE = "com.nasrinai.vayad.debug"
 EMAIL = "Email me a sign-in code"
+PASSWORD = "Use a password"
 PROVIDERS = {"Continue with Apple", "Continue with Google"}
 EDITOR = {"New invoice", "Create an invoice", "Review & finalize", "Add line item"}
 
@@ -46,26 +47,21 @@ def main() -> None:
         for label in target:
             actions[label] = ((x + right) // 2, (y + bottom) // 2)
 
-    if actions.keys() & EDITOR:
+    if labels & (EDITOR | {"Guest", "Continue as guest", "Tester", "Browse templates"}):
         raise SystemExit("Unexpected editor control on a public screen.")
     if screen == "film" and "Skip" in actions and "Play with sound" in actions:
         print(*actions["Skip"])
-    elif screen == "welcome" and "Sign in" in actions and "Browse templates" in actions and any(
-        "Sign in to create an invoice" in label for label in labels
-    ):
-        print(*actions["Browse templates"])
-    elif screen == "templates" and "Sign in" in actions and any(
-        "Preview any design" in label for label in labels
-    ) and any("Standard" in label for label in labels) and "See all" in actions:
+    elif screen == "welcome" and "Sign in" in actions and "Browse templates" not in labels:
         print(*actions["Sign in"])
-    elif screen == "signin" and "Sign in to Vayad" in labels and EMAIL in actions and not labels & PROVIDERS:
+    elif screen == "signin" and "Sign in to Vayad" in labels and PASSWORD not in labels and {EMAIL, *PROVIDERS} <= actions.keys():
         # Stop at the account gate. Never type an address or trigger a provider.
         print("ready")
     else:
         # Only allow-listed flags go to CI, never raw accessibility text.
         print("Public screen flags:",
               "gallery=", "Templates" in labels, "heading=", "Sign in to Vayad" in labels,
-              "email=", EMAIL in labels, "action=", EMAIL in actions, "provider=", bool(labels & PROVIDERS),
+              "email=", EMAIL in labels, "action=", EMAIL in actions, "password_option=", PASSWORD in actions,
+              "provider=", bool(labels & PROVIDERS),
               "unavailable=", any("Sign-in is unavailable" in label for label in labels),
               "storage=", "Reset saved sign-in" in labels, file=sys.stderr)
         raise SystemExit(1)

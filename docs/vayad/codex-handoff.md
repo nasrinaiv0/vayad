@@ -44,6 +44,14 @@ Store captures use one free account and the same INV-0104 and PHP 10,000.00 as t
 
 Read-only comparison with Supabase ended at `20261226010000_real_invoices`. Restoring a disposable PostgreSQL 17.12 database built through that file, then applying all eight newer migrations, passed 22 SQL checks and the concurrent message test. This was synthetic data. No live migration, signing, publication or release.
 
+**27 December 2026 — Codex, existing password accounts on web and Android**
+
+In the 28 December follow-up, `apps/web/tests/signin-focus.spec.ts` reproduces both inset lines while typing an email or password. `components.css` now gives focus to the whole sign-in surface. Verify the real Android keyboard and system high contrast on device. No changes to the bottom navigation.
+
+Branch `codex/existing-account-password` starts from `3460d6e2`. See [sign-in](sign-in-and-designs.md) and the [verification record](claude-completion-record.md). The shared form calls the standard password grant. It does not create or recover passwords. Test it with `apps/web/tests/account-password.spec.ts` on the isolated fixture. The emulator checks for both controls offline. Never type credentials in CI. The iOS and iPadOS work is separate on [#64](https://github.com/nasrinaiv0/vayad/pull/64).
+
+Run the password and arrival tests together. The latter includes the short-screen legal link regression at 390 × 664 with larger text and the heading alignment when switching methods. When skipping setup before another route, wait for Home via `skipSetupToHome`. Verify CI and inspect the Android emulator capture on the proposed commit, then confirm the approved signed build on a clean device. An approved merge deploys the website and builds a signed Android bundle. It starts no TestFlight upload. Store release remains a separate decision.
+
 **27 December 2026 — Codex, PR #60 follow-up.**
 
 The owner asked to fix the blockers and failed tests against the advanced branch. Starting from `846cf420` and checking against main `e787bf06`. Reproduce the stale store pictures and free-account mismatch, check recent Apple and browser failures, compare the database ledger, rehearse the unapplied changes privately, and check the remaining financial and release risks. Keep this PR unmerged. No live writes, signing, deployment or publication.
@@ -1099,6 +1107,14 @@ Codex prepared the pending calculations and currency changes on #43 over 4ae85e7
 ## 22 December 2026 — Resume from the draft PRs
 
 Codex · [Start here](continue.md) then read the [P0–P3 work and next tests](next-agent.md). Use the current #43 and #44 head SHAs from GitHub. Implementation references are 2ac2011 and 6710c1a. Keep verified sign-in, server financial authority, the patched Android dependency and one reminder preview. Check export permissions at action time, then reproduce the unresolved payment cases with synthetic fixtures. The December 21 verification record is historical. Keep both PRs in draft until separately authorized. No production, signing, paid or store activity.
+
+## Codex · PR #66 · Signed-in mobile release candidate
+
+Supersedes earlier password, guest and public template instructions. The welcome and deep links now require sign-in for templates and work. Web and Android use email codes, Google and Apple. Android uses the system browser with single-use PKCE and protected storage. Added fold handling, app zoom lock, flat navigation, equal AI consent controls and fitting automation buttons. A 720 × 360 posture change originally put Send off screen. The focused composer now stays above the tabs. Signed-out legal, support, deletion and clear-local-data routes stay available.
+
+See [Android provider and device checks](android-provider-sign-in.md). The offline synthetic bundle built with 137 Gradle tasks and 14 native tests. Type checking passed. The repository run had one obsolete terms check, corrected with 15 settings and eight mobile checks passing. The 54-case browser run had a timeout restoring the invoice while under load. The focused rerun passed the two-tab logout, fold continuity, consent and automation checks. Repeat the signed device, real service and end-to-end checks after integration with #68 and #69. No production rollout or store upload.
+
+Codex reconciled this record with main at 7faf1e19. The following Apple password notes are historical. PR #69 removes that method from native clients.
 
 ## 27 December 2026 — Codex · App Review access on Apple
 
