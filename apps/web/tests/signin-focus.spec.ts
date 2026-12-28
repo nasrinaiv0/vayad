@@ -9,19 +9,18 @@ for (const android of [false,true]) {
       Object.assign(window,{Capacitor:{getPlatform:()=>'android',Plugins:{VayadSecureSession}}});
     });
     await page.goto('/#signin');
-    for (const label of ['Email address','Password']) {
-      if (label==='Password') await page.getByRole('button',{name:'Use a password'}).click();
-      const input=page.getByLabel(label,{exact:true});
-      const box=input.locator('..');
-      await input.blur();
-      const idle=await box.evaluate(el=>getComputedStyle(el).backgroundColor);
-      await input.click();
-      await page.keyboard.type(label==='Password'?'sample':'long.address.for.layout@example.test');
-      await expect(input).toBeFocused();
-      await expect(input).toHaveCSS('box-shadow','none');
-      await expect(box).toHaveCSS('box-shadow','none');
-      await expect(input).toHaveCSS('outline-style','none');
-      await expect(box).not.toHaveCSS('background-color',idle);
-    }
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    await expect(page.getByRole('button',{name:/password|guest|tester/i})).toHaveCount(0);
+    const input=page.getByLabel('Email address',{exact:true});
+    const box=input.locator('..');
+    await input.blur();
+    const idle=await box.evaluate(el=>getComputedStyle(el).backgroundColor);
+    await input.click();
+    await page.keyboard.type('long.address.for.layout@example.test');
+    await expect(input).toBeFocused();
+    await expect(input).toHaveCSS('box-shadow','none');
+    await expect(box).toHaveCSS('box-shadow','none');
+    await expect(input).toHaveCSS('outline-style','none');
+    await expect(box).not.toHaveCSS('background-color',idle);
   });
 }

@@ -2,11 +2,9 @@
 
 ## Web and Android sign-in
 
-Everyone can view public templates. Sign in before making an invoice. Email codes remain the default and can create a new account. The web app also offers Apple and Google. Android keeps external providers off until return links are verified.
+Sign in to open templates, invoicing and the workspace. Apple and Google use an external browser on Android. Email codes can create a new account. Deletion verification is for existing accounts only. Help, policies and deletion instructions remain public.
 
-People who already have a password can select **Use a password**, enter their email address and current password, then select **Sign in**. This submits only to Supabase Auth. It never sets a password, creates an account or sends an email. **Use an email code** switches back and clears the password. Deletion verification remains separate.
-
-The account gate still checks the current user, authenticator, plan and device limit. Test with synthetic identities in `apps/web/tests/account-password.spec.ts` and use the [native checklist](native-acceptance.md) before a store release. Never put private access details in Git, fixtures, screenshots or build logs.
+The account gate still checks the current user, authenticator, plan and device limit. Test with synthetic identities in `apps/web/tests/android-provider.spec.ts` and use the [native checklist](native-acceptance.md) before a store release. Never put private access details in Git, fixtures, screenshots or build logs.
 
 ## Original onboarding design
 

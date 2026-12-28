@@ -98,16 +98,10 @@ class AppleSettingsTests(unittest.TestCase):
         self.assertNotIn("changeBusiness", own)
 
     def test_signing_in_says_that_the_terms_apply(self):
-        web = (WEB / "TermsLine.tsx").read_text()
-        apple = (SWIFT / "Features/SignInView.swift").read_text()
-        line = web.split('signin-fine">{introduction} ')[1].split("</p>")[0]
+        line = (WEB / "TermsLine.tsx").read_text().split("signin-fine\">")[1].split("</p>")[0]
         sentence = re.sub(r"\s+", " ", line).strip()
-        self.assertTrue(sentence.startswith("By continuing you agree to the Terms of Service."))
-        for intro in ("New here? Signing in creates your account.", "Passwords work for existing accounts."):
-            self.assertIn(intro, web)
-            if intro.startswith("New here") or "usingPassword" in apple:
-                self.assertIn(f"{intro} {sentence}", apple)
-        self.assertIn("Vayad is for people 18 and over.", apple)
+        self.assertIn(sentence, (SWIFT / "Features/SignInView.swift").read_text())
+        self.assertIn("Vayad is for people 18 and over.", (SWIFT / "Features/SignInView.swift").read_text())
 
     def test_ready_made_terms_have_the_web_apps_words(self):
         web = (WEB.parent / "terms/terms.ts").read_text()

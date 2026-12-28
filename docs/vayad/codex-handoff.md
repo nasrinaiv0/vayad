@@ -1075,3 +1075,9 @@ Codex prepared the pending calculations and currency changes on #43 over 4ae85e7
 ## 22 December 2026 — Resume from the draft PRs
 
 Codex · [Start here](continue.md) then read the [P0–P3 work and next tests](next-agent.md). Use the current #43 and #44 head SHAs from GitHub. Implementation references are 2ac2011 and 6710c1a. Keep verified sign-in, server financial authority, the patched Android dependency and one reminder preview. Check export permissions at action time, then reproduce the unresolved payment cases with synthetic fixtures. The December 21 verification record is historical. Keep both PRs in draft until separately authorized. No production, signing, paid or store activity.
+
+## Codex · PR #66 · Signed-in mobile release candidate
+
+Supersedes earlier password, guest and public template instructions. The welcome and deep links now require sign-in for templates and work. Web and Android use email codes, Google and Apple. Android uses the system browser with single-use PKCE and protected storage. Added fold handling, app zoom lock, flat navigation, equal AI consent controls and fitting automation buttons. A 720 × 360 posture change originally put Send off screen. The focused composer now stays above the tabs. Signed-out legal, support, deletion and clear-local-data routes stay available.
+
+See [Android provider and device checks](android-provider-sign-in.md). The offline synthetic bundle built with 137 Gradle tasks and 14 native tests. Type checking passed. The repository run had one obsolete terms check, corrected with 15 settings and eight mobile checks passing. The 54-case browser run had a timeout restoring the invoice while under load. The focused rerun passed the two-tab logout, fold continuity, consent and automation checks. Repeat the signed device, real service and end-to-end checks after integration with #68 and #69. No production rollout or store upload.

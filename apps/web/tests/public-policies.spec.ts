@@ -27,9 +27,9 @@ test('public policies, deletion and support work without script, provider, login
     await expect(page.locator('body')).toHaveCSS('background-image','none');
     if(path==='support') {
       const answer=page.locator('details').filter({hasText:'How do I use a template?'});
-      await expect(answer.getByRole('link',{name:'Browse templates'})).toBeHidden();
+      await expect(answer.getByRole('link',{name:'Sign in to view templates'})).toBeHidden();
       await answer.locator('summary').click();
-      await expect(answer.getByRole('link',{name:'Browse templates'})).toHaveAttribute('href','/#templates');
+      await expect(answer.getByRole('link',{name:'Sign in to view templates'})).toHaveAttribute('href','/#signin');
       expect(await page.getByRole('heading',{level:2}).allTextContents()).toEqual(['Start','Invoices','Payments','Templates','Automation','Aries','Account & privacy']);
     }
     if(path==='delete-account'){

@@ -154,7 +154,6 @@ jobs:
             artifacts/android/SHA256SUMS
             artifacts/android/android-introduction.png
             artifacts/android/android-welcome.png
-            artifacts/android/android-templates.png
             artifacts/android/android-signin.png
             artifacts/android/android-last.png
           if-no-files-found: error

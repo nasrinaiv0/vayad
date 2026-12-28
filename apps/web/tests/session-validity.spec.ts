@@ -65,7 +65,7 @@ test('a cleared browser session locks the editor on foregrounding, including a q
 });
 
 for(const problem of ['rejected','malformed','damaged','stalled'] as const) {
-  test('a '+problem+' Android vault read offers a reset and keeps public previews available',async ({page})=>{
+  test('a '+problem+' Android vault read offers a reset and keeps templates closed',async ({page})=>{
     const state={reset:false};
     await page.exposeFunction('readVault',()=>{
       if(state.reset)return {value:null};
@@ -85,8 +85,7 @@ for(const problem of ['rejected','malformed','damaged','stalled'] as const) {
     await expect(page.getByLabel('Email address')).toHaveCount(0);
     expect(state.reset).toBe(false);
     await page.getByRole('button',{name:'Vayad home'}).click();
-    await page.getByRole('button',{name:'Browse templates'}).click();
-    await expect(page.locator('.carousel-caption')).toContainText('Standard');
+    await expect(page.getByRole('button',{name:'Browse templates'})).toHaveCount(0);
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
     await page.getByRole('button',{name:'Reset saved sign-in'}).click();
     await page.getByRole('button',{name:'Cancel'}).click();

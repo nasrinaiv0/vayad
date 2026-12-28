@@ -2,6 +2,9 @@ import {useSyncExternalStore} from 'react';
 
 /** The installed shell supplies a marker even when the native bridge fails to initialize. */
 type Vault = {
+  openProvider(input:{provider:'apple'|'google'}): Promise<void>;
+  cancelProvider(): Promise<void>;
+  takeProvider(): Promise<{code?:string;verifier?:string;retry?:boolean}>;
   read(): Promise<{value: string | null}>;
   write(input: {value: string}): Promise<void>;
   clear(): Promise<void>;
@@ -16,6 +19,7 @@ const shell = typeof window === 'undefined' ? undefined :
   (window as Window & {Capacitor?: {getPlatform?: () => string; Plugins?: {VayadSecureSession?: Vault; VayadPDF?: Picker; SystemBars?: Bars}}}).Capacitor;
 export const android = typeof document !== 'undefined' &&
   (document.querySelector('meta[name="vayad-android"]') !== null || shell?.getPlatform?.() === 'android');
+if (android) document.documentElement.dataset.android = 'true';
 /** Keeps the clock, the battery and the navigation bar readable over a dark or a light page. */
 export function darkBars(dark: boolean): void {
   void shell?.Plugins?.SystemBars?.setStyle({style: dark ? 'DARK' : 'LIGHT'}).catch(() => undefined);
@@ -106,6 +110,21 @@ function sessionStore(bridge: Vault | undefined) {
       } else temporary.delete(key);
     },
   };
+}
+
+const providers = android ? shell?.Plugins?.VayadSecureSession : undefined;
+export async function openAndroidProvider(provider:'apple'|'google') {
+  if (!providers?.openProvider) return false;
+  await bounded(providers.openProvider({provider}));
+  return true;
+}
+
+export async function cancelAndroidProvider() {
+  if (providers?.cancelProvider) await bounded(providers.cancelProvider());
+}
+
+export async function takeAndroidProvider() {
+  return providers?.takeProvider ? bounded(providers.takeProvider()) : null;
 }
 
 export const androidStorage = android ? sessionStore(shell?.Plugins?.VayadSecureSession) : null;

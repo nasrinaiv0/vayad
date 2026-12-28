@@ -75,7 +75,7 @@ class MobileAccessTests(unittest.TestCase):
             for valid, sign_in in [(False, ""), (False, node("Sign in", False)), (False, node("Sign in", True, False)),
                                    (True, node("Sign in"))]:
                 window.write_text("<hierarchy>" + node("Sign in to create an invoice.", False) + sign_in +
-                                  node("Browse templates") + "</hierarchy>")
+                                  "</hierarchy>")
                 result = self.run_check(CONTROLS, str(window), "welcome")
                 self.assertEqual(result.returncode == 0, valid)
                 if valid:
@@ -86,20 +86,14 @@ class MobileAccessTests(unittest.TestCase):
                 result = self.run_check(CONTROLS, str(window), "film")
                 self.assertEqual(result.returncode == 0, valid)
 
-            window.write_text("<hierarchy>" + node("Sign in", True) + node("Standard, 1 of 14", True) +
-                              node("Preview any design. Sign in to create an invoice.", False) + "</hierarchy>")
-            result = self.run_check(CONTROLS, str(window), "templates")
-            self.assertNotEqual(result.returncode, 0, "The bundled Premium preview has not appeared yet")
-            window.write_text(window.read_text().replace("</hierarchy>", node("See all") + "</hierarchy>"))
-            result = self.run_check(CONTROLS, str(window), "templates")
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout.strip(), "90 140")
-            code, password = node("Email me a sign-in code"), node("Use a password")
+            code = node("Email me a sign-in code")
+            google, apple = node("Continue with Google"), node("Continue with Apple")
+            buttons = code + google + apple
             for valid, content in [
-                (False, ""), (False, code), (False, password),
-                (False, code + node("Use a password", False)), (False, code + node("Use a password", True, False)),
-                (False, code + password + node("Continue with Apple")), (False, code + password + node("Create an invoice")),
-                (True, code + password),
+                (False, ""), (False, code), (False, google + apple),
+                (False, code + google), (False, code + apple),
+                (False, buttons + node("Use a password")), (False, buttons + node("Continue as guest")),
+                (False, buttons + node("Create an invoice")), (True, buttons),
             ]:
                 window.write_text("<hierarchy>" + node("Sign in to Vayad", False) + content + "</hierarchy>")
                 result = self.run_check(CONTROLS, str(window), "signin")
@@ -109,7 +103,9 @@ class MobileAccessTests(unittest.TestCase):
         package = 'package="com.nasrinai.vayad.debug"'
         button = f'<node {package} class="android.widget.Button" clickable="true" enabled="true" bounds="[5,8][21,28]">'
         label = f'<node {package} enabled="true" text="Email me a sign-in code"/>'
-        heading = f'<node {package} text="Sign in to Vayad"/>' + button + label.replace("Email me a sign-in code", "Use a password") + '</node>'
+        heading = f'<node {package} text="Sign in to Vayad"/>'
+        for provider in ("Continue with Apple", "Continue with Google"):
+            heading += button + label.replace("Email me a sign-in code", provider) + '</node>'
         with tempfile.TemporaryDirectory() as tmp:
             window = Path(tmp) / "window.xml"
             for valid, action in [
@@ -118,7 +114,7 @@ class MobileAccessTests(unittest.TestCase):
                 (False, button.replace('enabled="true"', 'enabled="false"') + label + '</node>'),
                 (False, button + label.replace('vayad.debug', 'unrelated') + '</node>'),
                 (False, button.replace('[21,28]', '[5,28]') + label + '</node>'),
-                (False, button + label + '</node>' + f'<node {package} text="Continue with Google"/>'),
+
             ]:
                 window.write_text('<hierarchy>' + heading + action + f'<node {package} text="private@host.invalid"/></hierarchy>')
                 result = self.run_check(CONTROLS, str(window), "signin")
@@ -135,7 +131,7 @@ class MobileAccessTests(unittest.TestCase):
         def welcome(x: int) -> str:
             nodes = "".join(
                 f'<node package="com.nasrinai.vayad.debug" text="{text}" clickable="{click}" enabled="true" bounds="[{x},100][{x + 20},180]"/>'
-                for text, click in [("Sign in to create an invoice.", "false"), ("Sign in", "true"), ("Browse templates", "true")])
+                for text, click in [("Sign in to create an invoice.", "false"), ("Sign in", "true")])
             return f"<hierarchy>{nodes}</hierarchy>"
 
         # A tap during an entrance transition can land as a long press on a slow emulator.
@@ -173,7 +169,7 @@ class MobileAccessTests(unittest.TestCase):
             docs = list((android / "www").rglob("index.html"))
             self.assertEqual(len(docs), 6)
             for doc in docs:
-                self.assertIn("viewport-fit=contain", doc.read_text())
+                self.assertIn("viewport-fit=contain, minimum-scale=1, maximum-scale=1, user-scalable=no", doc.read_text())
                 self.assertIn("Content-Security-Policy", doc.read_text())
                 self.assertNotIn("viewport-fit=cover", doc.read_text())
                 self.assertIn("viewport-fit=cover", (repo / "dist" / doc.relative_to(android / "www")).read_text())

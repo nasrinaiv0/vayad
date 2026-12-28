@@ -183,3 +183,18 @@
   .map-lines path { stroke: CanvasText; }
   .collection-map button:not(.map-plus), .map-plus > span, .plan-row, .map-tools, .map-zoom { border: 1px solid ButtonText; }
 }
+
+/* Keep controls at finger size even as the diagram fits a folded display. */
+:root[data-android] .map-view { --plus-room: 22px; scrollbar-width: none; }
+:root[data-android] .collection-map { --tap: calc(44px / var(--map-scale)); }
+:root[data-android] .map-timing { margin-top: var(--tap); }
+:root[data-android] .map-plus {
+  width: var(--tap); height: var(--tap);
+  margin: 0; inset-block-start: calc(-1 * var(--tap)); inset-inline-start: calc(-.5 * var(--tap));
+}
+:root[data-android] .map-plus ~ .map-plus { inset-inline-start: calc(100% - .5 * var(--tap)); }
+:root[data-android] .map-plus > span {
+  width: calc(24px / var(--map-scale)); height: calc(24px / var(--map-scale));
+  background: var(--accent); color: var(--on-accent); box-shadow: none;
+}
+:root[data-android] .map-plus svg { width: calc(16px / var(--map-scale)); height: calc(16px / var(--map-scale)); }

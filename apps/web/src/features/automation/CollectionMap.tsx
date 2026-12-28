@@ -54,7 +54,7 @@ export function CollectionMap({map, scope, options, whose, busy, editable, match
   const path = held ? 'review' : results?.[0]?.path, own = whose === 'own';
   const card = (item: MapStep) => ({item, own, answer: shape.answer, problem: problems.has(item.index), onOpen: on.step});
   const folder = folderLabel(scope, options, whose);
-  const style = {'--columns': columns, '--steps': steps, ...(view.zoom === 1 ? {} : {'--view': view.viewWidth + 'px', transform: `scale(${view.zoom})`})} as CSSProperties;
+  const style = {'--map-scale': view.zoom, '--columns': columns, '--steps': steps, ...(view.zoom === 1 ? {} : {'--view': view.viewWidth + 'px', transform: `scale(${view.zoom})`})} as CSSProperties;
   return <div className="map-view" ref={view.setView} data-large={view.large || undefined}><div className="map-space" style={view.size}>
     <div role="group" data-path={path} data-dense={columns > 4 || undefined} aria-label="Reminder plan" className="flow-path collection-map" inert={busy} ref={view.setMap} style={style}>
       <MapLines wires={view.wires} shape={shape} people={people} path={path} results={results} matched={matchedClient}/>

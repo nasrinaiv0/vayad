@@ -18,7 +18,7 @@
             },
             {
                 "heading": "When to sign in",
-                "body": "You can browse templates and read the public help and policies before signing in. To make or change an invoice, sign in and complete any required verification. Save a copy of your work before you sign out."
+                "body": "You can read public help and policies before signing in. To use Vayad, including invoice templates, sign in and complete any required verification. Save a copy of your work before you sign out."
             },
             {
                 "heading": "Your invoices",
@@ -109,7 +109,7 @@
             },
             {
                 "heading": "Before and after you sign in",
-                "body": "You can browse public templates and documents without an account. Loading them can reveal your IP address to the host. To work on invoices or contacts, sign in.\n\nOn the web and Android, your working records can be saved on this device until you sign out. The Apple app also keeps your open invoice on this device until you sign out. It keeps local contacts in memory only, so they are lost when you sign out or the app closes. Save a copy first.\n\nOlder versions on the web and Android could store records without sign-in. We keep those records separate from accounts. Signing in will not import them. Use Clear local data on the account deletion page in the same browser or app to remove them."
+                "body": "You can read public help and policies without an account. Loading them can reveal your IP address to the host. To work on invoices or contacts, sign in.\n\nOn the web and Android, your working records can be saved on this device until you sign out. The Apple app also keeps your open invoice on this device until you sign out. It keeps local contacts in memory only, so they are lost when you sign out or the app closes. Save a copy first.\n\nOlder versions on the web and Android could store records without sign-in. We keep those records separate from accounts. Signing in will not import them. Use Clear local data on the account deletion page in the same browser or app to remove them."
             },
             {
                 "heading": "Account and workspace information",

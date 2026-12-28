@@ -1,4 +1,4 @@
-import {android} from '../../utils/android';
+import {android, androidSessionKey, androidStorage, openAndroidProvider, cancelAndroidProvider, takeAndroidProvider} from '../../utils/android';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {isAuthSessionMissingError, type AuthError, type Session, type User} from '@supabase/supabase-js';
 import {fixtureWorkspace, sessionRecordPresent, validSession, workspace} from '../../utils/supabase/client';
@@ -284,14 +284,14 @@ export async function saveDraft(owner: string, id: string, draft: Draft, signal:
   await assertPersonalSession(owner, signal);
 }
 
-/* ---- Sign-in: providers, email codes and existing accounts with a password ------------------------- */
+/* ---- Sign-in: providers and email codes ------------------------- */
 
 export type OAuthProvider = 'apple' | 'google';
 const returnUrl = () => window.location.origin + '/';
 
 export async function signInWithProvider(provider: OAuthProvider): Promise<boolean> {
-  // The WebView has no verified external-browser return channel. Use the email form.
-  if (!workspace || android) return false;
+  if (!workspace || exchanging) return false;
+  if (android) return openAndroidProvider(provider);
   const {error} = await workspace.auth.signInWithOAuth({provider, options: {
     redirectTo: returnUrl(), ...(provider === 'apple' ? {scopes: 'name email'} : {queryParams:{prompt:'select_account'}}),
   }});
@@ -299,8 +299,7 @@ export async function signInWithProvider(provider: OAuthProvider): Promise<boole
 }
 
 /** Why an email sign-in step failed, from Supabase Auth's error code (never its raw message). */
-export type EmailAuthFailure = 'rate-limited' | 'invalid-address' | 'email-unavailable' | 'disabled' | 'code-wrong' | 'unknown'
-  | 'password-rejected' | 'password-limited' | 'password-unavailable';
+export type EmailAuthFailure = 'rate-limited' | 'invalid-address' | 'email-unavailable' | 'disabled' | 'code-wrong' | 'unknown';
 export type EmailAuthResult = {ok: true} | {ok: false; reason: EmailAuthFailure};
 
 function failureFrom(error: AuthError): EmailAuthFailure {
@@ -330,6 +329,8 @@ function result(error: AuthError | null): EmailAuthResult {
 /** Sends a 6-digit code and a sign-in link; creates the account on first use. */
 export async function sendEmailCode(email: string, existingOnly = false): Promise<EmailAuthResult> {
   if (!workspace) return {ok: false, reason: 'disabled'};
+  if (exchanging) return {ok:false,reason:'unknown'};
+  await cancelAndroidProvider();
   const {error} = await workspace.auth.signInWithOtp({email, options: {shouldCreateUser: !existingOnly, emailRedirectTo: returnUrl() + (existingOnly ? '?request=delete-account' : '')}});
   return result(error);
 }
@@ -339,18 +340,6 @@ export async function verifyEmailCode(email: string, token: string): Promise<Ema
   const {error} = await workspace.auth.verifyOtp({email, token, type: 'email'});
   if (error?.status === 403) return {ok: false, reason: 'code-wrong'};
   return result(error);
-}
-
-/** Never sign up or send a code here. The auth listener verifies the returned identity before opening the workspace. */
-export async function signInWithPassword(email: string, password: string): Promise<EmailAuthResult> {
-  if (!workspace) return {ok: false, reason: 'password-unavailable'};
-  const {data, error} = await workspace.auth.signInWithPassword({email, password});
-  if (!error && data.session && data.user) return {ok: true};
-  if (error?.status === 429 || error?.code === 'over_request_rate_limit') return {ok: false, reason: 'password-limited'};
-  if (error?.code === 'email_provider_disabled') return {ok: false, reason: 'password-unavailable'};
-  // Never identify which part is wrong or echo provider messages.
-  if (error?.status && error.status >= 400 && error.status < 500) return {ok: false, reason: 'password-rejected'};
-  return {ok: false, reason: 'password-unavailable'};
 }
 
 /** Apple, Google and email-link sign-ins come back with ?code= (PKCE). The client does not read URLs
@@ -374,8 +363,44 @@ async function completeSignInRedirect(): Promise<SignInReturn> {
   }
 }
 
+// Capacitor delivers the cold-start intent before React mounts and signals warm
+// returns without exposing any credential in a browser event or the WebView URL.
+let exchanging = false;
+async function completeAndroidReturn(): Promise<SignInReturn> {
+  if (!workspace || !androidStorage || exchanging) return 'none';
+  const result = await takeAndroidProvider();
+  if (!result || (!result.retry && !result.code)) return 'none';
+  if (exchanging || location.hash==='#settings/delete') return 'none';
+  exchanging = true;
+  const key = androidSessionKey + '-code-verifier';
+  try {
+    const {data, error} = await workspace.auth.getSession();
+    if (error || data.session) return 'none';
+    if (!result.code || !result.verifier || !/^[a-zA-Z0-9_-]{43}$/.test(result.verifier)) return 'denied';
+    // Restore the SDK's in-memory PKCE slot only for this one native exchange.
+    await androidStorage.setItem(key, JSON.stringify(result.verifier));
+    const reply = await workspace.auth.exchangeCodeForSession(result.code);
+    if (reply.error) return signInFailure(reply.error.code);
+    return reply.data.session ? 'signed-in' : 'failed';
+  } finally {
+    await androidStorage.removeItem(key);
+    exchanging = false;
+  }
+}
+
+async function androidReturn(): Promise<SignInReturn> {
+  const result = await completeAndroidReturn().catch(()=>'failed' as const);
+  if (result !== 'none' && result !== 'signed-in') {
+    if (!location.hash) history.replaceState(history.state, '', '/#signin');
+    window.dispatchEvent(new CustomEvent('vayadProviderFailed'));
+  }
+  return result;
+}
+
+if (android) window.addEventListener('vayadProviderReturn', () => void androidReturn());
+
 export const signInRedirect: Promise<SignInReturn> =
-  typeof window === 'undefined' ? Promise.resolve('none') : completeSignInRedirect().catch(() => 'failed' as const);
+  typeof window === 'undefined' ? Promise.resolve('none') : android ? androidReturn() : completeSignInRedirect().catch(() => 'failed' as const);
 
 /** Ends the sign-in. What the account keeps on this device stays, locked, for when the same person signs in again. */
 export async function endSignIn(): Promise<boolean> {

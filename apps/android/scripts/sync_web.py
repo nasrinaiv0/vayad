@@ -15,7 +15,7 @@ def native_viewport(html: str) -> str:
     # unless the document explicitly opts into drawing underneath those controls.
     if html.count("viewport-fit=cover") != 1:
         raise SystemExit("Expected a single full-bleed viewport in the web document.")
-    return html.replace("viewport-fit=cover", "viewport-fit=contain")
+    return html.replace("viewport-fit=cover", "viewport-fit=contain, minimum-scale=1, maximum-scale=1, user-scalable=no")
 
 
 def main() -> None:
