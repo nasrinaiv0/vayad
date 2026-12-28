@@ -20,6 +20,10 @@ The owner decided on 27 December: "Compare plans" and the "With Premium" section
 - *A merge.* It changes the iPhone app, so it signs a build and uploads it to TestFlight. The web and Android apps don't change.
 - *Store.* `store/README.md` now says that Google stands under Sign in with Apple (guideline 4.8) and what Google gives the account service. The reviewer's notes and the privacy answers in App Store Connect should say the same before a build goes to App Review.
 
+**28 December 2026 — Codex, native code entry**
+
+On `codex/apple-code-autofill`, see the [verification record](claude-completion-record.md). Inspect the Apple `code`, `code-dark`, `code-large` and `code-factor` captures. Verify AutoFill with Mail enabled, native Paste with one copied code, a failed attempt, a resend after leaving Mail and a second factor. Check the system's Reduce Motion switch and the app's motion setting. Use a controlled inbox after approval. Do not attach codes, addresses or credentials. A merge deploys Vercel and triggers a new TestFlight upload. The website and Android UI have no code changes in this branch.
+
 **27 December 2026 — PR #60 is live, and the store pictures were made again for the first release**
 
 The owner approved the eight database updates and the merge. All eight (`20261226011000` to `20261227090000`) are on the live database, its structure matches the rehearsal (1,166 of 1,166 fingerprints) and the data is unchanged. `main` is `3460d6e`, the production deployment is ready, TestFlight run 8 uploaded and `Vayad-android-108.aab` is an artifact of the Android run. Not checked: the build inside App Store Connect, a signed-in invoice on live, real phones.

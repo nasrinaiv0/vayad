@@ -148,6 +148,13 @@ import XCTest
         try await picture("password-dark", dark: true, shown(SignInView(usingPassword: true), nobody))
         try await picture("password-large", shown(SignInView(usingPassword: true), nobody).environment(\.dynamicTypeSize, .accessibility2))
         try await picture("code", shown(ScrollView { SignInCode(email: "dirk@nasrinai.example").padding(24) }.background(Look.canvas), nobody))
+        try await picture("code-dark", dark: true, shown(ScrollView {
+            SignInCode(email: "studio@example.test").padding(24)
+        }.background(Look.canvas), nobody))
+        try await picture("code-large", on: .narrow, shown(ScrollView {
+            SignInCode(email: "studio@example.test").padding(20)
+        }.background(Look.canvas), nobody).environment(\.dynamicTypeSize, .accessibility2))
+        try await picture("code-factor", shown(ScrollView { SignInCode(email: nil).padding(24) }.background(Look.canvas), nobody))
     }
 
     func testTheLockAndTheWidgets() async throws {

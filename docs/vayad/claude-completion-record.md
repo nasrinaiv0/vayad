@@ -26,6 +26,12 @@ Both layouts failed the original overlap test. The independent `review_mobile_va
 
 Codex integrated #42 into the signed-in candidate and verified #43 at `a96e526` and the Apple preview changes on #44. The [handoff](continue.md) identifies the next actions and the [change map](change-map.md) records implementation decisions. Keep [per-revision test results and review findings](verification-2026-12-21.md) separate from deployment, provider and physical-device acceptance.
 
+## 28 December 2026 — AutoFill, Paste and sign-in codes
+
+Codex added the native Apple Paste control to the existing one-time-code field in `Features/SignInCode.swift`. The keyboard, VoiceOver and paste have one input. Six visual places react to focus and entry. Both Reduce Motion settings disable their animation. An email code and an authenticator code still use their own verification path. No app clipboard polling, persistence, new dependency or logging. The resend countdown uses its deadline when returning from Mail.
+
+The old reader took the first six digits even from longer input. `Core/VerificationDigits.swift` rejects ambiguous, mixed and oversized entries, preserves leading zeros and rejects duplicate submissions. The initial two source tests failed. All four portable XCTests passed with Swift 6.2.3. Swift syntax and 183 repository tests passed. The simulator capture suite includes code entry in light, dark, narrow large type and authenticator mode. Codex should check the run on the PR and test a real Mail suggestion and native paste on a device. Delivery is a separate hosted Auth setting.
+
 ## 27 December 2026 — store capture and account refresh
 
 Codex checked the [iPhone and iPad captures](https://github.com/nasrinaiv0/vayad/actions/runs/52036746981) from `aab867ed`. A replacement prompt covered the invoice, client and notices. The store test now asks to open the existing three-line invoice, checks that its contents remain and refuses an alert or covered pages. The customer confirmation when starting a new invoice is unchanged.

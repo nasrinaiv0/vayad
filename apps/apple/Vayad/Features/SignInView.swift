@@ -18,7 +18,7 @@ struct SignInView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                FoxChase().frame(height: usingPassword ? 64 : 104).accessibilityHidden(true)
+                FoxChase().frame(height: enteringCode || usingPassword ? 64 : 104).accessibilityHidden(true)
                 heading
                 step
                 if !account.message.isEmpty { SettingsAnswerLine(answer: SettingsAnswer(words: account.message, isProblem: true)) }
@@ -43,11 +43,13 @@ struct SignInView: View {
         account.service.configured && !account.connecting && !account.needsPlan && !account.needsFactor && account.codeEmail == nil
     }
 
+    private var enteringCode: Bool { account.needsFactor || account.codeEmail != nil }
+
     private var heading: some View {
         VStack(spacing: 6) {
-            Text(account.deletionOnly ? "Verify your account" : "Sign in to Vayad")
+            Text(enteringCode ? "Enter your code" : account.deletionOnly ? "Verify your account" : "Sign in to Vayad")
                 .vayadFont(.title, .bold).foregroundStyle(Look.ink).accessibilityAddTraits(.isHeader)
-            if account.deletionOnly {
+            if account.deletionOnly && !enteringCode {
                 Text("Use the email of your account. Signing in alone won’t delete it.").vayadFont(.callout).foregroundStyle(Look.inkSoft)
             }
         }
