@@ -1111,3 +1111,10 @@ First test a visible password choice in the existing Apple sign-in screen. Reuse
 Codex added the existing-account choice to the Apple sign-in page and a password grant to `NativeAccount`. The ordinary identity, factor, plan, device and vault rules apply. No user flag or entitlement is taken from the client. The password field clears on submit, method change, background and leaving the form. Tests cover failure, 429, identity swaps, plan refusal, MFA, OTP and deletion states, renewal, logout, two invoice revisions, and a PDF request. Only blank password screens can be exported by the new screenshot entries.
 
 The four session tests first failed to compile without the method and then passed with Swift 6.2.3 on Linux, using temporary adapters for unavailable Apple frameworks and test-only service responses. Swift parsing passed for the simulator target. The repository test run found 178 tests, with one local skip and no failures. The isolated Supabase Auth 2.200.0, PostgreSQL 17 and PostgREST 14.18 rehearsal issued a real ES256 password session after 65 migrations. Review provisioning, actual RLS and invoice checks and the Xcode simulator jobs are still pending. No production account or live grant was created.
+
+### 28 December 2026 · Follow-up and payment safety
+
+Codex worked from 7faf1e19. See the [automation record](autopilot-progress.md#delivery-and-payment-checks-from-7faf1e19)
+for paths, changed behavior, synthetic tests and outstanding live gates.
+Verify the remaining payment race and Gmail and Outlook acceptance,
+bounce and revocation with approved test accounts before activation.

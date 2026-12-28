@@ -239,3 +239,21 @@ def test_only_one_file_can_read_mail() -> None:
     readers = {path.name for path in folder.glob("*.py")
                if any(word in path.read_text() for word in ("imaplib", "/me/messages?", "users/me/messages?", "/mailFolders"))}
     assert readers == {"client_mail.py"}
+
+
+@pytest.mark.parametrize(("provider", "answer"), [
+    ("gmail", {"messages": [], "nextPageToken": "more"}),
+    ("outlook", {"value": [], "@odata.nextLink": "https://example.test/never-follow"}),
+])
+def test_a_partial_inbox_can_never_authorize_a_reminder(web: Web, provider: MailboxProvider, answer: dict[str, object]) -> None:
+    web.answers = {"/": answer}
+    assert not read_client(provider, oauth(provider), CLIENT, SINCE).complete
+    assert len(web.asked) == 1
+
+
+@pytest.mark.parametrize("answer", [{}, {"resultSizeEstimate": 2}, {"messages": [{"id": None}]}])
+def test_gmail_requires_evidence_of_a_finished_search(web: Web, answer: dict[str, object]) -> None:
+    web.answers = {"/": answer}
+    with pytest.raises(ReadFailed):
+        read_client("gmail", oauth("gmail"), CLIENT, SINCE)
+    assert len(web.asked) == 1

@@ -172,7 +172,7 @@ class MailboxStore(SendClaims):
         return StoredMailbox(MailboxBinding(self._who.owner, mailbox, view.provider, view.address), envelope, not view.ready)
 
     def renew(self, stored: StoredMailbox, access: Access) -> bool:
-        """Another request may have renewed it first. Then this copy is only used once."""
+        """A changed or disconnected mailbox cannot authorize this send."""
         return self.call("select vayad_private.refresh_mailbox(%s,%s,%s,%s,%s,%s)", stored.box.mailbox, stored.envelope,
                          seal(self._setup.keys, stored.box, access)) is True
 
