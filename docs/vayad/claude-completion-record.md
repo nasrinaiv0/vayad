@@ -24,6 +24,10 @@ On iPhone and iPad, App Lock and the returning-account screen now offer a device
 
 The missing choice failed a repository test before implementation. The 61 focused Apple repository checks and Swift 6.2.3 source parsing passed. Check simulator results and inspect both screen sizes on the proposed commit. Real passcode, biometric enrollment, cancellation and Keychain behavior require a physical device. Guest access follows in the same review. No signing, deployment or store submission is part of these tests.
 
+Codex added the [guest service and migration](guest-invoice.md), [two typed requests](../../services/api/guest_invoice.py) and Apple form with a separate memory-only file exporter. The reviewer can correct the invoice before generation and reopen Files with the same bytes after cancellation. No protected editor, export permit, sign-in or subscription rule changed. The generated OpenAPI and web types now cover both requests.
+
+The absent routes and guest entry failed their tests first. The 114 focused API tests, Swift parsing, 182 repository tests, Ruff, mypy, migration history and a fresh PostgreSQL 17 install and restore rehearsal passed. The local concurrency and failed-render checks now run in CI through `tools.verify_guest_invoice`. Codex owns the remaining web and Android implementation, simulator checks and [release checklist](guest-invoice.md). No production migration or signed build was performed.
+
 ## 21 December 2026 — signed-in workspace and automation
 
 The [next agent handover](next-agent.md) records the local setup reconciliation at `f9a135b`, the Apple update at `6710c1a`, outstanding provider and currency checks, and the order of work. Use the [verification guide](verification-2026-12-21.md) to reproduce the combined source. Read current PR results before relying on any older entry.

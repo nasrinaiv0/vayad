@@ -97,6 +97,7 @@ jobs:
           sql vayad_snapshot_rehearsal supabase/migrations/20261226041500_privacy_request_sessions.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261226043000_apple_deletion_grant.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261227090000_follow_up_invoice.sql
+          sql vayad_snapshot_rehearsal supabase/migrations/20261228013000_guest_invoice.sql
           sql vayad_snapshot_rehearsal supabase/tests/upgrade-preservation.sql
           for check in subscription-access draft-archive collection-plan-guard collection-overlapping-holds group-collection-runtime group-collection-subscription; do
             sql vayad_snapshot_rehearsal "supabase/tests/$check.sql"
@@ -111,6 +112,7 @@ jobs:
             sql "$db" supabase/tests/daily-email-limit.sql
             sql "$db" supabase/tests/automatic-follow-ups.sql
             sql "$db" supabase/tests/follow-up-invoice.sql
+            sql "$db" supabase/tests/guest-invoice.sql
             sql "$db" supabase/tests/client-profiles.sql
             sql "$db" supabase/tests/open-estimates.sql
             sql "$db" supabase/tests/ai-reports.sql
@@ -133,7 +135,7 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -v runner="$(id -un)" <<'SQL'
           select format('create role %I login', :'runner')
           where not exists (select from pg_roles where rolname=:'runner') \gexec
-          grant vayad_group_collection_api, vayad_collection_runner to :"runner";
+          grant vayad_group_collection_api, vayad_collection_runner, vayad_draft_api to :"runner";
           SQL
       - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78
         with:
@@ -143,6 +145,8 @@ jobs:
       - run: uv sync --locked --python 3.14.4
       - name: Reject elevated worker memberships in a new local cluster
         run: bash tools/verify_worker_roles.sh
+      - name: Verify guest claims, concurrent retries and rollback on the local snapshot
+        run: uv run --locked python -m tools.verify_guest_invoice
       - name: Verify real RPCs, concurrent workers and replay with synthetic data
         run: |
           set -euo pipefail

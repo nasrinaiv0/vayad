@@ -36,6 +36,8 @@ private struct FrontPage: View {
     let signIn: () -> Void
     @Environment(\.dynamicTypeSize) private var size
     @State private var previewingTemplates = false
+    @State private var creatingGuest = false
+    @AppStorage(GuestAllowance.usedKey) private var usedGuest = false
     @State private var reader: PolicyDraftView.Document?
 
     var body: some View {
@@ -47,7 +49,7 @@ private struct FrontPage: View {
                     let wide = bounds.size.width >= 760 && !size.isAccessibilitySize
                     let layout = wide ? AnyLayout(HStackLayout(spacing: 36)) : AnyLayout(VStackLayout(spacing: 22))
                     layout {
-                        promise(height: min(260, max(112, bounds.size.height * 0.29))).frame(maxWidth: .infinity)
+                        promise(height: min(260, max(108, bounds.size.height * (wide ? 0.29 : 0.23)))).frame(maxWidth: .infinity)
                         buttons.frame(maxWidth: 400)
                     }
                     .frame(maxWidth: .infinity)
@@ -64,6 +66,12 @@ private struct FrontPage: View {
             }
         }
         .background(Look.canvas)
+        .sheet(isPresented: $creatingGuest) {
+            GuestInvoiceSheet(signIn: {
+                creatingGuest = false
+                signIn()
+            }).modifier(AppLockPrivacyCover())
+        }
         .sheet(isPresented: $previewingTemplates) {
             templates.modifier(AppLockPrivacyCover())
         }
@@ -90,11 +98,19 @@ private struct FrontPage: View {
     }
 
     private var buttons: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             Button(action: signIn) { Text("Sign in").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)
-            Button { previewingTemplates = true } label: { Text("Browse templates").frame(maxWidth: .infinity) }.buttonStyle(.vayadQuiet)
-            Text("Sign in to create an invoice.").vayadFont(.callout).foregroundStyle(Look.muted).multilineTextAlignment(.center)
+            if usedGuest {
+                Text("Sign in to make another invoice.")
+            } else {
+                Button { creatingGuest = true } label: { Text("Continue as guest").frame(maxWidth: .infinity) }.buttonStyle(.vayadQuiet)
+                Text("Make one Standard PDF without signing in.")
+            }
+            Button { previewingTemplates = true } label: {
+                Text("Browse templates").frame(maxWidth: .infinity, minHeight: Look.control)
+            }.buttonStyle(.plain).vayadFont(.callout, .semibold).foregroundStyle(Look.link)
         }
+        .vayadFont(.callout).foregroundStyle(Look.muted).multilineTextAlignment(.center)
     }
 
     private var templates: some View {

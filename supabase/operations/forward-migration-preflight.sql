@@ -28,6 +28,8 @@ with required(stage,kind,identity) as (values
  ('SUBSCRIPTION','function','public.verify_workspace_access(text)'),
  ('SUBSCRIPTION','function','vayad_private.create_workspace_for_subscriber(text,text)'),
  ('ARCHIVE','relation','public.invoice_draft_archive'),
+ ('GUEST','relation','vayad_private.guest_pdf_receipts'),
+ ('GUEST','function','vayad_private.claim_guest_pdf(bytea,bytea)'),
  ('PLAN','function','vayad_private.collection_plan_active(uuid)'),
  ('COLLECTION','function','public.preview_collection_matches(uuid,date,boolean,uuid[],boolean,uuid[],uuid[],uuid,integer)'),
  ('COLLECTION','function','vayad_private.read_group_collection_history(uuid,uuid,uuid,text,bigint,integer,boolean)'),

@@ -52,6 +52,7 @@ from .follow_ups import follow_up_setup
 from .follow_ups import router as follow_ups_router
 from .group_workflow import group_configured_database_url
 from .group_workflow import router as group_workflow_router
+from .guest_invoice import router as guest_invoice_router
 from .invoice_email import EMAIL_PATHS, MAX_EMAIL_REQUEST_BYTES, invoice_email_configured
 from .invoice_email import router as invoice_email_router
 from .invoicing import InvoiceDraftInput, InvoiceTotals, TotalsError, compute_totals
@@ -208,6 +209,7 @@ class BoundedRequests:
 app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
               redoc_url=None, openapi_url=None, redirect_slashes=False)
 app.include_router(recurring_runtime_router)
+app.include_router(guest_invoice_router)
 app.include_router(records_router)
 app.include_router(client_profiles_router)
 app.include_router(receivables_router)

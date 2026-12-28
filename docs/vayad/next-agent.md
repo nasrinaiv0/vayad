@@ -4,6 +4,8 @@
 
 ## Since this page was written
 
+**28 December 2026.** [PR #68](https://github.com/nasrinaiv0/vayad/pull/68) follows the new [guest and unlock choices](guest-invoice.md). Check the live PR head and [completion record](claude-completion-record.md) before using older instructions. Sign-in still protects saved work. One Standard invoice is the sole guest exception. Apple alone takes the user's device passcode.
+
 **26 December 2026.** The two pull requests below have been merged, and `main` goes live by itself. The [implementation queue](codex-handoff.md) has the newest work. What changed for the product:
 
 - **Invoices are real.** Every invoice has a number, a title the person chooses and a true state. No screen, paper or message says "draft" or "estimate". See [what an invoice is today](invoice-workflows.md#what-an-invoice-is-today).
