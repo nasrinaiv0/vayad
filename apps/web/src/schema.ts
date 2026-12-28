@@ -22,23 +22,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/account/guest-year": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Claim Guest Year */
-        post: operations["claimGuestYear"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/assistant/chat": {
         parameters: {
             query?: never;
@@ -564,6 +547,23 @@ export interface paths {
          * @description Pausing and removing never need a plan.
          */
         post: operations["changeFollowUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guest/entry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enter Review */
+        post: operations["enterReviewWorkspace"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3073,6 +3073,11 @@ export interface components {
             guest_id: string;
             invoice: components["schemas"]["GuestInvoice"];
         };
+        /** GuestInvitation */
+        GuestInvitation: {
+            /** Email */
+            email: string;
+        };
         /** GuestInvoice */
         GuestInvoice: {
             /** Client */
@@ -3119,19 +3124,21 @@ export interface components {
             due_date: string;
             totals: components["schemas"]["InvoiceTotals"];
         };
-        /** GuestYear */
-        GuestYear: {
+        /** GuestSession */
+        GuestSession: {
+            /** Access Token */
+            access_token: string;
+            /** Expires In */
+            expires_in: number;
+            /** Refresh Token */
+            refresh_token: string;
+            user: components["schemas"]["ReviewUser"];
             /**
              * Valid Until
              * Format: date-time
              */
             valid_until: string;
         };
-        /**
-         * GuestYearRequest
-         * @description No account selector, address, duration or privileges come from the browser.
-         */
-        GuestYearRequest: Record<string, never>;
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -4509,6 +4516,16 @@ export interface components {
              */
             saved: true;
         };
+        /** ReviewUser */
+        ReviewUser: {
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
         /** RuleDefinition */
         "RuleDefinition-Input": {
             /** Name */
@@ -5177,67 +5194,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApiErrorDetail"];
                 };
-            };
-        };
-    };
-    claimGuestYear: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GuestYearRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GuestYear"];
-                };
-            };
-            /** @description Sign in first */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Not eligible */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Offer already used or another plan is on this account */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-            /** @description Offer unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -6894,6 +6850,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    enterReviewWorkspace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestInvitation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestSession"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

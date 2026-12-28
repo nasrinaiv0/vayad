@@ -114,6 +114,12 @@ class MobileAccessTests(unittest.TestCase):
                     self.assertEqual(result.returncode == 0, entry == node("Continue as guest", 40))
                     if not result.returncode:
                         self.assertEqual(result.stdout.strip(), point)
+            for enabled in (False, True):
+                window.write_text("<hierarchy>" + node("Guest access") + node("Not now", 40, enabled) + "</hierarchy>")
+                result = self.run_check(CONTROLS, str(window), "guest-choice")
+                self.assertEqual(result.returncode == 0, enabled)
+                if enabled:
+                    self.assertEqual(result.stdout.strip(), "50 40")
             form = node("Guest invoice") + node("Your name or business") + node("Client name") + node("Close")
             for valid, content in [(True, form), (False, node("Close")), (False, form + node("New invoice")),
                                    (False, form + node("Share")), (False, form + node("Download PDF"))]:

@@ -23,6 +23,8 @@ function failure(error: unknown, reviewing: boolean) {
 
 /** No workspace, device records or saved form. Closing the sheet discards the invoice and any file. */
 export default function GuestInvoiceSheet({onClose}: {onClose: () => void}) {
+  // Browser Back can win while the form's module is still loading.
+  const [entered] = useState(() => history.state?.vayadGuest === 'form');
   useKeyboardInset();
   const [invoice, setInvoice] = useState(emptyInvoice);
   const [review, setReview] = useState<GuestReview>();
@@ -41,6 +43,10 @@ export default function GuestInvoiceSheet({onClose}: {onClose: () => void}) {
 
   // History contains just the two step names. Reload and Forward can never recover form values.
   useLayoutEffect(() => {
+    if (!entered) {
+      onClose();
+      return;
+    }
     function popped() {
       if (history.state?.vayadGuest === 'form' && review) {
         if (busy) {
@@ -60,7 +66,7 @@ export default function GuestInvoiceSheet({onClose}: {onClose: () => void}) {
     }
     window.addEventListener('popstate', popped);
     return () => window.removeEventListener('popstate', popped);
-  }, [busy, canEdit, review, onClose]);
+  }, [busy, canEdit, entered, review, onClose]);
 
   function leave(signIn = false) {
     request.current?.abort();
@@ -117,6 +123,7 @@ export default function GuestInvoiceSheet({onClose}: {onClose: () => void}) {
     }
   }
 
+  if (!entered) return null;
   const action = !review ? 'Review invoice' : offered ? 'Save another copy' : 'Download PDF';
   return <Dialog open title="Guest invoice" size="lg" onClose={() => leave()} busy={busy && !!review}
     onBack={canEdit ? () => history.back() : undefined}

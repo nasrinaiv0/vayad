@@ -4138,6 +4138,22 @@
         "title": "GuestDownload",
         "type": "object"
       },
+      "GuestInvitation": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "GuestInvitation",
+        "type": "object"
+      },
       "GuestInvoice": {
         "additionalProperties": false,
         "properties": {
@@ -4259,9 +4275,24 @@
         "title": "GuestReview",
         "type": "object"
       },
-      "GuestYear": {
+      "GuestSession": {
         "additionalProperties": false,
         "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "refresh_token": {
+            "title": "Refresh Token",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/ReviewUser"
+          },
           "valid_until": {
             "format": "date-time",
             "title": "Valid Until",
@@ -4269,16 +4300,13 @@
           }
         },
         "required": [
+          "access_token",
+          "refresh_token",
+          "expires_in",
+          "user",
           "valid_until"
         ],
-        "title": "GuestYear",
-        "type": "object"
-      },
-      "GuestYearRequest": {
-        "additionalProperties": false,
-        "description": "No account selector, address, duration or privileges come from the browser.",
-        "properties": {},
-        "title": "GuestYearRequest",
+        "title": "GuestSession",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -7643,6 +7671,26 @@
         "title": "ReportSaved",
         "type": "object"
       },
+      "ReviewUser": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email"
+        ],
+        "title": "ReviewUser",
+        "type": "object"
+      },
       "RuleDefinition-Input": {
         "additionalProperties": false,
         "properties": {
@@ -9133,59 +9181,6 @@
         "summary": "Confirm Apple Deletion"
       }
     },
-    "/api/v1/account/guest-year": {
-      "post": {
-        "operationId": "claimGuestYear",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GuestYearRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GuestYear"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "description": "Sign in first"
-          },
-          "403": {
-            "description": "Not eligible"
-          },
-          "409": {
-            "description": "Offer already used or another plan is on this account"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "503": {
-            "description": "Offer unavailable"
-          }
-        },
-        "summary": "Claim Guest Year",
-        "tags": [
-          "account"
-        ]
-      }
-    },
     "/api/v1/assistant/chat": {
       "post": {
         "description": "Answer the last message. Nothing is created, sent or stored by this call.",
@@ -10614,6 +10609,47 @@
           }
         },
         "summary": "Change Follow Up"
+      }
+    },
+    "/api/v1/guest/entry": {
+      "post": {
+        "operationId": "enterReviewWorkspace",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestInvitation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enter Review",
+        "tags": [
+          "guest"
+        ]
       }
     },
     "/api/v1/guest/invoice.pdf": {

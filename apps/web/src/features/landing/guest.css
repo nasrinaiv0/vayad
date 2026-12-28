@@ -29,3 +29,12 @@
   .guest-review dl { padding: 10px 12px; gap: 4px; }
   .guest-review li { padding-inline: 12px; gap: 0; }
 }
+
+.guest-access { gap: 12px; }
+.guest-access p { margin: 0; font-size: .94rem; line-height: 1.45; color: var(--text-2); }
+.guest-access .field-error { color: var(--danger); }
+.guest-access .button { width: 100%; }
+.guest-benefit { display: flex; align-items: center; gap: 10px; }
+.guest-benefit svg { color: var(--text-1); flex: none; }
+.guest-access .field:focus-within, .guest-access .field input:focus { outline: none; box-shadow: none; }
+.guest-access .field input:focus-visible { outline: 2px solid var(--text-2); outline-offset: 2px; }

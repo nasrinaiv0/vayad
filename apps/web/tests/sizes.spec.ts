@@ -198,6 +198,9 @@ for (const [width, height, keyboard] of [[844, 390, 210], [667, 375, 200], [844,
 test('the guest sheet and its Standard review fit long details at every size', async ({page}) => {
   await page.goto('/');
   await page.getByRole('button', {name:'Continue as guest'}).click();
+  await expect(page.getByRole('dialog', {name:'Guest access'})).toBeVisible();
+  expect(await check(page, 'Guest access')).toEqual([]);
+  await page.getByRole('button', {name:'Not now'}).click();
   const sheet = page.getByRole('dialog', {name:'Guest invoice'});
   await expect(sheet).toBeVisible();
   const all = await check(page, 'Guest invoice');

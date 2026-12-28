@@ -329,3 +329,19 @@ extension AccountService {
         return try PrivacyRecord.validate(reply.data, for: action, owner: grant.user.id)
     }
 }
+
+extension AccountService {
+    static let reviewPath = "/api/v1/guest/entry"
+
+    func reviewSession(_ body: [String:String]) async throws -> Data {
+        guard configured else { throw APIError.offline }
+        var request = URLRequest(url: URL(string: Self.apiOrigin + Self.reviewPath)!,
+                                 cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+        request.httpMethod = "POST"
+        request.httpShouldHandleCookies = false
+        request.httpBody = try Self.json(body)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        return try await send(request).data
+    }
+}

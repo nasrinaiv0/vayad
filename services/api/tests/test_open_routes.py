@@ -14,6 +14,8 @@ from services.api.public_pages import public_page
 OPEN = {
     # A capped Standard guest invoice, with no workspace, saved contacts or account grant.
     "/api/v1/guest/review", "/api/v1/guest/invoice.pdf",
+    # Only a provisioned, isolated test workspace. No customer account selector.
+    "/api/v1/guest/entry",
     # The same for everyone, and nothing about a person.
     "/api/v1/health", "/api/v1/capabilities", "/api/v1/settings/status", "/api/v1/settings/catalog",
     "/api/v1/settings/markets", "/api/v1/settings/policies/{document}", "/api/v1/designs/collection",

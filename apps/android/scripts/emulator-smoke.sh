@@ -46,6 +46,9 @@ adb exec-out screencap -p > artifacts/android/android-welcome.png
 test -s artifacts/android/android-welcome.png
 read -r x y <<<"$guest"
 adb shell input tap "$x" "$y"
+skip_review=$(wait_for_screen guest-choice)
+read -r x y <<<"$skip_review"
+adb shell input tap "$x" "$y"
 wait_for_screen guest >/dev/null
 adb exec-out screencap -p > artifacts/android/android-guest.png
 test -s artifacts/android/android-guest.png

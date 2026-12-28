@@ -25,6 +25,9 @@ export async function makeGuestPdf(invoice: GuestInvoice, signal: AbortSignal) {
       headers: {'Content-Type': 'application/json', Accept: 'application/pdf'}, body: JSON.stringify(body),
     });
     const file = await readPdf(response, pdfName({draft_number: invoice.number}));
+    // The sheet may have closed during the asynchronous PDF checks. Keep the
+    // installation key for a matching retry if there is nobody to receive it.
+    signal.throwIfAborted();
     spendGuestPdf();
     return file;
   } catch (error) {

@@ -93,6 +93,8 @@ final class ReaderTests: XCTestCase {
         let guest = app.buttons["Continue as guest"]
         XCTAssertTrue(guest.waitForExistence(timeout: patience))
         guest.tap()
+        XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: patience))
+        app.buttons["Not now"].tap()
         XCTAssertTrue(app.buttons["Review invoice"].waitForExistence(timeout: patience))
         XCTAssertFalse(app.buttons["Review invoice"].isEnabled)
         XCTAssertFalse(app.buttons["Send invoice"].exists)

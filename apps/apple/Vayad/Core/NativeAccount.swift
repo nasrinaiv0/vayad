@@ -217,6 +217,16 @@ final class NativeAccount {
         deletionOnly = true
     }
 
+    private(set) var reviewError = ""
+
+    func enterReview(_ email: String) async {
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !busy, !deletionOnly, !awaitsUnlock, activeGrant == nil, awaitingPlan == nil,
+              pending == nil, codeEmail == nil, EmailAddress.isLikely(address) else { return }
+        reviewError = ""
+        await authenticate(AccountService.reviewPath, body:["email":address])
+    }
+
     private static let passwordGrant = "/auth/v1/token?grant_type=password"
 
     /// Existing accounts only. The password goes to Supabase once. The ordinary session checks still apply.
@@ -249,7 +259,14 @@ final class NativeAccount {
                 }
                 guard !deletionOnly || (path == "/auth/v1/verify" && codeEmail != nil) else { return }
                 let requestedAt = Date()
-                let data = try await service.request(path, body:body)
+                let data: Data
+                if path == AccountService.reviewPath {
+                    if !service.configured { await connect() }
+                    guard generation == attempt else { return }
+                    data = try await service.reviewSession(body)
+                } else {
+                    data = try await service.request(path, body:body)
+                }
                 guard generation == attempt else { return }
                 let issued = try AccountService.Grant.issued(data, requestedAt:requestedAt)
                 result = try await service.validate(issued)
@@ -273,6 +290,8 @@ final class NativeAccount {
                 if pending == nil { appleCredential = nil }
                 // Never echo a provider response or identify which part of a sign-in was wrong.
                 switch (path, (error as? APIError)?.status) {
+                case (AccountService.reviewPath, _):
+                    reviewError = String(localized: "Check your invitation or choose Not now.")
                 case (_, 429):
                     message = String(localized: "Too many attempts. Wait a few minutes before trying again.")
                 case (Self.passwordGrant, 400), (Self.passwordGrant, 401), (Self.passwordGrant, 403), (Self.passwordGrant, 422):

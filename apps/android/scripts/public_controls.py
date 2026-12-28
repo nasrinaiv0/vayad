@@ -52,6 +52,8 @@ def main() -> None:
         print(*actions["Skip"])
     elif screen in {"guest-entry", "welcome"} and {"Sign in", "Continue as guest", "Browse templates"} <= actions.keys():
         print(*actions["Continue as guest" if screen == "guest-entry" else "Browse templates"])
+    elif screen == "guest-choice" and "Not now" in actions and "Guest access" in labels:
+        print(*actions["Not now"])
     elif (screen == "guest" and "Guest invoice" in labels and "Close" in actions
           and all(any(field in label for label in labels) for field in ("Your name or business", "Client name"))
           and not labels & {"Download PDF", "Share", "Send"}):

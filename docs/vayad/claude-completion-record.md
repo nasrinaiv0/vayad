@@ -18,7 +18,7 @@ On `codex/testflight-preflight` the Apple scripts check both targets, build, app
 
 ## 28 December 2026 — Apple device unlock and guest invoice
 
-Codex extended this branch with the web editor, Android origin and smoke checks, new browser coverage and the [one-year offer service](guest-invoice.md#review-access-checkpoint). Local checks passed in Chromium and Firefox. One simulated redirect failed to run under WebKit. The grant remains disabled without operator configuration. Finish the optional tester screen and recheck mobile CI before release.
+Codex connected the [optional shared review workspace](guest-invoice.md#review-access-checkpoint) on Apple, web and Android. The prior direct account claim endpoint is removed. The invitation never selects a customer identity. Both private settings are unset until provisioning. Resolved the WebKit 307 fixture and two Back and download races. Verified 66 browser cases, 121 focused API checks, 183 repository checks and four PostgreSQL 17 fixtures. Inspect native CI and device behavior before release.
 
 Codex started from `7faf1e19`. The owner selected a device passcode in Apple's prompt and one Standard guest download. [Choices](../superpowers/specs/2026-12-28-guest-invoice-and-unlock.md) · [Implementation plan](../superpowers/plans/2026-12-28-guest-invoice-and-unlock.md).
 

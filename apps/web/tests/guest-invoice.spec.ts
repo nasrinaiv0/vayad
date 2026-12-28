@@ -1,7 +1,10 @@
+import {identity, prepare} from './sessionFixture';
 import {expect, test, type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {execFileSync} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
+import {createServer, request} from 'node:http';
+import {once} from 'node:events';
 
 test.use({baseURL:'http://127.0.0.1:4174', viewport:{width:390,height:844}, reducedMotion:'reduce'});
 const pdf = '**/api/v1/guest/invoice.pdf';
@@ -14,10 +17,11 @@ const dialog = (page: Page) => page.getByRole('dialog',{name:'Guest invoice'});
 const field = (page: Page, name: string) => dialog(page).getByLabel(name,{exact:true});
 const picker = (page: Page, name: string) => dialog(page).getByRole('combobox',{name,exact:true});
 
-async function open(page:Page) {
-  await page.goto('/');
+async function open(page:Page, entry='/') {
+  await page.goto(entry);
   await expect(button(page,'Continue as guest')).toBeVisible();
   await button(page,'Continue as guest').click();
+  await button(page,'Not now').click();
   await expect(dialog(page)).toBeVisible();
 }
 async function fill(page:Page, number = 'G-1') {
@@ -31,8 +35,8 @@ async function fill(page:Page, number = 'G-1') {
   await field(page,'Quantity').fill('2');
   await field(page,'Unit price').fill('125.50');
 }
-async function ready(page:Page, number?:string) {
-  await open(page);
+async function ready(page:Page, number?:string, entry?:string) {
+  await open(page,entry);
   await fill(page,number);
   await button(page,'Review invoice').click();
   await expect(button(page,'Download PDF')).toBeVisible();
@@ -121,32 +125,61 @@ test('review is editable and local validation respects currency and item limits'
   await expect(dialog(page)).toContainText('110');
   await button(page,'Close').click();
   await button(page,'Continue as guest').click();
+  await button(page,'Not now').click();
   await expect(field(page,'Client name')).toHaveValue('');
 });
 
 test('a malformed response, blocked redirect and failed render leave a retry with the same key',async ({page})=>{
-  const ids:string[]=[];
-  await page.route(pdf,async route=>{
-    ids.push(route.request().postDataJSON().guest_id);
-    if (ids.length===1) await route.fulfill({status:503});
-    else if (ids.length===2) await route.fulfill({...reply,body:'%PDF-truncated'});
-    else if (ids.length===3) await route.fulfill({status:307,headers:{Location:'/blocked-redirect'}});
-    else await route.fulfill(reply);
+  // WebKit cannot fulfill a synthetic 307. Serve Vite through a loopback port so
+  // the redirect really is same-origin, including its potential destination.
+  const requests:string[]=[];
+  const redirect = createServer((incoming,response)=>{
+    if (incoming.url==='/api/v1/guest/invoice.pdf' || incoming.url==='/blocked-redirect') {
+      requests.push(incoming.method+' '+incoming.url);
+      incoming.resume();
+      if (incoming.url==='/blocked-redirect') response.writeHead(400);
+      else response.writeHead(307,{Location:'/blocked-redirect'});
+      response.end();
+      return;
+    }
+    const app = request({hostname:'127.0.0.1',port:4174,method:incoming.method,path:incoming.url,
+      headers:{...incoming.headers,host:'127.0.0.1:4174'}},upstream=>{
+      response.writeHead(upstream.statusCode ?? 502,upstream.headers);
+      upstream.pipe(response);
+    });
+    app.on('error',()=>response.destroy());
+    incoming.pipe(app);
   });
-  let followed = false;
-  await page.route('**/blocked-redirect',async route=>{followed=true;await route.abort();});
-  await ready(page);
-  for(let i=1;i<=3;i++) {
+  redirect.listen(0,'127.0.0.1');
+  await once(redirect,'listening');
+  try {
+    const address = redirect.address();
+    if(!address || typeof address==='string') throw new Error('Expected a local test port');
+    const ids:string[]=[];
+    await page.route(pdf,async route=>{
+      ids.push(route.request().postDataJSON().guest_id);
+      if (ids.length===1) await route.fulfill({status:503});
+      else if (ids.length===2) await route.fulfill({...reply,body:'%PDF-truncated'});
+      else if (ids.length===3) await route.continue();
+      else await route.fulfill(reply);
+    });
+    await page.addInitScript(()=>localStorage.setItem('vayad.film.seen','1'));
+    await ready(page,'G-1','http://127.0.0.1:'+address.port+'/');
+    for(let i=1;i<=3;i++) {
+      await button(page,'Download PDF').click();
+      await expect(dialog(page).getByRole('alert')).toBeVisible();
+      await expect(button(page,'Download PDF')).toBeEnabled();
+      expect(ids).toHaveLength(i);
+    }
+    const file=page.waitForEvent('download');
     await button(page,'Download PDF').click();
-    await expect(dialog(page).getByRole('alert')).toBeVisible();
-    await expect(button(page,'Download PDF')).toBeEnabled();
-    expect(ids).toHaveLength(i);
+    await file;
+    expect(new Set(ids).size).toBe(1);
+    expect(requests).toEqual(['POST /api/v1/guest/invoice.pdf']);
+  } finally {
+    redirect.close();
+    redirect.closeAllConnections();
   }
-  const file=page.waitForEvent('download');
-  await button(page,'Download PDF').click();
-  await file;
-  expect(new Set(ids).size).toBe(1);
-  expect(followed).toBe(false);
 });
 
 test('storage failure cannot fall back to unlimited downloads or private storage',async({page})=>{
@@ -238,6 +271,7 @@ test('Android Back leaves an unsaved guest invoice without returning to a privat
   await expect(button(page,'Continue as guest')).toBeVisible();
   expect(await page.evaluate(()=>window.vayadBack?.())).toBe(false);
   await button(page,'Continue as guest').click();
+  await button(page,'Not now').click();
   await expect(field(page,'Client name')).toHaveValue('');
   await page.keyboard.press('Escape');
   await expect(dialog(page)).toHaveCount(0);
@@ -270,6 +304,7 @@ test('browser Back returns to the same form, then Welcome without keeping its co
   await expect(dialog(page)).toHaveCount(0);
   await expect(button(page,'Continue as guest')).toBeVisible();
   await button(page,'Continue as guest').click();
+  await button(page,'Not now').click();
   await expect(field(page,'Client name')).toHaveValue('');
 });
 
@@ -308,6 +343,7 @@ test('review cannot spend the allowance after leaving a slow request',async({pag
   release();
   await expect(dialog(page)).toHaveCount(0);
   await button(page,'Continue as guest').click();
+  await button(page,'Not now').click();
   await expect(field(page,'Your name or business')).toHaveValue('');
   await expect(button(page,'Download PDF')).toHaveCount(0);
   expect(await page.evaluate(key=>localStorage.getItem(key),marker)).toBeNull();
@@ -371,4 +407,106 @@ test('a failed second save keeps the first PDF available even if the used marker
   await button(page,'Close').click();
   await expect(button(page,'Continue as guest')).toHaveCount(0);
   expect(await page.evaluate(key=>localStorage.getItem(key),marker)).toMatch(/^[\da-f-]{36}$/);
+});
+
+
+test('Back before the guest form loads discards the pending opening',async({page})=>{
+  let release!:()=>void;
+  const held = new Promise<void>(resolve=>{release=resolve;});
+  const module='**/GuestInvoiceSheet.tsx*';
+  await page.route(module,async route=>{await held;await route.continue();});
+  await page.goto('/');
+  const loading=page.waitForRequest(module);
+  await button(page,'Continue as guest').click();
+  await button(page,'Not now').click();
+  await loading;
+  await page.goBack();
+  const loaded=page.waitForResponse(module);
+  release();
+  // A response alone can arrive before the sheet's dependent modules finish.
+  // Join the same module load and let React complete its pending render.
+  await page.evaluate(async url=>{
+    await import(url);
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+  },(await loaded).url());
+  await expect(dialog(page)).toHaveCount(0);
+  await button(page,'Continue as guest').click();
+  await button(page,'Not now').click();
+  await expect(field(page,'Client name')).toHaveValue('');
+});
+
+test('leaving during file validation keeps the retry key and never starts the stale download',async({page})=>{
+  await ready(page);
+  await page.route(pdf,async route=>{await route.fulfill(reply);});
+  await page.evaluate(()=>{
+    const text=Blob.prototype.text;
+    Blob.prototype.text=async function() {
+      const content=await text.call(this);
+      if (content==='%PDF-') {
+        Blob.prototype.text=text;
+        await new Promise<void>(resolve=>Reflect.set(window,'releasePdfCheck',resolve));
+      }
+      return content;
+    };
+  });
+  let downloaded=false;
+  page.on('download',()=>{downloaded=true;});
+  await button(page,'Download PDF').click();
+  await page.waitForFunction(()=>typeof Reflect.get(window,'releasePdfCheck')==='function');
+  const retry = await page.evaluate(key=>localStorage.getItem(key),marker);
+  expect(retry).toMatch(/^[\da-f-]{36}$/);
+  await page.evaluate(()=>{location.hash='signin';});
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await page.evaluate(()=>Reflect.get(window,'releasePdfCheck')());
+  await page.getByRole('button',{name:'Vayad home'}).click();
+  await expect(button(page,'Continue as guest')).toBeVisible();
+  expect(await page.evaluate(key=>localStorage.getItem(key),marker)).toBe(retry);
+  expect(downloaded).toBe(false);
+});
+
+test('guest access is optional, does not persist the email and never spends the PDF',async({page})=>{
+  const attempts: unknown[]=[];
+  await page.route('**/api/v1/guest/entry',async route=>{
+    attempts.push(route.request().postDataJSON());
+    await route.fulfill({status:403,json:{detail:'Denied'}});
+  });
+  await page.goto('/');
+  await button(page,'Continue as guest').click();
+  await expect(button(page,'Open review workspace')).toBeDisabled();
+  await page.getByLabel('Admin email',{exact:true}).fill('invitation@example.test');
+  await button(page,'Open review workspace').click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  expect(attempts).toEqual([{email:'invitation@example.test'}]);
+  await button(page,'Not now').click();
+  await expect(dialog(page)).toBeVisible();
+  await page.goBack();
+  await button(page,'Continue as guest').click();
+  await expect(page.getByLabel('Admin email',{exact:true})).toHaveValue('');
+  await button(page,'Close').click();
+  await expect(page.getByLabel('Admin email',{exact:true})).toHaveCount(0);
+  expect(await page.evaluate(key=>localStorage.getItem(key),marker)).toBeNull();
+  expect(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage,history.state]))).not.toContain('invitation@example.test');
+  expect(attempts).toHaveLength(1);
+});
+
+test('an accepted invite still checks the session and the server plan',async({page})=>{
+  await prepare(page,true);
+  const id=identity(1);
+  const access=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:id,aal:'aal1',exp:2147483647})).toString('base64url'),'fixture0'].join('.');
+  const paths:string[]=[];
+  page.on('request',r=>paths.push(new URL(r.url()).pathname));
+  await page.route('**/api/v1/guest/entry',async r=>{
+    expect(r.request().postDataJSON()).toEqual({email:'invited@example.test'});
+    await r.fulfill({json:{access_token:access,refresh_token:'synthetic',expires_in:3600,
+      user:{id,email:'person1@example.test'},valid_until:'2038-01-01T00:00:00Z'}});
+  });
+  await page.goto('/');
+  await button(page,'Continue as guest').click();
+  await page.getByLabel('Admin email',{exact:true}).fill('invited@example.test');
+  await button(page,'Open review workspace').click();
+  await expect.poll(()=>paths).toContain('/api/v1/capabilities');
+  expect(paths).toContain('/auth/v1/user');
+  expect(paths).not.toContain('/auth/v1/otp');
+  await expect(page.getByRole('dialog',{name:'Guest access'})).toHaveCount(0);
+  expect(await page.evaluate(key=>localStorage.getItem(key),marker)).toBeNull();
 });

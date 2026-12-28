@@ -13,7 +13,7 @@ create table vayad_private.guest_year_redemption (
 alter table vayad_private.guest_year_redemption enable row level security;
 revoke all on vayad_private.guest_year_redemption from public, anon, authenticated, vayad_draft_api;
 
--- p_address comes only from server configuration after an exact match to the signed JWT address.
+-- p_address is the reserved test identity in the signed session, never the invitation email.
 -- Also check auth.users here. A previously valid JWT can outlive an account or email change.
 create function vayad_private.claim_guest_year(p_actor uuid, p_session uuid, p_aal text, p_address text)
 returns timestamptz language plpgsql security definer set search_path = '' as $$
@@ -24,6 +24,8 @@ declare
 begin
   perform vayad_private.require_draft_session(p_actor, p_session, p_aal);
   perform from auth.users u where u.id = p_actor and lower(u.email) = p_address
+    and p_address ~ '^review-[0-9a-f]{32}@review[.]vayad[.]invalid$'
+    and not exists (select from vayad_private.console_owners c where c.user_id = u.id)
     and u.email_confirmed_at is not null and not vayad_private.leaving(p_actor) for update;
   if not found then raise exception 'Verified owner required' using errcode = '42501'; end if;
 

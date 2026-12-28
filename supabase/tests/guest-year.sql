@@ -3,9 +3,9 @@ begin;
 alter table auth.users add column if not exists email_confirmed_at timestamptz;
 
 insert into auth.users(id,email,email_confirmed_at) values
-('7a000000-0000-4000-8000-000000000001','Approved@Example.Test',now()),
-('7a000000-0000-4000-8000-000000000002','other@example.test',now()),
-('7a000000-0000-4000-8000-000000000003','unverified@example.test',null);
+('7a000000-0000-4000-8000-000000000001','review-11111111111111111111111111111111@review.vayad.invalid',now()),
+('7a000000-0000-4000-8000-000000000002','review-22222222222222222222222222222222@review.vayad.invalid',now()),
+('7a000000-0000-4000-8000-000000000003','review-33333333333333333333333333333333@review.vayad.invalid',null);
 insert into auth.sessions(id,user_id,aal) values
 ('7b000000-0000-4000-8000-000000000001','7a000000-0000-4000-8000-000000000001','aal1'),
 ('7b000000-0000-4000-8000-000000000002','7a000000-0000-4000-8000-000000000002','aal1'),
@@ -31,7 +31,7 @@ do $$ declare
   expires timestamptz;
 begin
   begin
-    perform vayad_private.claim_guest_year(account,gen_random_uuid(),'aal1','approved@example.test');
+    perform vayad_private.claim_guest_year(account,gen_random_uuid(),'aal1','review-11111111111111111111111111111111@review.vayad.invalid');
     raise exception 'unknown session accepted';
   exception when insufficient_privilege then null; end;
   begin
@@ -40,15 +40,15 @@ begin
   exception when insufficient_privilege then null; end;
   begin
     perform vayad_private.claim_guest_year('7a000000-0000-4000-8000-000000000003','7b000000-0000-4000-8000-000000000003',
-      'aal1','unverified@example.test');
+      'aal1','review-33333333333333333333333333333333@review.vayad.invalid');
     raise exception 'unconfirmed account accepted';
   exception when insufficient_privilege then null; end;
   if vayad_private.claim_guest_year('7a000000-0000-4000-8000-000000000002','7b000000-0000-4000-8000-000000000002',
-    'aal1','other@example.test') is not null then raise exception 'existing plan overwritten'; end if;
-  expires := vayad_private.claim_guest_year(account,token,'aal1','approved@example.test');
+    'aal1','review-22222222222222222222222222222222@review.vayad.invalid') is not null then raise exception 'existing plan overwritten'; end if;
+  expires := vayad_private.claim_guest_year(account,token,'aal1','review-11111111111111111111111111111111@review.vayad.invalid');
   if expires is null or expires is distinct from ((statement_timestamp() at time zone 'UTC' + interval '1 year') at time zone 'UTC')
     then raise exception 'incorrect end date'; end if;
-  if expires is distinct from vayad_private.claim_guest_year(account,token,'aal1','approved@example.test')
+  if expires is distinct from vayad_private.claim_guest_year(account,token,'aal1','review-11111111111111111111111111111111@review.vayad.invalid')
     then raise exception 'renewed on retry'; end if;
 end $$;
 reset role;
@@ -67,11 +67,22 @@ do $$ begin
   if not exists(select from vayad_private.subscription_entitlements where owner_id='7a000000-0000-4000-8000-000000000002'
     and plan='monthly') then raise exception 'other plan changed'; end if;
 end $$;
+insert into vayad_private.console_owners(user_id) values ('7a000000-0000-4000-8000-000000000001');
+set local role vayad_draft_api;
+do $$ begin
+  begin
+    perform vayad_private.claim_guest_year('7a000000-0000-4000-8000-000000000001','7b000000-0000-4000-8000-000000000001',
+      'aal1','review-11111111111111111111111111111111@review.vayad.invalid');
+    raise exception 'console account accepted';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+delete from vayad_private.console_owners where user_id='7a000000-0000-4000-8000-000000000001';
 update vayad_private.subscription_entitlements set revoked_at=now() where owner_id='7a000000-0000-4000-8000-000000000001';
 set local role vayad_draft_api;
 do $$ begin
   if vayad_private.claim_guest_year('7a000000-0000-4000-8000-000000000001','7b000000-0000-4000-8000-000000000001',
-    'aal1','approved@example.test') is not null then raise exception 'revocation bypassed'; end if;
+    'aal1','review-11111111111111111111111111111111@review.vayad.invalid') is not null then raise exception 'revocation bypassed'; end if;
 end $$;
 reset role;
 delete from auth.users where id='7a000000-0000-4000-8000-000000000001';
