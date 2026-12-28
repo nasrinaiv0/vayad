@@ -14,13 +14,20 @@ export const INVOICE = `
   <text x="-424" y="392" font-size="66" font-weight="900" letter-spacing="-2">Dirk</text>
   <path d="M-424 486H424" stroke="${INK}" stroke-width="5"/>
   <text x="-424" y="578" font-size="42" font-weight="800">Web design</text>
-  <text x="-424" y="630" font-size="32" font-weight="600" fill="#6b6b6b">3 hours at ₱1,500.00</text>
+  <text x="-424" y="630" font-size="32" font-weight="600" fill="#6b6b6b">3 hr × ₱1,500.00</text>
   <text x="424" y="578" font-size="42" font-weight="800" text-anchor="end">₱4,500.00</text>
   <path d="M-424 700H424" stroke="#d9d9d9" stroke-width="3"/>
-  <text x="-440" y="1150" font-size="32" font-weight="600" fill="#6b6b6b">Due in 14 days</text>
+  <text x="-424" y="768" font-size="42" font-weight="800">Landing page</text>
+  <text x="-424" y="820" font-size="32" font-weight="600" fill="#6b6b6b">1 set × ₱3,500.00</text>
+  <text x="424" y="768" font-size="42" font-weight="800" text-anchor="end">₱3,500.00</text>
+  <path d="M-424 890H424" stroke="#d9d9d9" stroke-width="3"/>
+  <text x="-424" y="958" font-size="42" font-weight="800">Website care</text>
+  <text x="-424" y="1010" font-size="32" font-weight="600" fill="#6b6b6b">2 mo × ₱1,000.00</text>
+  <text x="424" y="958" font-size="42" font-weight="800" text-anchor="end">₱2,000.00</text>
+  <text x="-440" y="1156" font-size="32" font-weight="600" fill="#6b6b6b">Due in 14 days</text>
   <path d="M-440 1200H440" stroke="${INK}" stroke-width="5"/>
   <text x="-440" y="1296" font-size="60" font-weight="900" letter-spacing="-1">Total due</text>
-  <text x="440" y="1296" font-size="60" font-weight="900" text-anchor="end" letter-spacing="-2.4">₱4,500.00</text>
+  <text x="440" y="1296" font-size="60" font-weight="900" text-anchor="end" letter-spacing="-2.4">₱10,000.00</text>
 </g>`;
 
 const FACE = [255, 255, 255], BACK = [22, 22, 22];

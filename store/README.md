@@ -31,13 +31,14 @@ Upload the numbered pictures in order. One invoice folds itself into Vayad's pla
 
 ## Before you send the listing for review
 
-- **Make the pictures again first.** The pictures in this folder were made before Vayad called an invoice an invoice. `world.py`, the captions and the capture tools are ready for the new ones, see [Make them again](#make-them-again). `python3 tools/store_check.py` refuses the old ones.
-- **Picture 4 shows real reminders.** The person starts them, Vayad gets each one ready on its day, and the person sends it. The caption is "Reminders, ready to send." Never write that Vayad sends them by itself.
-- **The listing describes what every account gets.** Premium can't be bought in the app yet, so the texts leave it out (owner decision, 27 December 2026). The pictures must show only those pages too: change the panels in `art/screens.ts` before making them again. Bring Premium back into both when in-app purchases exist.
+- **The listing describes what every account gets.** Premium can't be bought in the app yet, so the texts and the pictures leave it out (owner decision, 27 December 2026). Every picture is a page of an account without a subscription, and all of them show the same invoice, INV-0104 for ₱10,000.00. `tests/test_store.py` checks the panels in `art/screens.ts` against the captures. Bring Premium back into both when in-app purchases exist.
+- **No picture shows reminders or sending.** Never write that Vayad sends an invoice or a reminder by itself.
+- **The iPhone and iPad review screen has a small *Compare plans* link** under *Download PDF* (picture 2). It is the real page of the live version. Decide with the owner whether it stays in the first release, then photograph that page again.
 - Give the reviewer a test account, and say in the review notes how the sign-in code reaches them.
 - **Leave *Custom License Agreement* empty in App Store Connect.** Apple's standard agreement then applies to the App Store app, next to our own terms for the service. A custom one has to carry clauses that Apple sets.
 - **The texts say what is true today.** Vayad makes invoices and doesn't register them with a tax authority. Email from Vayad's own address, automatic follow-ups and payment collection are off, so the texts leave them out. Change the texts when that changes. `store_check.py` refuses "draft", "estimate" and "quote", because Vayad makes neither.
-- `whats-new.txt` describes the update of 26 December 2026. Write a new one for every release, at most 500 letters for Google.
+- `listing/google-play/whats-new.txt` is the note for the first release in Google Play. `listing/app-store/whats-new.txt` describes the update of 26 December 2026 and waits for the second version, because Apple has no such field for the first one. Write a new one for every release, at most 500 letters for Google.
+- **The texts name only what an account without a subscription can do.** It downloads the PDF, and the person sends it. Sharing from the app, QR codes and more designs come with a subscription, so the subtitle, the keywords and the descriptions leave them out. The web and Android apps print a logo only with a subscription, so the Google Play texts speak of the business name. `tests/test_store.py` checks these words.
 - Google's own page for the feature graphic and screenshots could not be read from here. Those sizes come from published guides. The Play Console refuses a wrong size when you upload it.
 - From April 2027 Apple also asks for iPhone Duo screenshots from apps built with the iOS 27.1 SDK or later. Vayad is one of them.
 
@@ -55,7 +56,7 @@ Apple counts data as collected when it leaves the device and we, or a company we
 
 | Data type | Linked to the person | What it is | Where it comes from |
 | --- | --- | --- | --- |
-| Email Address | Yes | The address used to sign in, the business's own and those of clients. Sign in with Apple asks for the email only | `Features/SignInView.swift`, `Core/BusinessProfile.swift`, `Core/Clients.swift` |
+| Email Address | Yes | The address used to sign in, the business's own and those of clients. Sign in with Apple asks for the email only. Google gives the account service the email, the name and the picture of the Google Account | `Features/SignInView.swift`, `Core/BusinessProfile.swift`, `Core/Clients.swift` |
 | User ID | Yes | The account number that Supabase gives each account | `Core/AccountService.swift` |
 | Name | Yes | The names of the person, the business and clients | `Core/AccountProfile.swift`, `Core/BusinessProfile.swift`, `Core/Clients.swift` |
 | Phone Number | Yes | The number of the business and of clients | `Core/BusinessProfile.swift`, `Core/Clients.swift` |
@@ -116,14 +117,14 @@ What a reviewer is likely to check, and where Vayad stands. **Missing** means do
 | --- | --- | --- |
 | 1.2 | AI apps filter bad content, let people report it and show how to reach us | Descriptions are checked before a picture is made. Every AI answer and design has *Report* in its menu, on iPhone too, and support is in the app |
 | 1.5 | An easy way to contact us, in the app and at the support link | `/support` works without an account or a script. *Support & about* in Settings |
-| 2.1(a) | Finished app, working links, demo account | **Missing**: a demo account with Premium. Sign-in uses an email code, so agree with the owner how a reviewer gets one, and write it in *Notes for Review* |
-| 2.3.1, 2.3.2 | Show only what the app offers, and say what needs a purchase | **Missing**: purchases. Until they exist, take Premium out of the texts and pictures, or wait |
+| 2.1(a) | Finished app, working links, demo account | **Missing**: a demo account. The listing shows an account without a subscription, so the reviewer needs no more than that. Sign-in uses an email code, so agree with the owner how a reviewer gets one, and write it in *Notes for Review* |
+| 2.3.1, 2.3.2 | Show only what the app offers, and say what needs a purchase | The texts and pictures show what every account gets (owner decision, 27 December 2026). **Open**: the app still has the *Compare plans* page, which describes Premium with the note *Purchases are unavailable here*, and picture 2 for iPhone and iPad shows the link to it. A reviewer can ask about it |
 | 2.3.6 | Honest age rating | Our terms say 18 and over. Answer the questions about AI and web access from the build |
 | 2.3.10 | Name no other mobile platform, in the app and in the texts and pictures of the store | The policies and the help leave those parts out in this app (`PlatformWords`), and the website keeps the full text. `tests/test_apple_base.py` checks it |
 | 3.1.1 | Unlock features only with in-app purchase | Nothing is sold anywhere yet. The app has no link to buy elsewhere. Tell the reviewer that QR codes on an invoice are how a client pays the business. They unlock nothing in Vayad |
 | 3.1.2 | Say what a subscription gives, its price and its length before asking | **Missing** with purchases, together with *Restore* and *Manage subscription* |
 | 4.2 | More than a website in a frame | A native SwiftUI app with widgets, Siri and on-device reading |
-| 4.8 | Another private way to sign in next to a social login | Sign in with Apple and an email code. No Google button on iPhone |
+| 4.8 | Another private way to sign in next to a social login | Sign in with Apple stands first, above "Continue with Google" and the email code |
 | 5.1.1(i) | Privacy policy in the app and in App Store Connect. It says what is collected, how long it is kept, and that companies we use protect it equally | In both places, `https://vayad.nasrinai.com/privacy`. **Missing**: the equal protection sentence. It can go in once the provider agreements are accepted |
 | 5.1.1(v), account | Let people in without a login, unless accounts matter | Templates open without one. Tell the reviewer that totals, PDFs and saved records are worked out and kept by our service |
 | 5.1.1(v), deletion | Delete the whole account from inside the app, say how long it takes and confirm it. No email needed | The request, its status and *Cancel* are in the app. The page promises 30 days. **Missing**: online requests are closed in the database until the owner agrees to open them, and one deletion has to be rehearsed from start to end ([details](https://developer.apple.com/support/offering-account-deletion-in-your-app/)) |

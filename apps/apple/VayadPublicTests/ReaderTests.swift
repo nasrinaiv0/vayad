@@ -6,10 +6,12 @@ final class ReaderTests: XCTestCase {
     private let patience: TimeInterval = 40
     private var isStarting = false
     private var neverStarted = false
+    /// What Xcode says when the simulator, not the app, failed to start it. The second is from the iPad run of 27 December 2026, where the same build started ten seconds later.
+    private static let gaveUp = ["does not have a process ID", "Timed out while launching application"]
 
     /// A crowded simulator can give up before it starts the app at all. One more try tells that apart from an app that can't start.
     override func record(_ issue: XCTIssue) {
-        if isStarting, issue.compactDescription.contains("does not have a process ID") { neverStarted = true } else { super.record(issue) }
+        if isStarting, Self.gaveUp.contains(where: { issue.compactDescription.contains($0) }) { neverStarted = true } else { super.record(issue) }
     }
 
     @MainActor private func start(_ arguments: String...) -> XCUIApplication {

@@ -427,3 +427,144 @@ private actor Counter {
     private(set) var count = 0
     func add() { count += 1 }
 }
+
+// Uses the same service calls and vault as an email code. No account name or password has a special meaning.
+extension SessionTests {
+    private func passwordAccount(_ answers: @escaping ServiceStub.Handler) throws -> NativeAccount {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        return NativeAccount(service: ServiceStub.service(answers), vault: vault, slots: AccountSlots(defaults: defaults))
+    }
+
+    func testPasswordSignInValidatesTheOwnerAndPlanThenReopensWithoutThePassword() async throws {
+        let id = person.uuidString, email = id + "@example.test"
+        let secret = " " + UUID().uuidString + "+&/ "
+        let first = UUID().uuidString, refresh = UUID().uuidString, replacement = UUID().uuidString
+        let handler: ServiceStub.Handler = { seen in
+            switch seen.request.url?.path {
+            case "/auth/v1/token":
+                let renewing = seen.request.url?.query == "grant_type=refresh_token"
+                if renewing {
+                    XCTAssertTrue(seen.json?["refresh_token"] as? String == refresh)
+                    XCTAssertNil(seen.json?["password"])
+                } else {
+                    XCTAssertEqual(seen.request.url?.query, "grant_type=password")
+                    XCTAssertEqual(seen.request.url?.host, AccountService.accounts.host)
+                    XCTAssertEqual(seen.request.url?.scheme, "https")
+                    XCTAssertEqual(seen.request.httpMethod, "POST")
+                    XCTAssertEqual(seen.request.cachePolicy, .reloadIgnoringLocalCacheData)
+                    XCTAssertNil(seen.token)
+                    XCTAssertTrue(seen.json as? [String:String] == ["email":email, "password":secret])
+                }
+                return .init(body: """
+                {"access_token":"\(first)","refresh_token":"\(renewing ? replacement : refresh)","expires_in":600,"user":{"id":"\(id)"}}
+                """)
+            case "/auth/v1/user":
+                XCTAssertTrue(seen.token == "Bearer " + first)
+                return .init(body: "{\"id\":\"\(id)\",\"email\":\"\(email)\"}")
+            case "/api/v1/capabilities":
+                XCTAssertTrue(seen.token == "Bearer " + first)
+                XCTAssertEqual(seen.request.value(forHTTPHeaderField: "X-Vayad-Workspace"), "personal")
+                return .init(body: #"{"verified_identity":true,"premium_designs":true}"#)
+            case "/auth/v1/logout": return .init(status: 204)
+            default: return .init(status: 404)
+            }
+        }
+        let original = try passwordAccount(handler)
+        await original.signInWithPassword(email: "  \(email) ", password: secret)
+        XCTAssertEqual(original.grant?.user.id, person)
+        XCTAssertEqual(original.draft?.owner, person)
+        XCTAssertTrue(original.premium)
+        XCTAssertNil(original.codeEmail)
+        XCTAssertTrue(vault.saved?.refreshToken == refresh)
+        XCTAssertNil(vault.saved?.appleIdentifier)
+        XCTAssertEqual(ServiceStub.requests.prefix(3).compactMap { $0.request.url?.path },
+                       ["/auth/v1/token", "/auth/v1/user", "/api/v1/capabilities"])
+        XCTAssertFalse(ServiceStub.requests.dropFirst().contains { $0.json?["password"] != nil })
+
+        let reopened = try passwordAccount(handler)
+        await reopened.resume()
+        XCTAssertEqual(reopened.grant?.user.id, person)
+        XCTAssertTrue(reopened.premium)
+        XCTAssertTrue(vault.saved?.refreshToken == replacement)
+        XCTAssertFalse(ServiceStub.requests.contains { $0.json?["password"] != nil })
+        reopened.logout()
+        XCTAssertNil(vault.saved)
+        XCTAssertNil(reopened.draft)
+        XCTAssertNil(reopened.grant)
+        XCTAssertFalse(reopened.premium)
+        XCTAssertFalse(reopened.awaitsUnlock)
+    }
+
+    func testPasswordFailuresNeverStartAnEmailOrRepeatTheRequest() async throws {
+        let secret = UUID().uuidString, address = person.uuidString + "@example.test"
+        var rejection: String?
+        for status in [400, 401, 403, 422, 429] {
+            let app = try passwordAccount { _ in .init(status: status, body: "{\"message\":\"\(secret)\"}") }
+            await app.signInWithPassword(email: address, password: secret)
+            XCTAssertNil(app.grant)
+            XCTAssertNil(app.draft)
+            XCTAssertNil(app.codeEmail)
+            XCTAssertFalse(app.premium)
+            XCTAssertNil(vault.saved)
+            XCTAssertFalse(app.message.isEmpty || app.message.contains(secret) || app.message.contains(address))
+            if status == 429 {
+                XCTAssertNotEqual(app.message, rejection)
+            } else {
+                rejection = rejection ?? app.message
+                XCTAssertEqual(app.message, rejection)
+            }
+            XCTAssertEqual(ServiceStub.requests.compactMap { $0.request.url?.query }, ["grant_type=password"])
+            XCTAssertEqual(ServiceStub.requests.count, 1)
+        }
+    }
+
+    func testPasswordCannotChangeAnEmailChallengeOrDeletionSession() async throws {
+        let app = try passwordAccount { _ in .init(body: "{}") }
+        let address = person.uuidString + "@example.test", secret = UUID().uuidString
+        await app.signInWithPassword(email: address, password: "")
+        await app.signInWithPassword(email: "", password: secret)
+        XCTAssertTrue(ServiceStub.requests.isEmpty)
+        await app.authenticate("/auth/v1/otp", body: ["email":address])
+        await app.signInWithPassword(email: address, password: secret)
+        XCTAssertEqual(app.codeEmail, address)
+        app.startDeletion()
+        await app.signInWithPassword(email: address, password: secret)
+        XCTAssertTrue(app.deletionOnly)
+        XCTAssertEqual(ServiceStub.requests.compactMap { $0.request.url?.path }, ["/auth/v1/otp"])
+        XCTAssertNil(app.deletionGrant)
+    }
+
+    func testPasswordUsesTheVerifiedUserAndNeverTakesPremiumFromMetadata() async throws {
+        let id = person.uuidString, secret = UUID().uuidString
+        for mode in ["swapped", "factor", "unverified", "free"] {
+            let app = try passwordAccount { seen in
+                switch seen.request.url?.path {
+                case "/auth/v1/token":
+                    return .init(body: """
+                    {"access_token":"\(UUID())","expires_in":600,"user":{"id":"\(id)","user_metadata":{"premium":true}}}
+                    """)
+                case "/auth/v1/user":
+                    let owner = mode == "swapped" ? UUID().uuidString : id
+                    let factor = mode == "factor" ? """
+                    {"id":"\(UUID())","status":"verified","factor_type":"totp"}
+                    """ : ""
+                    return .init(body: "{\"id\":\"\(owner)\",\"factors\":[\(factor)]}")
+                case "/api/v1/capabilities":
+                    return .init(body: mode == "unverified" ? #"{"verified_identity":false,"premium_designs":true}"#
+                                                           : #"{"verified_identity":true,"premium_designs":false}"#)
+                default: return .init(status: 404)
+                }
+            }
+            await app.signInWithPassword(email: id + "@example.test", password: secret)
+            XCTAssertEqual(app.needsFactor, mode == "factor")
+            XCTAssertEqual(app.needsPlan, mode == "unverified")
+            XCTAssertEqual(app.grant?.user.id, mode == "free" ? person : nil)
+            XCTAssertEqual(app.draft?.owner, mode == "free" ? person : nil)
+            XCTAssertFalse(app.premium)
+            XCTAssertNil(vault.saved)
+            if mode == "factor" || mode == "swapped" {
+                XCTAssertFalse(ServiceStub.requests.contains { $0.request.url?.path == "/api/v1/capabilities" })
+            }
+        }
+    }
+}
