@@ -32,6 +32,12 @@ Codex checked the [iPhone and iPad captures](https://github.com/nasrinaiv0/vayad
 
 The greeting test now waits for the background plan check before closing the browser. A local 300 ms delay reproduced the disposed response [seen in CI](https://github.com/nasrinaiv0/vayad/actions/runs/52037737060/job/160899034999). Four delayed repetitions passed with the change. TypeScript and the 13 store checks passed. The separate artwork freshness check still needs the new captures and visual inspection. See the PR for the exact revision and run results. No production code, migration, deployment or signing change in this checkpoint.
 
+## 28 December 2026 — recoverable deletion
+
+Codex added CI for the recovery upgrade, concurrency and least-privilege worker tests plus eight recovery screenshot fixtures. A fresh install, restored upgrade and proposal-first upgrade passed PostgreSQL 17.12 including 16 preflight checks. The worker itself and web flow remain pending.
+
+Codex implemented the PostgreSQL schedule, reactivation and erasure contracts plus Apple settings, pending-account gating and export cancellation. [Recovery handoff](account-recovery-handoff.md) records the isolated tests, remaining clients, worker and release safeguards. This checkpoint is incomplete and has no live effect.
+
 ## 20 December 2026 — source and database verification
 
 Independent audit36 review of d12f1ea identified untrusted Git rewrites, duplicate or conflicting flags and stale export wrappers. Codex reproduced eight response or ref failures plus a stale wrapper. The tool now verifies the public GitHub main ref directly and checks schemas precisely. The read-only SQL pins both function bodies, safe search paths and privileges. Checks passed with PR 35 on clean and restored synthetic databases. The 019 baseline failed every required flag as expected. 21 repository tests, 388 API tests, OpenAPI, mypy and Ruff passed on the integrated mail branch. No deployment or remote SQL.
@@ -795,3 +801,11 @@ First test a visible password choice in the existing Apple sign-in screen. Reuse
 Codex added the existing-account choice to the Apple sign-in page and a password grant to `NativeAccount`. The ordinary identity, factor, plan, device and vault rules apply. No user flag or entitlement is taken from the client. The password field clears on submit, method change, background and leaving the form. Tests cover failure, 429, identity swaps, plan refusal, MFA, OTP and deletion states, renewal, logout, two invoice revisions, and a PDF request. Only blank password screens can be exported by the new screenshot entries.
 
 The four session tests first failed to compile without the method and then passed with Swift 6.2.3 on Linux, using temporary adapters for unavailable Apple frameworks and test-only service responses. Swift parsing passed for the simulator target. The repository test run found 178 tests, with one local skip and no failures. The isolated Supabase Auth 2.200.0, PostgreSQL 17 and PostgREST 14.18 rehearsal issued a real ES256 password session after 65 migrations. Review provisioning, actual RLS and invoice checks and the Xcode simulator jobs are still pending. No production account or live grant was created.
+
+### PR #70 · suspended personal API access
+
+Codex extended the verified identity middleware from 141d7641. Only a validated personal session with the exact suspended response receives 423, with GET and POST on the Apple disconnect path still subject to owner checks. The new test reproduced 503 before the fix. All 139 focused API tests, Ruff and strict mypy passed after it. Continue the [recovery handoff](account-recovery-handoff.md) with web and Android gating and the isolated worker. No live operation or release approval.
+
+### PR #70 · recovery and worker verification
+
+Codex continued from 4746a7dc. The shared client gates account access and JSON exports, and handles scheduling, reactivation and the deadline. The scheduler handler is disabled and has no cron entry. The policy catalog and version hashes distinguish scheduled and manual cases. Nineteen synthetic Chromium recovery and privacy checks passed including a 320 × 640 light recovery capture inspected locally. The export guard and policy updates followed this browser run. The 145 targeted API checks passed with one deprecation warning, including synthetic provider, retry and duplicate poll cases. Ruff and strict mypy passed. Full regression, linked PostgreSQL worker rehearsal, native testing, policy acceptance and owner approvals remain open in the [recovery handoff](account-recovery-handoff.md). No live action.

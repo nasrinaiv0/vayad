@@ -159,11 +159,16 @@ class AppleWorkTests(unittest.TestCase):
             lines = [line.strip() for line in path.read_text().splitlines() if "account.signOut()" in line]
             if lines:
                 direct[path.stem] = lines
-        self.assertEqual(sorted(direct), ["AccountViews", "WelcomeView"])
-        # After a deletion session, which holds nothing, and behind the question.
-        self.assertEqual((len(direct["WelcomeView"]), len(direct["AccountViews"])), (1, 1))
+        self.assertEqual(sorted(direct), ["AccountViews"])
+        self.assertEqual(len(direct["AccountViews"]), 1)
         features = CORE.parent / "Features"
-        self.assertIn("if account.deviceOnly.isEmpty { account.startDeletion() } else { isDeleting = true }", (features / "SignInView.swift").read_text())
+        # A deletion session can belong to someone other than the owner of locked work.
+        # Entering and leaving the verification screen must never erase that work.
+        self.assertIn('Button("Delete account") { account.startDeletion() }', (features / "SignInView.swift").read_text())
+        self.assertIn('Button("Log out") { account.endSignIn() }', (features / "WelcomeView.swift").read_text())
+        account = (CORE / "NativeAccount.swift").read_text()
+        start = account.split("func startDeletion()", 1)[1].split("\n    }", 1)[0]
+        self.assertNotIn("logout()", start)
         # Leaving a page of the sign-in is not logging out. What waits on this device stays.
         for page in ("UnlockView", "WelcomeView", "SignInView", "SignInCode"):
             self.assertIn("account.endSignIn()", (features / f"{page}.swift").read_text(), page)

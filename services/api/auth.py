@@ -38,6 +38,7 @@ class VerifiedPrincipal:
     session_id: str | None = None
     assurance: Literal["aal1", "aal2"] | None = None
     email: str | None = field(default=None, repr=False)
+    suspended: bool = False
 
 
 def principal(request: Request) -> VerifiedPrincipal | None:
@@ -100,6 +101,7 @@ def require_preview(request: Request, identity: Identity) -> None:
 class Membership:
     role: Role
     premium: bool
+    suspended: bool = False
 
 
 class MembershipUnavailable(Exception):
@@ -201,6 +203,10 @@ class SupabaseMembershipResolver:
             raise MembershipUnavailable
         if status in (401, 403) or (status == 200 and pair is None):
             return None
+        # This exact signal follows the session and MFA checks. Only the Apple
+        # disconnect handler may use the restricted personal identity.
+        if status == 200 and workspace == "personal" and pair == ["deleting", False] and pair[1] is False:
+            return Membership("owner", False, suspended=True)
         if (status == 200 and isinstance(pair, list) and len(pair) == 2 and type(pair[1]) is bool
                 and pair[0] in ("owner", "admin", "member", "viewer")):
             return Membership(cast(Role, pair[0]), pair[1])
@@ -264,4 +270,4 @@ def verify(token: str, workspace: str, config: VerifierConfig | None,
     email = claims.get("email")
     return VerifiedPrincipal(subject=subject, workspace=scope, premium=membership.premium, role=membership.role,
                              session_id=session.lower(), email=email if isinstance(email, str) and email else None,
-                             assurance="aal2" if claims["aal"] == "aal2" else "aal1")
+                             assurance="aal2" if claims["aal"] == "aal2" else "aal1", suspended=membership.suspended)

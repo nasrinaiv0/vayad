@@ -97,6 +97,8 @@ jobs:
           sql vayad_snapshot_rehearsal supabase/migrations/20261226041500_privacy_request_sessions.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261226043000_apple_deletion_grant.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261227090000_follow_up_invoice.sql
+          sql vayad_snapshot_rehearsal supabase/tests/account-recovery-upgrade-fixture.sql
+          sql vayad_snapshot_rehearsal supabase/migrations/20261228030000_account_recovery.sql
           sql vayad_snapshot_rehearsal supabase/tests/upgrade-preservation.sql
           for check in subscription-access draft-archive collection-plan-guard collection-overlapping-holds group-collection-runtime group-collection-subscription; do
             sql vayad_snapshot_rehearsal "supabase/tests/$check.sql"
@@ -123,9 +125,13 @@ jobs:
             sql "$db" supabase/tests/privacy-request-sessions.sql
             sql "$db" supabase/tests/apple-deletion-grant.sql
             sql "$db" supabase/tests/account-deletion.sql
+            sql "$db" supabase/tests/account-recovery.sql
+            sql "$db" supabase/tests/due-deletion.sql
             sql "$db" supabase/tests/daily-recurring-worker.sql
             sql "$db" supabase/operations/forward-migration-preflight.sql
             sql "$db" supabase/proposals/settings-session-assurance.sql
+            sql "$db" supabase/tests/account-recovery.sql
+            sudo -u postgres bash supabase/tests/account-recovery-race.sh -d "$db"
             sql "$db" supabase/tests/subscription-access.sql
             sql "$db" supabase/tests/personal-records-export.sql
             sudo -u postgres bash supabase/tests/draft-release-check.sh "$db"

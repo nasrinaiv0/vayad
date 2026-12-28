@@ -428,6 +428,12 @@ The owner then asked for an image model. Production now has `VAYAD_OPENROUTER_IM
   licence for product icons such as Outlook's. iCloud Mail keeps a plain mail icon.
 - **To check.** Frame rate and battery on real phones: tests here draw in software.
 
+## 28 December 2026 — account recovery and erasure
+
+The final migration passed three isolated upgrade paths. CI now includes the SQL fixtures. Recheck native exports for the new recovery screenshots. The server worker and web client remain release blockers.
+
+Read the [branch handoff](account-recovery-handoff.md) before changing the worker or unlocking the release. The recovery migration and Apple changes are staged for review. The production database has not been changed. Keep this PR in draft while service, client and rollout checks remain open.
+
 ## 23 December 2026 — Owner console
 
 Executed by Claude Code at the owner's request. Open it from **Settings → Owner console**, or `#settings/console`.
@@ -1111,3 +1117,11 @@ First test a visible password choice in the existing Apple sign-in screen. Reuse
 Codex added the existing-account choice to the Apple sign-in page and a password grant to `NativeAccount`. The ordinary identity, factor, plan, device and vault rules apply. No user flag or entitlement is taken from the client. The password field clears on submit, method change, background and leaving the form. Tests cover failure, 429, identity swaps, plan refusal, MFA, OTP and deletion states, renewal, logout, two invoice revisions, and a PDF request. Only blank password screens can be exported by the new screenshot entries.
 
 The four session tests first failed to compile without the method and then passed with Swift 6.2.3 on Linux, using temporary adapters for unavailable Apple frameworks and test-only service responses. Swift parsing passed for the simulator target. The repository test run found 178 tests, with one local skip and no failures. The isolated Supabase Auth 2.200.0, PostgreSQL 17 and PostgREST 14.18 rehearsal issued a real ES256 password session after 65 migrations. Review provisioning, actual RLS and invoice checks and the Xcode simulator jobs are still pending. No production account or live grant was created.
+
+### PR #70 · suspended personal API access
+
+Codex extended the verified identity middleware from 141d7641. Only a validated personal session with the exact suspended response receives 423, with GET and POST on the Apple disconnect path still subject to owner checks. The new test reproduced 503 before the fix. All 139 focused API tests, Ruff and strict mypy passed after it. Continue the [recovery handoff](account-recovery-handoff.md) with web and Android gating and the isolated worker. No live operation or release approval.
+
+### PR #70 · recovery and worker verification
+
+Codex continued from 4746a7dc. The shared client gates account access and JSON exports, and handles scheduling, reactivation and the deadline. The scheduler handler is disabled and has no cron entry. The policy catalog and version hashes distinguish scheduled and manual cases. Nineteen synthetic Chromium recovery and privacy checks passed including a 320 × 640 light recovery capture inspected locally. The export guard and policy updates followed this browser run. The 145 targeted API checks passed with one deprecation warning, including synthetic provider, retry and duplicate poll cases. Ruff and strict mypy passed. Full regression, linked PostgreSQL worker rehearsal, native testing, policy acceptance and owner approvals remain open in the [recovery handoff](account-recovery-handoff.md). No live action.

@@ -73,6 +73,16 @@ final class DraftExportTests: XCTestCase {
     }
 
     #if canImport(SwiftUI)
+    @MainActor func testAFilePickerCannotReleasePersonalRecordsAfterSuspension() throws {
+        let draft = activeDraft()
+        defer { draft.cancel() }
+        let data = Data("{}".utf8)
+        let file = RecordsFile(data: data, permit: draft.exportPermit)
+        XCTAssertEqual(try file.checkedFile().regularFileContents, data)
+        draft.suspend()
+        XCTAssertThrowsError(try file.checkedFile())
+    }
+
     @MainActor func testQueuedDocumentChecksAtSerialization() async throws {
         let draft = DraftStore(grant:.init(access_token:"test", expiresAt:Date().addingTimeInterval(300),
                                            user:.init(id:UUID(), email:nil, factors:nil)))

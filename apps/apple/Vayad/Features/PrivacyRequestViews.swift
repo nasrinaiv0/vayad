@@ -33,7 +33,11 @@ struct AskUsGroups: View {
 
     @ViewBuilder private var rows: some View {
         ForEach(PrivacyKind.questions.filter { desk.isTaking || desk.open($0) != nil }) { row($0, desk.open($0)) }
-        if let deletion = desk.open(.deletion) { row(.deletion, deletion) }
+        if let deletion = desk.open(.deletion) {
+            NavigationLink { SettingsDestination(page: .deleteAccount) } label: {
+                VayadRow(Text(verbatim: deletion.kind.title)) { RequestBadge(request: deletion) }
+            }
+        }
         if !desk.isTaking { RequestsClosed() }
     }
 
@@ -90,7 +94,7 @@ struct RequestSheet: View {
         NavigationStack {
             SettingsForm {
                 SettingsGroup {
-                    if let open = desk.open(kind) {
+                    if kind != .deletion, let open = desk.open(kind) {
                         RequestProgress(request: open, email: grant.user.email)
                         if open.canBeCancelled {
                             Button("Cancel this request") { act { await desk.cancel(open, $0, grant) } }.buttonStyle(.vayadQuiet).disabled(desk.isBusy)
@@ -172,6 +176,8 @@ struct PersonalCopyButton: View {
     }
 
     private func prepare() {
+        guard account.isOpen(for: grant), account.grant?.login == grant.login,
+              let permit = account.draft?.exportPermit, permit.isValid else { return }
         isPreparing = true
         answer = nil
         Task {
@@ -179,8 +185,8 @@ struct PersonalCopyButton: View {
             do {
                 let data = try await account.service.personalRecords(grant)
                 // Nobody else gets this file when the account changed in the meantime.
-                guard (account.deletionGrant ?? account.grant)?.user.id == grant.user.id else { return }
-                file = RecordsFile(data: data)
+                guard account.isOpen(for: grant), account.grant?.login == grant.login, permit.isValid else { return }
+                file = RecordsFile(data: data, permit: permit)
                 saving = true
             } catch {
                 answer = SettingsAnswer(words: PersonalRecords.problem(error), isProblem: true)
@@ -192,9 +198,18 @@ struct PersonalCopyButton: View {
 struct RecordsFile: FileDocument {
     static var readableContentTypes: [UTType] { [.json] }
     let data: Data
+    let permit: DraftExportPermit
 
-    init(data: Data) { self.data = data }
-    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
+    init(data: Data, permit: DraftExportPermit) {
+        self.data = data
+        self.permit = permit
+    }
+    init(configuration: ReadConfiguration) throws { throw CocoaError(.fileReadUnsupportedScheme) }
 
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+    /// The file picker can outlive a workspace lock or sign-out.
+    func checkedFile() throws -> FileWrapper {
+        try permit.whileValid { FileWrapper(regularFileWithContents: data) }
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { try checkedFile() }
 }

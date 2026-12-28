@@ -8,7 +8,6 @@ struct SignInView: View {
     @State private var policy: PolicyDraftView.Document?
     @State private var isWithApple = false
     @State private var isWithGoogle = false
-    @State private var isDeleting = false
     @State private var usingPassword: Bool
 
     init(usingPassword: Bool = false) {
@@ -20,6 +19,7 @@ struct SignInView: View {
             VStack(spacing: 14) {
                 FoxChase().frame(height: usingPassword ? 64 : 104).accessibilityHidden(true)
                 heading
+                if let notice = account.deletionNotice { SettingsAnswerLine(answer: SettingsAnswer(words: notice)) }
                 step
                 if !account.message.isEmpty { SettingsAnswerLine(answer: SettingsAnswer(words: account.message, isProblem: true)) }
                 if isAsking && !account.deletionOnly { TermsLine(usingPassword: usingPassword) }
@@ -95,10 +95,7 @@ struct SignInView: View {
                 Button("How deletion works") { policy = .deletion }.frame(minHeight: Look.control)
                 Link("Email our privacy team", destination: URL(string: "mailto:dpo@nasrinai.com")!).frame(minHeight: Look.control)
             } else if isAsking && !account.busy {
-                // Work of someone whose sign-in ended may still wait here. It goes before an account is deleted.
-                Button("Delete account") { if account.deviceOnly.isEmpty { account.startDeletion() } else { isDeleting = true } }
-                    .frame(minHeight: Look.control)
-                    .logOutQuestion(isPresented: $isDeleting) { account.startDeletion() }
+                Button("Delete account") { account.startDeletion() }.frame(minHeight: Look.control)
             }
         }
         .buttonStyle(.plain).vayadFont(.footnote, .semibold).foregroundStyle(Look.link)
