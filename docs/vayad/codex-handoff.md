@@ -2,6 +2,8 @@
 
 **28 December 2026 — Codex, Apple unlock and the limited guest exception**
 
+Codex added the [Reviewer access switch](guest-invoice.md#owner-console-switch) in Owner console → Accounts on PR #68. The two-factor owner can pause and resume the original review year. The API checks before sign-in and the database checks under lock. Apply the review control migration after the guest year migration. Tested 33 console browser cases plus six compact-layout rechecks, 99 API checks and five PostgreSQL fixtures on two upgrade paths. The production switch and both Vercel values remain unconfigured.
+
 Apple, Android and web now offer optional email-only access to a shared test workspace plus **Not now** for one Standard PDF. The operator must provision a dedicated machine identity before activation. See the [updated guest release notes](guest-invoice.md#review-access-checkpoint) for the separate server offer, remaining tester entry work, browser result and migration order. The operator will supply the email privately. No email is configured by this branch.
 
 See [the plan](../superpowers/plans/2026-12-28-guest-invoice-and-unlock.md) for `codex/guest-invoice-and-unlock`, based on `7faf1e19`. [#63](https://github.com/nasrinaiv0/vayad/pull/63) and [#64](https://github.com/nasrinaiv0/vayad/pull/64) are now merged. The [TestFlight upload](https://github.com/nasrinaiv0/vayad/actions/runs/52190054205) for that base included the Google and existing-password buttons. The changes below require a newer build.

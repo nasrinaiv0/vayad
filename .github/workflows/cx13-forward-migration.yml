@@ -99,6 +99,7 @@ jobs:
           sql vayad_snapshot_rehearsal supabase/migrations/20261227090000_follow_up_invoice.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261228013000_guest_invoice.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261228020000_guest_year.sql
+          sql vayad_snapshot_rehearsal supabase/migrations/20261228023000_review_access.sql
           sql vayad_snapshot_rehearsal supabase/tests/upgrade-preservation.sql
           for check in subscription-access draft-archive collection-plan-guard collection-overlapping-holds group-collection-runtime group-collection-subscription; do
             sql vayad_snapshot_rehearsal "supabase/tests/$check.sql"

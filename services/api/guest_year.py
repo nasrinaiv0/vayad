@@ -86,6 +86,11 @@ def enter_review(body: GuestInvitation, request: Request) -> GuestSession:
             or config.issuer != f"https://{resolver.host}/auth/v1"):
         raise HTTPException(503, UNAVAILABLE)
     try:
+        # Never open a provider session while paused. No database transaction spans Auth.
+        # The final claim takes a shared lock and checks again after the network call.
+        with draft_database(url) as db:
+            if db.execute("select vayad_private.review_enabled()").fetchone() != (True,):
+                raise HTTPException(403, DENIED)
         access, refresh, seconds, user_id = _login(resolver, address, secret)
         actor = auth.verify(access, "personal", config, resolver)
         if (not actor or actor.subject != subject or user_id != subject or actor.email != address

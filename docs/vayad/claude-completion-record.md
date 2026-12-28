@@ -18,6 +18,8 @@ On `codex/testflight-preflight` the Apple scripts check both targets, build, app
 
 ## 28 December 2026 — Apple device unlock and guest invoice
 
+Codex added the [Reviewer access switch](guest-invoice.md#owner-console-switch) in Owner console → Accounts on PR #68. The two-factor owner can pause and resume the original review year. The API checks before sign-in and the database checks under lock. Apply the review control migration after the guest year migration. Tested 33 console browser cases plus six compact-layout rechecks, 99 API checks and five PostgreSQL fixtures on two upgrade paths. The production switch and both Vercel values remain unconfigured.
+
 Codex connected the [optional shared review workspace](guest-invoice.md#review-access-checkpoint) on Apple, web and Android. The prior direct account claim endpoint is removed. The invitation never selects a customer identity. Both private settings are unset until provisioning. Resolved the WebKit 307 fixture and two Back and download races. Verified 66 browser cases, 121 focused API checks, 183 repository checks and four PostgreSQL 17 fixtures. Inspect native CI and device behavior before release.
 
 Codex started from `7faf1e19`. The owner selected a device passcode in Apple's prompt and one Standard guest download. [Choices](../superpowers/specs/2026-12-28-guest-invoice-and-unlock.md) · [Implementation plan](../superpowers/plans/2026-12-28-guest-invoice-and-unlock.md).

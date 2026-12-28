@@ -1,4 +1,7 @@
 import {useState} from 'react';
+import {TicketCheck} from 'lucide-react';
+import {formatDate} from '../../lib/format';
+import {ToggleRow} from '../settings/SettingsParts';
 import type {User} from '@supabase/supabase-js';
 import {ErrorState, Segmented} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
@@ -35,12 +38,21 @@ function Console({owner, onTwoFactor}: {owner: string; onTwoFactor: () => void})
       <div><button type="button" className="button primary" onClick={onTwoFactor}>Set it up</button></div></section>;
   }
   const {data} = state;
+  const {review} = data;
   const waiting = data.requests.filter(isWaiting).length;
   return <div className="console panel-stack">
     <Segmented label="Console section" value={tab} onChange={next => { clearMessage(); setTab(next); }} options={[
       {value: 'accounts', label: 'Accounts'}, {value: 'ai', label: 'AI'},
       {value: 'requests', label: waiting ? `Privacy (${waiting})` : 'Privacy'}, {value: 'history', label: 'History'}]}/>
     <p role="status" className="console-status">{message}</p>
+    {tab === 'accounts' && review && <ul className="card grouped">
+      <ToggleRow icon={TicketCheck} title="Reviewer access" checked={review.enabled} disabled={busy}
+        sub={review.until ? (Date.parse(review.until) <= Date.now()
+          ? 'The review year ended on ' + formatDate(review.until)
+          : (review.enabled ? 'Premium until ' : 'Paused. Original end date ') + formatDate(review.until))
+          : 'One year of Premium for the invited tester.'}
+        onChange={on=>void save({type:'review', on, version:review.version}, on ? 'Reviewer access turned on.' : 'Reviewer access turned off.')}/>
+    </ul>}
     {tab === 'accounts' && <ConsoleAccounts accounts={data.accounts} search={search} onSearch={setSearch} busy={busy} save={save}/>}
     {tab === 'ai' && <><ConsoleAi ai={data.ai} busy={busy} save={save}/><ConsoleReports owner={owner}/></>}
     {tab === 'requests' && <ConsoleRequests requests={data.requests} busy={busy} save={save}/>}

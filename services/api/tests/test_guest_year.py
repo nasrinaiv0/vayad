@@ -46,7 +46,11 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, MagicMo
     }
     reply.read.side_effect = lambda limit: json.dumps(response).encode()
     monkeypatch.setattr(guest_year, "HTTPSConnection", connection, raising=False)
-    db.execute.return_value.fetchone.return_value = (UNTIL,)
+    db.enabled = True
+    db.until = UNTIL
+    db.execute.return_value.fetchone.side_effect = lambda: (
+        db.enabled if "review_enabled" in db.execute.call_args.args[0] else db.until,
+    )
 
     @contextmanager
     def database(_: str) -> Iterator[MagicMock]:
@@ -126,7 +130,7 @@ def test_bad_provider_data_is_never_returned(setup: Setup, bad: str) -> None:
     if bad == "factor":
         response["user"]["factors"] = [{"status": "verified"}]
     if bad == "expired":
-        db.execute.return_value.fetchone.return_value = (None,)
+        db.until = None
     if bad == "redirect":
         reply.status = 307
     if bad == "broken":
@@ -135,7 +139,7 @@ def test_bad_provider_data_is_never_returned(setup: Setup, bad: str) -> None:
     assert result.status_code in (403, 503)
     assert all(v not in result.text for v in (APPROVED, ADDRESS, SERVICE_KEY, "synthetic-refresh"))
     if bad != "expired":
-        db.execute.assert_not_called()
+        assert all("claim_guest_year" not in c.args[0] for c in db.execute.call_args_list)
     if bad == "redirect":
         assert connection.return_value.request.call_count == 1
 
@@ -146,4 +150,13 @@ def test_session_assurance_and_personal_workspace_still_required(setup: Setup,
     for membership in (None, auth.Membership("member", True)):
         monkeypatch.setattr(auth.SupabaseMembershipResolver, "resolve", MagicMock(return_value=membership))
         assert api.post(PATH, json={"email": APPROVED}).status_code == 403
-    db.execute.assert_not_called()
+    assert all("claim_guest_year" not in c.args[0] for c in db.execute.call_args_list)
+
+
+def test_paused_review_does_not_open_a_provider_session(setup: Setup) -> None:
+    api, connection, db, _ = setup
+    db.enabled = False
+    result = api.post(PATH, json={"email": APPROVED})
+    assert result.status_code == 403
+    connection.assert_not_called()
+    db.execute.assert_called_once_with("select vayad_private.review_enabled()")

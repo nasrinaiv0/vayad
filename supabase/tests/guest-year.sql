@@ -24,6 +24,46 @@ begin
       then raise exception 'unexpected redeem grant %',role_name; end if;
   end loop;
 end $$;
+-- The invitation starts off, and a caller cannot skip the switch or use the original function.
+insert into auth.users(id,email) values ('7c000000-0000-4000-8000-000000000001','console@example.test');
+insert into auth.sessions(id,user_id,aal) values
+ ('7d000000-0000-4000-8000-000000000001','7c000000-0000-4000-8000-000000000001','aal2');
+insert into vayad_private.console_owners(user_id) values ('7c000000-0000-4000-8000-000000000001');
+do $$ begin
+  if has_function_privilege('vayad_draft_api','vayad_private.redeem_review_year(uuid,uuid,text,text)','execute')
+    or has_function_privilege('anon','public.console_set_review_access(boolean,integer)','execute')
+    or has_table_privilege('authenticated','vayad_private.review_control','select,insert,update,delete')
+    then raise exception 'review controls are not isolated'; end if;
+end $$;
+set local role vayad_draft_api;
+do $$ begin
+  if vayad_private.review_enabled() is distinct from false then raise exception 'default must be off'; end if;
+  if vayad_private.claim_guest_year('7a000000-0000-4000-8000-000000000001','7b000000-0000-4000-8000-000000000001',
+    'aal1','review-11111111111111111111111111111111@review.vayad.invalid') is not null
+    then raise exception 'disabled invitation was accepted'; end if;
+end $$;
+reset role;
+set local role authenticated;
+set local request.jwt.claim.sub='7a000000-0000-4000-8000-000000000001';
+set local request.jwt.claims='{"session_id":"7b000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":false,"aal":"aal1"}';
+do $$ begin
+  begin perform public.console_set_review_access(true,0); raise exception 'customer allowed';
+  exception when insufficient_privilege then null; end;
+end $$;
+set local request.jwt.claim.sub='7c000000-0000-4000-8000-000000000001';
+set local request.jwt.claims='{"session_id":"7d000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":false,"aal":"aal1"}';
+do $$ begin
+  begin perform public.console_set_review_access(true,0); raise exception 'MFA not required';
+  exception when insufficient_privilege then null; end;
+end $$;
+set local request.jwt.claims='{"session_id":"7d000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":false,"aal":"aal2"}';
+do $$ begin
+  perform public.console_set_review_access(true,0);
+  if public.console_read() #>> '{review,enabled}' is distinct from 'true' then raise exception 'switch still off'; end if;
+  begin perform public.console_set_review_access(false,0); raise exception 'stale toggle won';
+  exception when serialization_failure then null; end;
+end $$;
+reset role;
 set local role vayad_draft_api;
 do $$ declare
   account constant uuid := '7a000000-0000-4000-8000-000000000001';
@@ -67,6 +107,27 @@ do $$ begin
   if not exists(select from vayad_private.subscription_entitlements where owner_id='7a000000-0000-4000-8000-000000000002'
     and plan='monthly') then raise exception 'other plan changed'; end if;
 end $$;
+-- Pausing blocks existing Premium use and any racing new claim. Resumption keeps the exact deadline.
+set local role authenticated;
+set local request.jwt.claim.sub='7c000000-0000-4000-8000-000000000001';
+set local request.jwt.claims='{"session_id":"7d000000-0000-4000-8000-000000000001","role":"authenticated","is_anonymous":false,"aal":"aal2"}';
+select public.console_set_review_access(false,1);
+reset role;
+do $$ begin
+  if not exists(select from vayad_private.subscription_entitlements where owner_id='7a000000-0000-4000-8000-000000000001'
+      and revoked_at is not null) or exists(select from vayad_private.subscription_entitlements
+      where owner_id='7a000000-0000-4000-8000-000000000002' and revoked_at is not null)
+      then raise exception 'wrong subscription paused'; end if;
+  if vayad_private.claim_guest_year('7a000000-0000-4000-8000-000000000001','7b000000-0000-4000-8000-000000000001',
+    'aal1','review-11111111111111111111111111111111@review.vayad.invalid') is not null
+    then raise exception 'paused review was admitted'; end if;
+  perform public.console_set_review_access(true,2);
+  if not exists(select from vayad_private.subscription_entitlements s join vayad_private.guest_year_redemption r
+      on s.owner_id=r.owner_id and s.valid_until=r.valid_until and s.starts_at=r.starts_at where s.revoked_at is null)
+    then raise exception 'review year was changed'; end if;
+  if (select count(*) from vayad_private.console_history where action in ('review_on','review_off')) <> 3
+    then raise exception 'missing history'; end if;
+end $$;
 insert into vayad_private.console_owners(user_id) values ('7a000000-0000-4000-8000-000000000001');
 set local role vayad_draft_api;
 do $$ begin
@@ -79,6 +140,8 @@ end $$;
 reset role;
 delete from vayad_private.console_owners where user_id='7a000000-0000-4000-8000-000000000001';
 update vayad_private.subscription_entitlements set revoked_at=now() where owner_id='7a000000-0000-4000-8000-000000000001';
+select public.console_set_review_access(false,3);
+select public.console_set_review_access(true,4);
 set local role vayad_draft_api;
 do $$ begin
   if vayad_private.claim_guest_year('7a000000-0000-4000-8000-000000000001','7b000000-0000-4000-8000-000000000001',

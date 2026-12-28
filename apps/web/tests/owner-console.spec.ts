@@ -14,6 +14,7 @@ const request = {id: identity(8), kind: 'account_deletion', status: 'received', 
 async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal2', requests = [request]) {
   const calls: Call[] = [];
   const store = {
+    review: {enabled:false, version:0, until:null},
     accounts: {total: 2, rows: [{...customer}, {...customer, id: identity(1), email: 'person1@example.test', owner: true, until: '2099-12-23T00:00:00Z', last_seen: '2026-12-23T00:00:00Z'}]},
     requests: requests.map(item => ({...item})), ai: {designs: true, help: true, backgrounds: false, daily_limit: null, used: 4}, history: [] as object[],
   };
@@ -41,6 +42,10 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
       const row = store.accounts.rows.find(item => item.id === body.p_account);
       if (row) row.until = body.p_term === 'end' ? null : '2099-01-23T00:00:00Z';
       store.history = [{id: 1, at: '2026-12-23T04:00:00Z', action: 'access_given', detail: '2099-01-23', email: customer.email}];
+    }
+    if (name === 'console_set_review_access') {
+      store.review = {...store.review, enabled:body.p_on === true, version:store.review.version + 1};
+      store.history.unshift({id:store.review.version, at:'2026-12-28T12:00:00Z', action:body.p_on?'review_on':'review_off', detail:'review', email:null});
     }
     if (name === 'console_set_ai') store.ai = {...store.ai, [String(body.p_feature)]: body.p_on};
     const change = (values: Partial<typeof request>) => { store.requests = store.requests.map(item => item.id === body.p_request ? {...item, ...values} : item); };
@@ -219,4 +224,29 @@ test('the owner reads what people reported about AI, and never who did', async (
   await expect(dialog).toContainText('Send the client a threat.');
   await expect(dialog).toContainText('This is not legal here');
   await expect(dialog).not.toContainText('@');
+});
+
+test('review access persists, records both changes and ignores stale writes',async({page})=>{
+  const {calls,fail}=await signIn(page,'open');
+  await open(page);
+  const toggle=page.getByRole('switch',{name:'Reviewer access'});
+  await expect(toggle).toBeVisible({timeout:5000});
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await page.screenshot({path:test.info().outputPath('review-enabled.png')});
+  await page.getByRole('radio',{name:'History'}).click();
+  await expect(page.getByText('Reviewer access turned on',{exact:true})).toBeVisible();
+  await page.getByRole('radio',{name:'Accounts'}).click();
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  expect(calls.filter(item=>item.name==='console_set_review_access').map(item=>item.body))
+    .toEqual([{p_on:true,p_version:0},{p_on:false,p_version:1}]);
+  fail.code='40001';
+  await toggle.click();
+  await expect(page.getByText('This changed since the page loaded.',{exact:false})).toBeVisible();
+  await expect(toggle).not.toBeChecked();
+  await page.getByRole('radio',{name:'History'}).click();
+  await expect(page.getByText('Reviewer access turned off',{exact:true})).toBeVisible();
 });
