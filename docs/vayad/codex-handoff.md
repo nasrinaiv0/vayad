@@ -1118,3 +1118,9 @@ Codex worked from 7faf1e19. See the [automation record](autopilot-progress.md#de
 for paths, changed behavior, synthetic tests and outstanding live gates.
 Verify the remaining payment race and Gmail and Outlook acceptance,
 bounce and revocation with approved test accounts before activation.
+
+### 28 December 2026 · Sandbox balance page
+
+Codex extended the follow-up checkpoint 30ed3bbc. The [balance view](autopilot-progress.md#sandbox-balance-page-28-december-2026)
+uses the existing sandbox contract. Check hosted CI, link routing,
+revocation and the payment ledger in an authorized staging rehearsal.

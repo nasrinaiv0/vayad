@@ -39,6 +39,7 @@ import {captureMailReturn} from './features/mail/mailReturn';
 const PublicTemplates = lazy(() => import('./features/templates/DesignGallery').then(m => ({default:m.PublicTemplates})));
 const PreviousLocalData = lazy(() => import('./features/landing/PreviousLocalData'));
 const RemindersPage = lazy(() => import('./features/channels/RemindersPage').then(m => ({default: m.RemindersPage})));
+const InvoiceBalance = lazy(() => import('./features/followUps/InvoiceBalance'));
 const ChoosePayDate = lazy(() => import('./features/followUps/ChoosePayDate').then(m => ({default: m.ChoosePayDate})));
 const DeletionPage = lazy(() => import('./features/settings/PrivacyRequests').then(m => ({default: m.DeletionPage})));
 
@@ -172,12 +173,15 @@ function Root() {
 }
 
 // Remove a provider's one-time code from the address bar before anything renders.
-captureMailReturn();
+const portal = window.location.pathname === '/pay';
+const portalToken = portal && !window.location.search ? /^#([A-Za-z0-9_-]{43})$/.exec(window.location.hash)?.[1] : undefined;
+if (portal) window.history.replaceState(null, '', '/pay');
+else captureMailReturn();
 
 // A client with a reminder has no account. Their page is outside every gate, and its secret never reaches a route or a log.
 const clientPage = /^#(pay-date|reminders)\/([A-Za-z0-9_-]{43})$/;
 const [link, page, secret] = clientPage.exec(window.location.hash) ?? [];
-window.addEventListener('hashchange', () => { if (link || clientPage.test(window.location.hash)) window.location.reload(); });
+window.addEventListener('hashchange', () => { if (portal || link || clientPage.test(window.location.hash)) window.location.reload(); });
 
 window.vayadBack = phoneBack;
 if (android) followBarColour();
@@ -185,7 +189,9 @@ offerSharing();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
-createRoot(root).render(<StrictMode>{secret ? <Suspense fallback={null}>{page === 'reminders' ? <RemindersPage token={secret}/> : <ChoosePayDate token={secret}/>}</Suspense> : <Root/>}</StrictMode>);
+createRoot(root).render(<StrictMode>{portal
+  ? <Suspense fallback={null}><InvoiceBalance token={portalToken ?? ''}/></Suspense>
+  : secret ? <Suspense fallback={null}>{page === 'reminders' ? <RemindersPage token={secret}/> : <ChoosePayDate token={secret}/>}</Suspense> : <Root/>}</StrictMode>);
 
 // Safari can apply :focus-visible to the first dialog button after a tap.
 document.addEventListener('pointerdown', () => document.documentElement.setAttribute('data-pointer', ''), true);

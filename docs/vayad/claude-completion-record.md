@@ -802,3 +802,9 @@ Codex implemented and checked the [runner and provider safeguards](autopilot-pro
 in services/api. The 224 synthetic tests passed. Codex still needs to
 rehearse transaction races and actual provider callbacks in an approved
 sandbox. Delivery evidence and production activation remain open.
+
+### Read-only balance page, 28 December 2026
+
+Codex added the sandbox web client page and checked it with synthetic
+records in Chromium. See [scope and remaining checks](autopilot-progress.md#sandbox-balance-page-28-december-2026).
+The API remains disabled in production. Live checkout is still open.

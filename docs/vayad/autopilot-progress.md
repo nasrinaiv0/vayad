@@ -304,3 +304,23 @@ searches and six in Gmail receipt handling before implementation. After
 the fixes 224 tests passed across the runner, mailbox, email adapters,
 automation, portal, payment review, Maya and PayMongo suites. One
 Starlette test client deprecation warning. Strict mypy and Ruff passed.
+
+### Sandbox balance page, 28 December 2026
+
+Codex extended 30ed3bbc with the missing client view of the existing
+`/api/v1/payment-portal/lookup` response. The Vercel rewrite for `/pay`
+serves the web entry. The client page consumes and clears the capability
+fragment, opens outside the account and sends only a credential-free
+lookup. It accepts positive minor-unit strings up to the API's 14-digit
+limit, formats them with the currency catalog and removes expired data.
+The production API gate remains closed. No payment is collected.
+
+The revoked-link check failed on the old page. Codex checked the new
+page in local Chromium with synthetic PHP and JPY balances, a narrow
+320-pixel viewport, reload after removing the token, server refusal,
+retry, malformed amounts and expiry. TypeScript and the production web
+build passed with existing bundler directive warnings. No hosted provider,
+live customer, native device, other browser, reference image comparison
+or live portal was checked. Approval is still needed for production
+payments and release. A merge would deploy the web change and build a
+signed Android bundle.
