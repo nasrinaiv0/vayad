@@ -232,7 +232,9 @@ for (const [name, width, height, theme] of [['phone', 320, 640, 'light'], ['desk
       await page.getByRole('radio', {name: tab, exact: true}).click();
       if (tab==='Overview') {
         await expect(page.getByText('Vayad service',{exact:true})).toBeVisible();
-        await expect(page.locator('.owner-summary .grouped-label')).toHaveCSS('display','grid');
+        await expect(page.locator('.owner-summary')).toHaveCSS('display','grid');
+      } else if (tab==='Accounts') {
+        await expect(page.locator('.grouped-label').filter({hasText:customer.email})).toHaveCSS('display','grid');
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         [...document.querySelectorAll('.console, .console *')].every(node => node.getBoundingClientRect().right <= innerWidth + 1))).toBe(true);

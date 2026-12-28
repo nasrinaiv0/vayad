@@ -4,6 +4,8 @@
 
 [PR #68](https://github.com/nasrinaiv0/vayad/pull/68) keeps [Apple device unlock](../superpowers/plans/2026-12-28-device-unlock-and-console.md) and the [web console](developer-console.md). The owner withdrew guest and tester entry. No special reviewer login, invitation or guest schema belongs in the release. The standalone console requires an existing account, a fresh authenticator challenge and current owner authorization. Verify both URL forms, sign-out and revocation on an approved deployment. Coordinate regular account entry and template access with the other sign-in changes before release.
 
+The responsive test now checks the Overview grid and the account label separately. Review the phone and desktop captures and [current checks](https://github.com/nasrinaiv0/vayad/pull/68/checks) before release.
+
 Test the device lock both when first launching and when returning over a form, a sheet or an alert. Choose **Use device passcode** with Face ID also enrolled. Cancel and retry each method. The app must never display or store entered digits. Verify a saved session opens after one check and no account content appears on failure. Check the [record](claude-completion-record.md) and the PR before proceeding to release.
 
 **27 December 2026 — the iPad check of PR #63, and two owner decisions**

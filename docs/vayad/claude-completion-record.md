@@ -22,6 +22,8 @@ Codex · [PR #68](https://github.com/nasrinaiv0/vayad/pull/68). Owner correction
 
 The production web build, type check, route lint and migration checksums passed locally. Synthetic browser checks exercised the email form, rejected codes and fresh MFA. The first suite still expected the withdrawn reviewer control and ran during the removal. Use the clean rerun and [current PR checks](https://github.com/nasrinaiv0/vayad/pull/68/checks) for acceptance. The iPad job was cancelled on the previous head. No real account, live service, signing or production data was involved.
 
+Codex ran 261 repository and API checks, all passing with one Starlette deprecation warning. The layout check at `c111189e` still looked for the removed switch in Overview. Verify the Overview grid itself and check the grouped account label under Accounts. Recheck both sizes on Chromium, WebKit and Firefox. The local suite also encountered 30-second timeouts during simultaneous builds, so use the latest CI run for complete browser acceptance.
+
 ## 28 December 2026 — Apple device unlock
 
 Codex started from `7faf1e19`. The owner selected a device passcode in Apple's prompt. [Choices](../superpowers/specs/2026-12-28-device-unlock-and-console.md) · [Implementation plan](../superpowers/plans/2026-12-28-device-unlock-and-console.md).
