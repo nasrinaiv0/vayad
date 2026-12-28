@@ -1,7 +1,7 @@
 import {expect, test, type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {noHorizontalOverflow, setDetails} from './helpers';
-import {prepare,identity} from './sessionFixture';
+import {prepare,identity, skipSetupToHome} from './sessionFixture';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
 const action = (page: Page, name: string) => page.getByRole('button',{name,exact:true});
@@ -229,7 +229,7 @@ test('a blocked clear leaves existing records in place and reports the problem',
 test('only a verified account can start a draft and logging out protects every route',async ({page,context})=>{
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto('/#invoices/new');
   await setDetails(page,{client:'Verified client'});
   await expect.poll(()=>page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),identity(1))).toContain('Verified client');

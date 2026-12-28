@@ -46,6 +46,16 @@ test('short phones keep both legal links visible with larger text', async ({page
   for (const name of ['Terms of Service', 'Privacy Policy']) {
     await expect(page.getByRole('button', {name, exact: true})).toBeInViewport({ratio: 1});
   }
+  const logo = await page.getByRole('button', {name: 'Vayad home'}).boundingBox();
+  const heading = await page.getByRole('heading', {name: 'Sign in to Vayad'}).boundingBox();
+  expect(logo!.width).toBeGreaterThanOrEqual(44);
+  expect(logo!.x + logo!.width).toBeLessThanOrEqual(heading!.x);
+  expect(Math.abs(logo!.y - heading!.y)).toBeLessThan(2);
+  await page.getByRole('button', {name:'Use a password'}).click();
+  await page.getByLabel('Password', {exact:true}).waitFor();
+  const mark = await page.getByRole('button', {name:'Vayad home'}).boundingBox();
+  const title = await page.getByRole('heading', {name:'Sign in to Vayad'}).boundingBox();
+  expect(Math.abs(mark!.y - title!.y)).toBeLessThan(2);
 });
 
 for (const [width,height] of [[320,568],[390,664],[430,764],[844,390],[834,1112],[1280,720],[1440,900]] as const) {

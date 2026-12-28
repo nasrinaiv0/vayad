@@ -12,7 +12,9 @@ Codex added **Use a password** to the shared sign-in form for existing accounts.
 
 The tests reproduced a missing control, focus staying on the switch, clipped links on short phones and a disabled provider looking like a mistyped password. The Android check also used to accept a screen without the second method. It now requires both enabled buttons in the isolated WebView. In the expired sign-in tests, skipping setup traverses history. The test now follows **New invoice** from Home so a pending Back cannot replace a forced URL.
 
-On 28 December, Codex reproduced the clipped legal links from the 390 × 664 hosted browser check with larger text. Short phones now give the illustration's space to the form below 720 pixels. All 54 password and arrival checks passed across Chromium, Firefox and WebKit. The new test verifies both links without scrolling.
+On 28 December, Codex reproduced the clipped legal links at 390 × 664 with larger text. A hosted retry still clipped the first link. Below 720 pixels the plane and heading now share a row. The plane keeps its 44-pixel Home target. A screenshot revealed an extra 44 pixels above the password heading, which failed a new WebKit check before the final style change. The two methods now align.
+
+The local run passed 219 password, arrival, session, device record and entry cases plus 18 temporary screenshot checks across Chromium, Firefox and WebKit. After the alignment fix, all 54 arrival and password cases and all 18 screenshot checks passed again. The browser tests now wait for Home when skipping setup before following another route. This keeps an outstanding Back transition from replacing the test's next action.
 
 Local checks include 178 repository tests, all eight mobile access checks, Ruff on the changed Python files and a production bundle with TypeScript. See the pull request for browser results, hosted mobile verification and the commit. Before release, check autofill, keyboard dismissal, backgrounding, sign-out and Back on a clean Android install. No migration, entitlement, secret, native Apple change or new dependency.
 
