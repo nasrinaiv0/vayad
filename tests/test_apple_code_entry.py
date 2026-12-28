@@ -22,3 +22,13 @@ class AppleCodeEntryTests(unittest.TestCase):
                         '.allowsHitTesting(false)', '.animation(', '.accessibilityValue('):
             self.assertIn(feature, source)
         self.assertNotIn('.stroke(', source)
+
+    def test_apple_google_and_email_remain_without_a_password_grant(self):
+        screen = (FEATURES / "SignInView.swift").read_text()
+        for entry in ("AppleSignIn(", "GoogleSignIn(", "Email me a sign-in code", '"/auth/v1/otp"'):
+            self.assertIn(entry, screen)
+        self.assertNotRegex(screen, r"(?i)password|SecureField")
+        account = (FEATURES.parent / "Core/NativeAccount.swift").read_text()
+        self.assertNotRegex(account, r"(?i)password")
+        captures = (FEATURES.parents[1] / "scripts/reader_screens.py").read_text()
+        self.assertNotIn("settings-password", captures)

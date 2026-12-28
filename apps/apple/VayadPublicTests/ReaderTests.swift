@@ -39,7 +39,8 @@ final class ReaderTests: XCTestCase {
         let app = start("-vayad.film.seen", "YES", "-vayad.reduceMotion", "YES")
         let policy = app.buttons["Privacy Policy"]
         XCTAssertTrue(policy.waitForExistence(timeout: patience))
-        XCTAssertTrue(app.buttons["Browse templates"].exists)
+        XCTAssertFalse(app.buttons["Browse templates"].exists)
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
         XCTAssertTrue(app.buttons["Sign in"].exists)
         policy.tap()
         let firstHeading = app.staticTexts["1. In short"]

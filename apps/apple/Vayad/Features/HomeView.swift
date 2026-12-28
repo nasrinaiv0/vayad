@@ -16,6 +16,7 @@ struct HomeView: View {
     var onOpenDraft: ((UUID) -> Void)?
     /// Opens the list behind the bell.
     var onNotices: (() -> Void)?
+    var release: Binding<ReleaseNotice?> = .constant(nil)
     @Environment(NativeAccount.self) private var account
     @Environment(DraftStore.self) private var draft
     @State private var figures = HomeFigures()
@@ -25,6 +26,14 @@ struct HomeView: View {
         MainPage("Home") {
             if account.premium, figures.shape == .work || !draft.isBlank { newInvoice }
         } content: {
+            if let notice = release.wrappedValue {
+                HStack(alignment: .top, spacing: 8) {
+                    Text(verbatim: notice.message).vayadFont(.body).foregroundStyle(Look.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                    IconButton("Dismiss notice", icon: .close) { release.wrappedValue = nil }
+                }
+                .card().clearOfFold()
+            }
             if !account.premium { Label("Free", icon: .smartphone, size: 16).vayadFont(.footnote, .bold).foregroundStyle(Look.link) }
             if !draft.isBlank { ResumeCard(draft: draft, open: onResume) }
             if account.premium { premium } else { free }

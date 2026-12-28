@@ -6,6 +6,7 @@ enum HeaderPlace { case account, search, notifications, settings }
 /// The bar of a main page, as in the web and Android app: the fox with a greeting on one side, and search, the bell and
 /// the gear in one capsule on the other. The title of the page appears between them once it has scrolled away.
 @MainActor struct MainHeader: ToolbarContent {
+    @Environment(\.usesVerticalBar) private var vertical
     let welcome: Welcome
     /// What the bell found, such as "2 overdue".
     let today: String
@@ -19,7 +20,18 @@ enum HeaderPlace { case account, search, notifications, settings }
     let open: (HeaderPlace) -> Void
 
     var body: some ToolbarContent {
-        if #available(iOS 26.0, macOS 26.0, *) {
+        if vertical {
+            // Custom toolbar views can disappear when the system moves the bar to the side.
+            ToolbarItem(placement: .navigation) {
+                Button("Your account", systemImage: "person.crop.circle") { open(.account) }
+                    .accessibilityValue(Text(verbatim: spoken))
+            }
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button("Search", systemImage: "magnifyingglass") { open(.search) }.keyboardShortcut("k", modifiers: .command)
+                Button("Notifications", systemImage: "bell") { open(.notifications) }.badge(news)
+                Button("Settings", systemImage: "gearshape") { open(.settings) }.keyboardShortcut(",", modifiers: .command)
+            }
+        } else if #available(iOS 26.0, macOS 26.0, *) {
             // The fox stands on the page itself. Only the tools are glass.
             ToolbarItem(placement: .navigation) { person }.sharedBackgroundVisibility(.hidden)
             ToolbarItemGroup(placement: .primaryAction) { tools }

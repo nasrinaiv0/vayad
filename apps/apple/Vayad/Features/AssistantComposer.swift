@@ -32,6 +32,7 @@ struct MessageBar<Accessory: View>: View {
             .padding(4)
             .modifier(ComposerSurface())
             .padding(.horizontal, 12).padding(.bottom, 6)
+            .clearOfFold()
             .onChange(of: text) { if text.utf16.count > limit { text = text.cut(to: limit) } }
             .sensoryFeedback(.impact(weight: .light), trigger: sent)
     }
