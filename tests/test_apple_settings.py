@@ -155,6 +155,19 @@ class AppleSettingsTests(unittest.TestCase):
                 "If you pay through the App Store or Google Play, cancel there.", "If you pay through an app store, cancel in the store where you paid.")
             self.assertIn(words, ours)
 
+    def test_deletion_has_one_recovery_path_and_no_export_while_suspended(self):
+        page = (SWIFT / "Features/PrivacyCenter.swift").read_text()
+        requests = (SWIFT / "Features/PrivacyRequestViews.swift").read_text()
+        for words in ("Reactivate account", "Sign in again", "Delete account", "Keep my account", "30 days"):
+            self.assertIn(words, page)
+        self.assertIn("AppleDisconnectRow(", page)
+        self.assertNotIn("send(.deletion", page)
+        self.assertIn("SettingsDestination(page: .deleteAccount)", requests)
+        self.assertIn("if kind != .deletion", requests)
+        self.assertNotIn("account.deletionGrant ?? account.grant", requests)
+        self.assertIn("PersonalCopyButton(grant:", page)
+        self.assertNotIn("Everything else works until", page)
+
     def test_setup_has_the_web_apps_steps_and_words(self):
         web = "".join((WEB.parent / f"onboarding/{name}.tsx").read_text() for name in ("Onboarding", "steps", "DeviceSetup", "DesignStep"))
         swift = "".join((SWIFT / f"{name}.swift").read_text() for name in ("Core/SetupFlow", "Features/BusinessSetup", "Features/SetupView", "Features/BusinessSettings"))

@@ -144,7 +144,7 @@ struct SettingsDestination: View {
         case .devices: DevicesSettings()
         case .privacy: PrivacySettings()
         case .data: DataSettings()
-        case .deleteAccount: if let grant = account.grant { PrivacyCenter(grant: grant, deletionOnly: true) }
+        case .deleteAccount: if let grant = account.grant { PrivacyCenter(grant: grant) }
         case .help: PolicyDraftView(document: .help)
         case .support: SupportSettings()
         case .terms: PolicyDraftView(document: .terms)

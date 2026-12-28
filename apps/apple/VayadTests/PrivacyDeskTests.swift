@@ -11,7 +11,7 @@ import XCTest
         "{\"id\":\"\(id)\",\"kind\":\"\(kind)\",\"status\":\"\(status)\",\"created_at\":\"2026-12-20T10:00:00.123456+00:00\",\"due_on\":\"2027-01-19\",\"on_hold\":\(hold)}"
     }
     nonisolated private static func saved(_ id: UUID, _ person: UUID, _ status: String) -> String {
-        "[{\"id\":\"\(id)\",\"requester_id\":\"\(person)\",\"kind\":\"account_deletion\",\"status\":\"\(status)\",\"created_at\":\"2026-12-20T10:00:00Z\"}]"
+        "[{\"id\":\"\(id)\",\"requester_id\":\"\(person)\",\"kind\":\"access\",\"status\":\"\(status)\",\"created_at\":\"2026-12-20T10:00:00Z\"}]"
     }
 
     /// A service that lists `rows` and answers a change with `change`.
@@ -40,9 +40,9 @@ import XCTest
     func testARequestIsShownOnlyAfterTheServiceListsIt() async {
         let desk = PrivacyDesk()
         await desk.load(service([]), grant)
-        await desk.send(.deletion, service([], change: .init(body: Self.saved(request, person, "received"))), grant)
+        await desk.send(.access, service([], change: .init(body: Self.saved(request, person, "received"))), grant)
         XCTAssertEqual(desk.said, .init(words: "We have your request."))
-        XCTAssertNil(desk.open(.deletion), "The list from the service has the last word")
+        XCTAssertNil(desk.open(.access), "The list from the service has the last word")
         XCTAssertFalse(desk.isBusy)
     }
 
@@ -58,21 +58,34 @@ import XCTest
 
     func testCancellingStopsWhenAPersonHasStarted() async throws {
         let desk = PrivacyDesk()
-        await desk.load(service([Self.row(request, "received")]), grant)
-        let open = try XCTUnwrap(desk.open(.deletion))
-        await desk.cancel(open, service([Self.row(request, "in_review")], change: .init(body: "[]")), grant)
+        await desk.load(service([Self.row(request, "received", kind: "access")]), grant)
+        let open = try XCTUnwrap(desk.open(.access))
+        await desk.cancel(open, service([Self.row(request, "in_review", kind: "access")], change: .init(body: "[]")), grant)
         XCTAssertEqual(desk.said, .init(words: "It can’t be canceled any more. A person has started on it.", isProblem: true))
-        XCTAssertEqual(desk.open(.deletion)?.badge, "In review")
-        await desk.cancel(open, service([Self.row(request, "cancelled")], change: .init(body: Self.saved(request, person, "cancelled"))), grant)
+        XCTAssertEqual(desk.open(.access)?.badge, "In review")
+        await desk.cancel(open, service([Self.row(request, "cancelled", kind: "access")], change: .init(body: Self.saved(request, person, "cancelled"))), grant)
         XCTAssertEqual(desk.said, .init(words: "Your request is canceled."))
-        XCTAssertNil(desk.open(.deletion))
+        XCTAssertNil(desk.open(.access))
+    }
+
+    func testGeneralPrivacyRequestsCannotCreateOrCancelAccountDeletion() async throws {
+        let desk = PrivacyDesk()
+        await desk.load(service([]), grant)
+        let live = service([Self.row(request, "received")])
+        await desk.send(.deletion, live, grant)
+        XCTAssertNil(desk.said)
+        await desk.load(live, grant)
+        let open = try XCTUnwrap(desk.open(.deletion))
+        await desk.cancel(open, live, grant)
+        XCTAssertNil(desk.said)
+        XCTAssertFalse(ServiceStub.requests.contains { $0.request.url?.path == "/rest/v1/privacy_requests" })
     }
 
     func testClosedIntakeAndAFailedReadOfferNothing() async {
         let desk = PrivacyDesk()
         await desk.load(service([], open: false), grant)
         XCTAssertFalse(desk.isTaking)
-        await desk.send(.deletion, service([]), grant)
+        await desk.send(.access, service([]), grant)
         XCTAssertNil(desk.said)
         await desk.load(ServiceStub.service { _ in .init(status: 500) }, grant)
         XCTAssertEqual(desk.phase, .failed)

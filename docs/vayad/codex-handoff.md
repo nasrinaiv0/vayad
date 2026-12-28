@@ -428,6 +428,10 @@ The owner then asked for an image model. Production now has `VAYAD_OPENROUTER_IM
   licence for product icons such as Outlook's. iCloud Mail keeps a plain mail icon.
 - **To check.** Frame rate and battery on real phones: tests here draw in software.
 
+## 28 December 2026 — account recovery and erasure
+
+Read the [branch handoff](account-recovery-handoff.md) before changing the worker or unlocking the release. The recovery migration and Apple changes are staged for review. The production database has not been changed. Keep this PR in draft while service, client and rollout checks remain open.
+
 ## 23 December 2026 — Owner console
 
 Executed by Claude Code at the owner's request. Open it from **Settings → Owner console**, or `#settings/console`.
