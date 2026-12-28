@@ -8,6 +8,8 @@ const feature = (name: string) => has(AI_NAMES, name) ? AI_NAMES[name satisfies 
 /** What happened, in words. An unknown action is shown as it was recorded rather than hidden. */
 export function describe({action, detail}: HistoryEntry): string {
   switch (action) {
+    case 'notice_published': return 'Notice published · '+detail;
+    case 'notice_removed': return 'Notice withdrawn · '+detail;
     case 'access_given': return 'Premium added, until ' + formatDate(detail);
     case 'access_ended': return 'Premium ended early. It ran until ' + formatDate(detail);
     case 'ai_on': return feature(detail) + ' turned on';

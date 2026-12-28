@@ -105,6 +105,7 @@ jobs:
             sql "$db" supabase/tests/collection-match-forecast.sql
             sql "$db" supabase/tests/advisor-hardening.sql
             sql "$db" supabase/tests/owner-console.sql
+            sql "$db" supabase/tests/owner-releases.sql
             sql "$db" supabase/tests/provider-ai-limits.sql
             sql "$db" supabase/tests/monthly-background-allowance.sql
             sql "$db" supabase/tests/personal-mailboxes.sql

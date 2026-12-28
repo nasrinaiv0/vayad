@@ -15,6 +15,7 @@ const invited = new WeakSet<Page>();
 async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal2', requests = [request], direct = false) {
   const calls: Call[] = [];
   const store = {
+    releases:['web','android','ios','ipados','macos'].map(platform=>({platform,kind:'off',message:'',version:null,revision:0,changed:null})),
     accounts: {total: 2, rows: [{...customer}, {...customer, id: identity(1), email: 'person1@example.test', owner: true, until: '2099-12-23T00:00:00Z', last_seen: '2026-12-23T00:00:00Z'}]},
     requests: requests.map(item => ({...item})), ai: {designs: true, help: true, backgrounds: false, daily_limit: null, used: 4}, history: [] as object[],
   };
@@ -39,6 +40,10 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
     if (name === 'console_requests') return route.fulfill({json: store.requests});
     if (name === 'console_ai_reports') return route.fulfill({json: reports});
     if (fail.code) return route.fulfill({status: 400, json: {code: fail.code, message: 'private database detail'}});
+    if (name === 'console_publish') {
+      const row=store.releases.find(r=>r.platform===body.p_platform)!;
+      Object.assign(row,{kind:body.p_kind,message:body.p_message,version:body.p_version,revision:row.revision+1});
+    }
     if (name === 'console_set_access') {
       const row = store.accounts.rows.find(item => item.id === body.p_account);
       if (row) row.until = body.p_term === 'end' ? null : '2099-01-23T00:00:00Z';
@@ -228,7 +233,7 @@ for (const [name, width, height, theme] of [['phone', 320, 640, 'light'], ['desk
     await page.emulateMedia({colorScheme: theme, reducedMotion: 'reduce'});
     await signIn(page, 'open');
     await open(page);
-    for (const tab of ['Overview', 'Accounts', 'AI', 'Privacy (1)', 'History']) {
+    for (const tab of ['Overview', 'Accounts', 'Releases', 'AI', 'Privacy (1)', 'History']) {
       await page.getByRole('radio', {name: tab, exact: true}).click();
       if (tab==='Overview') {
         await expect(page.getByText('Vayad service',{exact:true})).toBeVisible();
@@ -352,4 +357,55 @@ test('the previous settings URL and an expired lock both require a new challenge
   await page.clock.fastForward(15*60_000+100);
   await expect(page.getByLabel('Authenticator code')).toBeVisible();
   await expect(page.getByLabel('Search accounts')).toHaveCount(0);
+});
+
+test('owner previews a version notice, publishes it and withdraws it using the stored revision', async ({page})=>{
+  const {calls}=await signIn(page,'open');
+  await open(page);
+  await page.getByRole('radio',{name:'Releases'}).click();
+  await page.getByRole('button',{name:'Android'}).click();
+  await page.getByLabel('Version', {exact:true}).fill('0.1.0');
+  await page.getByLabel('Message', {exact:true}).fill('Service resumes at 16:00 UTC.');
+  await page.getByRole('button',{name:'Review notice'}).click();
+  expect(calls.some(c=>c.name==='console_publish')).toBe(false);
+  await page.getByRole('dialog').getByRole('button',{name:'Publish notice'}).click();
+  await expect(page.getByText('Android notice published.')).toBeVisible();
+  expect(calls.find(c=>c.name==='console_publish')?.body).toEqual({p_platform:'android',p_kind:'info',p_message:'Service resumes at 16:00 UTC.',p_version:'0.1.0',p_seen:0});
+  await page.getByRole('button',{name:'Withdraw notice'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Withdraw notice'}).click();
+  await expect(page.getByText('Android notice withdrawn.')).toBeVisible();
+  expect(calls.filter(c=>c.name==='console_publish').at(-1)?.body).toMatchObject({p_kind:'off',p_seen:1});
+});
+
+test('an externally managed plan is read only',async({page})=>{
+  const {store,calls}=await signIn(page,'open');
+  Object.assign(store.accounts.rows[0]!,{source:'external',plan:'annual',until:'2099-01-23T00:00:00Z'});
+  await open(page);
+  await page.getByRole('button',{name:new RegExp(customer.email)}).click();
+  await expect(page.getByRole('dialog')).toContainText('Managed outside Vayad');
+  await expect(page.getByRole('radio',{name:'End access'})).toHaveCount(0);
+  expect(calls.some(c=>c.name==='console_set_access')).toBe(false);
+});
+
+for(const paid of [true,false])for(const android of [true,false])test((android?'Android':'Web')+(paid?' Premium':' Free')+' displays the release notice only after sign-in',async({page})=>{
+  if(android)await page.addInitScript(()=>{
+    let value:string|null=null;
+    const vault={read:async()=>({value}),write:async(input:{value:string})=>{value=input.value;},clear:async()=>{value=null;}};
+    Object.assign(window,{Capacitor:{getPlatform:()=> 'android',Plugins:{VayadSecureSession:vault}}});
+  });
+  const requests:unknown[]=[];
+  await page.route('**/rest/v1/rpc/release_notice',route=>{
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({json:{kind:'info',revision:2,message:'<strong>Welcome</strong>'}});
+  });
+  const session=await prepare(page,paid);
+  expect(requests).toEqual([]);
+  await session.login();
+  await page.getByText('Skip for now').click();
+  const notice=page.getByLabel('Vayad notice');
+  await expect(notice).toContainText('<strong>Welcome</strong>');
+  expect(requests[0]).toEqual({p_platform:android?'android':'web',p_version:expect.stringMatching(/^\d+\.\d+\.\d+$/)});
+  await notice.getByRole('button',{name:'Dismiss notice'}).click();
+  await expect(notice).toHaveCount(0);
 });

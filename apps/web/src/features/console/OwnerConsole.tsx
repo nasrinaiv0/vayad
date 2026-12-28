@@ -1,5 +1,6 @@
+import {ConsoleReleases} from './ConsoleReleases';
 import {useState} from 'react';
-import {Activity, Bot, History, LayoutDashboard, LockKeyhole, RefreshCw, ShieldCheck, Users} from 'lucide-react';
+import {Activity, Megaphone, Bot, History, LayoutDashboard, LockKeyhole, RefreshCw, ShieldCheck, Users} from 'lucide-react';
 import {ServiceStatus} from '../settings/ProviderPanels';
 import {ErrorState, moveRadio} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
@@ -12,10 +13,11 @@ import {isWaiting} from './consoleData';
 import {useConsole} from './useConsole';
 import './console.css';
 
-type Tab = 'overview' | 'accounts' | 'ai' | 'requests' | 'history';
+type Tab = 'releases' | 'overview' | 'accounts' | 'ai' | 'requests' | 'history';
 const sections = [
   ['overview', 'Overview', LayoutDashboard],
   ['accounts', 'Accounts', Users],
+  ['releases','Releases',Megaphone],
   ['ai', 'AI', Bot],
   ['requests', 'Privacy', ShieldCheck],
   ['history', 'History', History],
@@ -69,6 +71,7 @@ export default function OwnerConsole({owner, lock}: {owner: string; lock: () => 
         </div>
       </>}
       {tab === 'accounts' && <ConsoleAccounts accounts={data.accounts} search={search} onSearch={setSearch} busy={busy} save={save}/>}
+      {tab === 'releases' && <ConsoleReleases releases={data.releases ?? []} busy={busy} save={save}/>}
       {tab === 'ai' && <><ConsoleAi ai={data.ai} busy={busy} save={save}/><ConsoleReports owner={owner}/></>}
       {tab === 'requests' && <ConsoleRequests requests={data.requests} busy={busy} save={save}/>}
       {tab === 'history' && <ConsoleHistory entries={data.history}/>}

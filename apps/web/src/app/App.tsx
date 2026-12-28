@@ -335,7 +335,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       view = <Landing signIn={route.view === 'signin'}/>;
       break;
     case 'automation': if(!paid) view=locked('Automation'); break; // Retained below during a trip to history or recurring drafts.
-    case 'home': view = !paid ? <DeviceWorkspace onNew={()=>startDraft('blank')} onOpen={open}/> : <Home user={demoActive ? null : user} notices={notices} demoActive={demoActive} onSignIn={() => setAccount('signin')} onNewInvoice={() => startDraft('blank')}
+    case 'home': view = !paid ? <DeviceWorkspace owner={user?.id ?? null} onNew={()=>startDraft('blank')} onOpen={open}/> : <Home user={demoActive ? null : user} notices={notices} demoActive={demoActive} onSignIn={() => setAccount('signin')} onNewInvoice={() => startDraft('blank')}
       onOpen={open} onOpenSaved={startDraft} onNotices={showNotices}/>; break;
     case 'invoices': view = !paid ? <DeviceInvoices onNew={() => startDraft('blank')} onOpen={open}/> : <InvoiceList key={listVisit} filter={route.filter} position={invoiceList} demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={startDraft} onOpenOlder={fromOlder} onChanged={notices.reload}/>; break;
     case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={paid && !demoActive}

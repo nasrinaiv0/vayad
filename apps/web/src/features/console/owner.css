@@ -43,7 +43,7 @@
 .owner-summary .grouped-row:has(.console-time) { grid-template-columns: minmax(0,1fr); }
 @media(max-width:900px) {
   .owner-layout { grid-template-columns:minmax(0,1fr); margin-top:14px; gap:20px; }
-  .owner-nav { grid-template-columns:repeat(5,minmax(0,1fr)); gap:2px; }
+  .owner-nav { grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px; }
   .owner-nav button { flex-direction:column; justify-content:center; padding:8px 1px; gap:5px; font-size:.8rem; line-height:1.2; text-align:center; border-radius:14px; }
   .owner-nav button span { overflow-wrap:anywhere; }
 }
@@ -61,3 +61,6 @@
   .owner-head > span { display:none; }
   .owner-nav button { font-size:.715rem; }
 }
+.release-platforms { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(min(100%,88px),1fr)); }
+.release-platforms .button { min-width:0; padding-inline:8px; }
+.release-preview { overflow-wrap:anywhere; }
