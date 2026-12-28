@@ -7,18 +7,27 @@ struct BackButton: View {
     /// The navigation bar gives its buttons their height.
     var inBar = false
     let action: () -> Void
+    @Environment(\.usesVerticalBar) private var vertical
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 2) {
-                VayadIcon(.back, size: 22)
-                Text("Back").vayadFont(.body, .medium)
+        button
+            .accessibilityLabel(to.map { Text("Back to \($0)") } ?? Text("Back"))
+            .keyboardShortcut("[", modifiers: .command)
+    }
+
+    @ViewBuilder private var button: some View {
+        if vertical && inBar {
+            Button("Back", systemImage: "chevron.backward", action: action)
+        } else {
+            Button(action: action) {
+                HStack(spacing: 2) {
+                    VayadIcon(.back, size: 22)
+                    Text("Back").vayadFont(.body, .medium)
+                }
+                .frame(minHeight: inBar ? nil : Look.control)
+                .contentShape(Rectangle())
             }
-            .frame(minHeight: inBar ? nil : Look.control)
-            .contentShape(Rectangle())
         }
-        .accessibilityLabel(to.map { Text("Back to \($0)") } ?? Text("Back"))
-        .keyboardShortcut("[", modifiers: .command)
     }
 }
 
@@ -34,11 +43,11 @@ extension View {
         navigationTitle(Text(verbatim: title)).modifier(InnerPage(place: place, action: action))
     }
 
-    /// Close at the end of a sheet's title bar.
+    /// The system places Close alongside other cancellation actions.
     func sheetClose(_ close: @escaping () -> Void) -> some View {
         toolbar {
             #if os(iOS)
-            ToolbarItem(placement: .topBarTrailing) { CloseButton(action: close) }
+            ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark", action: close).keyboardShortcut(.cancelAction) }
             #else
             ToolbarItem(placement: .cancellationAction) { Button("Close", action: close) }
             #endif
@@ -67,7 +76,7 @@ private struct InnerPage: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden()
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { BackButton(to: place, inBar: true) { if let action { action() } else { dismiss() } } }
+                ToolbarItem(placement: .cancellationAction) { BackButton(to: place, inBar: true) { if let action { action() } else { dismiss() } } }
             }
             // A page that must ask first keeps the swipe off, so nothing is lost by accident.
             .background { SwipeBack(allowed: action == nil).frame(width: 0, height: 0).accessibilityHidden(true) }

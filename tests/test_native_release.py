@@ -72,10 +72,12 @@ class NativeReleaseTests(unittest.TestCase):
         welcome = (apple / "Features/WelcomeView.swift").read_text()
         self.assertNotRegex(welcome, r'GuestWorkspace|GuestLine|EditorView\(|DraftStore\(|TextField\(')
         self.assertIn("Sign in to create an invoice", welcome)
-        self.assertIn("Browse templates", welcome)
+        self.assertNotRegex(welcome, r"Browse templates|TemplatesView\(|previewingTemplates")
         templates = (apple / "Features/TemplatesView.swift").read_text()
         self.assertNotIn("temporary draft", templates)
-        self.assertIn("Sign in to use this", (apple / "Features/DesignCarousel.swift").read_text())
+        self.assertNotIn("signedOut", templates)
+        self.assertIn("@Environment(DraftStore.self)", templates)
+        self.assertIn("TemplatesView(", (apple / "RootView.swift").read_text())
         app = (apple / "VayadApp.swift").read_text()
         self.assertIn("if let grant = account.grant, let draft = account.draft", app)
         self.assertEqual(app.count("AccountGate {"), 2)
@@ -379,6 +381,8 @@ class NativeReleaseTests(unittest.TestCase):
             listed = ("ReaderTests/", "ChatScreensTests/", "PhoneScreensTests/", "IntroScreensTests/")
             work = {test: list(names) for test, names in reader.SCREENS.items() if not test.startswith(listed)}
             self.assertIn("work-home", work["WorkScreensTests/testHomeScreens"])
+            for variant in ("code", "code-dark", "code-large", "code-factor"):
+                self.assertIn("settings-" + variant, work["SettingsScreensTests/testSigningIn"])
             self.assertIn("invoice-review", work["InvoiceScreensTests/testTheReview"])
             for name in ("privacy", "help", "chat-bar", "chat-empty", "chat-typing", "chat-talk", "chat-dark", *phone, *intro, *chain(*work.values()), "debug"):
                 source = folder / (name + ".png")

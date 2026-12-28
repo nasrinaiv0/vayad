@@ -299,6 +299,18 @@ import XCTest
         window.traitOverrides.preferredContentSizeCategory = .accessibilityLarge
         try await Task.sleep(for: .seconds(1))
         save(window, "shell-notices-large")
+
+        // Keep the same window and navigation stack as the scene changes shape.
+        let initial = window.frame
+        for frame in [CGRect(origin: .zero, size: SmallScreen.narrow.size), initial] {
+            window.frame = frame
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(500))
+            XCTAssertTrue(shows("Notifications", in: window))
+            XCTAssertTrue(account.draft === work.draft)
+            XCTAssertNil(AppRouter.shared.pending)
+        }
+        XCTAssertEqual(ServiceStub.requests.filter { $0.request.url?.path == "/rest/v1/rpc/release_notice" }.count, 1)
         close(window)
 
         try await picture("notices-settings", work.screen(NotificationSettings(notices: notices) {}))

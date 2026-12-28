@@ -26,6 +26,7 @@ struct DesignPicker: View {
         .onGeometryChange(for: CGSize.self) { space in
             CGSize(width: space.size.width, height: space.size.height + space.safeAreaInsets.top + space.safeAreaInsets.bottom)
         } action: { room = $0 }
+        .clearOfFold()
         .onAppear {
             guard first == nil else { return }
             first = look
