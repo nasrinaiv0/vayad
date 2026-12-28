@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 28 December 2026 — BILL1 sandbox restore
+
+Codex added an account-bound [Play test restore](play-billing-sandbox.md#restore-a-test-purchase) to the server. The new scenarios initially failed. All 55 synthetic Play cases and API lint now pass. Apple verification, real sandbox evidence, approved product configuration, native checkout, Play acknowledgement and durable production reconciliation remain open. No user access changes. See the [progress record](master-remediation-progress.md#28-december--bill1-sandbox-reconciliation).
+
 ## 27 December 2026 — Invoice models
 
 Codex · Independent of the in-progress native work. On main `c908385`, the template generator shared its model setting with chat. A dedicated template setting selects a single approved JSON route. The [model guide](invoice-models.md) lists four layout models and seven image models. The backend checks the response, retains the invoice schema and applies the same ownership, plan, quota and privacy controls. The free route requests zero input, output and request prices. No automatic switch to a paid model is permitted on failure.

@@ -1,5 +1,9 @@
 # Vayad implementation queue
 
+## 28 December 2026 — BILL1 sandbox restore
+
+Codex added an account-bound [Play test restore](play-billing-sandbox.md#restore-a-test-purchase) to the server. The new scenarios initially failed. All 55 synthetic Play cases and API lint now pass. Apple verification, real sandbox evidence, approved product configuration, native checkout, Play acknowledgement and durable production reconciliation remain open. No user access changes. See the [progress record](master-remediation-progress.md#28-december--bill1-sandbox-reconciliation).
+
 **27 December 2026 — the iPad check of PR #63, and two owner decisions**
 
 Mobile verification run 52167651932 on `384bc63`: the iPhone job got no Mac in two attempts. The iPad job built the app with the Google button and passed all 498 tests, then `ReaderTests.testAppLockHidesWelcomeAndEditorOnColdLaunch` failed with "Timed out while launching application via Xcode" after 196 seconds. The next two tests started the same build in ten seconds and passed. `ReaderTests` already starts the app once more when the simulator reports "does not have a process ID"; it now does the same for this message. An app that can't start still fails at the second start.

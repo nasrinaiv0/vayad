@@ -13,3 +13,7 @@ Production disabled. Obtain an owner-approved test package registration matching
 ## Development boundary
 
 Only an explicitly local process with VERCEL_ENV set to development, no hosted VERCEL marker and no conflicting target environment can make this call. Both the assessment and transport check the boundary. Tests use a mock connection factory. No credentials are needed. Fractions smaller than a microsecond advance to the first representable clock tick on or after that boundary. This keeps the start inclusive and the end exclusive.
+
+## Restore a test purchase
+
+Use a freshly authenticated principal and a dedicated random server key of at least 32 bytes with `sandbox_account`. Only the corresponding opaque store value goes to the purchasing client. Keep this key stable across sessions. Rotation without a migration will invalidate previous bindings. `PlaySandbox.restore` derives the expected account again and reads Publisher on every attempt. A token identifies what to look up. It cannot establish ownership. Reject replacement and deferred item changes until the complete transition can be reconciled. No test result is reusable as a permission.
