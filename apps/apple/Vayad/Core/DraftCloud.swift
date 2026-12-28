@@ -86,16 +86,10 @@ extension AccountService {
         guard name.wholeMatch(of: #/VAY-[0-9]{3}/#) != nil else { throw APIError.server(422) }
         let path = "/api/v1/templates/\(name)/draft.pdf?orientation=\((old?.orientation ?? .portrait).rawValue)", body = try Self.json(content)
         let reply = try await send(grant) { try Self.vayadRequest(.post, path, token: $0.access_token, body: body, accept: "application/pdf", wait: 30) }
-        return try reply.checkedPDF()
-    }
-}
-
-extension AccountService.Reply {
-    func checkedPDF() throws -> Data {
-        let end = String(decoding: data.suffix(64), as: UTF8.self).trimmed
-        guard status == 200, type == "application/pdf", data.count <= 12 * 1024 * 1024,
-              data.starts(with: Data("%PDF-".utf8)), end.hasSuffix("%%EOF") else { throw APIError.decoding }
-        return data
+        let end = String(decoding: reply.data.suffix(64), as: UTF8.self).trimmed
+        guard reply.status == 200, reply.type == "application/pdf", reply.data.count <= 12 * 1024 * 1024,
+              reply.data.starts(with: Data("%PDF-".utf8)), end.hasSuffix("%%EOF") else { throw APIError.decoding }
+        return reply.data
     }
 }
 

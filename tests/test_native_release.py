@@ -67,21 +67,11 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertNotRegex(mark, r"Rectangle|\.background|var tile")
         self.assertNotIn("brand-tile", (APPS.parent / "index.html").read_text())
 
-    def test_apple_welcome_only_offers_an_isolated_standard_guest_invoice(self):
+    def test_apple_welcome_cannot_start_a_draft(self):
         apple = APPS / "apple/Vayad"
         welcome = (apple / "Features/WelcomeView.swift").read_text()
         self.assertNotRegex(welcome, r'GuestWorkspace|GuestLine|EditorView\(|DraftStore\(|TextField\(')
-        self.assertIn("Continue as guest", welcome)
-        self.assertIn("GuestInvoiceSheet(", welcome)
-        self.assertIn("Sign in to make another invoice", welcome)
-        guest = (apple / "Features/GuestInvoiceSheet.swift").read_text()
-        service = (apple / "Core/GuestInvoice.swift").read_text()
-        self.assertIn(".fileExporter(", guest)
-        self.assertIn("Download PDF", guest)
-        self.assertIn("/api/v1/guest/review", service)
-        self.assertIn("/api/v1/guest/invoice.pdf", service)
-        for private in ("DraftStore(", "NativeAccount", "account.grant", "ShareLink(", "saveDraft(", "X-Vayad-Workspace", "Authorization"):
-            self.assertNotIn(private, guest + service)
+        self.assertIn("Sign in to create an invoice", welcome)
         self.assertIn("Browse templates", welcome)
         templates = (apple / "Features/TemplatesView.swift").read_text()
         self.assertNotIn("temporary draft", templates)

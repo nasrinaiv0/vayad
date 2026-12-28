@@ -154,7 +154,6 @@ jobs:
             artifacts/android/SHA256SUMS
             artifacts/android/android-introduction.png
             artifacts/android/android-welcome.png
-            artifacts/android/android-guest.png
             artifacts/android/android-templates.png
             artifacts/android/android-signin.png
             artifacts/android/android-last.png
@@ -193,7 +192,7 @@ jobs:
             test -z "$(ip route show default)"
             runuser -u "$1" -- env HOME="$2" PATH="$3" UV_OFFLINE=1 UV_NO_SYNC=1 \
               npm run test:browser -- --browser="$4" --timeout=60000 \
-              local-entry.spec.ts guest-invoice.spec.ts settings-compact.spec.ts device-records.spec.ts session-validity.spec.ts
+              local-entry.spec.ts settings-compact.spec.ts device-records.spec.ts session-validity.spec.ts
           ' bash "$(id -un)" "$HOME" "$PATH" "$ENGINE"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: failure()

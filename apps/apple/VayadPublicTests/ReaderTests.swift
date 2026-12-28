@@ -86,21 +86,4 @@ final class ReaderTests: XCTestCase {
         XCTAssertFalse(app.buttons["Sign in"].exists)
         XCTAssertFalse(app.textFields.firstMatch.exists)
     }
-
-    @MainActor func testGuestsGetOnlyTheBlankStandardForm() {
-        continueAfterFailure = false
-        let app = start("-vayad.film.seen", "YES", "-vayad.reduceMotion", "YES")
-        let guest = app.buttons["Continue as guest"]
-        XCTAssertTrue(guest.waitForExistence(timeout: patience))
-        guest.tap()
-        XCTAssertTrue(app.buttons["Not now"].waitForExistence(timeout: patience))
-        app.buttons["Not now"].tap()
-        XCTAssertTrue(app.buttons["Review invoice"].waitForExistence(timeout: patience))
-        XCTAssertFalse(app.buttons["Review invoice"].isEnabled)
-        XCTAssertFalse(app.buttons["Send invoice"].exists)
-        XCTAssertFalse(app.buttons["Share"].exists)
-        XCTAssertFalse(app.buttons["Settings"].exists)
-        app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(guest.waitForExistence(timeout: patience))
-    }
 }

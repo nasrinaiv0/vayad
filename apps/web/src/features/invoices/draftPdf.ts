@@ -28,11 +28,11 @@ export function canMakePdf(fields: SnapshotFields): boolean {
 }
 
 /** Named after the invoice's number, so it is easy to find again. `file_name` in invoice_words.py names the attachment the same way. */
-export function documentName(fields: Pick<SnapshotFields, 'draft_number'>): string {
+export function documentName(fields: SnapshotFields): string {
   const number = (fields.draft_number ?? '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
   return number ? `invoice-${number}` : 'invoice';
 }
-export const pdfName = (fields: Pick<SnapshotFields, 'draft_number'>): string => documentName(fields) + '.pdf';
+export const pdfName = (fields: SnapshotFields): string => documentName(fields) + '.pdf';
 
 /** The service draws the same content as a save would hold, without storing it. */
 export async function makePdf(draft: Draft, fields: SnapshotFields, signal: AbortSignal, verify: Verify): Promise<File> {
@@ -45,13 +45,6 @@ export async function makePdf(draft: Draft, fields: SnapshotFields, signal: Abor
     body: JSON.stringify(contentFor(draft, fields)),
   });
   checkSessionResponse(response, token, signal);
-  const file = await readPdf(response, pdfName(fields));
-  await verify();
-  return file;
-}
-
-/** The same attachment checks apply to Standard guest PDFs and signed-in invoices. */
-export async function readPdf(response: Response, name: string): Promise<File> {
   if (response.status !== 200 || response.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() !== 'application/pdf') {
     throw new ApiError('PDF unavailable', response.status);
   }
@@ -59,11 +52,12 @@ export async function readPdf(response: Response, name: string): Promise<File> {
   if (await file.slice(0, 5).text() !== '%PDF-' || !(await file.slice(-1024).text()).trimEnd().endsWith('%%EOF')) {
     throw new ApiError('Incomplete PDF', 502);
   }
-  return new File([file], name, {type: 'application/pdf'});
+  await verify();
+  return new File([file], pdfName(fields), {type: 'application/pdf'});
 }
 
 /** True when the file was written, false when the person closed the file window. */
-export async function saveOnAndroid(bridge: AndroidPDF, file: File, signal: AbortSignal, verify: () => Promise<unknown> | void): Promise<boolean> {
+export async function saveOnAndroid(bridge: AndroidPDF, file: File, signal: AbortSignal, verify: Verify): Promise<boolean> {
   if (file.size > 12 * 1024 * 1024) throw new ApiError('PDF too large', 413);
   // Only the name goes to the file window. No invoice content reaches it or Android's saved activity state.
   const {ticket, cancelled} = await bridge.choose({title: file.name});

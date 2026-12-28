@@ -36,9 +36,7 @@ final class ApiOrigin {
             URI uri = URI.create(url);
             return trusted(uri)
                 && uri.getRawPath() != null
-                && (API_PATH.matcher(uri.getRawPath()).matches() || DRAFT_PDF.matcher(uri.getRawPath()).matches()
-                    || ("/api/v1/guest/invoice.pdf".equals(uri.getRawPath())
-                        && uri.getRawQuery() == null && uri.getRawFragment() == null));
+                && (API_PATH.matcher(uri.getRawPath()).matches() || DRAFT_PDF.matcher(uri.getRawPath()).matches());
         } catch (IllegalArgumentException error) {
             return false;
         }

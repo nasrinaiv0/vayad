@@ -50,14 +50,10 @@ def main() -> None:
         raise SystemExit("Unexpected editor control on a public screen.")
     if screen == "film" and "Skip" in actions and "Play with sound" in actions:
         print(*actions["Skip"])
-    elif screen in {"guest-entry", "welcome"} and {"Sign in", "Continue as guest", "Browse templates"} <= actions.keys():
-        print(*actions["Continue as guest" if screen == "guest-entry" else "Browse templates"])
-    elif screen == "guest-choice" and "Not now" in actions and "Guest access" in labels:
-        print(*actions["Not now"])
-    elif (screen == "guest" and "Guest invoice" in labels and "Close" in actions
-          and all(any(field in label for label in labels) for field in ("Your name or business", "Client name"))
-          and not labels & {"Download PDF", "Share", "Send"}):
-        print("ready")
+    elif screen == "welcome" and "Sign in" in actions and "Browse templates" in actions and any(
+        "Sign in to create an invoice" in label for label in labels
+    ):
+        print(*actions["Browse templates"])
     elif screen == "templates" and "Sign in" in actions and any(
         "Preview any design" in label for label in labels
     ) and any("Standard" in label for label in labels) and "See all" in actions:

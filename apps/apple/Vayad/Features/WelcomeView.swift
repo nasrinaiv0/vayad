@@ -36,8 +36,6 @@ private struct FrontPage: View {
     let signIn: () -> Void
     @Environment(\.dynamicTypeSize) private var size
     @State private var previewingTemplates = false
-    @State private var creatingGuest = false
-    @AppStorage(GuestAllowance.usedKey) private var usedGuest = false
     @State private var reader: PolicyDraftView.Document?
 
     var body: some View {
@@ -49,7 +47,7 @@ private struct FrontPage: View {
                     let wide = bounds.size.width >= 760 && !size.isAccessibilitySize
                     let layout = wide ? AnyLayout(HStackLayout(spacing: 36)) : AnyLayout(VStackLayout(spacing: 22))
                     layout {
-                        promise(height: min(260, max(108, bounds.size.height * (wide ? 0.29 : 0.23)))).frame(maxWidth: .infinity)
+                        promise(height: min(260, max(112, bounds.size.height * 0.29))).frame(maxWidth: .infinity)
                         buttons.frame(maxWidth: 400)
                     }
                     .frame(maxWidth: .infinity)
@@ -66,12 +64,6 @@ private struct FrontPage: View {
             }
         }
         .background(Look.canvas)
-        .sheet(isPresented: $creatingGuest) {
-            GuestAccessSheet(spent: usedGuest, signIn: {
-                creatingGuest = false
-                signIn()
-            }).modifier(AppLockPrivacyCover())
-        }
         .sheet(isPresented: $previewingTemplates) {
             templates.modifier(AppLockPrivacyCover())
         }
@@ -98,20 +90,11 @@ private struct FrontPage: View {
     }
 
     private var buttons: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Button(action: signIn) { Text("Sign in").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)
-            if usedGuest {
-                Button { creatingGuest = true } label: { Text("Review access").frame(maxWidth: .infinity) }.buttonStyle(.vayadQuiet)
-                Text("Sign in to make another invoice.")
-            } else {
-                Button { creatingGuest = true } label: { Text("Continue as guest").frame(maxWidth: .infinity) }.buttonStyle(.vayadQuiet)
-                Text("Make one Standard PDF without signing in.")
-            }
-            Button { previewingTemplates = true } label: {
-                Text("Browse templates").frame(maxWidth: .infinity, minHeight: Look.control)
-            }.buttonStyle(.plain).vayadFont(.callout, .semibold).foregroundStyle(Look.link)
+            Button { previewingTemplates = true } label: { Text("Browse templates").frame(maxWidth: .infinity) }.buttonStyle(.vayadQuiet)
+            Text("Sign in to create an invoice.").vayadFont(.callout).foregroundStyle(Look.muted).multilineTextAlignment(.center)
         }
-        .vayadFont(.callout).foregroundStyle(Look.muted).multilineTextAlignment(.center)
     }
 
     private var templates: some View {
@@ -131,62 +114,6 @@ private struct FrontPage: View {
         ForEach([PolicyDraftView.Document.terms, .privacy, .retention]) { document in
             Button(document.title) { reader = document }
                 .buttonStyle(.plain).vayadFont(.footnote, .semibold).foregroundStyle(Look.link).frame(minHeight: Look.control)
-        }
-    }
-}
-
-private struct GuestAccessSheet: View {
-    let spent: Bool
-    let signIn: () -> Void
-    @Environment(NativeAccount.self) private var account
-    @Environment(\.dismiss) private var dismiss
-    @State private var invoice = false
-    @State private var email = ""
-    @State private var attempted = false
-
-    var body: some View {
-        if invoice {
-            GuestInvoiceSheet(signIn: signIn)
-        } else {
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        HStack(spacing: 10) {
-                            VayadMark().frame(width: 26, height: 26)
-                            Text("One year of Premium")
-                        }
-                            .vayadFont(.headline, .semibold).foregroundStyle(Look.link)
-                        Text("Invited to review Vayad? Enter the admin email to open a shared test workspace. Use sample details only.")
-                            .foregroundStyle(Look.muted)
-                        SettingsField("Admin email", text: $email, kind: .email)
-                            .onChange(of: email) { _, _ in attempted = false }
-                        if attempted && !account.reviewError.isEmpty {
-                            Text(account.reviewError).foregroundStyle(Look.muted)
-                        }
-                        Button {
-                            attempted = true
-                            Task { await account.enterReview(email) }
-                        } label: {
-                            Text(account.busy ? "Opening…" : "Open review workspace").frame(maxWidth: .infinity)
-                        }.buttonStyle(.vayadPrimary)
-                            .disabled(!EmailAddress.isLikely(email.trimmingCharacters(in: .whitespacesAndNewlines)))
-                        Button {
-                            email = ""
-                            if spent { dismiss() } else { invoice = true }
-                        } label: { Text("Not now").frame(maxWidth: .infinity) }.buttonStyle(.vayadQuiet)
-                    }.padding(22)
-                }
-                .background(Look.canvas)
-                .navigationTitle("Guest access")
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { dismiss() }
-                    }
-                }
-            }
-            .disabled(account.busy)
-            .interactiveDismissDisabled(account.busy)
-            .presentationDetents([.medium, .large])
         }
     }
 }

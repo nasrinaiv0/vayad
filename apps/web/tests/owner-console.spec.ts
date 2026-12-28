@@ -15,7 +15,6 @@ const invited = new WeakSet<Page>();
 async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal2', requests = [request], direct = false) {
   const calls: Call[] = [];
   const store = {
-    review: {enabled:false, version:0, until:null},
     accounts: {total: 2, rows: [{...customer}, {...customer, id: identity(1), email: 'person1@example.test', owner: true, until: '2099-12-23T00:00:00Z', last_seen: '2026-12-23T00:00:00Z'}]},
     requests: requests.map(item => ({...item})), ai: {designs: true, help: true, backgrounds: false, daily_limit: null, used: 4}, history: [] as object[],
   };
@@ -45,10 +44,6 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
       if (row) row.until = body.p_term === 'end' ? null : '2099-01-23T00:00:00Z';
       store.history = [{id: 1, at: '2026-12-23T04:00:00Z', action: 'access_given', detail: '2099-01-23', email: customer.email}];
     }
-    if (name === 'console_set_review_access') {
-      store.review = {...store.review, enabled:body.p_on === true, version:store.review.version + 1};
-      store.history.unshift({id:store.review.version, at:'2026-12-28T12:00:00Z', action:body.p_on?'review_on':'review_off', detail:'review', email:null});
-    }
     if (name === 'console_set_ai') store.ai = {...store.ai, [String(body.p_feature)]: body.p_on};
     const change = (values: Partial<typeof request>) => { store.requests = store.requests.map(item => item.id === body.p_request ? {...item, ...values} : item); };
     if (name === 'console_move_request') change({status: String(body.p_to), open: body.p_to === 'in_review'});
@@ -66,8 +61,6 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
     const enrolled = {...user,factors:[factor]};
     await page.route('https://vayad-fixture.supabase.co/auth/v1/user', r=>r.fulfill({json:enrolled}));
     await page.route('**/auth/v1/factors/*/challenge', r=>r.fulfill({json:{id:'synthetic-challenge',type:'totp',expires_at:2147483647}}));
-    await page.route('**/auth/v1/token?grant_type=password', r=>r.fulfill({json:{
-      user:enrolled,access_token:token,refresh_token:'test',token_type:'bearer',expires_in:3600}}));
     await page.route('**/auth/v1/factors/*/verify', r=>{
       if (r.request().postDataJSON().code!=='789123') return r.fulfill({status:422,json:{msg:'incorrect'}});
       token=grant('aal2');
@@ -80,6 +73,7 @@ async function unlock(page: Page) {
   await page.getByLabel('Authenticator code').fill('789123');
   await page.getByRole('button',{name:'Verify code'}).click();
   await expect(page.getByRole('heading',{name:'Overview'})).toBeVisible();
+  await expect(page.getByText('Reviewer access')).toHaveCount(0);
   await page.getByRole('radio',{name:'Accounts',exact:true}).click();
 }
 async function open(page: Page) {
@@ -260,31 +254,6 @@ test('the owner reads what people reported about AI, and never who did', async (
   await expect(dialog).not.toContainText('@');
 });
 
-test('review access persists, records both changes and ignores stale writes',async({page})=>{
-  const {calls,fail}=await signIn(page,'open');
-  await open(page);
-  const toggle=page.getByRole('switch',{name:'Reviewer access'});
-  await expect(toggle).toBeVisible({timeout:5000});
-  await expect(toggle).not.toBeChecked();
-  await toggle.click();
-  await expect(toggle).toBeChecked();
-  await page.screenshot({path:test.info().outputPath('review-enabled.png')});
-  await page.getByRole('radio',{name:'History'}).click();
-  await expect(page.getByText('Reviewer access turned on',{exact:true})).toBeVisible();
-  await page.getByRole('radio',{name:'Accounts'}).click();
-  await expect(toggle).toBeChecked();
-  await toggle.click();
-  await expect(toggle).not.toBeChecked();
-  expect(calls.filter(item=>item.name==='console_set_review_access').map(item=>item.body))
-    .toEqual([{p_on:true,p_version:0},{p_on:false,p_version:1}]);
-  fail.code='40001';
-  await toggle.click();
-  await expect(page.getByText('This changed since the page loaded.',{exact:false})).toBeVisible();
-  await expect(toggle).not.toBeChecked();
-  await page.getByRole('radio',{name:'History'}).click();
-  await expect(page.getByText('Reviewer access turned off',{exact:true})).toBeVisible();
-});
-
 test('owner URL cannot open with just a previous session, wrong code, Back or a reload', async ({page})=>{
   const {calls}=await signIn(page,'open');
   await page.goto('/owner');
@@ -309,47 +278,65 @@ test('owner URL cannot open with just a previous session, wrong code, Back or a 
   await expect(page).toHaveURL(/\/owner$/);
 });
 
-test('a signed-out owner URL is separate from the guest and invoice shells', async ({page})=>{
+test('the signed-out owner URL offers only email sign-in', async ({page})=>{
   await page.goto('/owner?tab=accounts#settings/console');
   await expect(page.getByLabel('Email address')).toBeVisible({timeout:6000});
-  await expect(page.getByLabel('Password',{exact:true})).toBeVisible();
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await expect(page.getByText(/password/i)).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Email me a code'})).toBeVisible();
   await page.screenshot({path:test.info().outputPath('owner-signin.png')});
   await expect(page.getByText('Continue as guest')).toHaveCount(0);
   await expect(page.getByLabel('Search accounts')).toHaveCount(0);
 });
 
-for (const method of ['password','email'] as const) {
-  test(`direct ${method} sign-in needs fresh MFA and losing the role locks the console`, async ({page})=>{
-    const {calls,revoke}=await signIn(page,'open','aal1',[request],true);
-    await page.goto('/owner/');
-    await page.getByLabel('Email address').fill('person1@example.test');
-    if (method==='password') {
-      await page.getByLabel('Password',{exact:true}).fill('fixture');
-    } else {
-      await page.route('**/auth/v1/otp',route=>{
-        expect(route.request().postDataJSON().create_user).toBe(false);
-        return route.fulfill({json:{}});
-      });
-      await page.getByRole('button',{name:'Use an email code'}).click();
-      await page.getByRole('button',{name:'Email me a code'}).click();
-      await page.getByLabel('Email code',{exact:true}).fill('123456');
-    }
-    await page.getByRole('button',{name:'Continue'}).click();
-    await expect(page.getByLabel('Authenticator code')).toBeVisible();
-    expect(calls).toEqual([]);
-    await unlock(page);
-    await expect(page.getByLabel('Search accounts')).toBeVisible();
-    revoke();
-    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
-    await expect(page.getByLabel('Authenticator code')).toBeVisible();
-    await expect(page.getByLabel('Search accounts')).toHaveCount(0);
-    const reads=calls.filter(c=>c.name==='console_read').length;
-    await page.getByLabel('Authenticator code').fill('789123');
-    await page.getByRole('button',{name:'Verify code'}).click();
-    await expect(page.getByRole('heading',{name:'This page isn’t available'})).toBeVisible();
-    expect(calls.filter(c=>c.name==='console_read')).toHaveLength(reads);
+test('a rejected email code cannot reach MFA and the owner can change the address', async ({page})=>{
+  const {calls}=await signIn(page,'open','aal1',[request],true);
+  await page.route('**/auth/v1/verify',route=>{
+    expect(route.request().postDataJSON()).toMatchObject({type:'email',email:'person1@example.test',token:'123456'});
+    return route.fulfill({status:403,json:{msg:'private provider error'}});
   });
-}
+  await page.goto('/owner');
+  const email=page.getByLabel('Email address');
+  await email.fill('person1@example.test');
+  await page.getByRole('button',{name:'Email me a code'}).click();
+  await expect(email).toBeDisabled();
+  await page.getByLabel('Email code',{exact:true}).fill('123456');
+  await page.getByRole('button',{name:'Continue'}).click();
+  await expect(page.getByRole('alert')).toContainText('Couldn’t sign in');
+  await expect(page.getByText('private provider error')).toHaveCount(0);
+  await expect(page.getByLabel('Authenticator code')).toHaveCount(0);
+  expect(calls).toEqual([]);
+  await page.getByRole('button',{name:'Change email'}).click();
+  await expect(email).toBeEditable();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByLabel('Email code',{exact:true})).toHaveCount(0);
+});
+
+test('an existing account needs an email code and fresh MFA and losing the role locks the console', async ({page})=>{
+  const {calls,revoke}=await signIn(page,'open','aal1',[request],true);
+  await page.goto('/owner/');
+  await page.getByLabel('Email address').fill('person1@example.test');
+  await page.route('**/auth/v1/otp',route=>{
+    expect(route.request().postDataJSON()).toMatchObject({email:'person1@example.test',create_user:false});
+    return route.fulfill({json:{}});
+  });
+  await page.getByRole('button',{name:'Email me a code'}).click();
+  await page.getByLabel('Email code',{exact:true}).fill('123456');
+  await page.getByRole('button',{name:'Continue'}).click();
+  await expect(page.getByLabel('Authenticator code')).toBeVisible();
+  expect(calls).toEqual([]);
+  await unlock(page);
+  await expect(page.getByLabel('Search accounts')).toBeVisible();
+  revoke();
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.getByLabel('Authenticator code')).toBeVisible();
+  await expect(page.getByLabel('Search accounts')).toHaveCount(0);
+  const reads=calls.filter(c=>c.name==='console_read').length;
+  await page.getByLabel('Authenticator code').fill('789123');
+  await page.getByRole('button',{name:'Verify code'}).click();
+  await expect(page.getByRole('heading',{name:'This page isn’t available'})).toBeVisible();
+  expect(calls.filter(c=>c.name==='console_read')).toHaveLength(reads);
+});
 
 test('the previous settings URL and an expired lock both require a new challenge',async ({page})=>{
   const {calls}=await signIn(page,'open');

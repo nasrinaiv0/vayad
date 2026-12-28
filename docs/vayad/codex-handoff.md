@@ -1,22 +1,10 @@
 # Vayad implementation queue
 
-**28 December 2026 — Codex, developer console**
+**28 December 2026 — Codex, owner console and Apple unlock**
 
-PR #68 moves app-wide administration to [the dedicated web console](developer-console.md) at `/owner`. The old Settings route now redirects there. Only a current owner can load the tools after a fresh authenticator challenge. The 15-minute browser lock and Lock button require a new code. Revocation is enforced in SQL on every privileged call. Both Overview and Accounts contain the test-workspace switch. No new database object is needed for the route itself.
+[PR #68](https://github.com/nasrinaiv0/vayad/pull/68) keeps [Apple device unlock](../superpowers/plans/2026-12-28-device-unlock-and-console.md) and the [web console](developer-console.md). The owner withdrew guest and tester entry. No special reviewer login, invitation or guest schema belongs in the release. The standalone console requires an existing account, a fresh authenticator challenge and current owner authorization. Verify both URL forms, sign-out and revocation on an approved deployment. Coordinate regular account entry and template access with the other sign-in changes before release.
 
-Next, reconcile this branch with #66 and #70, rehearse the three guest and review migrations and verify Vercel rewrite headers and real authenticator behavior on an approved deployment. No production access, new developer grant or invitation configuration was made here. Use the private operator process for any change of owner. Do not put live codes in release evidence.
-
-**28 December 2026 — Codex, Apple unlock and the limited guest exception**
-
-Codex added the [Reviewer access switch](guest-invoice.md#owner-console-switch) in Owner console → Accounts on PR #68. The two-factor owner can pause and resume the original review year. The API checks before sign-in and the database checks under lock. Apply the review control migration after the guest year migration. Tested 33 console browser cases plus six compact-layout rechecks, 99 API checks and five PostgreSQL fixtures on two upgrade paths. The production switch and both Vercel values remain unconfigured.
-
-Apple, Android and web now offer optional email-only access to a shared test workspace plus **Not now** for one Standard PDF. The operator must provision a dedicated machine identity before activation. See the [updated guest release notes](guest-invoice.md#review-access-checkpoint) for the separate server offer, remaining tester entry work, browser result and migration order. The operator will supply the email privately. No email is configured by this branch.
-
-See [the plan](../superpowers/plans/2026-12-28-guest-invoice-and-unlock.md) for `codex/guest-invoice-and-unlock`, based on `7faf1e19`. [#63](https://github.com/nasrinaiv0/vayad/pull/63) and [#64](https://github.com/nasrinaiv0/vayad/pull/64) are now merged. The [TestFlight upload](https://github.com/nasrinaiv0/vayad/actions/runs/52190054205) for that base included the Google and existing-password buttons. The changes below require a newer build.
-
-Test the device lock both when first launching and when returning over a form, a sheet or an alert. Choose **Use device passcode** with Face ID also enrolled. Cancel and retry each method. The app must never display or store entered digits. Verify a saved session opens after one check and no account content appears on failure. Keep guest entry behind App Lock. Check the [record](claude-completion-record.md) and the PR before proceeding to release.
-
-Continue [#68](https://github.com/nasrinaiv0/vayad/pull/68) using the [guest release record](guest-invoice.md). The private receipt migration has passed isolated fresh and restored database tests. Verify `GuestInvoiceTests`, the guest sheet and the saved PDF on both Apple screen sizes. Review the latest hosted checks and installed-device results for sign-in and Back. Never put reviewer credentials into code, attachments, screenshots, test output or this handoff. The live database and both stores remain separate decisions.
+Test the device lock both when first launching and when returning over a form, a sheet or an alert. Choose **Use device passcode** with Face ID also enrolled. Cancel and retry each method. The app must never display or store entered digits. Verify a saved session opens after one check and no account content appears on failure. Check the [record](claude-completion-record.md) and the PR before proceeding to release.
 
 **27 December 2026 — the iPad check of PR #63, and two owner decisions**
 

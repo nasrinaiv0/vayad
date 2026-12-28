@@ -12,7 +12,7 @@ import {consoleEntry, readAccess} from './consoleData';
 const Dashboard = lazy(() => import('./OwnerConsole'));
 
 function Login() {
-  const [method,setMethod] = useState<'password'|'email'|'verify'>('password');
+  const [codeSent,setCodeSent] = useState(false);
   const [email,setEmail] = useState('');
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
@@ -24,13 +24,14 @@ function Login() {
     const input = new FormData(form);
     const address = email.trim();
     try {
-      const response = method === 'password'
-        ? await workspace.auth.signInWithPassword({email:address,password:String(input.get('password'))})
-        : method === 'email'
-        ? await workspace.auth.signInWithOtp({email:address,options:{shouldCreateUser:false}})
-        : await workspace.auth.verifyOtp({email:address,token:String(input.get('token')),type:'email'});
-      if (response.error) throw response.error;
-      if (method === 'email') setMethod('verify');
+      if (codeSent) {
+        const {error} = await workspace.auth.verifyOtp({email:address,token:String(input.get('token')),type:'email'});
+        if (error) throw error;
+      } else {
+        const {error} = await workspace.auth.signInWithOtp({email:address,options:{shouldCreateUser:false}});
+        if (error) throw error;
+        setCodeSent(true);
+      }
     } catch {
       setError('Couldn’t sign in. Check your details and try again.');
     } finally { setBusy(false); }
@@ -38,21 +39,19 @@ function Login() {
 
   return <>
     <h1>Owner sign-in</h1>
-    <p>{method === 'verify' ? 'Enter the code from your email. Your authenticator comes next.' :
-      'Use your developer account. An authenticator code is required to open the console.'}</p>
+    <p>{codeSent ? 'Enter the code from your email. Your authenticator comes next.' :
+      'Enter your developer account email. You’ll need your authenticator after you verify your email.'}</p>
     <form className="form-stack" onSubmit={e=>{e.preventDefault();void submit(e.currentTarget);}}>
       <label className="field"><span className="field-label">Email address</span>
         <input required type="email" autoComplete="username" value={email} autoCapitalize="none" spellCheck={false}
-          disabled={busy || method === 'verify'} onChange={e=>setEmail(e.target.value)}/></label>
-      {method === 'password' && <label className="field"><span className="field-label">Password</span>
-        <input type="password" name="password" required autoComplete="current-password" disabled={busy}/></label>}
-      {method === 'verify' && <label className="field"><span className="field-label">Email code</span>
+          disabled={busy || codeSent} onChange={e=>setEmail(e.target.value)}/></label>
+      {codeSent && <label className="field"><span className="field-label">Email code</span>
         <input inputMode="numeric" name="token" required pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" disabled={busy}/></label>}
       {error && <p role="alert">{error}</p>}
-      <button className="button primary" disabled={busy}>{busy?'Please wait…':method==='email'?'Email me a code':'Continue'}</button>
-      <button type="button" className="button ghost" disabled={busy} onClick={()=>{
-        setError('');setMethod(method==='password'?'email':'password');
-      }}>{method==='password'?'Use an email code':'Use a password'}</button>
+      <button className="button primary" disabled={busy}>{busy?'Please wait…':codeSent?'Continue':'Email me a code'}</button>
+      {codeSent && <button type="button" className="button ghost" disabled={busy} onClick={()=>{
+        setError('');setCodeSent(false);
+      }}>Change email</button>}
     </form>
   </>;
 }

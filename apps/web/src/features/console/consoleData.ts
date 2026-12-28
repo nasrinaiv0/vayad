@@ -19,9 +19,7 @@ export interface PrivacyRequest {
 }
 export interface AiState {designs: boolean; help: boolean; backgrounds: boolean; used: number}
 export interface HistoryEntry {id: number; at: string; action: string; detail: string; email: string | null}
-interface ReviewControl {enabled: boolean; version: number; until: string | null}
 export interface ConsoleData {
-  review?: ReviewControl;
   accounts: {total: number; rows: Account[]}; requests: PrivacyRequest[]; ai: AiState; history: HistoryEntry[];
 }
 
@@ -45,8 +43,7 @@ const isAi = (v: unknown): v is AiState => hasFields(v, {
 const isEntry = (v: unknown): v is HistoryEntry => hasFields(v, {
   id: isInt, at: isWhen, action: isString, detail: isString, email: nullable(isString)});
 const isConsoleData = (v: unknown): v is Omit<ConsoleData, 'requests'> => isObject(v) && isObject(v.accounts) && isInt(v.accounts.total) &&
-  isArrayOf(v.accounts.rows, isAccount) && isAi(v.ai) && isArrayOf(v.history, isEntry) &&
-  (v.review === undefined || hasFields(v.review,{enabled:isBool, version:isInt, until:nullable(isWhen)}));
+  isArrayOf(v.accounts.rows, isAccount) && isAi(v.ai) && isArrayOf(v.history, isEntry);
 
 export class ConsoleError extends Error {
   constructor(message: string, readonly kind: 'refused' | 'stale' | 'failed') {
@@ -84,7 +81,6 @@ export async function readConsole(owner: string, search: string, signal: AbortSi
 }
 
 export type Change =
-  | {type:'review'; on:boolean; version:number}
   | {type: 'access'; account: Account; term: Term}
   | {type: 'ai'; feature: AiFeature; on: boolean}
   | {type: 'request'; request: PrivacyRequest; to: Step}
@@ -95,7 +91,6 @@ export type Change =
 export async function applyChange(owner: string, change: Change): Promise<void> {
   const {signal} = new AbortController();
   switch (change.type) {
-    case 'review': await call(owner, 'console_set_review_access', {p_on: change.on, p_version: change.version}, signal); return;
     case 'access': await call(owner, 'console_set_access', {p_account: change.account.id, p_term: change.term, p_seen: change.account.until}, signal); return;
     case 'ai': await call(owner, 'console_set_ai', {p_feature: change.feature, p_on: change.on}, signal); return;
     case 'request': await call(owner, 'console_move_request', {p_request: change.request.id, p_from: change.request.status, p_to: change.to}, signal); return;

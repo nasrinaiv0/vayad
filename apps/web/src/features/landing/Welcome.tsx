@@ -1,12 +1,7 @@
-import {lazy, Suspense, useEffect, useState} from 'react';
 import {BrandMark} from '../../components/ui/BrandMark';
 import {navigate} from '../../lib/router';
 import {PolicyLinks} from '../settings/PolicyLinks';
-import {useGuestSpent} from './guestAllowance';
-import {GuestAccess} from './GuestAccess';
 import './welcome.css';
-
-const GuestInvoiceSheet = lazy(() => import('./GuestInvoiceSheet'));
 
 const flight = 'M32 230 C8 149 55 86 93 104 C134 123 92 163 70 122 C38 61 151 13 274 26 C406 40 469 32 488 156 C505 275 449 373 367 386 C227 411 75 393 32 230Z';
 
@@ -43,23 +38,6 @@ function InvoiceFlight() {
 }
 
 export function Welcome() {
-  const spent = useGuestSpent();
-  const [guest, setGuest] = useState<'choice'|'form'|null>(null);
-  useEffect(() => {
-    function sync() { if (!history.state?.vayadGuest) setGuest(null); }
-    window.addEventListener('popstate', sync);
-    return () => window.removeEventListener('popstate', sync);
-  }, []);
-  function openGuest() {
-    if (guest && history.state?.vayadGuest) return;
-    history.pushState({vayadGuest:'choice'}, '');
-    setGuest('choice');
-  }
-  function skip() {
-    if (spent) return history.back();
-    history.replaceState({vayadGuest:'form'}, '');
-    setGuest('form');
-  }
   return <div className="arrival welcome-page">
     <div className="welcome-frame">
       <div className="welcome-top">
@@ -71,13 +49,10 @@ export function Welcome() {
       <InvoiceFlight/>
       <div className="welcome-actions">
         <button type="button" className="welcome-action primary" onClick={() => navigate({view:'signin'})}>Sign in</button>
-        <button type="button" className="welcome-action guest" onClick={openGuest}>{spent ? 'Review access' : 'Continue as guest'}</button>
         <button type="button" className="welcome-action browse" onClick={() => navigate({view:'templates'})}>Browse templates</button>
-        <p>{spent ? 'Sign in to make another invoice.' : 'Download one Standard PDF without signing in.'}</p>
+        <p>Sign in to create an invoice.</p>
       </div>
       <PolicyLinks/>
-      {guest === 'choice' && <GuestAccess skip={skip}/>}
-      {guest === 'form' && <Suspense><GuestInvoiceSheet onClose={() => setGuest(null)}/></Suspense>}
     </div>
   </div>;
 }

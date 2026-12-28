@@ -1,7 +1,5 @@
 import {useState} from 'react';
-import {Activity, Bot, History, LayoutDashboard, LockKeyhole, RefreshCw, ShieldCheck, TicketCheck, Users} from 'lucide-react';
-import {formatDate} from '../../lib/format';
-import {ToggleRow} from '../settings/SettingsParts';
+import {Activity, Bot, History, LayoutDashboard, LockKeyhole, RefreshCw, ShieldCheck, Users} from 'lucide-react';
 import {ServiceStatus} from '../settings/ProviderPanels';
 import {ErrorState, moveRadio} from '../../components/ui/primitives';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
@@ -33,7 +31,6 @@ export default function OwnerConsole({owner, lock}: {owner: string; lock: () => 
       <button className="button primary" onClick={lock}>Verify again</button></div>;
   }
   const {data} = state;
-  const {review} = data;
   const waiting = data.requests.filter(isWaiting).length;
   const title = sections.find(([key])=>key===tab)?.[1];
   const select = (next: Tab) => {
@@ -41,14 +38,6 @@ export default function OwnerConsole({owner, lock}: {owner: string; lock: () => 
     if (next !== 'accounts') setSearch('');
     setTab(next);
   };
-  const reviewSwitch = review && <ul className="card grouped">
-      <ToggleRow icon={TicketCheck} title="Reviewer access" checked={review.enabled} disabled={busy}
-        sub={review.until ? (Date.parse(review.until) <= Date.now()
-          ? 'The review year ended on ' + formatDate(review.until)
-          : (review.enabled ? 'Premium until ' : 'Paused. Original end date ') + formatDate(review.until))
-          : 'One year of Premium for the invited tester.'}
-        onChange={on=>void save({type:'review', on, version:review.version}, on ? 'Reviewer access turned on.' : 'Reviewer access turned off.')}/>
-    </ul>;
   return <div className="console owner-layout">
     <aside>
       <div className="owner-nav" role="radiogroup" aria-label="Console section" onKeyDown={moveRadio}>
@@ -74,13 +63,11 @@ export default function OwnerConsole({owner, lock}: {owner: string; lock: () => 
         <div className="owner-summary">
           <section className="panel-stack"><h2><Activity size={18}/> Service status</h2><ServiceStatus helpEnabled={data.ai.help}/></section>
           <section className="panel-stack">
-            {reviewSwitch && <><h2>Test workspace</h2>{reviewSwitch}</>}
             <h2>Recent changes</h2>
             {data.history.length ? <ConsoleHistory entries={data.history.slice(0,3)}/> : <p className="fine-print">No console changes yet.</p>}
           </section>
         </div>
       </>}
-      {tab==='accounts' && reviewSwitch}
       {tab === 'accounts' && <ConsoleAccounts accounts={data.accounts} search={search} onSearch={setSearch} busy={busy} save={save}/>}
       {tab === 'ai' && <><ConsoleAi ai={data.ai} busy={busy} save={save}/><ConsoleReports owner={owner}/></>}
       {tab === 'requests' && <ConsoleRequests requests={data.requests} busy={busy} save={save}/>}

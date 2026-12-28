@@ -12,10 +12,6 @@ from services.api.main import app
 from services.api.public_pages import public_page
 
 OPEN = {
-    # A capped Standard guest invoice, with no workspace, saved contacts or account grant.
-    "/api/v1/guest/review", "/api/v1/guest/invoice.pdf",
-    # Only a provisioned, isolated test workspace. No customer account selector.
-    "/api/v1/guest/entry",
     # The same for everyone, and nothing about a person.
     "/api/v1/health", "/api/v1/capabilities", "/api/v1/settings/status", "/api/v1/settings/catalog",
     "/api/v1/settings/markets", "/api/v1/settings/policies/{document}", "/api/v1/designs/collection",
@@ -57,7 +53,7 @@ def test_only_listed_addresses_answer_without_a_session() -> None:
 def test_every_page_behind_a_clients_link_has_a_limit() -> None:
     # The payment page counts in the database, see supabase/proposals/payment-portal.sql.
     limited = {route.path for route in ROUTES if any(needs.call is public_page for needs in route.dependant.dependencies)}
-    assert limited == {path for path in OPEN if path.startswith(("/api/v1/pay-date/", "/api/v1/reminders/", "/api/v1/guest/"))}
+    assert limited == {path for path in OPEN if path.startswith(("/api/v1/pay-date/", "/api/v1/reminders/"))}
 
 
 @pytest.mark.parametrize("route", [r for r in ROUTES if r.path not in OPEN and r.path != "/api/v1/templates"],
@@ -81,3 +77,7 @@ def test_a_broken_body_is_refused_without_repeating_it(body: bytes) -> None:
                 answer = client.post(route.path, content=body, headers={"content-type": "application/json"})
                 assert 400 <= answer.status_code < 500 or answer.status_code == 503, route.path
                 assert answer.json().keys() == {"detail"} and len(answer.content) < 200
+
+
+def test_no_guest_entry_or_invoice_routes() -> None:
+    assert not any(route.path.startswith("/api/v1/guest/") for route in ROUTES)
