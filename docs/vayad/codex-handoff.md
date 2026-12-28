@@ -16,7 +16,7 @@ Read-only comparison with Supabase ended at `20261226010000_real_invoices`. Rest
 
 Branch `codex/existing-account-password` starts from `3460d6e2`. See [sign-in](sign-in-and-designs.md) and the [verification record](claude-completion-record.md). The shared form calls the standard password grant. It does not create or recover passwords. Test it with `apps/web/tests/account-password.spec.ts` on the isolated fixture. The emulator checks for both controls offline. Never type credentials in CI. The iOS and iPadOS work is separate on [#64](https://github.com/nasrinaiv0/vayad/pull/64).
 
-Codex should verify CI and inspect the Android emulator capture on the proposed commit, then confirm the approved signed build on a clean device. An approved merge deploys the website and builds a signed Android bundle. It starts no TestFlight upload. Store release remains a separate decision.
+Run the password and arrival tests together. The latter includes the short-screen legal link regression at 390 × 664 with larger text. Codex should verify CI and inspect the Android emulator capture on the proposed commit, then confirm the approved signed build on a clean device. An approved merge deploys the website and builds a signed Android bundle. It starts no TestFlight upload. Store release remains a separate decision.
 
 **27 December 2026 — Codex, PR #60 follow-up.**
 

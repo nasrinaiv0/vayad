@@ -71,7 +71,7 @@
   .access-panel:has(.otp-step) { padding-top: 64px; }
   .access-form h1 { font-size: 1.45rem; }
 }
-@media (max-height: 660px) and (max-width: 819px), (max-height: 559px) {
+@media (max-height: 719px) and (max-width: 819px), (max-height: 559px) {
   .access-panel { padding-top: 54px; padding-bottom: 8px; }
   .access-panel .access-art { display: none; }
   .access .signin-step, .access .form-stack { gap: 6px; }
