@@ -38,6 +38,7 @@ from .collection_decisions import (
     forecast,
     simulate_steps,
 )
+from .deletion_runner import router as deletion_runner_router
 from .demo import DemoWorkspace, demo_workspace
 from .design_backgrounds import ai_backgrounds_configured
 from .design_backgrounds import router as design_backgrounds_router
@@ -208,6 +209,7 @@ class BoundedRequests:
 app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
               redoc_url=None, openapi_url=None, redirect_slashes=False)
 app.include_router(recurring_runtime_router)
+app.include_router(deletion_runner_router)
 app.include_router(records_router)
 app.include_router(client_profiles_router)
 app.include_router(receivables_router)

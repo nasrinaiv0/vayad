@@ -13,17 +13,25 @@ export const isLeaving = () => leaving;
 /** Forgets the drafts, clients, chats and business details of every account except this one. */
 export function forgetAccounts(except?: string): void {
   leaving = except === undefined;
+  removeRecords(owner => owner !== except);
+}
+
+export function forgetSuspendedAccount(id: string): void {
+  removeRecords(owner => owner === id);
+}
+
+function removeRecords(matches: (owner:string)=>boolean): void {
   try {
     for (const key of Object.keys(localStorage)) {
       const owner = RECORD.exec(key)?.[2];
-      if (owner && owner !== except) localStorage.removeItem(key);
+      if (owner && matches(owner)) localStorage.removeItem(key);
     }
   } catch { /* storage unavailable */ }
   // What a tab notes about an account for one visit ends in the account too.
   try {
     for (const key of Object.keys(sessionStorage)) {
       const owner = NOTE.exec(key)?.[1];
-      if (owner && owner !== except) sessionStorage.removeItem(key);
+      if (owner && matches(owner)) sessionStorage.removeItem(key);
     }
   } catch { /* storage unavailable */ }
 }

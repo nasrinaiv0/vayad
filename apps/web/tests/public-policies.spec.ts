@@ -85,6 +85,7 @@ for (const retry of [false, true]) test('deletion link verifies only an existing
       return route.fulfill({json:{}});
     }
     if(path==='/auth/v1/verify')return route.fulfill({json:{access_token:token,token_type:'bearer',expires_in:3600,refresh_token:'fixture',user}});
+    if (path === '/rest/v1/rpc/account_deletion_status') return route.fulfill({json: {status:'active',ready:false,can_reactivate:false,delete_at:null,request_id:null}});
     if(path==='/auth/v1/user') {
       checks++;
       return route.fulfill({json:retry && checks === 1 ? {...user,is_anonymous:true} : user});

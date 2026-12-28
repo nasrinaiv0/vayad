@@ -1,3 +1,5 @@
+import {accountStatus} from '../account/recovery';
+import {fixtureWorkspace} from '../../utils/supabase/client';
 import {useEffect, useRef} from 'react';
 import {useDraft} from '../../lib/draft';
 import {assertPersonalSession} from '../../lib/personalRecords';
@@ -21,7 +23,11 @@ export function useExportGuard() {
     return async () => {
       if (!signal) throw new Error('Export closed.');
       signal.throwIfAborted();
-      if (owner) await assertPersonalSession(owner, signal);
+      if (owner) {
+        const token = await assertPersonalSession(owner, signal);
+        if (!fixtureWorkspace && (await accountStatus(token)).status !== 'active') throw new Error('Export closed.');
+        await assertPersonalSession(owner, signal);
+      }
       assertDeviceSession();
     };
   };
