@@ -99,7 +99,7 @@ function Gallery({premium, signedOut = false, ...carousel}: TemplateCarouselProp
   const start = opened && opened.before === carousel.current ? opened.design : carousel.current;
   const host = useRef<HTMLDivElement>(null);
   const designs = collection.status === 'ready' ? collection.designs : [];
-  const subtitle = signedOut ? 'Preview any design. Sign in to create an invoice.' : !designs.length ? 'Invoice designs'
+  const subtitle = signedOut ? 'Preview any design. Sign in to use it in your workspace.' : !designs.length ? 'Invoice designs'
     : premium ? `Standard and ${designs.length} premium designs` : `Standard is free. Premium adds ${designs.length} more.`;
 
   function open(design: TemplateSpec | null) {

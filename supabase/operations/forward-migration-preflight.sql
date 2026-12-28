@@ -30,6 +30,8 @@ with required(stage,kind,identity) as (values
  ('ARCHIVE','relation','public.invoice_draft_archive'),
  ('GUEST','relation','vayad_private.guest_pdf_receipts'),
  ('GUEST','function','vayad_private.claim_guest_pdf(bytea,bytea)'),
+ ('GUEST_YEAR','relation','vayad_private.guest_year_redemption'),
+ ('GUEST_YEAR','function','vayad_private.claim_guest_year(uuid,uuid,text,text)'),
  ('PLAN','function','vayad_private.collection_plan_active(uuid)'),
  ('COLLECTION','function','public.preview_collection_matches(uuid,date,boolean,uuid[],boolean,uuid[],uuid[],uuid,integer)'),
  ('COLLECTION','function','vayad_private.read_group_collection_history(uuid,uuid,uuid,text,bigint,integer,boolean)'),

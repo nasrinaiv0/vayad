@@ -29,7 +29,15 @@ Codex owns migration `20261228013000_guest_invoice.sql` after `20261227090000_fo
 
 ## Rehearsal on 28 December
 
-A private PostgreSQL 17 cluster on a Unix socket ran all 59 migrations from scratch and restored a dump of the preceding 58 before applying the new migration. The 69 existing public and private tables became 70 on both paths. Only the two GUEST entries changed in the metadata preflight. The nine unrelated absent objects on this baseline were unchanged. The claim checks verified direct access denial, valid and invalid keys, replay, rejection and cleanup. Twelve simultaneous different documents produced one winner. Twelve matching retries all succeeded. A forced rendering failure left the slot available and the next matching retry returned byte-identical PDF data. Independent text extraction verified PHP 251.00 in the generated file.
+A private PostgreSQL 17 cluster on a Unix socket ran all 66 migrations from scratch and restored a dump of the preceding 65 before applying the new migration. The 69 existing public and private tables became 70 on both paths. Only the two GUEST entries changed in the metadata preflight. The nine unrelated absent objects on this baseline were unchanged. The claim checks verified direct access denial, valid and invalid keys, replay, rejection and cleanup. Twelve simultaneous different documents produced one winner. Twelve matching retries all succeeded. A forced rendering failure left the slot available and the next matching retry returned byte-identical PDF data. Independent text extraction verified PHP 251.00 in the generated file.
+
+## Review access checkpoint
+
+The web app and Android wrapper now use the same guest form and download. A local three-engine run passed 92 of 93 checks. Playwright WebKit rejected a mocked HTTP 307 before delivery. Reproduce with a real local redirect and retain the cross-origin guard. TypeScript, Java origin tests and Android script tests passed. Device evidence is still required.
+
+The next additive migration, `20261228020000_guest_year.sql`, follows the receipt migration. It adds one non-renewing personal entitlement with a single redemption and a stable expiry on retries. The private function checks the current session and confirmed address. The authenticated API takes an empty JSON object at `POST /api/v1/account/guest-year`. Missing or invalid server configuration disables the offer. Exercise guest-year, guest-invoice, account-deletion and subscription-access SQL tests after applying both migrations in isolation. Reconcile the ordered manifest with the account-recovery PR before merging either branch.
+
+The owner will set `VAYAD_GUEST_ADMIN_EMAIL` privately in Vercel. Leave it unset in source, public client variables, preview builds and logs. The optional email prompt and **Not now** action are outstanding at this checkpoint. Typing an address alone must never authenticate an existing customer or create administrative privileges. Keep email-only reviewer access isolated from customer accounts. No production migration, subscription change, signing or deployment has been made.
 
 ## Acceptance on devices
 

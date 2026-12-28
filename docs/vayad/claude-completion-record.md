@@ -18,6 +18,8 @@ On `codex/testflight-preflight` the Apple scripts check both targets, build, app
 
 ## 28 December 2026 — Apple device unlock and guest invoice
 
+Codex extended this branch with the web editor, Android origin and smoke checks, new browser coverage and the [one-year offer service](guest-invoice.md#review-access-checkpoint). Local checks passed in Chromium and Firefox. One simulated redirect failed to run under WebKit. The grant remains disabled without operator configuration. Finish the optional tester screen and recheck mobile CI before release.
+
 Codex started from `7faf1e19`. The owner selected a device passcode in Apple's prompt and one Standard guest download. [Choices](../superpowers/specs/2026-12-28-guest-invoice-and-unlock.md) · [Implementation plan](../superpowers/plans/2026-12-28-guest-invoice-and-unlock.md).
 
 On iPhone and iPad, App Lock and the returning-account screen now offer a device passcode separately from Face ID or Touch ID. The explicit passcode button asks LocalAuthentication to evaluate a device-passcode access control. Only the system receives input. A fresh authenticated context can go once to the existing Keychain check. The foreground cover stays in place until success. Tests cover a stale reply after backgrounding, rejection, cancellation, double taps, cold-start privacy and handing off the accepted context.

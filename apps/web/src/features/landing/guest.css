@@ -1,0 +1,31 @@
+/* Wrap at the width of the actual sheet and at the reader’s chosen text size. */
+.guest-form { min-width: 0; margin: 0; padding: 0; border: 0; container-type: inline-size; }
+.guest-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; align-items: start; }
+.guest-options { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr) minmax(0,.9fr); }
+.guest-form .field-label { color: var(--text-2); font-weight: var(--weight-label); }
+.guest-item { gap: 8px; }
+.guest-item-head { display: flex; align-items: center; justify-content: space-between; }
+.guest-item-head .icon-button { color: var(--danger); }
+.guest-footer { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; text-align: center; }
+.guest-footer p { font-size: var(--label-size); }
+.guest-footer .button { padding-inline: 12px; }
+.guest-footer .primary:not(:disabled) { box-shadow: none; }
+@container (max-width: 20rem) {
+  .guest-form > .guest-fields:not(.guest-options) { grid-template-columns: minmax(0,1fr); }
+  .guest-options { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .guest-options > :first-child { grid-column: 1/-1; }
+}
+.guest-heading { font-size: 1.15rem; font-weight: var(--weight-heading); }
+.guest-review, .guest-review dl, .guest-review ol, .guest-review li { display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
+.guest-review dl { background: var(--surface-2); border-radius: var(--radius-md); padding: 14px; gap: 8px; }
+.guest-review li { gap: 4px; padding-inline: 14px; }
+.guest-review :is(dl,li) > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.guest-review :is(dt,li span:first-child) { color: var(--text-2); }
+.guest-review :is(dd,.amount) { margin-inline-start: auto; text-align: end; font-weight: var(--weight-action); }
+.guest-review .guest-total { padding-top: 4px; font-size: 1.1rem; }
+.guest-review .guest-total :is(dt,dd) { color: var(--text); font-weight: var(--weight-heading); }
+@media (max-height: 650px) {
+  .sheet:has(.guest-review) :is(.sheet-body,.sheet-content,.guest-review) { gap: 8px; }
+  .guest-review dl { padding: 10px 12px; gap: 4px; }
+  .guest-review li { padding-inline: 12px; gap: 0; }
+}

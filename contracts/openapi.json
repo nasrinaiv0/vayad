@@ -4259,6 +4259,28 @@
         "title": "GuestReview",
         "type": "object"
       },
+      "GuestYear": {
+        "additionalProperties": false,
+        "properties": {
+          "valid_until": {
+            "format": "date-time",
+            "title": "Valid Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "valid_until"
+        ],
+        "title": "GuestYear",
+        "type": "object"
+      },
+      "GuestYearRequest": {
+        "additionalProperties": false,
+        "description": "No account selector, address, duration or privileges come from the browser.",
+        "properties": {},
+        "title": "GuestYearRequest",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -9109,6 +9131,59 @@
           }
         },
         "summary": "Confirm Apple Deletion"
+      }
+    },
+    "/api/v1/account/guest-year": {
+      "post": {
+        "operationId": "claimGuestYear",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuestYearRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestYear"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Sign in first"
+          },
+          "403": {
+            "description": "Not eligible"
+          },
+          "409": {
+            "description": "Offer already used or another plan is on this account"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Offer unavailable"
+          }
+        },
+        "summary": "Claim Guest Year",
+        "tags": [
+          "account"
+        ]
       }
     },
     "/api/v1/assistant/chat": {

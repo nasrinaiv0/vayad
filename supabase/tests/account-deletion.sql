@@ -129,6 +129,7 @@ declare
     'vayad_private.message_agreements', 'message_agreements', 'vayad_private.message_sends', 'message_sends',
     'vayad_private.ai_reports', 'ai_reports', 'vayad_private.terms_acceptances', 'terms_accepted', 'vayad_private.subscription_entitlements', 'plan');
   reasons constant jsonb := jsonb_build_object(
+    'vayad_private.guest_year_redemption', 'The plan is exported. Its single-use receipt is unlinked when the account is deleted',
     'vayad_private.client_estimates', 'Worked out from the drafts, which are included',
     'vayad_private.deleted_draft_revisions', 'Only the numbers of deleted drafts, so that an old device cannot bring them back',
     'vayad_private.personal_mailbox_states', 'A one-time code for a sign-in that is under way, gone after ten minutes',

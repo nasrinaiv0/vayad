@@ -74,7 +74,7 @@ class MobileAccessTests(unittest.TestCase):
             window = Path(tmp) / "window.xml"
             for valid, sign_in in [(False, ""), (False, node("Sign in", False)), (False, node("Sign in", True, False)),
                                    (True, node("Sign in"))]:
-                window.write_text("<hierarchy>" + node("Sign in to create an invoice.", False) + sign_in +
+                window.write_text("<hierarchy>" + node("Continue as guest") + sign_in +
                                   node("Browse templates") + "</hierarchy>")
                 result = self.run_check(CONTROLS, str(window), "welcome")
                 self.assertEqual(result.returncode == 0, valid)
@@ -87,7 +87,7 @@ class MobileAccessTests(unittest.TestCase):
                 self.assertEqual(result.returncode == 0, valid)
 
             window.write_text("<hierarchy>" + node("Sign in", True) + node("Standard, 1 of 14", True) +
-                              node("Preview any design. Sign in to create an invoice.", False) + "</hierarchy>")
+                              node("Preview any design. Sign in to use it in your workspace.", False) + "</hierarchy>")
             result = self.run_check(CONTROLS, str(window), "templates")
             self.assertNotEqual(result.returncode, 0, "The bundled Premium preview has not appeared yet")
             window.write_text(window.read_text().replace("</hierarchy>", node("See all") + "</hierarchy>"))
@@ -99,6 +99,26 @@ class MobileAccessTests(unittest.TestCase):
                 window.write_text("<hierarchy>" + node("Sign in to Vayad", False) + content + "</hierarchy>")
                 result = self.run_check(CONTROLS, str(window), "signin")
                 self.assertEqual(result.returncode == 0, valid)
+
+    def test_android_checks_guest_entry_and_form_before_returning_to_templates(self):
+        def node(name: str, x: int = 0, enabled: bool = True) -> str:
+            return (f'<node package="com.nasrinai.vayad.debug" text="{name}" clickable="true" '
+                    f'enabled="{str(enabled).lower()}" bounds="[{x},20][{x + 20},60]"/>')
+
+        with tempfile.TemporaryDirectory() as tmp:
+            window = Path(tmp) / "window.xml"
+            for entry in ("", node("Continue as guest", 40, False), node("Continue as guest", 40)):
+                window.write_text("<hierarchy>" + node("Sign in") + entry + node("Browse templates", 80) + "</hierarchy>")
+                for screen, point in (("guest-entry", "50 40"), ("welcome", "90 40")):
+                    result = self.run_check(CONTROLS, str(window), screen)
+                    self.assertEqual(result.returncode == 0, entry == node("Continue as guest", 40))
+                    if not result.returncode:
+                        self.assertEqual(result.stdout.strip(), point)
+            form = node("Guest invoice") + node("Your name or business") + node("Client name") + node("Close")
+            for valid, content in [(True, form), (False, node("Close")), (False, form + node("New invoice")),
+                                   (False, form + node("Share")), (False, form + node("Download PDF"))]:
+                window.write_text("<hierarchy>" + content + "</hierarchy>")
+                self.assertEqual(self.run_check(CONTROLS, str(window), "guest").returncode == 0, valid)
 
     def test_android_reads_only_live_button_targets_and_never_logs_screen_contents(self):
         package = 'package="com.nasrinai.vayad.debug"'
@@ -130,7 +150,7 @@ class MobileAccessTests(unittest.TestCase):
         def welcome(x: int) -> str:
             nodes = "".join(
                 f'<node package="com.nasrinai.vayad.debug" text="{text}" clickable="{click}" enabled="true" bounds="[{x},100][{x + 20},180]"/>'
-                for text, click in [("Sign in to create an invoice.", "false"), ("Sign in", "true"), ("Browse templates", "true")])
+                for text, click in [("Continue as guest", "true"), ("Sign in", "true"), ("Browse templates", "true")])
             return f"<hierarchy>{nodes}</hierarchy>"
 
         # A tap during an entrance transition can land as a long press on a slow emulator.

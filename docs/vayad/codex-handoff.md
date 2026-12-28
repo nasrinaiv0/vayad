@@ -2,6 +2,8 @@
 
 **28 December 2026 — Codex, Apple unlock and the limited guest exception**
 
+Web and Android now share the one-PDF guest editor. See the [updated guest release notes](guest-invoice.md#review-access-checkpoint) for the separate server offer, remaining tester entry work, browser result and migration order. The operator will supply the email privately. No email is configured by this branch.
+
 See [the plan](../superpowers/plans/2026-12-28-guest-invoice-and-unlock.md) for `codex/guest-invoice-and-unlock`, based on `7faf1e19`. [#63](https://github.com/nasrinaiv0/vayad/pull/63) and [#64](https://github.com/nasrinaiv0/vayad/pull/64) are now merged. The [TestFlight upload](https://github.com/nasrinaiv0/vayad/actions/runs/52190054205) for that base included the Google and existing-password buttons. The changes below require a newer build.
 
 Test the device lock both when first launching and when returning over a form, a sheet or an alert. Choose **Use device passcode** with Face ID also enrolled. Cancel and retry each method. The app must never display or store entered digits. Verify a saved session opens after one check and no account content appears on failure. Keep guest entry behind App Lock. Check the [record](claude-completion-record.md) and the PR before proceeding to release.

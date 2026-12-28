@@ -164,3 +164,17 @@
 @keyframes welcome-watch { 35% { transform: rotate(-3deg) translateY(-2%); } 60% { transform: rotate(1deg); } }
 @keyframes welcome-loop { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 @keyframes welcome-write { 0%,75%,100% { stroke-dashoffset: 0; } 84% { stroke-dashoffset: -1; } 84.01% { stroke-dashoffset: 1; } 96% { stroke-dashoffset: 0; } }
+
+/* The invitation fits the space beside the illustration, even on a phone turned sideways. */
+@media (min-width: 700px) and (max-width: 1023px) and (min-height: 601px) {
+  .welcome-actions:has(.guest) { grid-template-columns: auto auto auto; }
+  .welcome-actions:has(.guest) .welcome-action { padding-inline: 1.1em; }
+}
+@media (min-width: 1024px), (min-width: 600px) and (max-height: 600px) {
+  .welcome-actions:has(.guest) { max-width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .welcome-actions:has(.guest) .primary { grid-column: 1/-1; }
+  .welcome-actions:has(.guest) .welcome-action { padding-inline: clamp(6px,1vw,16px); }
+}
+@media (max-height: 660px) and (max-width: 599px) {
+  .welcome-frame:has(.guest) .welcome-scene { width: min(105%,40svh); }
+}

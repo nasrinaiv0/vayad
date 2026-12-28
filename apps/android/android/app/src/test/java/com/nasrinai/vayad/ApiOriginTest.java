@@ -22,6 +22,19 @@ public class ApiOriginTest {
     }
 
     @Test
+    public void onlyTheExactGuestDownloadUsesNetwork() {
+        String guest = "https://vayad.nasrinai.com/api/v1/guest/";
+        assertTrue(ApiOrigin.isApiRequest(guest + "review"));
+        assertTrue(ApiOrigin.isApiRequest(guest + "invoice.pdf"));
+        for (String other : new String[]{"invoice.html", "invoice.pdf?template=VAY-002", "invoice.pdf#copy",
+                "invoice.pdf/", "Invoice.pdf", "draft.pdf", "a/invoice.pdf", "invoice%2Epdf"}) {
+            assertFalse(ApiOrigin.isApiRequest(guest + other));
+        }
+        assertFalse(ApiOrigin.isApiRequest("https://other.example/api/v1/guest/invoice.pdf"));
+        assertFalse(ApiOrigin.isApiRequest("https://vayad.nasrinai.com/api/v1/templates/invoice.pdf"));
+    }
+
+    @Test
     public void onlyApprovedApiRequestsUseNetwork() {
         assertTrue(ApiOrigin.isApiRequest("https://vayad.nasrinai.com/api/v1/draft/quote"));
         assertTrue(ApiOrigin.isApiRequest("https://vayad.nasrinai.com:443/api/v1/personal/records/drafts?after=value"));

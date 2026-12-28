@@ -194,3 +194,20 @@ for (const [width, height, keyboard] of [[844, 390, 210], [667, 375, 200], [844,
   await look('automation', 'Reminder step', () => press(/^3 days before/));
   expect(hidden).toEqual([]);
 });
+
+test('the guest sheet and its Standard review fit long details at every size', async ({page}) => {
+  await page.goto('/');
+  await page.getByRole('button', {name:'Continue as guest'}).click();
+  const sheet = page.getByRole('dialog', {name:'Guest invoice'});
+  await expect(sheet).toBeVisible();
+  const all = await check(page, 'Guest invoice');
+  await sheet.getByLabel('Your name or business').fill(LONG);
+  await sheet.getByLabel('Client name').fill(LONG);
+  await sheet.getByLabel('Invoice number').fill('V'.repeat(80));
+  await sheet.getByLabel('Description').fill('A'.repeat(200));
+  await sheet.getByLabel('Unit price').fill(AMOUNT);
+  await sheet.getByRole('button', {name:'Review invoice'}).click();
+  await expect(sheet.getByRole('button', {name:'Download PDF'})).toBeVisible();
+  all.push(...await check(page, 'Guest review'));
+  expect(all).toEqual([]);
+});

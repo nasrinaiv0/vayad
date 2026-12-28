@@ -52,7 +52,7 @@ for(const colorScheme of ['dark','light'] as const) {
     for (const [width,height] of [[320,568],[390,844],[430,932],[834,1194],[1440,900],[844,390]] as const) {
       await page.setViewportSize({width,height});
       await expect.poll(()=>page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-      for (const label of ['Sign in','Browse templates']) {
+      for (const label of ['Sign in','Continue as guest','Browse templates']) {
         const button=action(page,label);
         await expect(button).toBeVisible();
         if (height >= 568) await expect(button).toBeInViewport({ratio:1});
@@ -103,15 +103,16 @@ test('the glider completes a visible loop and the desktop header stays clear of 
   }
 });
 
-test('signed-out entry offers sign-in and preview only, with no editor or storage bootstrap',async ({page})=>{
+test('signed-out entry offers a single guest PDF without bootstrapping the private editor',async ({page})=>{
   await arrive(page);
   await expect(action(page,'Create an invoice')).toHaveCount(0);
-  await expect(page.getByText('Sign in to create an invoice.')).toBeVisible();
+  await expect(action(page,'Continue as guest')).toBeVisible();
+  await expect(page.getByText('Download one Standard PDF without signing in.')).toBeVisible();
   await expect(action(page,'Sign in')).toBeVisible();
   await expect(action(page,'Browse templates')).toBeVisible();
   // A slow press on Android must press the control, never select its label.
-  for (const label of ['Sign in','Browse templates']) await expect(action(page,label)).toHaveCSS('user-select','none');
-  await expect(page.getByText('Sign in to create an invoice.')).toHaveCSS('user-select','auto');
+  for (const label of ['Sign in','Continue as guest','Browse templates']) await expect(action(page,label)).toHaveCSS('user-select','none');
+  await expect(page.getByText('Download one Standard PDF without signing in.')).toHaveCSS('user-select','auto');
   await expect(page.locator('.app-header,.bill-to,.bottom')).toHaveCount(0);
   expect(await page.evaluate(()=>localStorage.getItem('vayad.local-cleared'))).toBeNull();
 });
