@@ -16,6 +16,14 @@ Codex traced the [last main upload](https://github.com/nasrinaiv0/vayad/actions/
 
 On `codex/testflight-preflight` the Apple scripts check both targets, build, app identity, privacy file, capabilities, signature and profile before delivery. Only the verified IPA goes to Apple's validation and upload commands. Existing RSA distribution keys can be reused. Profile replacement is limited to the correct App ID, type and name. The new local tests simulate Apple. They reproduced missing widgets, stale profiles, mismatched builds and unchecked re-export. Check the PR for the current commit, macOS and CI results. A merge also deploys main and starts the real Apple workflow. The owner must approve both. No database or Android build change.
 
+## 28 December 2026 — Apple device unlock and guest invoice
+
+Codex started from `7faf1e19`. The owner selected a device passcode in Apple's prompt and one Standard guest download. [Choices](../superpowers/specs/2026-12-28-guest-invoice-and-unlock.md) · [Implementation plan](../superpowers/plans/2026-12-28-guest-invoice-and-unlock.md).
+
+On iPhone and iPad, App Lock and the returning-account screen now offer a device passcode separately from Face ID or Touch ID. The explicit passcode button asks LocalAuthentication to evaluate a device-passcode access control. Only the system receives input. A fresh authenticated context can go once to the existing Keychain check. The foreground cover stays in place until success. Tests cover a stale reply after backgrounding, rejection, cancellation, double taps, cold-start privacy and handing off the accepted context.
+
+The missing choice failed a repository test before implementation. The 61 focused Apple repository checks and Swift 6.2.3 source parsing passed. Check simulator results and inspect both screen sizes on the proposed commit. Real passcode, biometric enrollment, cancellation and Keychain behavior require a physical device. Guest access follows in the same review. No signing, deployment or store submission is part of these tests.
+
 ## 21 December 2026 — signed-in workspace and automation
 
 The [next agent handover](next-agent.md) records the local setup reconciliation at `f9a135b`, the Apple update at `6710c1a`, outstanding provider and currency checks, and the order of work. Use the [verification guide](verification-2026-12-21.md) to reproduce the combined source. Read current PR results before relying on any older entry.

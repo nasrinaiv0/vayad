@@ -79,6 +79,9 @@ final class ReaderTests: XCTestCase {
     @MainActor func testAppLockHidesWelcomeAndEditorOnColdLaunch() {
         let app = start("-vayad.deviceAppLock", "YES")
         XCTAssertTrue(app.buttons["Unlock Vayad"].waitForExistence(timeout: patience))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Use device passcode")).firstMatch.exists)
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
+        XCTAssertFalse(app.buttons["Continue as guest"].exists)
         XCTAssertFalse(app.buttons["Browse templates"].exists)
         XCTAssertFalse(app.buttons["Sign in"].exists)
         XCTAssertFalse(app.textFields.firstMatch.exists)

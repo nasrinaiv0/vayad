@@ -1,5 +1,11 @@
 # Vayad implementation queue
 
+**28 December 2026 — Codex, Apple unlock and the limited guest exception**
+
+See [the plan](../superpowers/plans/2026-12-28-guest-invoice-and-unlock.md) for `codex/guest-invoice-and-unlock`, based on `7faf1e19`. [#63](https://github.com/nasrinaiv0/vayad/pull/63) and [#64](https://github.com/nasrinaiv0/vayad/pull/64) are now merged. The [TestFlight upload](https://github.com/nasrinaiv0/vayad/actions/runs/52190054205) for that base included the Google and existing-password buttons. The changes below require a newer build.
+
+Test the device lock both when first launching and when returning over a form, a sheet or an alert. Choose **Use device passcode** with Face ID also enrolled. Cancel and retry each method. The app must never display or store entered digits. Verify a saved session opens after one check and no account content appears on failure. Keep guest entry behind App Lock. Check the [record](claude-completion-record.md) and the PR before proceeding to release.
+
 **27 December 2026 — the iPad check of PR #63, and two owner decisions**
 
 Mobile verification run 52167651932 on `384bc63`: the iPhone job got no Mac in two attempts. The iPad job built the app with the Google button and passed all 498 tests, then `ReaderTests.testAppLockHidesWelcomeAndEditorOnColdLaunch` failed with "Timed out while launching application via Xcode" after 196 seconds. The next two tests started the same build in ten seconds and passed. `ReaderTests` already starts the app once more when the simulator reports "does not have a process ID"; it now does the same for this message. An app that can't start still fails at the second start.
