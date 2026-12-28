@@ -2,6 +2,29 @@ import Foundation
 import XCTest
 @testable import Vayad
 
+/// Synthetic replies for the iPhone and iPad pictures. Use one request and a date on the appropriate side of today.
+enum DeletionFixture: Sendable {
+    case active, pending, verify, processing, offline
+
+    static let request = UUID(uuidString: "ca000000-0000-4000-8000-000000000002")!
+
+    func answer(now: Date = Date()) -> ServiceStub.Answer {
+        switch self {
+        case .active:
+            return .init(body: #"{"status":"active","request_id":null,"delete_at":null,"can_reactivate":false,"ready":true}"#)
+        case .offline:
+            return .init(status: 503)
+        case .pending, .verify, .processing:
+            let status = self == .processing ? "processing" : "pending"
+            let deadline = now.addingTimeInterval(self == .processing ? -60 : 30 * 86_400)
+            let text = deadline.ISO8601Format(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+            return .init(body: """
+            {"status":"\(status)","request_id":"\(Self.request)","delete_at":"\(text)","can_reactivate":\(self == .pending),"ready":true}
+            """)
+        }
+    }
+}
+
 /// Every reply comes from ServiceStub. No identity, invoice or request leaves the test.
 @MainActor final class AccountDeletionTests: XCTestCase {
     private let owner = UUID(), request = UUID()
@@ -31,7 +54,7 @@ import XCTest
         await account.signInWithPassword(email: "pat@example.test", password: UUID().uuidString)
     }
 
-    nonisolated private static let active = #"{"status":"active","request_id":null,"delete_at":null,"can_reactivate":false,"ready":true}"#
+    nonisolated private static let active = DeletionFixture.active.answer().body
     nonisolated private static let status = "/rest/v1/rpc/account_deletion_status"
     nonisolated private static let schedule = "/rest/v1/rpc/schedule_account_deletion"
     nonisolated private static let restore = "/rest/v1/rpc/reactivate_account"
@@ -41,6 +64,21 @@ import XCTest
         """
         {"status":"pending","request_id":"\(request)","delete_at":"\(deadline)","can_reactivate":\(allowed),"ready":true}
         """
+    }
+
+    func testEachRecoveryPictureUsesTheIntendedStatus() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let deadline = now.addingTimeInterval(720 * 3600)
+        func decode(_ fixture: DeletionFixture) throws -> AccountDeletion {
+            let reply = fixture.answer(now: now)
+            XCTAssertEqual(reply.status, 200)
+            return try JSONDecoder().decode(AccountDeletion.self, from: Data(reply.body.utf8))
+        }
+        XCTAssertEqual(try decode(.active), .active(ready: true))
+        XCTAssertEqual(try decode(.pending), .pending(request: DeletionFixture.request, deadline: deadline, canReactivate: true))
+        XCTAssertEqual(try decode(.verify), .pending(request: DeletionFixture.request, deadline: deadline, canReactivate: false))
+        XCTAssertEqual(try decode(.processing), .processing)
+        XCTAssertEqual(DeletionFixture.offline.answer().status, 503)
     }
 
     func testOnlyCompleteConsistentStatusesCanOfferAnAction() throws {

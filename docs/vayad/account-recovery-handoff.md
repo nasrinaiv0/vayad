@@ -11,8 +11,8 @@ Codex owns this draft on the main baseline `7faf1e19`. Do not enable scheduling 
 
 ## Remaining work in order
 
-1. Wire CI and the metadata preflight. Rerun isolated database checks against the final checksum, including the race script. Reconcile the manifest, bootstrap and preflight with the earlier guest changes before combining PRs.
+1. CI and metadata checks are wired. The final checksum passed fresh, restored and proposal-first runs, concurrent requests and the 16 preflight checks on PostgreSQL 17.12. Reconcile the manifest, bootstrap and preflight with the earlier guest changes before combining PRs.
 2. Surface HTTP 423 for suspended accounts after authentication, preserve the guarded Apple revocation path and prevent fallback to a free workspace. Add a scheduler-authenticated worker with a dedicated database role. Use the leased functions to withdraw Apple, Google and messaging credentials outside transactions. Recheck holds, leases, grant identity and shared ownership on completion. Verify failure, recovery and duplicate execution with fake providers.
 3. Add web and Android settings, scheduling, suspended sign-in and explicit reactivation. Clear only that account’s local data. Update the privacy and retention disclosures, support instructions and policy hashes. Document backup retention, legal holds, pending cloud objects and subscription management accurately.
-4. Finish Apple service fixtures, screenshots, Xcode tests and device checks. Validate sign-out, session expiry, reactivation, stale exports and the exact deadline across clients.
+4. Inspect the eight new synthetic recovery captures after Xcode tests. Finish device checks. Validate sign-out, session expiry, reactivation, stale exports and the exact deadline across clients.
 5. Obtain separate approval for the migration, worker credentials and release. Rehearse on synthetic data. Confirm readiness, alerts, backups and failure recovery before accepting real requests. When rolling back, preserve existing requests and deadlines. Never reset the queue, shorten the grace period or erase production data as a test.

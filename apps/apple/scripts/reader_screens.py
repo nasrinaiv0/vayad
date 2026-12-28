@@ -65,6 +65,11 @@ SCREENS = {
         "settings-help-dark", "settings-help-large", "settings-help", "settings-policy-dark", "settings-policy-large", "settings-policy"),
     "SettingsScreensTests/testRequestsAboutTheOwnData": ("settings-requests", "settings-deletion-asked"),
     "SettingsScreensTests/testAskingForDeletion": ("settings-deletion-dark", "settings-deletion-large", "settings-deletion"),
+    "SettingsScreensTests/testScheduledDeletion": (
+        "settings-recovery-dark", "settings-recovery-large", "settings-recovery-small", "settings-recovery"),
+    "SettingsScreensTests/testOtherRecoveryStates": (
+        "settings-recovery-verify", "settings-recovery-processing", "settings-recovery-offline"),
+    "SettingsScreensTests/testAfterSchedulingDeletion": ("settings-recovery-scheduled",),
     "SettingsScreensTests/testABusinessOnThisDeviceOnly": ("settings-business-free",),
     "SettingsScreensTests/testThePagesOfSettings": (
         "settings-appearance-dark", "settings-appearance-small", "settings-appearance", "settings-defaults",

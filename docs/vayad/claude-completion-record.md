@@ -34,6 +34,8 @@ The greeting test now waits for the background plan check before closing the bro
 
 ## 28 December 2026 — recoverable deletion
 
+Codex added CI for the recovery upgrade, concurrency and least-privilege worker tests plus eight recovery screenshot fixtures. A fresh install, restored upgrade and proposal-first upgrade passed PostgreSQL 17.12 including 16 preflight checks. The worker itself and web flow remain pending.
+
 Codex implemented the PostgreSQL schedule, reactivation and erasure contracts plus Apple settings, pending-account gating and export cancellation. [Recovery handoff](account-recovery-handoff.md) records the isolated tests, remaining clients, worker and release safeguards. This checkpoint is incomplete and has no live effect.
 
 ## 20 December 2026 — source and database verification

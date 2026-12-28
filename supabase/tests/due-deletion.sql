@@ -31,6 +31,22 @@ begin
     'Incorrect Data API access');
 end $$;
 
+-- A transaction-local synthetic login has exactly the job membership. It
+-- must select its runner role inside each transaction, even on a pooled login.
+create role recovery_fixture_job login noinherit;
+grant vayad_deletion_runner to recovery_fixture_job with admin false, inherit false, set true;
+set local session authorization recovery_fixture_job;
+do $$ begin
+  begin
+    perform vayad_private.claim_due_deletion();
+    raise exception 'The login could poll without selecting its role';
+  exception when insufficient_privilege then null; end;
+end $$;
+set local role vayad_deletion_runner;
+select pg_temp.must(vayad_private.claim_due_deletion() is null, 'The scoped login could not poll');
+reset role;
+reset session authorization;
+
 insert into auth.users(id, email) select pg_temp.key(n), 'due-' || n || '@example.test' from generate_series(1, 6) n;
 insert into auth.sessions(id, user_id, aal) select pg_temp.key(n), pg_temp.key(n), 'aal1' from generate_series(1, 5) n;
 insert into auth.identities(provider_id, user_id, provider) values ('due.apple', pg_temp.key(1), 'apple');

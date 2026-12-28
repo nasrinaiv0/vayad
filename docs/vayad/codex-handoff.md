@@ -430,6 +430,8 @@ The owner then asked for an image model. Production now has `VAYAD_OPENROUTER_IM
 
 ## 28 December 2026 — account recovery and erasure
 
+The final migration passed three isolated upgrade paths. CI now includes the SQL fixtures. Recheck native exports for the new recovery screenshots. The server worker and web client remain release blockers.
+
 Read the [branch handoff](account-recovery-handoff.md) before changing the worker or unlocking the release. The recovery migration and Apple changes are staged for review. The production database has not been changed. Keep this PR in draft while service, client and rollout checks remain open.
 
 ## 23 December 2026 — Owner console
