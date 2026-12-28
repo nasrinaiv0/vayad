@@ -115,3 +115,18 @@ class ProviderHttpTransport:
         if status != 200:
             raise ProviderTransportError("Play purchase lookup unavailable")
         return body
+
+    def apple_test_subscription(self, original_id: str, *, access_token: str) -> bytes:
+        """Read only. The App Store server token never goes to a caller-selected host."""
+        if (not store_sandbox_available() or not re.fullmatch(r"[1-9][0-9]{0,31}", original_id)
+                or len(access_token) > 4096
+                or not re.fullmatch(r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2}", access_token)):
+            raise ProviderTransportError("Apple sandbox unavailable")
+        endpoint = "https://api.storekit-sandbox.apple.com/inApps/v1/subscriptions/" + original_id
+        status, _, body = _exchange(
+            "GET", endpoint, {"Authorization": "Bearer " + access_token, "Accept": "application/json"},
+            None, response_limit=65536,
+        )
+        if status != 200:
+            raise ProviderTransportError("Apple subscription lookup unavailable")
+        return body

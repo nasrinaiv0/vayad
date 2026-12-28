@@ -2,7 +2,7 @@
 
 ## 28 December 2026 — BILL1 sandbox restore
 
-Codex added an account-bound [Play test restore](play-billing-sandbox.md#restore-a-test-purchase) to the server. The new scenarios initially failed. All 55 synthetic Play cases and API lint now pass. Apple verification, real sandbox evidence, approved product configuration, native checkout, Play acknowledgement and durable production reconciliation remain open. No user access changes. See the [progress record](master-remediation-progress.md#28-december--bill1-sandbox-reconciliation).
+Codex implemented [Apple and Play test restores](play-billing-sandbox.md#restore-a-test-purchase) in [#71](https://github.com/nasrinaiv0/vayad/pull/71). Server reads check the signed-in owner's opaque binding on every attempt. Apple verifies signed transaction and renewal data. All 88 synthetic billing tests, strict mypy, Ruff and the OpenAPI comparison passed. The [progress record](master-remediation-progress.md#28-december--bill1-sandbox-reconciliation) tracks the checks and handoff. Codex still needs approved store configuration and sandbox evidence, native checkout, Play acknowledgement, certificate revocation checks and durable provider reconciliation. No customer access or production permissions changed.
 
 **27 December 2026 — the iPad check of PR #63, and two owner decisions**
 
