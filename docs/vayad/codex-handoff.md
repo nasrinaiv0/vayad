@@ -52,7 +52,7 @@ Codex · [Firefox failure on the new head](https://github.com/nasrinaiv0/vayad/a
 
 **28 December 2026 — Codex, sign-in email recovery**
 
-Branch `codex/sign-in-email-repair` starts at `7faf1e19`. See the [operator guide](email-templates/README.md) and [verification record](claude-completion-record.md). Run `go run tools/signin-email/main.go` from the repository root for an offline render. CI never reads the hosted project. Only an authorized operator can compare both Auth templates, back them up privately and correct a broken body. A merge deploys the repository through Vercel without installing Auth templates or triggering a new app build. Check each affected flow with a controlled inbox after separate approval.
+Branch `codex/sign-in-email-repair` starts at `7faf1e19`. See the [operator guide](email-templates/README.md) and [verification record](claude-completion-record.md). Keep the static paper plane and the text brand together when updating the body. Run `go run tools/signin-email/main.go` from the repository root for an offline render. CI never reads the hosted project. Only an authorized operator can compare both Auth templates, back them up privately and correct a broken body. A merge deploys the repository through Vercel without installing Auth templates or triggering a new app build. Check each affected flow with a controlled inbox after separate approval.
 
 **27 December 2026 — the 23 journey points checked again by four sessions, and the invoice inside the reminder email.** Executors: Claude Fable 5.2 (checks, joining, review of the email) and Claude Opus 5.6 (design of the email). Checked by the implementer's side, not by a second person.
 

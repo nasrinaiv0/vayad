@@ -13,6 +13,8 @@ go run tools/signin-email/main.go
 
 Parsing is insufficient. Go checks the HTML context when it executes the template. A partial tag such as `<div style` can leave it in an attribute name and cause an end-of-context error. The [complete body](sign-in-code.html) renders one `{{ .Token }}` and one link with `{{ .ConfirmationURL }}`. Never paste a rendered example into Auth.
 
+The logo is a public static PNG from Vayad's own domain. Its URL contains no code, address, recipient identifier or tracking parameter. The brand name, instructions, code and button remain text if images are blocked.
+
 ## Inspect the hosted templates
 
 Only a project operator with management access can inspect Auth configuration. Keep access tokens in the operator's secure environment. Never use a client key or database service key, print the response, paste credentials into chat or save exported settings here.

@@ -14,7 +14,7 @@ Codex · PR #43. The [foundation failure](https://github.com/nasrinaiv0/vayad/ac
 
 Codex reproduced Go's HTML context error with a synthetic email ending inside a tag. A complete template now has a single code and an escaped sign-in link. [Recovery instructions](email-templates/README.md) distinguish new and returning accounts. The offline check executes the template. The optional project check is read-only unless an authorized operator explicitly selects the repair flag. Tests use synthetic credentials and an in-memory transport, including partial bodies, incompatible code lengths, redirect rejection, readback differences and output privacy.
 
-Checks use Go 1.27.5, go test and go vet. Browser previews used synthetic values in light and dark mode at 320, 390 and 800 pixels. No app change, dependency, migration, delivery or hosted modification is part of the check. A real inbox and a clean device still need a separately approved delivery test.
+The brand header uses the public 128-pixel PNG, shown at 40 pixels. Codex checked that the file served by Vayad matches the official asset, tested the layout with images blocked and kept an independent text label. Checks use Go 1.27.5, go test and go vet. Browser previews used synthetic values in light and dark mode at 320, 390 and 800 pixels. No app change, dependency, migration, delivery or hosted modification is part of the check. A real inbox and a clean device still need a separately approved delivery test.
 
 ## 27 December 2026 — TestFlight package verification
 

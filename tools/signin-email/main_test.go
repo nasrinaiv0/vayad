@@ -26,6 +26,11 @@ func TestPublishedBody(t *testing.T) {
 	if inspect(string(html)) != ready {
 		t.Fatal("Template did not produce one code and one safe link.")
 	}
+	const logo = `src="https://vayad.nasrinai.com/logo/vayad-icon-128.png"`
+	if bytes.Count(html, []byte(logo)) != 1 || bytes.Count(html, []byte("src=")) != 1 ||
+		!bytes.Contains(html, []byte(">Vayad</")) {
+		t.Fatal("Use Vayad's static PNG once and retain the name when images are disabled.")
+	}
 }
 
 func TestRenderBeforeAccepting(t *testing.T) {
