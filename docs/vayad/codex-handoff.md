@@ -50,6 +50,10 @@ The owner asked to fix the blockers and failed tests against the advanced branch
 
 Codex · [Firefox failure on the new head](https://github.com/nasrinaiv0/vayad/actions/runs/52047453091/job/160930333522) at `f2f4aa01`. The captured page is the second account’s first-run setup. Check isolation at the moment that account gets in, then finish setup and check its workspace too. Exercise the same journey in Firefox, Chromium and WebKit.
 
+**28 December 2026 — Codex, sign-in email recovery**
+
+Branch `codex/sign-in-email-repair` starts at `7faf1e19`. See the [operator guide](email-templates/README.md) and [verification record](claude-completion-record.md). Run `go run tools/signin-email/main.go` from the repository root for an offline render. CI never reads the hosted project. Only an authorized operator can compare both Auth templates, back them up privately and correct a broken body. A merge deploys the repository through Vercel without installing Auth templates or triggering a new app build. Check each affected flow with a controlled inbox after separate approval.
+
 **27 December 2026 — the 23 journey points checked again by four sessions, and the invoice inside the reminder email.** Executors: Claude Fable 5.2 (checks, joining, review of the email) and Claude Opus 5.6 (design of the email). Checked by the implementer's side, not by a second person.
 
 - *Owner, 27 December:* "now make sure in automation, it will send automated the invoice summary in html form inside the email. it should be premium layouts that shows the items and the total invoice and the mode of payment add button for any link added for payment." Then: "is it premium enough? where are the logos?" and "make it premium now".
