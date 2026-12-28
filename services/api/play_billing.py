@@ -1,37 +1,20 @@
 """Read-only server assessment of Google Play test purchases, never a paid grant."""
 import hmac
-import json
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 
-from .provider_http import ProviderHttpTransport, ProviderTransportError, play_sandbox_available
+from .auth import VerifiedPrincipal
+from .provider_http import ProviderHttpTransport, ProviderTransportError, store_sandbox_available
+from .store_billing import (
+    TestPurchaseStatus,
+    VerificationError,
+    sandbox_account,
+    store_object,
+)
 
-
-class VerificationError(ValueError):
-    """No purchase details, identifiers or provider text in diagnostics."""
-
-
-@dataclass(frozen=True, slots=True)
-class TestPurchaseStatus:
-    plan: Literal["monthly", "annual"]
-    state: str
-    expires_at: datetime
-    test_access: bool
-
-
-def _unique(items: list[tuple[str, object]]) -> dict[str, object]:
-    result: dict[str, object] = {}
-    for key, value in items:
-        if key in result:
-            raise VerificationError("Duplicate response field")
-        result[key] = value
-    return result
-
-
-def _reject_constant(_: str) -> None:
-    raise VerificationError("Invalid JSON constant")
+__all__ = ["PlaySandbox", "TestPurchaseStatus", "VerificationError"]
 
 
 def _timestamp(value: object) -> datetime:
@@ -61,16 +44,24 @@ class PlaySandbox:
                        for plan in (self.monthly_base_plan, self.annual_base_plan))):
             raise VerificationError("Invalid Play test catalog")
 
+    def restore(
+        self, purchase_token: str, *, access_token: str, identity: VerifiedPrincipal,
+        binding_key: bytes, now: datetime,
+    ) -> TestPurchaseStatus:
+        account = sandbox_account(identity, binding_key)
+        return self.inspect(purchase_token, access_token=access_token,
+                            expected_account=account.play, now=now)
+
     def inspect(
         self, purchase_token: str, *, access_token: str, expected_account: str, now: datetime,
     ) -> TestPurchaseStatus:
         """Use server-known account binding and time. Re-query for each new observation."""
-        if (not play_sandbox_available()
+        if (not store_sandbox_available()
                 or now.utcoffset() is None or not re.fullmatch(r"[a-f0-9]{64}", expected_account)):
             raise VerificationError("Play test lookup unavailable")
         try:
             raw = ProviderHttpTransport().play_test_purchase(purchase_token, access_token=access_token)
-            data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_reject_constant)
+            data = store_object(raw)
             if (not isinstance(data, dict) or data.get("testPurchase") != {}
                     or data["kind"] != "androidpublisher#subscriptionPurchaseV2"
                     or "linkedPurchaseToken" in data):
@@ -82,7 +73,9 @@ class PlaySandbox:
             if not isinstance(lines, list) or len(lines) != 1:
                 raise VerificationError("Unsupported purchase items")
             line = lines[0]
-            if line["productId"] != self.product or "prepaidPlan" in line:
+            if line["productId"] != self.product or any(key in line for key in (
+                "prepaidPlan", "deferredItemReplacement", "deferredItemRemoval", "itemReplacement",
+            )):
                 raise VerificationError("Unsupported product")
             plan: Literal["monthly", "annual"]
             base = line["offerDetails"]["basePlanId"]

@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 28 December 2026 — BILL1 sandbox restore
+
+Codex implemented [Apple and Play test restores](play-billing-sandbox.md#restore-a-test-purchase) in [#71](https://github.com/nasrinaiv0/vayad/pull/71). Server reads check the signed-in owner's opaque binding on every attempt. Apple verifies signed transaction and renewal data. All 88 synthetic billing tests, strict mypy, Ruff and the OpenAPI comparison passed. The [progress record](master-remediation-progress.md#28-december--bill1-sandbox-reconciliation) tracks the checks and handoff. Codex still needs approved store configuration and sandbox evidence, native checkout, Play acknowledgement, certificate revocation checks and durable provider reconciliation. No customer access or production permissions changed.
+
 ## 27 December 2026 — Invoice models
 
 Codex · Independent of the in-progress native work. On main `c908385`, the template generator shared its model setting with chat. A dedicated template setting selects a single approved JSON route. The [model guide](invoice-models.md) lists four layout models and seven image models. The backend checks the response, retains the invoice schema and applies the same ownership, plan, quota and privacy controls. The free route requests zero input, output and request prices. No automatic switch to a paid model is permitted on failure.

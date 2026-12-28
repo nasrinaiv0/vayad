@@ -1,4 +1,4 @@
-"""Fixed HTTPS transport for the mail, Apple sign-in, Maya sandbox and Play test adapters."""
+"""Fixed HTTPS transport for the mail, Apple sign-in, Maya sandbox and store test adapters."""
 
 import os
 import re
@@ -78,7 +78,7 @@ def _exchange(
         raise ProviderTransportError("Provider response could not be verified") from None
 
 
-def play_sandbox_available() -> bool:
+def store_sandbox_available() -> bool:
     """Only a local, explicitly selected development process may look up test purchases."""
     return (os.getenv("VERCEL_ENV") == "development" and not os.getenv("VERCEL")
             and os.getenv("VERCEL_TARGET_ENV", "development") == "development")
@@ -101,7 +101,7 @@ class ProviderHttpTransport:
 
     def play_test_purchase(self, token: str, *, access_token: str) -> bytes:
         """Read a single test purchase for the debug package. No variable host or query."""
-        if not play_sandbox_available():
+        if not store_sandbox_available():
             raise ProviderTransportError("Play sandbox disabled")
         if (not re.fullmatch(r"[A-Za-z0-9._~-]{1,4096}", token) or token in {".", ".."}
                 or not re.fullmatch(r"[A-Za-z0-9._~+/-]{1,4096}={0,2}", access_token)):
@@ -114,4 +114,19 @@ class ProviderHttpTransport:
         )
         if status != 200:
             raise ProviderTransportError("Play purchase lookup unavailable")
+        return body
+
+    def apple_test_subscription(self, original_id: str, *, access_token: str) -> bytes:
+        """Read only. The App Store server token never goes to a caller-selected host."""
+        if (not store_sandbox_available() or not re.fullmatch(r"[1-9][0-9]{0,31}", original_id)
+                or len(access_token) > 4096
+                or not re.fullmatch(r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2}", access_token)):
+            raise ProviderTransportError("Apple sandbox unavailable")
+        endpoint = "https://api.storekit-sandbox.apple.com/inApps/v1/subscriptions/" + original_id
+        status, _, body = _exchange(
+            "GET", endpoint, {"Authorization": "Bearer " + access_token, "Accept": "application/json"},
+            None, response_limit=65536,
+        )
+        if status != 200:
+            raise ProviderTransportError("Apple subscription lookup unavailable")
         return body
