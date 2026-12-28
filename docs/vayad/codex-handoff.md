@@ -14,6 +14,8 @@ Read-only comparison with Supabase ended at `20261226010000_real_invoices`. Rest
 
 **27 December 2026 — Codex, existing password accounts on web and Android**
 
+In the 28 December follow-up, `apps/web/tests/signin-focus.spec.ts` reproduces both inset lines while typing an email or password. `components.css` now gives focus to the whole sign-in surface. Verify the real Android keyboard and system high contrast on device. No changes to the bottom navigation.
+
 Branch `codex/existing-account-password` starts from `3460d6e2`. See [sign-in](sign-in-and-designs.md) and the [verification record](claude-completion-record.md). The shared form calls the standard password grant. It does not create or recover passwords. Test it with `apps/web/tests/account-password.spec.ts` on the isolated fixture. The emulator checks for both controls offline. Never type credentials in CI. The iOS and iPadOS work is separate on [#64](https://github.com/nasrinaiv0/vayad/pull/64).
 
 Run the password and arrival tests together. The latter includes the short-screen legal link regression at 390 × 664 with larger text and the heading alignment when switching methods. When skipping setup before another route, wait for Home via `skipSetupToHome`. Verify CI and inspect the Android emulator capture on the proposed commit, then confirm the approved signed build on a clean device. An approved merge deploys the website and builds a signed Android bundle. It starts no TestFlight upload. Store release remains a separate decision.

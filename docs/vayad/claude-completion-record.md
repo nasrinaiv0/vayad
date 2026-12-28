@@ -8,6 +8,8 @@ The initial configuration tests failed on the old implementation. The updated se
 
 ## 27 December 2026 — Password sign-in on web and Android
 
+On 28 December, Codex reproduced the two yellow underlines while typing. Both the icon container and the nested input rendered a focus shadow. The shared sign-in styles now use a single neutral fill, icon and label emphasis, with a system outline in forced colors. The six new sign-in focus checks failed before the change and passed after it on Chromium, Firefox and WebKit for web and simulated Android. Reviewed both dark surfaces with synthetic long text. TypeScript and the production build passed. See the current PR for hosted checks and the Android capture.
+
 Codex added **Use a password** to the shared sign-in form for existing accounts. Email codes stay first. The new path uses the installed Supabase client and the same user, MFA, plan and device checks. It cannot register an account. The form clears passwords on submit, method change, leaving the screen and backgrounding. It never stores a password in React state. Deletion keeps its existing verification.
 
 The tests reproduced a missing control, focus staying on the switch, clipped links on short phones and a disabled provider looking like a mistyped password. The Android check also used to accept a screen without the second method. It now requires both enabled buttons in the isolated WebView. In the expired sign-in tests, skipping setup traverses history. The test now follows **New invoice** from Home so a pending Back cannot replace a forced URL.
