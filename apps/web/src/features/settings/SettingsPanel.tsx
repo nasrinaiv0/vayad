@@ -1,4 +1,4 @@
-import {lazy, Suspense} from 'react';
+import {lazy, Suspense, useEffect} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {PanelSkeleton} from '../../components/ui/Skeletons';
 import {navigate, type Route} from '../../lib/router';
@@ -25,7 +25,10 @@ import {TermsPolicies} from './TermsPolicies';
 
 const AutomationStudio = lazy(() => import('../automation/AutomationStudio').then(m => ({default: m.AutomationStudio})));
 const MessageAppsPanel = lazy(() => import('../channels/MessageAppsPanel').then(m => ({default: m.MessageAppsPanel})));
-const OwnerConsole = lazy(() => import('../console/OwnerConsole'));
+function OwnerEntry() {
+  useEffect(() => { location.replace('/owner'); }, []);
+  return <p role="status">Opening the owner console…</p>;
+}
 
 export interface PanelProps {
   allowHelp: boolean; setAllowHelp: (allowed: boolean) => void;
@@ -65,8 +68,7 @@ export function SettingsPanel({id, allowHelp, setAllowHelp, user, demoActive, dr
     case 'help-about': return <HelpAbout onOpen={onOpen}/>;
     case 'terms-of-service': case 'privacy-policy': case 'retention':
       return <Policy id={id} onSelect={section => navigate({view: 'settings', section}, {replace: true, retainOrigin: true})}/>;
-    case 'console': return <Suspense fallback={<PanelSkeleton label="Opening the console" rows={4}/>}>
-      <OwnerConsole user={account} onSignIn={onSignIn} onTwoFactor={() => onOpen({view: 'settings', section: 'mfa'})}/></Suspense>;
+    case 'console': return <OwnerEntry/>;
     default: return <p className="card panel-card">This page has moved. Open Settings to find it.</p>;
   }
 }

@@ -11,7 +11,8 @@ const customer = {id: identity(7), email: 'studio.with.a.long.address@example.te
 const request = {id: identity(8), kind: 'account_deletion', status: 'received', received: '2026-12-21T00:00:00Z', changed: '2026-12-21T00:00:00Z', email: customer.email as string | null, open: true,
   due_on: '2099-01-20', hold_reason: null as string | null, hold_until: null as string | null, told_at: null as string | null, notify: null as string | null};
 
-async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal2', requests = [request]) {
+const invited = new WeakSet<Page>();
+async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal2', requests = [request], direct = false) {
   const calls: Call[] = [];
   const store = {
     review: {enabled:false, version:0, until:null},
@@ -23,7 +24,8 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
     {id: 1, at: '2026-12-23T08:00:00Z', feature: 'terms', reason: 'wrong', note: '', answer: 'Deposit first'}];
   const session = await prepare(page);
   const user = {id: identity(1), email: 'person1@example.test', role: 'authenticated', aud: 'authenticated', app_metadata: {}, user_metadata: {}};
-  const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: user.id, aal, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
+  const grant = (aal:string) => ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: user.id, aal, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
+  let token = grant(aal);
   await page.route('https://vayad-fixture.supabase.co/auth/v1/verify', route => route.fulfill({json: {user, access_token: token, refresh_token: 'test', token_type: 'bearer', expires_in: 3600}}));
   await page.route('https://vayad-fixture.supabase.co/rest/v1/rpc/console_*', async route => {
     expect(route.request().headers().authorization).toBe('Bearer ' + token);
@@ -54,11 +56,36 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
     if (name === 'console_person_told') change({notify: null, told_at: '2026-12-25T00:00:00Z'});
     return route.fulfill({json: null});
   });
-  await session.login();
-  await page.getByText('Skip for now').click();
-  return {calls, fail, store};
+  if (!direct) {
+    await session.login();
+    await page.getByText('Skip for now').click();
+  }
+  if (access === 'open') {
+    invited.add(page);
+    const factor = {id:identity(103),status:'verified',factor_type:'totp',friendly_name:'Developer'};
+    const enrolled = {...user,factors:[factor]};
+    await page.route('https://vayad-fixture.supabase.co/auth/v1/user', r=>r.fulfill({json:enrolled}));
+    await page.route('**/auth/v1/factors/*/challenge', r=>r.fulfill({json:{id:'synthetic-challenge',type:'totp',expires_at:2147483647}}));
+    await page.route('**/auth/v1/token?grant_type=password', r=>r.fulfill({json:{
+      user:enrolled,access_token:token,refresh_token:'test',token_type:'bearer',expires_in:3600}}));
+    await page.route('**/auth/v1/factors/*/verify', r=>{
+      if (r.request().postDataJSON().code!=='789123') return r.fulfill({status:422,json:{msg:'incorrect'}});
+      token=grant('aal2');
+      return r.fulfill({json:{user:enrolled,access_token:token,refresh_token:'test',token_type:'bearer',expires_in:3600}});
+    });
+  }
+  return {calls, fail, store, revoke:()=>{access='none';}};
 }
-const open = (page: Page) => page.evaluate(() => { location.hash = '#settings/console'; });
+async function unlock(page: Page) {
+  await page.getByLabel('Authenticator code').fill('789123');
+  await page.getByRole('button',{name:'Verify code'}).click();
+  await expect(page.getByRole('heading',{name:'Overview'})).toBeVisible();
+  await page.getByRole('radio',{name:'Accounts',exact:true}).click();
+}
+async function open(page: Page) {
+  await page.goto('/owner');
+  if (invited.has(page)) await unlock(page);
+}
 
 test('ordinary accounts are never asked and see no entry', async ({page}) => {
   const {calls} = await signIn(page, 'none', 'aal1');
@@ -84,6 +111,8 @@ test('the owner gives access, and a stale change is explained without database d
   const {calls, fail} = await signIn(page, 'open');
   await page.evaluate(() => { location.hash = '#settings'; });
   await page.getByRole('button', {name: 'Owner console'}).click();
+  await expect(page).toHaveURL(/\/owner$/);
+  await unlock(page);
   await page.getByLabel('Search accounts').fill('studio');
   await expect(page.getByRole('button', {name: /person1/})).toHaveCount(0);
   await page.getByRole('button', {name: /studio\.with/}).click();
@@ -141,6 +170,7 @@ test('a deletion is reviewed here, carried out by the command, and ends when the
 
   store.requests = store.requests.map(item => ({...item, status: 'completed', open: false, email: null, notify: customer.email}));
   await page.reload();
+  await unlock(page);
   await page.getByRole('radio', {name: 'Privacy (1)'}).click();
   await row.click();
   const link = await dialog.getByRole('link', {name: 'Write the email'}).getAttribute('href') ?? '';
@@ -204,8 +234,12 @@ for (const [name, width, height, theme] of [['phone', 320, 640, 'light'], ['desk
     await page.emulateMedia({colorScheme: theme, reducedMotion: 'reduce'});
     await signIn(page, 'open');
     await open(page);
-    for (const tab of ['Accounts', 'AI', 'Privacy (1)', 'History']) {
+    for (const tab of ['Overview', 'Accounts', 'AI', 'Privacy (1)', 'History']) {
       await page.getByRole('radio', {name: tab, exact: true}).click();
+      if (tab==='Overview') {
+        await expect(page.getByText('Vayad service',{exact:true})).toBeVisible();
+        await expect(page.locator('.owner-summary .grouped-label')).toHaveCSS('display','grid');
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         [...document.querySelectorAll('.console, .console *')].every(node => node.getBoundingClientRect().right <= innerWidth + 1))).toBe(true);
       await page.screenshot({path: test.info().outputPath(`${name}-${tab.replace(/\W/g, '')}.png`)});
@@ -249,4 +283,84 @@ test('review access persists, records both changes and ignores stale writes',asy
   await expect(toggle).not.toBeChecked();
   await page.getByRole('radio',{name:'History'}).click();
   await expect(page.getByText('Reviewer access turned off',{exact:true})).toBeVisible();
+});
+
+test('owner URL cannot open with just a previous session, wrong code, Back or a reload', async ({page})=>{
+  const {calls}=await signIn(page,'open');
+  await page.goto('/owner');
+  await expect(page.getByLabel('Authenticator code')).toBeVisible({timeout:6000});
+  await expect(page.getByLabel('Search accounts')).toHaveCount(0);
+  await page.screenshot({path:test.info().outputPath('owner-mfa.png')});
+  await page.getByLabel('Authenticator code').fill('111111');
+  await page.getByRole('button',{name:'Verify code'}).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  expect(calls.filter(c=>c.name!=='console_access')).toEqual([]);
+  await unlock(page);
+  await expect(page.getByLabel('Search accounts')).toBeVisible();
+  await page.getByRole('button',{name:'Lock console'}).click();
+  await expect(page.getByLabel('Authenticator code')).toBeVisible();
+  await expect(page.getByText(customer.email)).toHaveCount(0);
+  const count=calls.filter(c=>c.name==='console_read').length;
+  await page.reload();
+  await expect(page.getByLabel('Authenticator code')).toBeVisible();
+  expect(calls.filter(c=>c.name==='console_read')).toHaveLength(count);
+  await page.getByRole('button',{name:'Sign out'}).click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await expect(page).toHaveURL(/\/owner$/);
+});
+
+test('a signed-out owner URL is separate from the guest and invoice shells', async ({page})=>{
+  await page.goto('/owner?tab=accounts#settings/console');
+  await expect(page.getByLabel('Email address')).toBeVisible({timeout:6000});
+  await expect(page.getByLabel('Password',{exact:true})).toBeVisible();
+  await page.screenshot({path:test.info().outputPath('owner-signin.png')});
+  await expect(page.getByText('Continue as guest')).toHaveCount(0);
+  await expect(page.getByLabel('Search accounts')).toHaveCount(0);
+});
+
+for (const method of ['password','email'] as const) {
+  test(`direct ${method} sign-in needs fresh MFA and losing the role locks the console`, async ({page})=>{
+    const {calls,revoke}=await signIn(page,'open','aal1',[request],true);
+    await page.goto('/owner/');
+    await page.getByLabel('Email address').fill('person1@example.test');
+    if (method==='password') {
+      await page.getByLabel('Password',{exact:true}).fill('fixture');
+    } else {
+      await page.route('**/auth/v1/otp',route=>{
+        expect(route.request().postDataJSON().create_user).toBe(false);
+        return route.fulfill({json:{}});
+      });
+      await page.getByRole('button',{name:'Use an email code'}).click();
+      await page.getByRole('button',{name:'Email me a code'}).click();
+      await page.getByLabel('Email code',{exact:true}).fill('123456');
+    }
+    await page.getByRole('button',{name:'Continue'}).click();
+    await expect(page.getByLabel('Authenticator code')).toBeVisible();
+    expect(calls).toEqual([]);
+    await unlock(page);
+    await expect(page.getByLabel('Search accounts')).toBeVisible();
+    revoke();
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await expect(page.getByLabel('Authenticator code')).toBeVisible();
+    await expect(page.getByLabel('Search accounts')).toHaveCount(0);
+    const reads=calls.filter(c=>c.name==='console_read').length;
+    await page.getByLabel('Authenticator code').fill('789123');
+    await page.getByRole('button',{name:'Verify code'}).click();
+    await expect(page.getByRole('heading',{name:'This page isn’t available'})).toBeVisible();
+    expect(calls.filter(c=>c.name==='console_read')).toHaveLength(reads);
+  });
+}
+
+test('the previous settings URL and an expired lock both require a new challenge',async ({page})=>{
+  const {calls}=await signIn(page,'open');
+  await page.clock.install();
+  await page.goto('/#settings/console');
+  await expect(page).toHaveURL(/\/owner$/);
+  await expect(page.getByLabel('Authenticator code')).toBeVisible();
+  expect(calls.some(c=>c.name==='console_read')).toBe(false);
+  await unlock(page);
+  await expect(page.getByLabel('Search accounts')).toBeVisible();
+  await page.clock.fastForward(15*60_000+100);
+  await expect(page.getByLabel('Authenticator code')).toBeVisible();
+  await expect(page.getByLabel('Search accounts')).toHaveCount(0);
 });

@@ -1,0 +1,20 @@
+import {StrictMode} from 'react';
+import {createRoot} from 'react-dom/client';
+import '@fontsource-variable/nunito';
+import '@fontsource-variable/geist-mono';
+import './styles/tokens.css';
+import './styles/base.css';
+import './styles/components.css';
+import './styles/views.css';
+import './styles/motion.css';
+import './styles/contrast.css';
+import './features/settings/settings.css';
+import {keepFocus} from './lib/keepFocus';
+import {OwnerPortal} from './features/console/OwnerPortal';
+import './features/console/owner.css';
+
+document.title = 'Owner console · Vayad';
+const root = document.getElementById('root');
+if (!root) throw new Error('Missing root');
+keepFocus();
+createRoot(root).render(<StrictMode><OwnerPortal/></StrictMode>);

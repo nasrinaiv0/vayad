@@ -16,6 +16,12 @@ Codex traced the [last main upload](https://github.com/nasrinaiv0/vayad/actions/
 
 On `codex/testflight-preflight` the Apple scripts check both targets, build, app identity, privacy file, capabilities, signature and profile before delivery. Only the verified IPA goes to Apple's validation and upload commands. Existing RSA distribution keys can be reused. Profile replacement is limited to the correct App ID, type and name. The new local tests simulate Apple. They reproduced missing widgets, stale profiles, mismatched builds and unchecked re-export. Check the PR for the current commit, macOS and CI results. A merge also deploys main and starts the real Apple workflow. The owner must approve both. No database or Android build change.
 
+## 28 December 2026 — Standalone developer console
+
+Codex · PR #68. The [developer console](developer-console.md) uses a separate web entry point, first-factor sign-in and a new Supabase TOTP challenge before any dashboard reads. The Settings entry now goes through this gate. The dashboard brings together service checks, account access, reviewer controls, AI, reports, privacy and change history. The shared session check now handles an MFA response without an expiry by verifying the matching saved session. The original browser run reproduced a correct code incorrectly returning to “Sign-in unavailable.”
+
+The local production build, migration manifest, PostgreSQL owner authorization fixture, 183 repository tests and 48 browser tests across Chromium, WebKit and Firefox passed. These include both first-factor options, missing and incorrect MFA, role revocation, lock, expiry, legacy entry and account controls. Browser coverage uses synthetic identities and simulated Auth and RPC responses. Real accounts, production deployment, device builds and access provisioning remain outside this verification.
+
 ## 28 December 2026 — Apple device unlock and guest invoice
 
 Codex added the [Reviewer access switch](guest-invoice.md#owner-console-switch) in Owner console → Accounts on PR #68. The two-factor owner can pause and resume the original review year. The API checks before sign-in and the database checks under lock. Apply the review control migration after the guest year migration. Tested 33 console browser cases plus six compact-layout rechecks, 99 API checks and five PostgreSQL fixtures on two upgrade paths. The production switch and both Vercel values remain unconfigured.

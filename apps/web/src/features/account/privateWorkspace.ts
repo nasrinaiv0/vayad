@@ -23,7 +23,7 @@ function hasSecondFactor(session: Session): boolean {
 }
 
 /** Never mount owner data from a cookie alone. Ignore late checks after logout or account changes. */
-export function useWorkspaceIdentity() {
+export function useWorkspaceIdentity(signedOutPath = '/#signin') {
   const accepted = useRef<Session | null>(null);
   const hasCurrentSession = useCallback((owner: string) => validSession(accepted.current, owner), []);
   const [session, setSession] = useState<Session | null>(null);
@@ -69,7 +69,7 @@ export function useWorkspaceIdentity() {
       window.clearTimeout(expiry);
       if (!sessionRecordPresent()) {
         generation++;
-        history.replaceState(null, '', '/#signin');
+        history.replaceState(null, '', signedOutPath);
         accept(null);
         return;
       }
@@ -94,7 +94,7 @@ export function useWorkspaceIdentity() {
           // deletion retry in existing-account mode until the owner logs out.
           const retryDeletion = !accepted.current && location.hash === '#settings/delete';
           accept(null);
-          if (!fixtureWorkspace && !retryDeletion) history.replaceState(null, '', '/#signin');
+          if (!fixtureWorkspace && !retryDeletion) history.replaceState(null, '', signedOutPath);
         } else void signInRedirect.then(() => { if (current === generation) accept(null); });
         return;
       }
@@ -125,7 +125,14 @@ export function useWorkspaceIdentity() {
           await client.auth.signOut({scope:'local'});
           return;
         }
-        accept({...next, user:data.user});
+        // Supabase can emit the raw MFA response without the expiry that it
+        // persisted. Only accept the matching saved grant, never extend it.
+        if (event === 'MFA_CHALLENGE_VERIFIED' && !next.expires_at) {
+          const saved = (await client.auth.getSession()).data.session;
+          if (generation !== current) return;
+          if (!validSession(saved, data.user.id) || saved.access_token !== next.access_token) throw new Error();
+          accept({...saved, user:data.user});
+        } else accept({...next, user:data.user});
       }).catch(() => {
         if (generation !== current) return;
         verifying = undefined;
@@ -148,7 +155,7 @@ export function useWorkspaceIdentity() {
       subscription.data.subscription.unsubscribe();
       window.removeEventListener('pageshow', restore);
     };
-  }, []);
+  }, [signedOutPath]);
   const user = session?.user ?? null;
   const challenge = session && user?.factors?.some(factor => factor.status === 'verified') && !hasSecondFactor(session);
   return {hasCurrentSession, user: challenge ? null : user, challengeFor: challenge ? session.user.id : null, resolved, unavailable, rejection, setRejection};

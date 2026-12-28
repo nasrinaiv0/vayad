@@ -24,3 +24,7 @@ Codex starts on `7faf1e19`. No new dependencies. Use private disposable database
 ## 28 December addendum · optional review access
 
 The owner will configure the admin email in Vercel and wants email-only tester entry. Codex will bind that invitation to an isolated, operator-provisioned review identity. The supplied email is never the login target. Keep both server variables empty by default. Retain signed session, MFA, workspace and annual entitlement checks. Offer **Not now** to use the standard one-PDF flow. Use synthetic tests for the public endpoint, denial, expiry, logout, skip and device cancellation before publishing a review checkpoint. No live account or provider change accompanies the code.
+
+## Developer console correction
+
+The owner requested the dedicated site path /owner for app-wide management. Codex will separate it from the invoicing shell, protect each opening with a fresh Supabase authenticator challenge, keep authorization in the existing owner-only RPCs, and move the old embedded entry behind the same boundary. Verify denial, stale sessions, challenge failure, reload, role loss, lock, mobile layouts, real provider status and the existing management actions using isolated test accounts. No account provisioning, deployment or live changes.
