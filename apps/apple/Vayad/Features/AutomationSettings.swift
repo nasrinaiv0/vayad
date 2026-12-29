@@ -24,14 +24,13 @@ struct AutomationSettings: View {
             }
             SettingsGroup(title: Text("Aries"), note: Text(verbatim: note)) {
                 SettingsText("Aries is an AI assistant. It writes, suggests and explains. It never sends, issues, pays or deletes anything for you.")
+
+                AiFact(name: "What is sent", words: "For chat, your recent messages, currency and today’s date. For terms, your kind of business, your country and your choices.")
+                AiFact(name: "What is never sent", words: "Your client list, saved invoices and bank details. Keep private information out of your messages.")
+                AiFact(name: "Who receives it", words: "An AI provider, through OpenRouter. We ask it to keep no copy.")
                 choice("AI answers", .answers)
             }
-            SettingsGroup {
-                AiFact(name: "What is sent", words: "What you type to Aries, the recent messages of that chat, your currency and today’s date")
-                AiFact(name: "What is never sent", words: "Your client list, saved invoices and bank details")
-                AiFact(name: "Who receives it", words: "An AI provider, through OpenRouter. We ask it to keep no copy.")
-            }
-            SettingsGroup(note: "Template designs and page backgrounds are separate. They send the look you describe, your business category and your colors, and only when you ask for them.") {
+            SettingsGroup(note: "Designs and backgrounds send the look you describe, your business category and colors through OpenRouter to an AI provider, only when you ask. Leave client information out of your description.") {
                 choice("AI designs", .designs)
             }
         }

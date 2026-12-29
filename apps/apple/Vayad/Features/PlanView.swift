@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the two plans include. It has no prices and nothing to buy: only the service can say which plan an account has.
+/// Only a verified service response determines the current plan.
 struct PlanView: View {
     @Environment(NativeAccount.self) private var account
     @Environment(\.openURL) private var openURL
@@ -8,9 +8,12 @@ struct PlanView: View {
     var body: some View {
         SettingsForm {
             Section { top.frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+            #if os(iOS)
+            TestFlightPlans(checkout: account.testFlight.checkout)
+            #endif
             SettingsGroup("Terms and privacy") { SubscriptionLinks() }
             SettingsGroup("Compare plans") { PlanComparison() }
-            SettingsGroup("Inside Premium", note: "Purchases are unavailable here.") {
+            SettingsGroup("Inside Premium", note: purchaseNote) {
                 VayadRow("Your brand on every page", detail: "Pick a design, then change its colors, headings and artwork.", icon: .palette)
                 VayadRow("Up to three ways to pay", detail: "Print QR codes and account details. Clients pay you directly.", icon: .qrCode)
                 VayadRow("Recurring invoices", detail: "Set a schedule. Each invoice waits for your check before you send it.", icon: .calendar)
@@ -27,6 +30,18 @@ struct PlanView: View {
             }
         }
         .innerPage("Plans")
+        #if os(iOS)
+        .task(id: account.grant?.login) {
+            if account.testFlight.checkout.status == .hidden { account.testFlight.start(account, retry: true) }
+        }
+        #endif
+    }
+
+    private var purchaseNote: LocalizedStringKey? {
+        #if os(iOS)
+        if account.testFlight.checkout.status != .hidden { return nil }
+        #endif
+        return "Purchases are unavailable here."
     }
 
     private var top: some View {

@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Native store test clients and disclosures
+
+The portable Swift harness passed 18 session and checkout tests with synthetic stores, and Android passed 25 JVM tests plus release Java compilation. The repository suite ran 200 tests with one skip. Check the hosted Xcode run and signed device matrix before treating a native build as verified. Public sales, uploads and production entitlements remain on hold.
+
 ## 29 December 2026 — Protect work across sign-in changes
 
 Checked Android provider return, device reservations, Premium boundaries, vault failures, logout and locked work in Chromium. The Android checks use a simulated bridge. Sign-in on a physical device remains open. The next change should open the sign-in screen before leaving the current account.

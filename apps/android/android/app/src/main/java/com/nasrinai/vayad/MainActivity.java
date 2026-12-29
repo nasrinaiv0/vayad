@@ -54,6 +54,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         captureProvider(getIntent());
         registerPlugin(SecureSessionPlugin.class);
+        registerPlugin(PlayCheckoutPlugin.class);
         registerPlugin(InvoicePdfPlugin.class);
         super.onCreate(savedInstanceState);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {

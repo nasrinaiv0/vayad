@@ -316,7 +316,7 @@ class NativeReleaseTests(unittest.TestCase):
         names = {item["NSPrivacyCollectedDataType"] for item in types}
         self.assertEqual(len(types), len(names))
         self.assertEqual(names, {"NSPrivacyCollectedDataType" + name for name in (
-            "UserID", "EmailAddress", "Name", "PhoneNumber", "PhysicalAddress", "OtherUserContactInfo", "PaymentInfo", "OtherFinancialInfo",
+            "UserID", "EmailAddress", "Name", "PhoneNumber", "PhysicalAddress", "OtherUserContactInfo", "PaymentInfo", "OtherFinancialInfo", "PurchaseHistory",
             "PhotosorVideos", "OtherUserContent", "CustomerSupport", "OtherDiagnosticData", "OtherDataTypes",
         )})
         # The answers typed into App Store Connect come from this table, so both have to name the same types.

@@ -73,3 +73,7 @@ Codex continued 9a10c7f4 after an Apple rejection on another product. The Englis
 ## 29 December 2026 · Protect work across sign-in changes
 
 Android and web now tie logout to the outgoing identity and clean up once. A late browser response, a changed plan or a failed secure-storage read cannot authorize removal of someone else’s work. A Premium account that returns on Free retains its own work. Device credentials stay behind the native vault. All 34 targeted browser cases passed against isolated synthetic users.
+
+## 29 December 2026 · Native store test clients and disclosures
+
+Added StoreKit 2 product checks, sandbox purchase, restore, verification and finish, gated by Vayad account and TestFlight receipt. Included the Android Play Billing bridge and account checks. The Android plan screen integration follows separately. Added purchase history to the privacy manifest and store handoff. No public checkout or release action.

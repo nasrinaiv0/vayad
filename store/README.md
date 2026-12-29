@@ -56,6 +56,7 @@ Apple counts data as collected when it leaves the device and we, or a company we
 
 - **Do you or your partners collect data?** Yes.
 - **Is any of it used for tracking?** No. There is no advertising or analytics code in `apps/apple/project.yml`, and `NSPrivacyTracking` is false.
+- **Purchase history** covers the purchase token and plan status sent for server verification and restoration. Review the billing SDK disclosure before enabling checkout.
 - **What is every type below used for?** App Functionality, and nothing else.
 
 | Data type | Linked to the person | What it is | Where it comes from |
@@ -68,6 +69,7 @@ Apple counts data as collected when it leaves the device and we, or a company we
 | Other User Contact Info | Yes | A client's Messenger, Instagram and Telegram names, and the business's website | `Core/ClientCard.swift`, `Core/BusinessProfile.swift` |
 | Payment Info | Yes | The bank name, account name and number, and what a payment QR code says | `Core/BusinessProfile.swift`, `Core/PaymentMethods.swift` |
 | Other Financial Info | Yes | Amounts on invoices and the payments the person records | `Core/DraftCloud.swift`, `Core/ClientPages.swift` |
+| Purchase History | Yes | Store transaction identifiers and plan status used to verify and restore sandbox purchases | `Core/TestFlightStore.swift`, `services/api/store_checkout.py` |
 | Photos or Videos | Yes | The logo and a page background. A picture of a QR code is read on the device and never sent | `Core/BusinessProfile.swift`, `Core/InvoiceLogo.swift` |
 | Other User Content | Yes | Items, notes, terms, reminder wording and messages to Aries AI | `Core/DraftCloud.swift`, `Core/MessagePlans.swift`, `Core/AriesRequest.swift` |
 | Customer Support | Yes | Requests for a copy, a correction or deletion, reports of an AI answer, and emails to support | `Features/PrivacyCenter.swift`, `Features/ReportSheet.swift` |
@@ -80,7 +82,6 @@ Change the answers before you upload a build that does one of these:
 
 | When the iPhone app… | Also declare |
 | --- | --- |
-| sells Premium | Purchase History |
 | connects a mailbox or sends email | Emails or Text Messages |
 
 ### Google: Data safety
@@ -89,8 +90,9 @@ The Android app is the web app in a shell, so it saves far more than the iPhone 
 
 - **Does the app collect or share data?** It collects data. We answer **No** for sharing, because Google doesn't count a company that works for us under our instructions, or a transfer the person starts. That answer holds only once the provider agreements are accepted, see [legal readiness](../docs/vayad/legal-readiness.md).
 - **Is all data encrypted in transit?** Yes. `AndroidManifest.xml` refuses plain connections.
-- **How do people create an account?** With an email code.
+- **How do people create an account?** With an email code, Apple or Google.
 - **Can people ask for deletion?** Yes, in the app and at `https://vayad.nasrinai.com/delete-account`. That page has to accept requests online before you answer, see 5.1.1(v) below.
+- **Purchase history** covers the purchase token and plan status sent for server verification and restoration. Review the billing SDK disclosure before enabling checkout.
 - **What is every type below used for?** App functionality. Email address and User IDs also serve account management.
 
 | Data type | Required or optional | What it is | Where it is kept |
@@ -126,7 +128,7 @@ What a reviewer is likely to check, and where Vayad stands. **Missing** means do
 | 2.3.6 | Honest age rating | Our terms say 18 and over. Answer the questions about AI and web access from the build |
 | 2.3.10 | Name no other mobile platform, in the app and in the texts and pictures of the store | The policies and the help leave those parts out in this app (`PlatformWords`), and the website keeps the full text. `tests/test_apple_base.py` checks it |
 | 3.1.1 | Unlock features only with in-app purchase | Nothing is sold anywhere yet. The app has no link to buy elsewhere. Tell the reviewer that QR codes on an invoice are how a client pays the business. They unlock nothing in Vayad |
-| 3.1.2 | Say what a subscription gives, its price and its length before asking | **Missing** purchase flow, store pricing and *Restore*. The candidate opens Apple subscription management and Report a Problem |
+| 3.1.2 | Say what a subscription gives, its price and its length before asking | TestFlight can show localized prices, term, renewal, terms, privacy and Restore Purchases for approved test accounts. Verify on a signed build. Public purchases remain blocked. Apple manages cancellations and refunds. |
 | 4.2 | More than a website in a frame | A native SwiftUI app with widgets, Siri and on-device reading |
 | 4.8 | Another private way to sign in next to a social login | Sign in with Apple stands first, above "Continue with Google" and the email code |
 | 5.1.1(i) | Privacy policy in the app and in App Store Connect. It says what is collected, how long it is kept, and that companies we use protect it equally | Check every saved Privacy Policy URL against `https://vayad.nasrinai.com/privacy`. **Missing**: the equal protection sentence. It can go in once the provider agreements are accepted |
@@ -145,7 +147,7 @@ These points come from searches of Google's help pages, which could not be opene
 | [AI-generated content](https://support.google.com/googleplay/android-developer/answer/13985936) | A way to report a bad result without leaving the app | *Report* is in the menu under every AI answer and design |
 | [Account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) | A way in the app, and a web page that names the app and works after uninstalling it | Both exist. **Missing**: open online requests, as above |
 | [User data](https://support.google.com/googleplay/android-developer/answer/10144311) | Privacy policy, only the data needed, a clear question before anything unexpected. This covers AI companies too | Policy at `/privacy`. AI answers are off until the person says yes. Mailboxes and follow-ups explain themselves before they start |
-| [Payments](https://support.google.com/googleplay/android-developer/answer/9858738) | Digital features are sold through Google Play Billing | **Missing** with purchases. Nothing is sold in the app today |
+| [Payments](https://support.google.com/googleplay/android-developer/answer/9858738) | Digital features are sold through Google Play Billing | Test purchases require an approved license tester, an internal Play install and test payment method. Verify the signed build before any sale. |
 | Target API level | A recent Android version | `targetSdkVersion` is 37 in `apps/android/android/variables.gradle`. Check the current minimum in the Play Console |
 | Developer details | A name and contact. Google shows a full address once an app earns money | **Missing**: the owner has to choose a business address that isn't a home before turning on payments |
 

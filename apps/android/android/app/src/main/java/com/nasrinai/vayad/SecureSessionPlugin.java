@@ -38,6 +38,19 @@ public class SecureSessionPlugin extends Plugin {
         return getContext().getSharedPreferences("vayad_secure_session", Context.MODE_PRIVATE);
     }
 
+    // A checkout is bound to the encrypted record it started with. Neither helper is a bridge method.
+    String checkoutSnapshot() {
+        return preferences().getString(RECORD, null);
+    }
+
+    synchronized String checkoutAccess(String snapshot) throws GeneralSecurityException, IOException, org.json.JSONException {
+        if (snapshot == null || !snapshot.equals(checkoutSnapshot())) throw new GeneralSecurityException();
+        JSONObject session = new JSONObject(decrypt(snapshot, false));
+        if (!(session.opt("expires_at") instanceof Number expiry) || expiry.longValue() <= System.currentTimeMillis() / 1000
+                || !(session.opt("access_token") instanceof String access)) throw new GeneralSecurityException();
+        return access;
+    }
+
     private KeyStore keyStore() throws GeneralSecurityException, IOException {
         KeyStore store = KeyStore.getInstance(KEYSTORE);
         store.load(null);

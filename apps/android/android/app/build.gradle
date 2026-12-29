@@ -29,6 +29,9 @@ android {
 
 dependencies {
     implementation project(':capacitor-android')
+    implementation "com.android.billingclient:billing:9.2.1"
+    // Isolate the native test-catalog check from Capacitor's global WebView cookies.
+    implementation "com.squareup.okhttp3:okhttp:5.5.1"
     implementation "androidx.appcompat:appcompat:${rootProject.ext.androidxAppCompatVersion}"
     implementation "androidx.core:core-splashscreen:${rootProject.ext.coreSplashScreenVersion}"
     // Use the same WindowManager already packaged by Capacitor.

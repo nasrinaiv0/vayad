@@ -21,6 +21,9 @@ final class NativeAccount {
     private let vault: any SessionVault
     let owed: OwedStore
     let notices: NoticeStore
+    #if os(iOS)
+    let testFlight = TestFlightSession()
+    #endif
     private let checks: SessionChecks
     /// True while the device holds this sign-in behind Face ID or the passcode.
     private(set) var staysSignedIn: Bool
@@ -466,6 +469,9 @@ final class NativeAccount {
 
     /// Nothing of the account shows or leaves this device any more. The draft waits for the same person.
     private func lock() {
+        #if os(iOS)
+        testFlight.reset()
+        #endif
         generation = UUID()
         appleLogin = AppleSignInAttempt()
         googleLogin = GoogleSignInAttempt()

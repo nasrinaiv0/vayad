@@ -114,3 +114,31 @@ class AppStoreConnect(unittest.TestCase):
             self.assertTrue(all(len(call.args) == 1 for call in fetch.call_args_list))
         with self.assertRaises(self.audit.ReviewError):
             self.audit.fetch("https://invalid.example/redirect", "fake")
+
+
+class StoreKitIntegration(unittest.TestCase):
+    def test_sandbox_is_required_at_app_and_transaction_level(self):
+        root = store_check.STORE.parent / "apps/apple/Vayad"
+        store = (root / "Core/TestFlightStore.swift").read_text()
+        self.assertIn("AppTransaction.shared", store)
+        self.assertGreaterEqual(store.count(".environment == .sandbox"), 2)
+        self.assertIn("subscriptionGroupID", store)
+        self.assertIn("subscriptionPeriod", store)
+        self.assertIn("appAccountToken(", store)
+        self.assertIn("Transaction.updates", store)
+        self.assertIn("Transaction.unfinished", store)
+        self.assertIn("Transaction.currentEntitlements", store)
+        self.assertIn("AppStore.sync()", store)
+        self.assertIn("transaction.finish()", store)
+        self.assertNotIn("UserDefaults", store)
+        self.assertNotIn("print(", store)
+        plans = (root / "Features/PlanView.swift").read_text()
+        self.assertIn("TestFlightPlans(", plans)
+        panel = (root / "Features/TestFlightPlans.swift").read_text()
+        for text in ["Vayad Premium", "Restore Purchases", "per month", "per year", "renew", "TestFlight"]:
+            self.assertIn(text, panel)
+
+    def test_consent_settings_cover_the_payment_terms_writer(self):
+        view = (store_check.STORE.parent / "apps/apple/Vayad/Features/AutomationSettings.swift").read_text()
+        for word in ["OpenRouter", "business", "your country", "your choices", "recent messages"]:
+            self.assertIn(word, view)
