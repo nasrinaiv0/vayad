@@ -1,4 +1,8 @@
-# Google Play billing sandbox
+# Apple and Google billing tests
+
+For the current hosted path, use [checkout test builds](store-test-builds.md). The local verification record below covers the earlier debug-only implementation. The production app identifier is reserved for authorized TestFlight and Play license-test checks.
+
+## Historical local verifier
 
 Before implementation, Codex on 6814b31. BILL1 is missing provider verification. Implement the server-side Google Play test-purchase read path only. Reuse the bounded HTTPS transport, one fixed Vayad debug package, owner-supplied product and base-plan configuration, and a server-derived opaque account binding. Exercise lifecycle and untrusted data with synthetic responses. No new endpoint, database grant, client trust, Google call, paid execution or customer communication. No sandbox receipt may ever populate the live subscription table. Apple transactions, production Play, acknowledgment, store-side refunds and verified account reconciliation remain separately gated.
 

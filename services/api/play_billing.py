@@ -1,4 +1,4 @@
-"""Read-only server assessment of Google Play test purchases, never a paid grant."""
+"""Validate Play test purchases. Only a verified license-test order may be acknowledged."""
 import hmac
 import re
 from dataclasses import dataclass
@@ -59,8 +59,33 @@ class PlaySandbox:
         if (not store_sandbox_available()
                 or now.utcoffset() is None or not re.fullmatch(r"[a-f0-9]{64}", expected_account)):
             raise VerificationError("Play test lookup unavailable")
+        return self._lookup(purchase_token, access_token=access_token,
+                            expected_account=expected_account, now=now,
+                            http=ProviderHttpTransport(), track=False)
+
+    def license_test(
+        self, purchase_token: str, *, access_token: str, expected_account: str, now: datetime,
+        http: ProviderHttpTransport,
+    ) -> TestPurchaseStatus:
+        """Never acknowledge a live purchase. Re-read after a write and on every restore."""
+        def lookup() -> TestPurchaseStatus:
+            return self._lookup(purchase_token, access_token=access_token,
+                                expected_account=expected_account, now=now, http=http, track=True)
+
+        result = lookup()
+        if result.needs_acknowledgement:
+            http.acknowledge_play_test(purchase_token, product=self.product, access_token=access_token)
+            result = lookup()
+            if result.needs_acknowledgement:
+                raise VerificationError("Test acknowledgment still pending")
+        return result
+
+    def _lookup(
+        self, purchase_token: str, *, access_token: str, expected_account: str, now: datetime,
+        http: ProviderHttpTransport, track: bool,
+    ) -> TestPurchaseStatus:
         try:
-            raw = ProviderHttpTransport().play_test_purchase(purchase_token, access_token=access_token)
+            raw = http.play_test_purchase(purchase_token, access_token=access_token, track=track)
             data = store_object(raw)
             if (not isinstance(data, dict) or data.get("testPurchase") != {}
                     or data["kind"] != "androidpublisher#subscriptionPurchaseV2"
@@ -78,6 +103,8 @@ class PlaySandbox:
             )):
                 raise VerificationError("Unsupported product")
             plan: Literal["monthly", "annual"]
+            if track and "offerId" in line["offerDetails"]:
+                raise VerificationError("Unsupported promotional offer")
             base = line["offerDetails"]["basePlanId"]
             if base == self.monthly_base_plan:
                 plan = "monthly"
@@ -101,14 +128,18 @@ class PlaySandbox:
             order = line.get("latestSuccessfulOrderId")
             if start >= end:
                 raise VerificationError("Invalid purchase interval")
+            ack = data["acknowledgementState"]
+            if ack not in {"ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED", "ACKNOWLEDGEMENT_STATE_PENDING"}:
+                raise VerificationError("Unknown acknowledgment state")
             eligible = (
                 start <= now.astimezone(UTC) < end
-                and data["acknowledgementState"] == "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED"
                 and isinstance(order, str) and bool(order.strip())
                 and ((state in {"SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD"}
                       and renews) or (state == "SUBSCRIPTION_STATE_CANCELED" and not renews))
             )
-            return TestPurchaseStatus(plan, state, end, eligible)
+            acknowledged = ack == "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED"
+            needs_ack = track and eligible and state == "SUBSCRIPTION_STATE_ACTIVE" and not acknowledged
+            return TestPurchaseStatus(plan, state, end, eligible and acknowledged, needs_ack)
         except (ProviderTransportError, ValueError, KeyError, AttributeError, TypeError,
                 OverflowError, RecursionError):
             raise VerificationError("Play test purchase could not be verified") from None

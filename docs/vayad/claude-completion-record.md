@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Authenticated test checkout server
+
+Codex added two personal-session endpoints and generated the OpenAPI and web types. Exact Vayad user UUIDs and per-store switches restrict the real app identifier to approved testers. TestFlight uses a sandbox server token and the current signed transaction. Play uses an Android Publisher token, a license-test marker and a fresh lookup after acknowledgment. Earlier local paths retain their separate debug restrictions. See [build instructions](store-test-builds.md) before enabling either switch. Live subscription records remain untouched. Signed-device testing, native clients, catalog provisioning and live reconciliation are outstanding. The synthetic API suite passed 1,946 tests with three warnings.
+
 ## 29 December 2026 — Simulator regressions
 
 Codex traced [two iPad failures](https://github.com/nasrinaiv0/vayad/actions/runs/52459162848/job/162284260709) to outdated expectations. A locked sign-in uses OTP and verify before user and capabilities. The unchanged retention document retains revision 2026-12-28.1 while three policies use 2026-12-29.1. Pin all four revisions in the offline test. No sign-in behavior or legal text changed. Swift parsing and a comparison with the source JSON passed locally. Recheck hosted Xcode jobs.

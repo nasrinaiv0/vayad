@@ -21,6 +21,7 @@ class TestPurchaseStatus:
     state: str
     expires_at: datetime
     test_access: bool
+    needs_acknowledgement: bool = False
 
 
 def _unique(items: list[tuple[str, object]]) -> dict[str, object]:
@@ -51,7 +52,14 @@ class SandboxAccount:
 
 def sandbox_account(identity: VerifiedPrincipal, key: bytes) -> SandboxAccount:
     """Pass only a freshly authenticated principal and a dedicated server secret."""
-    if (not store_sandbox_available() or not isinstance(identity, VerifiedPrincipal)
+    if not store_sandbox_available():
+        raise VerificationError("Sandbox account unavailable")
+    return account_binding(identity, key)
+
+
+def account_binding(identity: VerifiedPrincipal, key: bytes) -> SandboxAccount:
+    """Pure opaque account identifiers. Each entry point enforces its own test boundary."""
+    if (not isinstance(identity, VerifiedPrincipal)
             or not SUBJECT_PATTERN.fullmatch(identity.subject)
             or not isinstance(key, bytes) or len(key) < 32):
         raise VerificationError("Sandbox account unavailable")

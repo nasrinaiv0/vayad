@@ -89,10 +89,25 @@ class AppleSandbox:
         binding_key: bytes, now: datetime,
     ) -> TestPurchaseStatus:
         account = sandbox_account(identity, binding_key)
+        return self._lookup(original_id, transaction_id=None, access_token=access_token,
+                            expected=account.apple, now=now, http=ProviderHttpTransport())
+
+    def testflight(
+        self, original_id: str, *, transaction_id: str, access_token: str, expected: UUID,
+        now: datetime, http: ProviderHttpTransport,
+    ) -> TestPurchaseStatus:
+        return self._lookup(original_id, transaction_id=transaction_id, access_token=access_token,
+                            expected=expected, now=now, http=http)
+
+    def _lookup(
+        self, original_id: str, *, transaction_id: str | None, access_token: str, expected: UUID,
+        now: datetime, http: ProviderHttpTransport,
+    ) -> TestPurchaseStatus:
         if now.utcoffset() is None:
             raise VerificationError("Missing server time")
         try:
-            raw = ProviderHttpTransport().apple_test_subscription(original_id, access_token=access_token)
+            raw = http.apple_test_subscription(original_id, access_token=access_token,
+                                               track=transaction_id is not None)
             response = store_object(raw)
             group = _single(response["data"])
             last = _single(group["lastTransactions"])
@@ -109,7 +124,8 @@ class AppleSandbox:
                     or tx["subscriptionGroupIdentifier"] != self.group
                     or tx["type"] != "Auto-Renewable Subscription"
                     or tx["inAppOwnershipType"] != "PURCHASED"
-                    or UUID(tx["appAccountToken"]) != account.apple):
+                    or (transaction_id is not None and tx["transactionId"] != transaction_id)
+                    or UUID(tx["appAccountToken"]) != expected):
                 raise VerificationError("Unsupported transaction")
             plan: Literal["monthly", "annual"]
             if tx["productId"] == self.monthly_product:

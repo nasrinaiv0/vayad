@@ -84,6 +84,24 @@ def store_sandbox_available() -> bool:
             and os.getenv("VERCEL_TARGET_ENV", "development") == "development")
 
 
+def store_track_enabled(store: Literal["apple", "play"]) -> bool:
+    """Hosted test builds use separate explicit switches, never the developer transport."""
+    return (os.getenv("VERCEL") == "1" and os.getenv("VERCEL_ENV") == "production"
+            and os.getenv("VERCEL_TARGET_ENV", "production") == "production"
+            and os.getenv(f"VAYAD_{store.upper()}_TEST_CHECKOUT") == "1")
+
+
+def _publisher_headers(token: str, access_token: str) -> dict[str, str]:
+    if (not re.fullmatch(r"[A-Za-z0-9._~-]{1,4096}", token) or token in {".", ".."}
+            or not re.fullmatch(r"[A-Za-z0-9._~+/-]{1,4096}={0,2}", access_token)):
+        raise ProviderTransportError("Invalid Play request")
+    return {"Authorization": "Bearer " + access_token, "Accept": "application/json"}
+
+
+_PUBLISHER = ("https://androidpublisher.googleapis.com/androidpublisher/v3/applications/"
+              "com.nasrinai.vayad")
+
+
 class ProviderHttpTransport:
     """An explicitly constructed transport. No provider operation runs on import."""
 
@@ -99,26 +117,36 @@ class ProviderHttpTransport:
         status, _, data = _exchange("GET", url, headers, None, response_limit=MAX_EVENT_BYTES)
         return status, data
 
-    def play_test_purchase(self, token: str, *, access_token: str) -> bytes:
-        """Read a single test purchase for the debug package. No variable host or query."""
-        if not store_sandbox_available():
+    def play_test_purchase(self, token: str, *, access_token: str, track: bool = False) -> bytes:
+        """License testers install the real package. Local fixtures keep the debug package."""
+        if not (store_track_enabled("play") if track else store_sandbox_available()):
             raise ProviderTransportError("Play sandbox disabled")
-        if (not re.fullmatch(r"[A-Za-z0-9._~-]{1,4096}", token) or token in {".", ".."}
-                or not re.fullmatch(r"[A-Za-z0-9._~+/-]{1,4096}={0,2}", access_token)):
-            raise ProviderTransportError("Invalid Play request")
-        endpoint = ("https://androidpublisher.googleapis.com/androidpublisher/v3/applications/"
-                    "com.nasrinai.vayad.debug/purchases/subscriptionsv2/tokens/" + token)
+        headers = _publisher_headers(token, access_token)
+        package = _PUBLISHER if track else _PUBLISHER + ".debug"
+        endpoint = package + "/purchases/subscriptionsv2/tokens/" + token
         status, _, body = _exchange(
-            "GET", endpoint, {"Authorization": "Bearer " + access_token, "Accept": "application/json"},
+            "GET", endpoint, headers,
             None, response_limit=65536,
         )
         if status != 200:
             raise ProviderTransportError("Play purchase lookup unavailable")
         return body
 
-    def apple_test_subscription(self, original_id: str, *, access_token: str) -> bytes:
+    def acknowledge_play_test(self, token: str, *, product: str, access_token: str) -> None:
+        """Only after verifying the license-test marker, account, order and base plan."""
+        if not store_track_enabled("play") or not re.fullmatch(r"[a-z0-9][a-z0-9._]{0,39}", product):
+            raise ProviderTransportError("Play test acknowledgment disabled")
+        headers = _publisher_headers(token, access_token)
+        endpoint = f"{_PUBLISHER}/purchases/subscriptions/{product}/tokens/{token}:acknowledge"
+        status, _, _ = _exchange("POST", endpoint, {**headers, "Content-Type": "application/json"},
+                                 b"{}", response_limit=4096)
+        if status not in (200, 204):
+            raise ProviderTransportError("Play test acknowledgment unavailable")
+
+    def apple_test_subscription(self, original_id: str, *, access_token: str, track: bool = False) -> bytes:
         """Read only. The App Store server token never goes to a caller-selected host."""
-        if (not store_sandbox_available() or not re.fullmatch(r"[1-9][0-9]{0,31}", original_id)
+        enabled = store_track_enabled("apple") if track else store_sandbox_available()
+        if (not enabled or not re.fullmatch(r"[1-9][0-9]{0,31}", original_id)
                 or len(access_token) > 4096
                 or not re.fullmatch(r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2}", access_token)):
             raise ProviderTransportError("Apple sandbox unavailable")

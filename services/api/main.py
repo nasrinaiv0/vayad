@@ -82,6 +82,7 @@ from .personal_invoices import router as personal_invoices_router
 from .receivables import router as receivables_router
 from .recurring_runtime import router as recurring_runtime_router
 from .settings_policy import router as settings_policy_router
+from .store_checkout import router as store_checkout_router
 from .templates import router
 
 
@@ -478,6 +479,7 @@ app.include_router(invoice_email_router, dependencies=[Depends(auth.require_subs
 app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)
 app.include_router(apple_deletion_router)
+app.include_router(store_checkout_router)
 app.include_router(payment_portal_router)
 app.include_router(mail_connections_router)
 app.include_router(mailboxes_router)

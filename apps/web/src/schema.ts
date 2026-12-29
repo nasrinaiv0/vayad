@@ -1380,6 +1380,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/store/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Store Catalog */
+        post: operations["getStoreTestCatalog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/store/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Store Purchase */
+        post: operations["verifyStoreTestPurchase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/templates": {
         parameters: {
             query?: never;
@@ -1542,6 +1576,29 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /** AppleCatalog */
+        AppleCatalog: {
+            /** Account */
+            account: string;
+            /** Annual */
+            annual: string;
+            /** Group */
+            group: string;
+            /**
+             * Mode
+             * @default test
+             * @constant
+             */
+            mode: "test";
+            /** Monthly */
+            monthly: string;
+            /**
+             * Store
+             * @default apple
+             * @constant
+             */
+            store: "apple";
+        };
         /** AppleConfirmation */
         AppleConfirmation: {
             /**
@@ -1566,6 +1623,18 @@ export interface components {
              * @constant
              */
             status: "confirmed";
+        };
+        /** AppleLookup */
+        AppleLookup: {
+            /** Original Id */
+            original_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            store: "apple";
+            /** Transaction Id */
+            transaction_id: string;
         };
         /**
          * AppleStart
@@ -1777,6 +1846,14 @@ export interface components {
             mode: "draft-only";
             /** Templates */
             templates: components["schemas"]["Selection"][];
+        };
+        /** CatalogRequest */
+        CatalogRequest: {
+            /**
+             * Store
+             * @enum {string}
+             */
+            store: "apple" | "play";
         };
         /** ChannelState */
         ChannelState: {
@@ -4034,6 +4111,39 @@ export interface components {
              */
             why: ("agreed" | "off" | "connect" | "reconnect" | "waiting" | "country" | "phone" | "abroad" | "stopped" | "ask" | "asked") | ("business" | "client_name" | "link" | "test") | ("other_app" | "past" | "new") | null;
         };
+        /** PlayCatalog */
+        PlayCatalog: {
+            /** Account */
+            account: string;
+            /** Annual */
+            annual: string;
+            /**
+             * Mode
+             * @default test
+             * @constant
+             */
+            mode: "test";
+            /** Monthly */
+            monthly: string;
+            /** Product */
+            product: string;
+            /**
+             * Store
+             * @default play
+             * @constant
+             */
+            store: "play";
+        };
+        /** PlayLookup */
+        PlayLookup: {
+            /** Purchase Token */
+            purchase_token: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            store: "play";
+        };
         /** Policy */
         Policy: {
             /**
@@ -4760,6 +4870,15 @@ export interface components {
             profile_checkpoint?: (7 | 30) | null;
             schedule: components["schemas"]["Schedule"];
         };
+        /** StoreUnavailable */
+        StoreUnavailable: {
+            /**
+             * Mode
+             * @default off
+             * @constant
+             */
+            mode: "off";
+        };
         /** TemplateSpec */
         TemplateSpec: {
             /** Backdrop */
@@ -4864,6 +4983,29 @@ export interface components {
             text: string;
             /** Title */
             title: string;
+        };
+        /** TestReceipt */
+        TestReceipt: {
+            /** Active */
+            active: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Mode
+             * @default test
+             * @constant
+             */
+            mode: "test";
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "monthly" | "annual";
+            /** State */
+            state: string;
         };
         /** Turn */
         Turn: {
@@ -9852,6 +9994,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsStatus"];
+                };
+            };
+        };
+    };
+    getStoreTestCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CatalogRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreUnavailable"] | components["schemas"]["AppleCatalog"] | components["schemas"]["PlayCatalog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verifyStoreTestPurchase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppleLookup"] | components["schemas"]["PlayLookup"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestReceipt"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

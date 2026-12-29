@@ -30,6 +30,7 @@
 
 - [x] Test Apple and Google sandbox verification with synthetic receipts and provider responses. Keep complimentary grants separate from purchases. A grant cannot validate checkout.
 - [x] Direct subscription management, cancellation and refund requests to the store on the receipt. Web and Android show official Apple and Google Play destinations. The Apple app opens Apple subscription settings and Report a Problem. Account deletion never cancels a store subscription. The console protects external plans and can only change complimentary grants.
+- [x] Add authenticated [test catalog and verification routes](store-test-builds.md). Check Apple transaction identity, Play license-test status, acknowledgment and restore with synthetic data. No live grant.
 - [ ] Configure monthly and annual products, localized prices and terms. Implement and test native checkout, restore, server verification, Apple transaction completion, Play acknowledgment, verified renewal notifications and durable reconciliation. Reflect cancellations at the store-confirmed end of access and process verified revocations. Apple and Google handle store refunds and cancellations. Test Free limits, one versus three accounts, upgrades, expiry, offline access and cross-device recovery. Use TestFlight and the Play internal track for checkout tests. Keep public sales off until the [store test matrix](play-billing-sandbox.md#release-acceptance-record--29-december-2026) passes.
 
 ## 5. Invoice automation and AI
@@ -63,7 +64,7 @@ The hosted migration list ended at `follow_up_invoice`. Apply `20261228030000_ac
 
 ## Evidence and handoff
 
-The API suite passed 1,890 tests with three warnings. Static checks passed across 179 typed files including the deletion rehearsal. A new PostgreSQL database passed the owner, release, subscription, recovery and due-deletion suites. The upgraded fixture also passed the grant and worker rehearsals. Check the current commit’s [hosted results](https://github.com/nasrinaiv0/vayad/pull/73/checks) separately.
+The API suite passed 1,946 tests with three warnings. Static checks passed across 180 typed files including the deletion rehearsal. A new PostgreSQL database passed the owner, release, subscription, recovery and due-deletion suites. The upgraded fixture also passed the grant and worker rehearsals. Check the current commit’s [hosted results](https://github.com/nasrinaiv0/vayad/pull/73/checks) separately.
 
 The combined candidate passed the production web build, Android unsigned package build (137 Gradle tasks, 14 native tests), iOS and macOS Swift parsing, 15 focused browser checks, 189 repository checks with one skip, migration inventory, and isolated PostgreSQL owner, subscription and recovery suites. The combined candidate passed 80 Chromium cases for access, device limits and sharing. All 24 console cases passed after adding two billing-source regressions. The automation branch passed 130 focused mail and runner tests plus the disposable mailbox integration. The Android build used synthetic configuration. Apple parsing is not an Xcode build. No production migration, live email, customer payment or store submission was performed.
 
