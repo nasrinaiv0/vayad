@@ -27,3 +27,11 @@ Reconcile the legacy personal export with restrictive subscription policies. The
 ## 19 December · PRIV1 checkpoint before commit
 
 Codex on #35 ccce670. Protect the existing personal download in Settings after subscription enforcement. No UI or payload changes. The original error, scoped privilege change, tests and rollout restrictions are in [database reconciliation](database-reconciliation.md). PostgreSQL 17.12 synthetic 009, 019 and clean checks passed. Require independent review of owner filters and PostgREST cache acceptance before any execution. No activation.
+
+## 28 December · BILL1 sandbox reconciliation
+
+Codex on main `7faf1e19` checked #33 and #38 and the open review and recovery work in #68 and #70. Keep the existing database entitlement and plan API unchanged. Start with synthetic tests of repeated server reads, signed Apple responses, ownership, expiry and revocation. Add a fixed sandbox GET to `services/api/provider_http.py` and reuse the Play assessment contract. Restore must recheck the provider for the signed-in owner, with no local grant or fallback. Run the locked API tests, strict type check and lint. No purchases, hosted requests, new routes, credentials, app builds or production grants.
+
+The four new tests first failed, then passed alongside 51 existing Play cases. Ruff and strict mypy passed. The next change adds signed Apple status reads. No live account, provider or permission was changed.
+
+[PR #71](https://github.com/nasrinaiv0/vayad/pull/71) now adds the [Apple sandbox status check](play-billing-sandbox.md#apple-sandbox-status-and-restore) in `services/api/apple_billing.py`. Codex tested generated certificates, mocked provider replies, owner and product mismatch, signed renewal and grace, revocation, expiry and blocked hosted access. The two renewal cases first failed, then the 33 Apple and 55 Play cases passed, along with Ruff, strict mypy on 176 files and the generated OpenAPI comparison. No dependency, API, migration or app changes. Check the PR for exact-head CI. Sandbox purchases, certificate revocation, native flows and production reconciliation remain open with Codex and the store owner.

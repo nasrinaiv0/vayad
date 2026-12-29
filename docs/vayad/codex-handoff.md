@@ -8,6 +8,10 @@ The responsive test now checks the Overview grid and the account label separatel
 
 Test the device lock both when first launching and when returning over a form, a sheet or an alert. Choose **Use device passcode** with Face ID also enrolled. Cancel and retry each method. The app must never display or store entered digits. Verify a saved session opens after one check and no account content appears on failure. Check the [record](claude-completion-record.md) and the PR before proceeding to release.
 
+## 28 December 2026 — BILL1 sandbox restore
+
+Codex implemented [Apple and Play test restores](play-billing-sandbox.md#restore-a-test-purchase) in [#71](https://github.com/nasrinaiv0/vayad/pull/71). Server reads check the signed-in owner's opaque binding on every attempt. Apple verifies signed transaction and renewal data. All 88 synthetic billing tests, strict mypy, Ruff and the OpenAPI comparison passed. The [progress record](master-remediation-progress.md#28-december--bill1-sandbox-reconciliation) tracks the checks and handoff. Codex still needs approved store configuration and sandbox evidence, native checkout, Play acknowledgement, certificate revocation checks and durable provider reconciliation. No customer access or production permissions changed.
+
 **27 December 2026 — the iPad check of PR #63, and two owner decisions**
 
 Mobile verification run 52167651932 on `384bc63`: the iPhone job got no Mac in two attempts. The iPad job built the app with the Google button and passed all 498 tests, then `ReaderTests.testAppLockHidesWelcomeAndEditorOnColdLaunch` failed with "Timed out while launching application via Xcode" after 196 seconds. The next two tests started the same build in ten seconds and passed. `ReaderTests` already starts the app once more when the simulator reports "does not have a process ID"; it now does the same for this message. An app that can't start still fails at the second start.

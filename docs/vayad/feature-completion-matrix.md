@@ -11,7 +11,7 @@ All entries owned by Codex. Production disabled for all candidate changes. Candi
 | AUTH1 | P0 | apps/web/src/features/account | Partially implemented | Reconcile orphan callback recovery, test cancellation and stale state, obtain hosted OTP, MFA and OAuth evidence. |
 | REL1 | P0 | vercel.json, workflows, tools | Partially implemented | Main ahead of production. Verify source, DB and alias before controlled release. Protection and approval pending. |
 | INV1 | P1 | services/api/invoicing.py, draft_persistence.py | Production disabled | Snapshots and archive require migration, paid account and cross-device acceptance. Issuance needs accounting approval. |
-| BILL1 | P1 | subscription_access, apps | Missing | Store transaction verification and lifecycle need approved products and sandbox purchases. No self-grants. |
+| BILL1 | P1 | subscription_access, apps | Sandbox only | [Server restore checks](play-billing-sandbox.md) tested with generated data. Real sandbox purchases, client flows and durable reconciliation remain open. No self-grants. |
 | MAIL1 | P1 | services/api/mail*, supabase/proposals | Production disabled | Missing DB objects and provider acceptance. Test reconnect, revocation, retries and uncertain delivery. |
 | JOB1 | P1 | services/api/group_discovery.py, supabase | Partially implemented | Exact-day match misses downtime. Require one review, zero late jobs, no replay. |
 | PAY1 | P1 | services/api/payment*, maya.py, paymongo.py | Production disabled | Verify merchant events, allocation, disputes, replay and edge admission before live use. |
