@@ -82,17 +82,20 @@ import XCTest
         return file + "xref\n0 6\n0000000000 65535 f \n" + places.map { $0 + "\n" }.joined() + "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n\(table)\n%%EOF\n"
     }()
 
-    /// A signed-in person with a plan. Nothing is saved outside this test.
-    private func account(paid: Bool) async throws -> NativeAccount {
+    /// Finish one screen fixture, including its device writes, before signing in to the next.
+    private func withAccount(paid: Bool, _ capture: @MainActor (NativeAccount, DraftStore) async throws -> Void) async throws {
         let person = UUID(), suite = "vayad-pictures." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
-        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
+        defer { defaults.removePersistentDomain(forName: suite) }
         let grant = AccountService.Grant(access_token: "test", expiresAt: Date().addingTimeInterval(300),
                                          user: .init(id: person, email: nil, factors: nil))
         let account = NativeAccount(service: ServiceStub.service { Self.answer($0) }, vault: Pocket(person), slots: AccountSlots(defaults: defaults),
                                     checks: .init(renew: { _, _ in grant }, validate: { _, grant in grant }, subscribed: { _, _ in paid }))
         await account.resume()
-        return account
+        let draft = try XCTUnwrap(account.draft)
+        defer { draft.closeScreenFixture() }
+        XCTAssertEqual(draft.owner, person)
+        try await capture(account, draft)
     }
 
     private func picture(_ name: String, dark: Bool = false, on screen: SmallScreen? = nil, _ view: some View) async throws {
@@ -160,147 +163,153 @@ import XCTest
         XCTAssertEqual((sent?.json?["invoice"] as? [String: Any])?["notes"] as? String, draft.notes)
     }
 
-    func testTheListOfInvoices() async throws {
-        let paid = try await account(paid: true)
-        let draft = try XCTUnwrap(paid.draft)
-        defer { paid.logout() }
-        func list() -> some View { NavigationStack { InvoicesView(onEditor: {}, onDesigns: {}) }.environment(paid).environment(draft) }
-        try await picture("list", list())
-        fill(draft)
-        try await picture("list-dark", dark: true, list())
-        try await picture("list-small", on: .narrow, list())
-        try await picture("list-large", list().dynamicTypeSize(.accessibility2))
+    func testPaidInvoiceFilesAreClosedBeforeFreeScreens() async throws {
+        var firstOwner: UUID?
+        try await withAccount(paid: true) { _, draft in
+            firstOwner = draft.owner
+            fill(draft)
+            XCTAssertTrue(draft.flush())
+            XCTAssertEqual(DraftDisk.standard.files(for: draft.owner), .owned)
+        }
+        let previous = try XCTUnwrap(firstOwner)
+        XCTAssertEqual(DraftDisk.standard.files(for: previous), .empty)
+        try await withAccount(paid: false) { account, draft in
+            XCTAssertFalse(account.premium)
+            XCTAssertNotEqual(draft.owner, previous)
+            XCTAssertTrue(draft.isBlank)
+        }
+    }
 
-        let free = try await account(paid: false)
-        let own = try XCTUnwrap(free.draft)
-        defer { free.logout() }
-        func device() -> some View { NavigationStack { InvoicesView(onEditor: {}, onDesigns: {}) }.environment(free).environment(own) }
-        try await picture("list-free-new", device())
-        fill(own)
-        try await picture("list-free", device())
-        try await picture("list-free-dark", dark: true, device())
+    func testTheListOfInvoices() async throws {
+        try await withAccount(paid: true) { paid, draft in
+            func list() -> some View { NavigationStack { InvoicesView(onEditor: {}, onDesigns: {}) }.environment(paid).environment(draft) }
+            try await picture("list", list())
+            fill(draft)
+            try await picture("list-dark", dark: true, list())
+            try await picture("list-small", on: .narrow, list())
+            try await picture("list-large", list().dynamicTypeSize(.accessibility2))
+        }
+        try await withAccount(paid: false) { free, own in
+            func device() -> some View { NavigationStack { InvoicesView(onEditor: {}, onDesigns: {}) }.environment(free).environment(own) }
+            try await picture("list-free-new", device())
+            fill(own)
+            try await picture("list-free", device())
+            try await picture("list-free-dark", dark: true, device())
+        }
     }
 
     func testTheEditorAndItsPages() async throws {
-        let paid = try await account(paid: true)
-        let draft = try XCTUnwrap(paid.draft)
-        defer { paid.logout() }
-        func shown(_ page: some View) -> some View { NavigationStack { page }.environment(paid).environment(draft) }
-        try await picture("editor-new", shown(EditorView()))
-        fill(draft)
-        try await picture("editor", shown(EditorView()))
-        try await picture("editor-dark", dark: true, shown(EditorView()))
-        try await picture("line", shown(LineEditor(draft.lines[0].id, fresh: false) { _ in }))
-        try await picture("import", shown(ImportItems { _ in }))
-        let cells = ItemSheet.cells(of: "Description,Qty,Unit,Unit price,Tax %\nBrand identity,1,project,\"12,000.00\",12\nMenu design,2,page,1750,12\nTotal,,,15500,")
-        try await picture("import-review", shown(ReviewImport(sheet: XCTUnwrap(ItemSheet(name: "quote.csv", cells: cells, room: 50))) { _ in }))
-        try await picture("client", shown(EditorClientPage { _ in }))
-        try await picture("sender", shown(SenderPage()))
-        try await picture("number", shown(NumberPage()))
-        draft.usedNumber = "INV-0104"
-        draft.fields.number = "INV-0104"
-        try await picture("number-used-dark", dark: true, shown(NumberPage()))
-        draft.use(title: "Consulting invoice")
-        try await picture("title", shown(TitlePage()))
-        try await picture("title-dark", dark: true, shown(TitlePage()))
-        try await picture("large-text", shown(EditorView()).dynamicTypeSize(.accessibility3))
+        try await withAccount(paid: true) { paid, draft in
+            func shown(_ page: some View) -> some View { NavigationStack { page }.environment(paid).environment(draft) }
+            try await picture("editor-new", shown(EditorView()))
+            fill(draft)
+            try await picture("editor", shown(EditorView()))
+            try await picture("editor-dark", dark: true, shown(EditorView()))
+            try await picture("line", shown(LineEditor(draft.lines[0].id, fresh: false) { _ in }))
+            try await picture("import", shown(ImportItems { _ in }))
+            let cells = ItemSheet.cells(of: "Description,Qty,Unit,Unit price,Tax %\nBrand identity,1,project,\"12,000.00\",12\nMenu design,2,page,1750,12\nTotal,,,15500,")
+            try await picture("import-review", shown(ReviewImport(sheet: XCTUnwrap(ItemSheet(name: "quote.csv", cells: cells, room: 50))) { _ in }))
+            try await picture("client", shown(EditorClientPage { _ in }))
+            try await picture("sender", shown(SenderPage()))
+            try await picture("number", shown(NumberPage()))
+            draft.usedNumber = "INV-0104"
+            draft.fields.number = "INV-0104"
+            try await picture("number-used-dark", dark: true, shown(NumberPage()))
+            draft.use(title: "Consulting invoice")
+            try await picture("title", shown(TitlePage()))
+            try await picture("title-dark", dark: true, shown(TitlePage()))
+            try await picture("large-text", shown(EditorView()).dynamicTypeSize(.accessibility3))
+        }
     }
 
     func testTheReview() async throws {
-        let paid = try await account(paid: true)
-        let draft = try XCTUnwrap(paid.draft)
-        defer { paid.logout() }
-        fill(draft)
-        await draft.follow(premium: true, service: paid.service)
         func review(_ account: NativeAccount, _ draft: DraftStore) -> some View {
             NavigationStack { ReviewView() }.environment(account).environment(draft)
         }
-        try await picture("review", review(paid, draft))
-        try await picture("review-dark", dark: true, review(paid, draft))
-        try await picture("review-small", on: .narrow, review(paid, draft).dynamicTypeSize(.xxxLarge))
-
-        let free = try await account(paid: false)
-        let own = try XCTUnwrap(free.draft)
-        defer { free.logout() }
-        fill(own)
-        own.nameSender("Dirk")
-        try await picture("review-free", review(free, own))
+        try await withAccount(paid: true) { paid, draft in
+            fill(draft)
+            await draft.follow(premium: true, service: paid.service)
+            try await picture("review", review(paid, draft))
+            try await picture("review-dark", dark: true, review(paid, draft))
+            try await picture("review-small", on: .narrow, review(paid, draft).dynamicTypeSize(.xxxLarge))
+        }
+        try await withAccount(paid: false) { free, own in
+            fill(own)
+            own.nameSender("Dirk")
+            try await picture("review-free", review(free, own))
+        }
     }
 
     func testSendingTheInvoice() async throws {
-        let paid = try await account(paid: true)
-        let draft = try XCTUnwrap(paid.draft)
-        defer { paid.logout() }
-        fill(draft)
-        await draft.follow(premium: true, service: paid.service)
-        for _ in 0..<50 where draft.message == nil { try await Task.sleep(for: .milliseconds(100)) }
-        let message = try XCTUnwrap(draft.message), page = Data(Self.paper.utf8)
-        func send(_ path: SendSheet.Step..., handedOver: Bool = false) -> some View {
-            let desk = SendDesk(message, to: .init(name: "Dirk"), home: "PH")
-            if handedOver { desk.handOver() }
-            return SendSheet(invoice: OutgoingInvoice(file: InvoicePDF(page, permit: draft.exportPermit), desk: desk), path: path)
-                .environment(paid).environment(draft)
+        try await withAccount(paid: true) { paid, draft in
+            fill(draft)
+            await draft.follow(premium: true, service: paid.service)
+            for _ in 0..<50 where draft.message == nil { try await Task.sleep(for: .milliseconds(100)) }
+            let message = try XCTUnwrap(draft.message), page = Data(Self.paper.utf8)
+            func send(_ path: SendSheet.Step..., handedOver: Bool = false) -> some View {
+                let desk = SendDesk(message, to: .init(name: "Dirk"), home: "PH")
+                if handedOver { desk.handOver() }
+                return SendSheet(invoice: OutgoingInvoice(file: InvoicePDF(page, permit: draft.exportPermit), desk: desk), path: path)
+                    .environment(paid).environment(draft)
+            }
+            try await picture("send", send())
+            try await picture("send-dark", dark: true, send())
+            try await picture("send-large", send().dynamicTypeSize(.accessibility2))
+            try await picture("send-message", send(.write(.whatsapp)))
+            try await picture("send-message-dark", dark: true, send(.write(.messenger)))
+            try await picture("send-ask", send(.ask(.telegram, .telegram)))
+            try await picture("send-phone-dark", dark: true, send(.ask(.sms, .phone)))
+            try await picture("send-pdf", send(.pdf, handedOver: true))
+            try await picture("send-reminders", send(.reminders))
         }
-        try await picture("send", send())
-        try await picture("send-dark", dark: true, send())
-        try await picture("send-large", send().dynamicTypeSize(.accessibility2))
-        try await picture("send-message", send(.write(.whatsapp)))
-        try await picture("send-message-dark", dark: true, send(.write(.messenger)))
-        try await picture("send-ask", send(.ask(.telegram, .telegram)))
-        try await picture("send-phone-dark", dark: true, send(.ask(.sms, .phone)))
-        try await picture("send-pdf", send(.pdf, handedOver: true))
-        try await picture("send-reminders", send(.reminders))
     }
 
     func testThePaymentMethods() async throws {
-        let paid = try await account(paid: true)
-        defer { paid.logout() }
         func screen(_ account: NativeAccount) -> some View { NavigationStack { PaymentMethodsScreen() }.environment(account) }
-        try await picture("payments", screen(paid))
-        try await picture("payments-dark", dark: true, screen(paid))
-        try await picture("payment-new", PaymentMethodForm(method: nil) { _ in nil })
-        let method = PaymentMethod(name: "GCash", details: "Dirk\n0900 000 0000", code: "https://pay.nasrinai.example/gcash")
-        try await picture("payment-edit", PaymentMethodForm(method: method) { _ in nil })
-        let free = try await account(paid: false)
-        defer { free.logout() }
-        try await picture("payments-free", screen(free))
+        try await withAccount(paid: true) { paid, _ in
+            try await picture("payments", screen(paid))
+            try await picture("payments-dark", dark: true, screen(paid))
+            try await picture("payment-new", PaymentMethodForm(method: nil) { _ in nil })
+            let method = PaymentMethod(name: "GCash", details: "Dirk\n0900 000 0000", code: "https://pay.nasrinai.example/gcash")
+            try await picture("payment-edit", PaymentMethodForm(method: method) { _ in nil })
+        }
+        try await withAccount(paid: false) { free, _ in
+            try await picture("payments-free", screen(free))
+        }
     }
 
     func testTheTemplates() async throws {
-        let paid = try await account(paid: true)
-        let draft = try XCTUnwrap(paid.draft)
-        defer { paid.logout() }
-        fill(draft)
-        await draft.follow(premium: true, service: paid.service)
-        func shown(_ page: some View, _ account: NativeAccount, _ draft: DraftStore) -> some View {
-            NavigationStack { page }.environment(account).environment(draft)
-        }
-        try await picture("templates", shown(TemplatesView {}, paid, draft))
-        try await picture("templates-dark", dark: true, shown(TemplatesView {}, paid, draft))
-        try await picture("design", shown(DesignPicker(), paid, draft))
         let designs = try PremiumCollection.bundled(), page = PaperContent.sample(seller: "NasrinAI Software Development")
-        func customise(_ part: CustomiseDesign.Part) -> some View {
-            CustomiseDesign(base: designs[0], start: nil, content: page, background: "", logoColours: [], part: part) { _ in nil } onClose: { _ in }
-        }
-        try await picture("customise", customise(.colours))
-        try await picture("customise-text", customise(.text))
-        try await picture("customise-side", on: .landscape, customise(.colours))
-
-        let free = try await account(paid: false)
-        let own = try XCTUnwrap(free.draft)
-        defer { free.logout() }
-        let choices = DesignChoice.all(mine: [], collection: designs)
-        try await picture("templates-locked", GeometryReader { space in
-            NavigationStack {
-                ScrollView {
-                    DesignCarousel(choices: choices, used: choices[0].id, content: page, premium: false, room: space.size, around: 420,
-                                   shown: .constant(choices[1].id), use: { _ in })
-                }
+        try await withAccount(paid: true) { paid, draft in
+            fill(draft)
+            await draft.follow(premium: true, service: paid.service)
+            func shown(_ page: some View, _ account: NativeAccount, _ draft: DraftStore) -> some View {
+                NavigationStack { page }.environment(account).environment(draft)
             }
-        }.environment(free).environment(own))
-        try await picture("templates-all", ScrollView {
-            DesignGrid(choices: choices, used: choices[0].id, content: page, background: "", premium: true) { _ in }.padding(16)
-        })
+            try await picture("templates", shown(TemplatesView {}, paid, draft))
+            try await picture("templates-dark", dark: true, shown(TemplatesView {}, paid, draft))
+            try await picture("design", shown(DesignPicker(), paid, draft))
+            func customise(_ part: CustomiseDesign.Part) -> some View {
+                CustomiseDesign(base: designs[0], start: nil, content: page, background: "", logoColours: [], part: part) { _ in nil } onClose: { _ in }
+            }
+            try await picture("customise", customise(.colours))
+            try await picture("customise-text", customise(.text))
+            try await picture("customise-side", on: .landscape, customise(.colours))
+        }
+        try await withAccount(paid: false) { free, own in
+            let choices = DesignChoice.all(mine: [], collection: designs)
+            try await picture("templates-locked", GeometryReader { space in
+                NavigationStack {
+                    ScrollView {
+                        DesignCarousel(choices: choices, used: choices[0].id, content: page, premium: false, room: space.size, around: 420,
+                                       shown: .constant(choices[1].id), use: { _ in })
+                    }
+                }
+            }.environment(free).environment(own))
+            try await picture("templates-all", ScrollView {
+                DesignGrid(choices: choices, used: choices[0].id, content: page, background: "", premium: true) { _ in }.padding(16)
+            })
+        }
     }
 }
 #endif

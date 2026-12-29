@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Isolate Premium and Free invoice screenshots
+
+The [bf8cd053 iPhone job](https://github.com/nasrinaiv0/vayad/actions/runs/52580851448/job/162697217919) captured the Free account sheet and the new sign-in screen in light, dark and large text. Account tests passed. Paid invoice fixture files prevented three Free invoice screenshots. Codex isolated the fixture lifetime and added a test that writes a paid draft and opens a different Free login with no previous content. Both Swift targets parse and the 46 expected invoice screens are preserved. A Linux harness with framework test doubles passed all 49 isolated tests. The test service’s Linux URL protocol cannot reliably separate delayed requests from several tests in one process. Check Xcode evidence on the latest [PR #73](https://github.com/nasrinaiv0/vayad/pull/73/checks). Do not relax protection of another account’s files.
+
 ## 29 December 2026 — Returning accounts keep the avatar reachable
 
 Codex fixed account access after signing in to an existing workspace on the web and Android. The browser failure in [the previous verification run](https://github.com/nasrinaiv0/vayad/actions/runs/52580851541) reproduced with the skip link intercepting the profile button. The new test checks initial focus and real avatar clicks. The Premium test verifies which account regained the screen. The fix leaves keyboard access intact. Nine focused Chromium checks passed, including two concurrent workers and coverage of the original failure. Four repeats under load passed all 12 checks. Chromium, Firefox and WebKit passed all 15 sign-in, cancellation and account limit checks. The web build and 201 repository tests passed. Recheck [PR #73](https://github.com/nasrinaiv0/vayad/pull/73/checks) on its latest commit before merging. Keep store release on hold.

@@ -4,6 +4,16 @@ import SwiftUI
 import XCTest
 @testable import Vayad
 
+extension DraftStore {
+    /// The simulator shares a device directory across tests. Stop writers and remove only this synthetic owner's files.
+    func closeScreenFixture() {
+        PlanStudio.forget(for: owner)
+        chats.end()
+        cancel()
+        XCTAssertNoThrow(try DraftDisk.standard.erasePlan(owner))
+    }
+}
+
 /// A signed-in account with made-up clients, drafts and plans. Every answer comes from here, and nothing is requested.
 @MainActor final class WorkWorld {
     private struct Vault: SessionVault {
@@ -48,11 +58,7 @@ import XCTest
     func close() {
         guard !closed else { return }
         closed = true
-        let owner = draft.owner
-        PlanStudio.forget(for: owner)
-        draft.chats.end()
-        draft.cancel()
-        XCTAssertNoThrow(try DraftDisk.standard.erasePlan(owner))
+        draft.closeScreenFixture()
         UserDefaults().removePersistentDomain(forName: suite)
     }
 

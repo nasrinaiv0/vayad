@@ -55,6 +55,7 @@
 
 - [x] Adapt Android to a separating hinge, remove dark dock shadows and page zoom, correct AI consent controls, fit automation add buttons and keep the composer visible in a short window. Adapt Apple navigation and insets for iPhone Duo.
 - [x] Integrate the sign-in, MFA and recovery changes. Pass the local build, synthetic browser and database checks below.
+- [x] Scope each invoice screenshot account to one session. Close only that synthetic owner’s files before starting Free. Keep the cross-account device lock active.
 - [ ] Pass hosted checks on the combined commit. Test on physical iPhone Duo, iPhone, iPad, Mac, Android phone and foldable devices. Fold and rotate with an invoice, keyboard, sheet, and unsent message open. Check safe areas, large text, TalkBack, VoiceOver, offline behavior, low memory and installation over an existing app.
 - [x] Include the standard Apple EULA, privacy policy and service terms in the local description and Plans. Check [all five public documents](apple-review.md) by title and status.
 - [ ] Verify every saved product description, support URL and Privacy Policy URL against the exact App Store Connect version. Repeat on a signed device.
