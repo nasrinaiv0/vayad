@@ -91,7 +91,7 @@ export function SettingsIndex({user, demoActive, onOpen, exitTo}: {
         </section>)}
         {showConsole && <section className="settings-group" aria-labelledby="settings-owner">
           <h2 id="settings-owner">Owner</h2>
-          <ul className="card grouped"><LinkRow icon={Gauge} title="Owner console" sub="Accounts, access and requests" onClick={() => onOpen({view: 'settings', section: 'console'})}/></ul>
+          <ul className="card grouped"><LinkRow icon={Gauge} title="Owner console" sub="Accounts, access and requests" onClick={() => location.assign('/owner')}/></ul>
         </section>}
       </div>
     </div>

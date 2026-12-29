@@ -1,3 +1,4 @@
+import {ReleaseNotice} from '../home/ReleaseNotice';
 import {Download, FileText, Layers, Palette, Plus, Smartphone} from 'lucide-react';
 import {FoxChase} from '../../components/ui/FoxChase';
 import {Icon, PageHeader} from '../../components/ui/primitives';
@@ -36,10 +37,11 @@ const NEXT: readonly Shortcut[] = [
 ];
 
 /** Home and Invoices on the Free plan: one invoice and the contacts, all on this device. */
-export function DeviceWorkspace({invoices = false, onNew, onOpen}: {invoices?: boolean; onNew: () => void; onOpen: (route: Route) => void}) {
+export function DeviceWorkspace({invoices = false, owner, onNew, onOpen}: {owner?: string|null; invoices?: boolean; onNew: () => void; onOpen: (route: Route) => void}) {
   const {dirty, draftSender} = useDraft();
   return <section className="home device-workspace">
     <PageHeader title={invoices ? 'Invoices' : 'Home'} meta={<span className="plan-eyebrow"><Icon as={Smartphone} size={16}/>Free</span>}/>
+    {owner && !invoices && <ReleaseNotice key={owner} owner={owner}/>}
     <DraftInProgress onOpen={() => onOpen({view: 'invoice-editor'})}/>
     <div className="home-cards">
       <StartCard title={invoices && !dirty ? 'Your first invoice' : 'Ready to invoice?'}

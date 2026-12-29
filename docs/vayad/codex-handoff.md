@@ -1,5 +1,13 @@
 # Vayad implementation queue
 
+**28 December 2026 — Codex, owner console and Apple unlock**
+
+[PR #68](https://github.com/nasrinaiv0/vayad/pull/68) keeps [Apple device unlock](../superpowers/plans/2026-12-28-device-unlock-and-console.md) and the [web console](developer-console.md). The owner withdrew guest and tester entry. No special reviewer login, invitation or guest schema belongs in the release. The standalone console requires an existing account, a fresh authenticator challenge and current owner authorization. Verify both URL forms, sign-out and revocation on an approved deployment. Coordinate regular account entry and template access with the other sign-in changes before release.
+
+The responsive test now checks the Overview grid and the account label separately. Review the phone and desktop captures and [current checks](https://github.com/nasrinaiv0/vayad/pull/68/checks) before release.
+
+Test the device lock both when first launching and when returning over a form, a sheet or an alert. Choose **Use device passcode** with Face ID also enrolled. Cancel and retry each method. The app must never display or store entered digits. Verify a saved session opens after one check and no account content appears on failure. Check the [record](claude-completion-record.md) and the PR before proceeding to release.
+
 **27 December 2026 — the iPad check of PR #63, and two owner decisions**
 
 Mobile verification run 52167651932 on `384bc63`: the iPhone job got no Mac in two attempts. The iPad job built the app with the Google button and passed all 498 tests, then `ReaderTests.testAppLockHidesWelcomeAndEditorOnColdLaunch` failed with "Timed out while launching application via Xcode" after 196 seconds. The next two tests started the same build in ten seconds and passed. `ReaderTests` already starts the app once more when the simulator reports "does not have a process ID"; it now does the same for this message. An app that can't start still fails at the second start.
@@ -1111,3 +1119,11 @@ First test a visible password choice in the existing Apple sign-in screen. Reuse
 Codex added the existing-account choice to the Apple sign-in page and a password grant to `NativeAccount`. The ordinary identity, factor, plan, device and vault rules apply. No user flag or entitlement is taken from the client. The password field clears on submit, method change, background and leaving the form. Tests cover failure, 429, identity swaps, plan refusal, MFA, OTP and deletion states, renewal, logout, two invoice revisions, and a PDF request. Only blank password screens can be exported by the new screenshot entries.
 
 The four session tests first failed to compile without the method and then passed with Swift 6.2.3 on Linux, using temporary adapters for unavailable Apple frameworks and test-only service responses. Swift parsing passed for the simulator target. The repository test run found 178 tests, with one local skip and no failures. The isolated Supabase Auth 2.200.0, PostgreSQL 17 and PostgREST 14.18 rehearsal issued a real ES256 password session after 65 migrations. Review provisioning, actual RLS and invoice checks and the Xcode simulator jobs are still pending. No production account or live grant was created.
+
+## Codex · PR #68 · Cross-platform owner controls
+
+After 7601dfe2, added subscription details, explicit external billing protection, active and expiring counts, reviewed version notices, authenticated readers and audit entries. Owner MFA and an active session are required to edit. No guest or reviewer provisions. [Operations guide](developer-console.md) covers prerequisites, timing and limits.
+
+The web build and 21 Chromium owner tests passed. The first notice check exposed the separate Free home screen. Both Free and Premium now pass on web and the simulated Android bridge. A clean local PostgreSQL install passed owner-console, owner-releases and subscription-access using disposable users. Run the reviewed migration only after separate authorization. Integrate with #66 and #69, test MFA with authorized devices and confirm store-managed subscriptions remain outside manual grants. No production owner, setting, message or subscription was changed.
+
+Codex · #68 migration verification. The inventory check caught a missing entry after the first push. Appended the owner release migration checksum and included the same forward step in the restored-database rehearsal. Inventory checks pass with both the standalone and combined chains. No existing SQL was rewritten.

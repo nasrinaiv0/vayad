@@ -89,6 +89,23 @@ class AppleSettingsTests(unittest.TestCase):
         self.assertIn("windowLevel = .alert + 1", window)
         self.assertIn("accessibilityElementsHidden = true", window)
 
+    def test_apple_takes_the_passcode_and_only_a_current_check_opens_vayad(self):
+        lock = (SWIFT / "Core/DeviceAppLock.swift").read_text()
+        controls = (SWIFT / "Features/LockPage.swift").read_text()
+        returning = (SWIFT / "Features/UnlockView.swift").read_text()
+        self.assertIn("Use device passcode", controls)
+        self.assertIn("Use Face ID", controls)
+        self.assertIn("Use Touch ID", controls)
+        self.assertIn("DeviceUnlockButtons(", returning)
+        self.assertNotRegex(controls + returning, r"SecureField|TextField|keyboardType|\.numberPad")
+        self.assertIn(".devicePasscode", lock)
+        self.assertIn("evaluateAccessControl(", lock)
+        self.assertIn("operation: .useItem", lock)
+        self.assertIn("evaluatePolicy(.deviceOwnerAuthentication,", lock)
+        self.assertIn("guard context === attempt", lock)
+        self.assertIn("context?.invalidate()", lock)
+        self.assertIn("guard let passed", returning)
+
     def test_setup_asks_for_the_name_once(self):
         setup = (SWIFT / "Features/BusinessSetup.swift").read_text()
         self.assertIn("PayGroup(form: form, isInSetup: true)", setup)
