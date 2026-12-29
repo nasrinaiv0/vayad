@@ -1,5 +1,24 @@
 import Foundation
 
+/// Check filenames only. An unreadable directory is not evidence of a clean logout.
+enum DeviceFiles: Equatable {
+    case empty, owned, locked
+
+    static func check(_ folder: URL, owned: [URL]) -> Self {
+        do {
+            let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil,
+                                                                    options: .skipsHiddenFiles)
+            guard !files.isEmpty else { return .empty }
+            let allowed = Set(owned.map(\.lastPathComponent))
+            return files.allSatisfy { allowed.contains($0.lastPathComponent) } ? .owned : .locked
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return .empty
+        } catch {
+            return .locked
+        }
+    }
+}
+
 /// The open invoice as this device keeps it, so nothing typed is lost when the app closes.
 struct DeviceDraft: Codable, Equatable, Sendable {
     /// Nil when nothing is typed.
@@ -79,6 +98,10 @@ struct DraftDisk: Sendable {
 
     /// There is a file, also while nobody has opened the account yet.
     var holdsSomething: Bool { (try? FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty) == false }
+
+    func files(for owner: UUID) -> DeviceFiles {
+        DeviceFiles.check(folder, owned: [file(owner), planFile(owner)])
+    }
 
     /// Someone wrote an invoice here, also while nobody has opened the account yet.
     var holdsInvoice: Bool {

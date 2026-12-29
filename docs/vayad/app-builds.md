@@ -1,5 +1,7 @@
 # iPhone and Android app builds
 
+Follow the [Apple submission checks](apple-review.md) before review. Uploading a binary does not update the localized product descriptions or the Privacy Policy URL.
+
 Owner request, 25 December 2026. Both builds run in GitHub Actions.
 
 | Workflow | What it does | When it runs |

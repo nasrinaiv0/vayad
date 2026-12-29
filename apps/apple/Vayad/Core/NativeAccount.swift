@@ -73,7 +73,7 @@ final class NativeAccount {
         }
         guard !Task.isCancelled, generation == attempt, grant != nil else { return }
         checkedAt = Date()
-        guard slots.reserve(current.user.id, paid:paid) else {
+        guard slots.reserve(current.user.id, paid: paid, restoring: true) else {
             endSignIn()
             message = String(localized: "Free allows one account on this device. Log out of the previous account to switch.")
             return
@@ -375,9 +375,15 @@ final class NativeAccount {
             let paid = try await checks.subscribed(service, result)
             guard generation == attempt, !Task.isCancelled else { return }
             try result.requireCurrent()
-            let cleanStart = !staysSignedIn && draft == nil && contacts.isEmpty
-                && !DraftDisk.standard.holdsSomething && !ChatDisk.standard.holdsSomething
-            guard slots.reserve(result.user.id, paid: paid, cleanStart: cleanStart) else {
+            let work = deviceWork(for: result.user.id)
+            guard work != .locked else {
+                endSignIn()
+                message = paid ? String(localized: "Work from another account is locked on this device. Sign in to that account and log out before switching.")
+                    : String(localized: "Free allows one account on this device. Sign in to the previous account and log out to keep its work safe.")
+                return
+            }
+            let restoring = staysSignedIn || work == .owned
+            guard slots.reserve(result.user.id, paid: paid, cleanStart: !restoring, restoring: restoring) else {
                 endSignIn()
                 message = paid ? String(localized: "Premium allows three accounts on this device. Sign in to one of them and log out to free a spot.")
                     : String(localized: "Free allows one account on this device. Sign in to the previous account and log out to keep its work safe.")
@@ -403,7 +409,16 @@ final class NativeAccount {
         }
     }
 
-    /// Whatever someone else left behind goes now.
+    /// Nothing may open over someone else's work, even when a Premium spot is available.
+    /// Older versions have no active marker, so check the actual owner of each local file.
+    private func deviceWork(for owner: UUID) -> DeviceFiles {
+        if let draft { return draft.owner == owner ? .owned : .locked }
+        guard contacts.isEmpty else { return .locked }
+        let records = [DraftDisk.standard.files(for: owner), ChatDisk.standard.files(for: owner)]
+        if records.contains(.locked) { return .locked }
+        return records.contains(.owned) ? .owned : .empty
+    }
+
     private func startFresh(_ result: AccountService.Grant) {
         draft?.cancel()
         contacts.removeAll()
@@ -415,10 +430,7 @@ final class NativeAccount {
     func logout() { leaveDevice(keepSpot: false) }
 
     private func leaveDevice(keepSpot: Bool) {
-        if !keepSpot {
-            if let owner = activeGrant?.user.id ?? draft?.owner { slots.remove(owner) }
-            else { slots.clear() }
-        }
+        slots.leave(activeGrant?.user.id ?? draft?.owner, keepSpot: keepSpot)
         AiConsent.shared.forget()
         contacts.removeAll()
         draft?.cancel()
@@ -651,10 +663,15 @@ extension NativeAccount {
 
     /// Someone can end a sign-in on purpose, from another device, or delete the account. Then nothing waits here.
     private func forgetIfEnded(_ grant: AccountService.Grant) {
+        // A different person's refused sign-in never acquired the workspace, even if the
+        // provider subsequently confirms that their session was revoked.
+        let owner = grant.user.id
+        guard draft?.owner == owner || slots.isActive(owner) else { return }
         let attempt = generation
         Task {
             guard await checks.wasEnded(service, grant), generation == attempt,
-                  activeGrant == nil, awaitingPlan == nil, pending == nil else { return }
+                  activeGrant == nil, awaitingPlan == nil, pending == nil, !busy,
+                  codeEmail == nil, !deletionOnly, deviceWork(for: owner) != .locked else { return }
             logout()
             message = endedWords
         }

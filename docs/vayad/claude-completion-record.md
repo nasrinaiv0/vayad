@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Apple product page and protected account recovery
+
+An independent iOS audit found that an expired login or downgrade could block the owner of a locked invoice. Ten session tests in the isolated Swift harness now cover the owner marker, file ownership, paid to Free transitions, older files, blocked secondary logins and logout before unlock. Five test checkout state cases also passed using simulated transactions. The toolchain used local vault, draft and chat fixtures. Run Xcode for the full app. Store metadata instructions and open requirements are in [Apple review](apple-review.md). App Store Connect was not edited. A passing local check does not verify what a reviewer will see.
+
 ## 29 December 2026 — Logout and switching on Apple, Android and web
 
 On Apple see AccountSlots.swift, NativeAccount.swift, AccountViews.swift, WelcomeView.swift and SessionTests.swift. On Android and web see DeviceGate, deviceAccounts, leftRecords and the account sheets. A Supabase SIGNED_OUT during an intentional departure clears the local data once, even if the remote revoke response arrives later. A session timeout alone never does. A paid switch stores only a salted association. Repeat on a device upgraded from the rejected Free sign-in screen. Check the next login can only see its own work. Keep ordinary provider or email-code sign-in, with no password or guest access. The earlier revision df3e5c84 passed all five GitHub workflows including iPhone and iPad.

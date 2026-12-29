@@ -15,6 +15,8 @@ Everything App Store Connect and Google Play ask for when Vayad is listed: pictu
 | `app-store/search.png` | Header and Search Results, search picture (3840 × 2560) |
 | `listing/app-store/*.txt` | The field with the same name. `whats-new.txt` is *What's New in This Version*, which Apple asks for from the second version on |
 
+**Before review**, use the [Apple submission checklist](../docs/vayad/apple-review.md). Each localized Description must contain the full [Apple Terms of Use (EULA)](https://www.apple.com/legal/internet-services/itunes/dev/stdeula/) URL alongside Privacy Policy and Vayad Terms of Service. Review Notes alone cannot put that link on the product page. Verify saved fields with the read-only check in the checklist.
+
 The App Store icon comes from the uploaded build.
 
 **Google Play Console**, under the main store listing:
@@ -127,9 +129,9 @@ What a reviewer is likely to check, and where Vayad stands. **Missing** means do
 | 3.1.2 | Say what a subscription gives, its price and its length before asking | **Missing** purchase flow, store pricing and *Restore*. The candidate opens Apple subscription management and Report a Problem |
 | 4.2 | More than a website in a frame | A native SwiftUI app with widgets, Siri and on-device reading |
 | 4.8 | Another private way to sign in next to a social login | Sign in with Apple stands first, above "Continue with Google" and the email code |
-| 5.1.1(i) | Privacy policy in the app and in App Store Connect. It says what is collected, how long it is kept, and that companies we use protect it equally | In both places, `https://vayad.nasrinai.com/privacy`. **Missing**: the equal protection sentence. It can go in once the provider agreements are accepted |
+| 5.1.1(i) | Privacy policy in the app and in App Store Connect. It says what is collected, how long it is kept, and that companies we use protect it equally | Check every saved Privacy Policy URL against `https://vayad.nasrinai.com/privacy`. **Missing**: the equal protection sentence. It can go in once the provider agreements are accepted |
 | 5.1.1(v), account | Let people in without a login, unless accounts matter | The Apple app requires sign-in for templates and the workspace. Explain that invoices, totals, PDFs and saved records depend on the authenticated service. Help and policies remain public. |
-| 5.1.1(v), deletion | Delete the whole account from inside the app, say how long it takes and confirm it. No email needed | The request, its status and *Cancel* are in the app. The page promises 30 days. **Missing**: online requests are closed in the database until the owner agrees to open them, and one deletion has to be rehearsed from start to end ([details](https://developer.apple.com/support/offering-account-deletion-in-your-app/)) |
+| 5.1.1(v), deletion | Delete the whole account from inside the app, say how long it takes and confirm it. No email needed | The request, its status and *Reactivate account* are in the app. The page promises 30 days. **Missing**: online requests are closed in the database until the owner agrees to open them, and one deletion has to be rehearsed from start to end ([details](https://developer.apple.com/support/offering-account-deletion-in-your-app/)) |
 | 5.1.1(v), Sign in with Apple | Withdraw Apple's permission when the account goes | Built in `services/api/apple_revocation.py`, with its database update. **Missing**: the key at Apple and a rehearsal with it |
 | 5.1.2(i) | Name any AI company that gets personal data, and ask first | The policy names OpenRouter. Every app asks before the first message goes to it, and once more before the first design or background. *Automation & AI* in Settings has a switch for each |
 

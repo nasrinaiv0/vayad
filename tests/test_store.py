@@ -74,7 +74,9 @@ class WordTests(unittest.TestCase):
 
 class ListingTests(unittest.TestCase):
     def test_every_text_is_checked(self):
-        files = {f"{path.parent.name}/{path.stem}" for path in (store_check.STORE / "listing").rglob("*.txt")}
+        listing = store_check.STORE / "listing"
+        files = {str(path.relative_to(listing).with_suffix("")) for path in listing.rglob("*.txt")
+                 if not path.relative_to(listing).match("app-store/*/description.txt")}
         self.assertEqual(files, set(store_check.LENGTHS))
 
     def test_everything_in_the_store_folder_can_be_uploaded(self):

@@ -1,23 +1,18 @@
-Vayad makes your invoices. Add a client and list what you did. Vayad works out the total and fills in the next invoice number.
+Make an invoice, check the total and save a PDF with Vayad. Sign in with Apple, Google or an email code to get started.
 
-WHAT YOU CAN DO
-• Make invoices with up to 50 items
-• Bring in items from a spreadsheet or a CSV file
-• Add discounts and tax to any item
-• Let the number count on: INV-0103 is followed by INV-0104
-• Choose the title your client reads, such as Invoice or Billing statement
-• Use your logo, or your business name in its place
-• Add how your client can pay you
-• Check the whole page before it goes out
-• Save a clean PDF
-• Use it in light or dark, in the way your country writes dates and money
+Add a client and list your work. Enter up to 50 items or bring them in from a spreadsheet or CSV file. Set quantities, prices, discounts and tax. Vayad calculates your totals and suggests the next invoice number.
 
-GOOD TO KNOW
-• Vayad works out every total. Check each invoice before you send it.
-• Vayad doesn't take payments.
-• Vayad doesn't register invoices with a tax authority. Check what your country asks an invoice to show.
-• Vayad is for people aged 18 and over.
+Choose the title your client sees. Add your name or logo and payment instructions. Review the whole page, then download a PDF to keep or send yourself. The free plan keeps your work on this device. Save a copy before logging out.
 
-Questions? Write to support@nasrinai.com.
-Privacy: https://vayad.nasrinai.com/privacy
-Terms: https://vayad.nasrinai.com/terms
+Vayad supports light and dark mode and local date and currency formats. It does not process payments or register invoices with a tax authority. Check your local invoicing requirements before sending. Vayad is for people aged 18 and over.
+
+For help, email support@nasrinai.com.
+
+Terms of Use (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+
+Privacy Policy
+https://vayad.nasrinai.com/privacy
+
+Vayad Terms of Service
+https://vayad.nasrinai.com/terms

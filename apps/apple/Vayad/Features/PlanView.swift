@@ -8,6 +8,7 @@ struct PlanView: View {
     var body: some View {
         SettingsForm {
             Section { top.frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+            SettingsGroup("Terms and privacy") { SubscriptionLinks() }
             SettingsGroup("Compare plans") { PlanComparison() }
             SettingsGroup("Inside Premium", note: "Purchases are unavailable here.") {
                 VayadRow("Your brand on every page", detail: "Pick a design, then change its colors, headings and artwork.", icon: .palette)

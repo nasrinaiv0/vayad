@@ -18,6 +18,10 @@ SEE_THROUGH = {4, 6}
 SOURCES = ("world.py", "art/*.ts", "android/*.ts", "apple/*.swift", "apple/*.py", "apple/*.sh",
            "app-store/**/*.png", "google-play/**/*.png")
 LOOKED_AT = "looked-at.txt"
+APPLE_EULA = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+PRIVACY = "https://vayad.nasrinai.com/privacy"
+SERVICE_TERMS = "https://vayad.nasrinai.com/terms"
+SUPPORT = "https://vayad.nasrinai.com/support"
 
 
 @dataclass(frozen=True)
@@ -102,8 +106,34 @@ def word_problems(field: str, text: str) -> list[str]:
     return found
 
 
+def apple_links(text: str) -> list[str]:
+    """Plain URLs, with no HTML, tracking suffixes or punctuation that breaks automatic links."""
+    tokens = text.split()
+    missing = [f"needs the {name} link {url}" for name, url in (
+        ("Apple Terms of Use (EULA)", APPLE_EULA), ("Privacy Policy", PRIVACY),
+        ("Vayad Terms of Service", SERVICE_TERMS),
+    ) if url not in tokens]
+    if not re.search(r"\bVayad\b", re.sub(r"\S*://\S+|\S+@\S+", "", text), re.IGNORECASE):
+        missing.append("must name Vayad")
+    return missing
+
+
+def apple_descriptions(store: Path = STORE) -> list[str]:
+    """Check the primary description and every additional App Store language independently."""
+    root = store / "listing/app-store"
+    problems = []
+    for path in sorted({root / "description.txt", *root.rglob("description.txt")}):
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+        label = path.relative_to(store)
+        problems.extend(f"{label} {error}" for error in apple_links(text))
+        if path.parent != root:
+            problems.extend(f"{label} {error}" for error in word_problems("app-store/description", text))
+    return problems
+
+
 def problems(store: Path = STORE) -> list[str]:
     found = []
+    found.extend(apple_descriptions(store))
     pictures = dict(PICTURES)
     for folder, (rule, count) in SETS.items():
         files = sorted(path.name for path in (store / folder).glob("*.png"))

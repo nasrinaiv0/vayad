@@ -153,6 +153,13 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         await account.grant?.checkResponse(401)
         let other = UUID()
         await signIn(account, as: other)
+        XCTAssertNil(account.grant, "A spare Premium spot can't replace a locked invoice")
+        XCTAssertEqual(account.draft?.owner, person)
+        XCTAssertEqual(DraftDisk.standard.read(person)?.form?.client, "River Lane")
+        await signIn(account, as: person)
+        XCTAssertEqual(account.contacts.map(\.name), ["Haven Coffee"])
+        account.useAnotherAccount()
+        await signIn(account, as: other)
         XCTAssertEqual(account.draft?.owner, other)
         XCTAssertEqual(account.draft?.clientName, "")
         XCTAssertTrue(account.contacts.isEmpty)
@@ -234,6 +241,7 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
 
     func testPaidSwitchRetainsThreeSpotsAndLogoutReleasesOne() async throws {
         let app = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(400) })
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         let people = [person, UUID(), UUID()]
         for id in people {
             await signIn(app, as: id)
@@ -242,17 +250,151 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
             XCTAssertTrue(app.switchingAccount)
             XCTAssertNil(app.grant)
             XCTAssertNil(app.draft)
+            XCTAssertNil(defaults.string(forKey: "vayad.accountSlots.active"))
         }
+        let original = try XCTUnwrap(defaults.stringArray(forKey: "vayad.accountSlots.v1"))
+        XCTAssertEqual(original.count, 3)
         let next = UUID()
         await signIn(app, as: next)
         XCTAssertNil(app.grant)
         XCTAssertTrue(app.message.contains("three accounts"))
+        XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1"), original)
+        XCTAssertNil(defaults.string(forKey: "vayad.accountSlots.active"))
         await signIn(app, as: person)
         XCTAssertEqual(app.grant?.user.id, person)
         app.logout()
+        XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1"), Array(original.dropFirst()))
         await signIn(app, as: next)
         XCTAssertEqual(app.grant?.user.id, next)
         app.logout()
+    }
+
+    func testLogoutBeforeUnlockReleasesOnlyTheSavedAccount() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let slots = AccountSlots(defaults: defaults)
+        XCTAssertTrue(slots.reserve(UUID(), paid: true))
+        XCTAssertTrue(slots.reserve(UUID(), paid: true))
+        let previous = defaults.stringArray(forKey: "vayad.accountSlots.v1")
+        XCTAssertTrue(slots.reserve(person, paid: true))
+        XCTAssertTrue(slots.isActive(person))
+        XCTAssertFalse(String(describing: defaults.persistentDomain(forName: suite)).lowercased().contains(person.uuidString.lowercased()))
+        keep()
+        let cold = try account(renew: { _ in throw APIError.server(400) })
+        XCTAssertTrue(cold.awaitsUnlock)
+        cold.logout()
+        XCTAssertFalse(vault.holdsSession)
+        XCTAssertFalse(slots.isActive(person))
+        XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1"), previous)
+        cold.logout()
+        XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1"), previous)
+    }
+
+    func testDowngradeKeepsTheOpenInvoiceInTheOnlyFreeSpot() async throws {
+        let checks = Counter()
+        let app = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(400) }, paid: {
+            await checks.add()
+            return await checks.count <= 3
+        })
+        defer { app.logout() }
+        for previous in [UUID(), UUID()] {
+            await signIn(app, as: previous)
+            XCTAssertEqual(app.grant?.user.id, previous)
+            app.useAnotherAccount()
+        }
+        await signIn(app, as: person)
+        let current = try XCTUnwrap(app.draft)
+        current.clientName = "River Lane"
+        XCTAssertTrue(app.premium)
+        app.foreground = false
+        app.foreground = true
+        await app.recheckPlan()
+        XCTAssertFalse(app.premium)
+        XCTAssertEqual(app.grant?.user.id, person)
+        XCTAssertTrue(app.draft === current)
+        XCTAssertEqual(app.draft?.clientName, "River Lane")
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1")?.count, 1)
+        app.endSignIn()
+        await signIn(app, as: person)
+        XCTAssertEqual(app.draft?.clientName, "River Lane")
+        app.logout()
+        let other = UUID()
+        await signIn(app, as: other)
+        XCTAssertEqual(app.grant?.user.id, other)
+        XCTAssertEqual(app.draft?.clientName, "")
+    }
+
+    func testSavedSessionCanResumeInAFormerPremiumSpotAfterDowngrade() async throws {
+        let slots = AccountSlots(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
+        XCTAssertTrue(slots.reserve(UUID(), paid: true))
+        XCTAssertTrue(slots.reserve(person, paid: true))
+        keep()
+        let fresh = grant("fresh")
+        let app = try account(service: ServiceStub.service(Self.provider), renew: { _ in fresh }, paid: { false })
+        defer { app.logout() }
+        await app.resume()
+        XCTAssertEqual(app.grant?.user.id, person)
+        XCTAssertFalse(app.premium)
+        XCTAssertTrue(app.staysSignedIn)
+        XCTAssertEqual(slots.defaults.stringArray(forKey: "vayad.accountSlots.v1")?.count, 1)
+    }
+
+    func testColdLoginProtectsLegacyWorkEvenFromTheFirstPremiumAccount() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let slots = AccountSlots(defaults: defaults)
+        let first = UUID()
+        for kind in ["invoice", "reminders", "chat"] {
+            XCTAssertTrue(slots.reserve(first, paid: true))
+            XCTAssertTrue(slots.reserve(person, paid: true))
+            // An older install kept only the ordered hashes, with no active owner marker.
+            defaults.removeObject(forKey: "vayad.accountSlots.active")
+            defaults.removeObject(forKey: "vayad.accountSlots.managed")
+            let original = defaults.stringArray(forKey: "vayad.accountSlots.v1")
+            let app = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(400) }, paid: { false })
+            defer { app.logout() }
+            switch kind {
+            case "invoice": try DraftDisk.standard.write(DeviceDraft(form: written), owner: person)
+            case "reminders": try DraftDisk.standard.write(SavedPlan(.first), owner: person)
+            default: try ChatDisk.standard.write([Chat(messages: [ChatMessage(.person("Private"))])], owner: person)
+            }
+            await signIn(app, as: first)
+            XCTAssertNil(app.grant, kind)
+            XCTAssertNil(app.draft, kind)
+            XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1"), original)
+            await signIn(app, as: person)
+            XCTAssertEqual(app.grant?.user.id, person, kind)
+            XCTAssertFalse(app.premium)
+            XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1")?.count, 1)
+            switch kind {
+            case "invoice": XCTAssertEqual(app.draft?.clientName, "River Lane")
+            case "reminders": XCTAssertNotNil(DraftDisk.standard.plan(person))
+            default: XCTAssertEqual(try ChatDisk.standard.read(person).count, 1)
+            }
+        }
+    }
+
+    func testRejectedPlanCannotSignOutTheOwnerOfLockedWork() async throws {
+        let owner = person
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let app = NativeAccount(service: ServiceStub.service(Self.provider), vault: vault, slots: AccountSlots(defaults: defaults),
+                                checks: .init(renew: { _, _ in throw APIError.server(400) }, validate: { _, grant in grant },
+                                              subscribed: { _, grant in
+                                                  guard grant.user.id == owner else { throw APIError.server(403) }
+                                                  return false
+                                              }, wasEnded: { _, _ in true }))
+        defer { app.logout() }
+        await signIn(app, as: person)
+        app.draft?.clientName = "River Lane"
+        app.endSignIn()
+        let original = defaults.stringArray(forKey: "vayad.accountSlots.v1")
+        await signIn(app, as: UUID())
+        for _ in 0..<10 { await Task.yield() }
+        XCTAssertNil(app.grant)
+        XCTAssertEqual(app.draft?.owner, owner)
+        XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1"), original)
+        XCTAssertEqual(DraftDisk.standard.read(owner)?.form?.client, "River Lane")
+        await signIn(app, as: owner)
+        XCTAssertEqual(app.draft?.clientName, "River Lane")
     }
 
     /// Free has room for one account. Someone who is turned away takes nothing from the one who was here.
