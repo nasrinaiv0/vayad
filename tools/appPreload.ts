@@ -1,7 +1,7 @@
 import type {Plugin} from 'vite';
 
 interface Modules {getModuleInfo(id: string): {importers: readonly string[]} | null}
-const START = '/apps/web/src/start.ts', APP = '/apps/web/src/main.tsx';
+const START = '/apps/web/src/start.ts', APP = '/apps/web/src/main.tsx', OWNER = '/apps/web/src/owner.tsx';
 
 /** Whether `from` needs this file before it can run. */
 function neededBy(from: string, id: string, modules: Modules, known: Map<string, boolean>): boolean {
@@ -16,12 +16,16 @@ function neededBy(from: string, id: string, modules: Modules, known: Map<string,
 }
 
 /**
- * Two groups of files. The bundler can't know that start.ts always opens the app, so on its own it would cut the app into forty
- * small files. And what start.ts uses to choose the language stays apart, or the app would be read before the language is known.
+ * Keep the language loader and both React entry points separate. If a shared dependency is
+ * bundled with main.tsx, opening the console also starts the invoice app on the same DOM root.
  */
 export function firstFiles(): (id: string, modules: Modules) => string | null {
-  const app = new Map<string, boolean>(), start = new Map<string, boolean>();
-  return (id, modules) => neededBy(START, id, modules, start) ? 'language' : neededBy(APP, id, modules, app) ? 'app' : null;
+  const app = new Map<string, boolean>(), start = new Map<string, boolean>(), owner = new Map<string, boolean>();
+  return (id, modules) => {
+    if (neededBy(START, id, modules, start)) return 'language';
+    if (!neededBy(APP, id, modules, app)) return null;
+    return neededBy(OWNER, id, modules, owner) ? 'shared' : 'app';
+  };
 }
 
 /** start.ts chooses the language and then asks for the app. This tells the browser about the app's files at once, so that
@@ -45,8 +49,10 @@ export function appPreload(): Plugin {
         }
         return names;
       };
-      const app = chunkWith(APP), scripts = withImports(app);
-      if (withImports(chunkWith(START)).has(app)) throw new Error('start.ts reads the app before the language is known');
+      const app = chunkWith(APP), owner = chunkWith(OWNER);
+      const scripts = withImports(app), start = withImports(chunkWith(START));
+      if (start.has(app) || start.has(owner)) throw new Error('An entry starts before the language is known');
+      if (scripts.has(owner) || withImports(owner).has(app)) throw new Error('Owner and workspace must start separately');
       const styles = new Set([...scripts].flatMap(name => {
         const file = bundle[name];
         return file?.type === 'chunk' ? [...file.viteMetadata?.importedCss ?? []] : [];

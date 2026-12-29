@@ -130,7 +130,7 @@ jobs:
             sql "$db" supabase/tests/account-recovery.sql
             sql "$db" supabase/tests/due-deletion.sql
             sql "$db" supabase/tests/daily-recurring-worker.sql
-            sql "$db" supabase/operations/forward-migration-preflight.sql
+            sudo -u postgres bash supabase/tests/owner-preflight.sh "$db"
             sql "$db" supabase/proposals/settings-session-assurance.sql
             sql "$db" supabase/tests/account-recovery.sql
             sudo -u postgres bash supabase/tests/account-recovery-race.sh -d "$db"

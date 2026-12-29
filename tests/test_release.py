@@ -2,9 +2,9 @@
 import json
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from tools.release_check import Blocked, check_head, check_status, verify_target
+from tools.release_check import Blocked, check_head, check_status, main, verify_target
 
 SHA = "a" * 40
 PREVIEW = "vayad-123abc456-nasrinai-inc.vercel.app"
@@ -186,3 +186,41 @@ class ReleaseChecks(unittest.TestCase):
             with self.assertRaises(Blocked):
                 fetch(PREVIEW, "health", SHA)
         self.assertEqual(connection.return_value.request.call_count, 3)
+
+    def test_release_checks_the_owner_entry_even_when_all_api_checks_pass(self):
+        shell = (f'<meta name="vayad-revision" content="{SHA}">'
+                 '<script type="module" crossorigin src="/assets/index-a_B123.js"></script>'
+                 '<div id="root"></div>').encode()
+
+        def response(body, status=200, mime="text/html"):
+            reply = Mock(status=status)
+            reply.headers.get_content_type.return_value = mime
+            reply.read.return_value = body
+            return reply
+
+        def run(home, owner):
+            with (patch("sys.argv", ["release_check", "production", "vayad.nasrinai.com", SHA]),
+                  patch("tools.release_check.check_head"),
+                  patch("tools.release_check.fetch", side_effect=lambda host, path, sha: self.production()[path]),
+                  patch("tools.release_check.http.client.HTTPSConnection") as connection,
+                  patch("builtins.print") as output):
+                client = connection.return_value
+                client.getresponse.side_effect = [home, owner]
+                main()
+                self.assertEqual([call.args for call in client.request.call_args_list], [("GET", "/"), ("GET", "/owner")])
+                for request in client.request.call_args_list:
+                    self.assertNotIn("Authorization", request.kwargs["headers"])
+                result = json.loads(output.call_args.args[0])
+                self.assertIs(result["release_authorized"], False)
+                self.assertEqual(result["owner_route"], "passed")
+
+        for failure in (response(b"not found", 404), response(shell, 302), response(shell, mime="application/json"),
+                        response(b"<html>Other app</html>"), response(shell.replace(SHA.encode(), b"b" * 40)),
+                        response(shell.replace(b"/assets/", b"https://invalid.example/assets/")),
+                        response(shell.replace(b"index-a_B123", b"index-other")), response(shell * 2),
+                        response(shell + b" " * 65536)):
+            with self.subTest(status=failure.status), self.assertRaisesRegex(SystemExit, "BLOCKED: .*/owner"):
+                run(response(shell), failure)
+        with self.assertRaisesRegex(SystemExit, "BLOCKED:"):
+            run(response(b"old site"), response(shell))
+        run(response(shell), response(shell))

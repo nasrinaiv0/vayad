@@ -30,7 +30,7 @@
 
 - [x] Test Apple and Google sandbox verification with synthetic receipts and provider responses. Keep complimentary grants separate from purchases. A grant cannot validate checkout.
 - [x] Direct subscription management, cancellation and refund requests to the store on the receipt. Web and Android show official Apple and Google Play destinations. The Apple app opens Apple subscription settings and Report a Problem. Account deletion never cancels a store subscription. The console protects external plans and can only change complimentary grants.
-- [ ] Configure monthly and annual products, localized prices and terms. Implement and test native checkout, restore, server verification, Apple transaction completion, Play acknowledgment, verified renewal notifications and durable reconciliation. Reflect cancellations at the store-confirmed end of access and process verified revocations. Apple and Google handle store refunds and cancellations. Test Free limits, one versus three accounts, upgrades, expiry, offline access and cross-device recovery. Keep checkout off until the [store test matrix](play-billing-sandbox.md#release-acceptance-record--29-december-2026) passes.
+- [ ] Configure monthly and annual products, localized prices and terms. Implement and test native checkout, restore, server verification, Apple transaction completion, Play acknowledgment, verified renewal notifications and durable reconciliation. Reflect cancellations at the store-confirmed end of access and process verified revocations. Apple and Google handle store refunds and cancellations. Test Free limits, one versus three accounts, upgrades, expiry, offline access and cross-device recovery. Use TestFlight and the Play internal track for checkout tests. Keep public sales off until the [store test matrix](play-billing-sandbox.md#release-acceptance-record--29-december-2026) passes.
 
 ## 5. Invoice automation and AI
 
@@ -49,9 +49,15 @@
 - [ ] Pass hosted checks on the combined commit. Test on physical iPhone Duo, iPhone, iPad, Mac, Android phone and foldable devices. Fold and rotate with an invoice, keyboard, sheet, and unsent message open. Check safe areas, large text, TalkBack, VoiceOver, offline behavior, low memory and installation over an existing app.
 - [ ] Refresh store assets for Premium. Verify provider agreements, privacy and data-safety disclosures, support and deletion URLs, terms, review access, build numbers and signing. Approve migration and release separately. A main merge deploys Vercel and can start a signed TestFlight upload and Android AAB build. Store submission is a separate decision.
 
+## Release evidence by version
+
+The owner reported passing device sign-in, service and reviewer checks without a matching build identifier. Repeat them on the candidate. The owner clarified that checkout still needs test builds. The [TestFlight upload of 110.1](https://github.com/nasrinaiv0/vayad/actions/runs/52190054205) and [Android bundle 109](https://github.com/nasrinaiv0/vayad/actions/runs/52174035009) predate checkout. Building a bundle does not prove Google accepted it.
+
+The candidate now separates the production owner and invoice app modules. Local builds opened both owner paths in Chromium, WebKit and Firefox. The anonymous release check requires matching HTML and API revisions. Both recovery and owner database prerequisites are checked on isolated fresh and upgraded installations.
+
 ## Read-only production checks
 
-Public health, support, terms, privacy and account deletion responded with HTTP 200 on the earlier deployment. The owner route returned 404. Public service reports showed AI configuration, preview automation and inactive live messaging and payments. No AI response, real delivery or payment was tested.
+Public health, support, terms, privacy and account deletion responded with HTTP 200 on the live deployment at 7faf1e19. Both /owner and /owner/ returned 404. Public service reports showed AI configuration, preview automation and inactive live messaging and payments. No AI response, real delivery or payment was tested.
 
 The hosted migration list ended at `follow_up_invoice`. Apply `20261228030000_account_recovery.sql` before `20261229101500_owner_releases.sql` only after approval. The Vercel variable inventory showed scheduler and mail key names, with deletion enablement, worker connection and Apple revocation keys absent. Names alone do not verify values. See [worker requirements](account-recovery-handoff.md).
 

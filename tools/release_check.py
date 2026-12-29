@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import sys
+from html.parser import HTMLParser
 
 REPO_REF = "/repos/nasrinaiv0/vayad/git/ref/heads/main"
 PROVIDER_KINDS = {"gmail": "email", "outlook": "email", "maya": "payment", "paymongo": "payment"}
@@ -97,6 +98,50 @@ def fetch(host, path, sha):
         connection.close()
 
 
+class AppShell(HTMLParser):
+    """Read only the public revision and entry module, without executing scripts."""
+
+    def __init__(self):
+        super().__init__()
+        self.revisions = []
+        self.modules = []
+        self.roots = 0
+
+    def handle_starttag(self, tag, attrs):
+        fields = dict(attrs)
+        if tag == "meta" and fields.get("name") == "vayad-revision":
+            self.revisions.append(fields.get("content"))
+        if tag == "script" and fields.get("type") == "module":
+            self.modules.append(fields.get("src"))
+        if tag == "div" and fields.get("id") == "root":
+            self.roots += 1
+
+
+def check_web(host, sha):
+    # The API can be healthy even when the owner rewrite is missing or serves an older app.
+    entry = None
+    for path in ("/", "/owner"):
+        connection = http.client.HTTPSConnection(host, timeout=10)
+        try:
+            connection.request("GET", path, headers={"Accept": "text/html", "Cache-Control": "no-cache"})
+            response = connection.getresponse()
+            if response.status != 200 or response.headers.get_content_type() != "text/html":
+                raise Blocked(f"Unexpected response at {path}")
+            body = response.read(65537)
+            if len(body) > 65536:
+                raise Blocked(f"Oversized page at {path}")
+            page = AppShell()
+            page.feed(body.decode("utf-8"))
+            page.close()
+            if (page.revisions != [sha] or page.roots != 1 or len(page.modules) != 1
+                    or not re.fullmatch(r"/assets/[a-zA-Z0-9_-]+[.]js", page.modules[0] or "")
+                    or (entry is not None and entry != page.modules[0])):
+                raise Blocked(f"Unexpected web application or revision at {path}")
+            entry = page.modules[0]
+        finally:
+            connection.close()
+
+
 def check_status(stage, data):
     if set(data) != set(PATHS) or data["health"] != {"status": "ok", "mode": "draft-only"}:
         raise Blocked("Health mismatch")
@@ -144,6 +189,7 @@ def main():
         verify_target(args.stage, args.host)
         check_head(args.sha)
         check_status(args.stage, {path: fetch(args.host, path, args.sha) for path in PATHS})
+        check_web(args.host, args.sha)
         check_head(args.sha)
     except Blocked as error:
         sys.exit(f"BLOCKED: {error}")
@@ -151,7 +197,7 @@ def main():
             ValueError, RecursionError):
         sys.exit("BLOCKED: unavailable source, deployment or invalid response")
     print(json.dumps({"stage": args.stage, "host": args.host, "sha": args.sha,
-                      "draft_smoke": "passed", "release_authorized": False}))
+                      "draft_smoke": "passed", "owner_route": "passed", "release_authorized": False}))
 
 
 if __name__ == "__main__":

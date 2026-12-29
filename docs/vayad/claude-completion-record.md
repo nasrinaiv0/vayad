@@ -1,5 +1,11 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Owner startup and release verification
+
+Codex reproduced a failed DOM removal when loading the built owner page. Vite had put shared code in the invoice entry, which ran alongside the owner console. The build now isolates both roots, rejects cross-imports and emits the full commit for the anonymous release smoke check. Both CSP cases passed in Chromium. The packaged sign-in page worked in Chromium, WebKit and Firefox at /owner and /owner/. This tests startup only. The production alias still returned 404. MFA and production access require a separate check.
+
+The forward migration workflow now fails on missing recovery or owner release prerequisites. All nine owner checks passed on fresh and upgraded PostgreSQL fixtures. The recovery-only fixture reproduced the gap. Hosted metadata still showed neither upgrade. No production change. The owner clarified that purchase testing awaits a checkout-enabled build. Treat earlier reported passes as unlinked to this candidate. Continue with sandbox checkout while keeping public distribution on hold.
+
 ## 29 December 2026 — Paid release hold and recovery verification
 
 Codex continued [PR #73](https://github.com/nasrinaiv0/vayad/pull/73) from 58a8ee76. The owner will create an ordinary account for store review. The console can grant complimentary access after MFA. Keep sign-in mandatory. Do not publish a Free-only substitute. The [review steps](store-review-access.md) and [purchase test matrix](play-billing-sandbox.md#release-acceptance-record--29-december-2026) distinguish complimentary review from actual checkout. Confirm Google Play's reusable access requirement before submission.
