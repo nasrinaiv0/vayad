@@ -114,7 +114,8 @@ def check_status(stage, data):
         if (not isinstance(current, dict) or current.get("mode") != "draft-only" or current.get("verified_identity") is not True
                 or current.get("ai_assistant") is not True
                 or set(current) != {"mode", "verified_identity", "ai_assistant", "ai_designs_configured",
-                                    "ai_backgrounds_configured", PRODUCTION_ONLY, *DISABLED}
+                                    "ai_backgrounds_configured", "message_apps", PRODUCTION_ONLY, *DISABLED}
+                or current["message_apps"] != []
                 or not isinstance(current["ai_designs_configured"], bool)
                 or not isinstance(current["ai_backgrounds_configured"], bool)
                 or (current["ai_backgrounds_configured"] and not live)
