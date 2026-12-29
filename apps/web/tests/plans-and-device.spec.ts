@@ -1,7 +1,7 @@
 import {invoices, keepBook} from './invoiceBook';
 import {prepare,identity,skipSetupToHome} from './sessionFixture';
 import {expect, test} from '@playwright/test';
-import {answerSender, editLine, reviewPage} from './helpers';
+import {answerSender, editLine, reviewPage, setDetails} from './helpers';
 import AxeBuilder from '@axe-core/playwright';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
@@ -208,27 +208,44 @@ test('Free releases its one account spot after logout and accepts a different lo
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('vayad.accountSlots.v1')!).ids)).toHaveLength(1);
 });
 
-test('a second paid account cannot reuse that slot after downgrading to Free',async ({page})=>{
+test('a second Premium account keeps its own invoice and one spot through downgrade and upgrade',async ({page})=>{
   const {login,setPaid}=await prepare(page,true);
   for (const n of [1,2]) {
     await login(n);
-    await page.getByText('Skip for now').click();
+    await skipSetupToHome(page);
     await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
     if (n===1) {
       await page.locator('.profile').click();
       await page.getByRole('button',{name:'Use another account'}).click();
     }
   }
+  await page.goto('/#invoices/new');
+  await setDetails(page,{client:'My private invoice'});
+  const draft=()=>page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),identity(2));
+  await expect.poll(draft).toContain('My private invoice');
+  const slots=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('vayad.accountSlots.v1')!));
+  const before=await slots();
+  expect(before.ids).toHaveLength(2);
   setPaid(false);
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(slots).toMatchObject({ids:[before.active],active:before.active});
+  await expect(page.locator('.bill-to')).toContainText('My private invoice');
+  await page.context().clearCookies();
+  await page.goto('/#signin');
+  await page.reload();
+  await login(1);
   await expect(page.getByText(/one account on this device/i)).toBeVisible();
   await expect(page.locator('.app-header')).toHaveCount(0);
-  // This account was open here before, so its records are on this device and leaving asks first.
   await page.getByRole('button',{name:'Use another account'}).click();
-  await page.getByRole('dialog').getByRole('button',{name:'Log out and clear'}).click();
-  await login(1);
+  expect(await draft()).toContain('My private invoice');
+  await login(2);
   await expect(page.locator('.app-header')).toBeVisible();
   await expect(page.getByLabel('Ask AI or create an invoice')).toHaveCount(0);
+  setPaid(true);
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to')).toContainText('My private invoice');
 });
 
 test('a failed plan check never shows a paid account the Free device limit or closes an open workspace',async ({page})=>{

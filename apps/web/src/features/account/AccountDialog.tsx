@@ -36,16 +36,17 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   const onlyOnDevice = useOnlyOnDevice(user?.id);
   const [adding, setAdding] = useState(false);
   async function logout(keepSpot = false) {
+    if (!user) return;
     const records = onlyOnDevice();
     if (records.length) { setAdding(keepSpot); setClears(records); return; }
     setBusy(true);
-    const ok = await (keepSpot ? switchPremiumAccount : signOut)().catch(() => false);
+    const ok = await (keepSpot ? switchPremiumAccount : signOut)(user.id).catch(() => false);
     setBusy(false);
     if (!ok) { setMessage('Sign-out failed. Try again.'); return; }
     onClose();
   }
 
-  if (clears.length) return <LogoutDialog clears={clears} leave={adding ? switchPremiumAccount : signOut} onBack={() => setClears([])} onClose={onClose}
+  if (user && clears.length) return <LogoutDialog owner={user.id} clears={clears} leave={adding ? switchPremiumAccount : signOut} onBack={() => setClears([])} onClose={onClose}
     onOpenDraft={() => { onClose(); onOpen({view: 'invoice-editor'}); }}/>;
   if (user && !fixtureWorkspace) return <AccountPanel user={user} paid={paid} busy={busy} message={message}
     logout={() => void logout()} switchAccount={() => void logout(paid)} close={onClose} open={route=>{onClose(); onOpen(route);}}/>;

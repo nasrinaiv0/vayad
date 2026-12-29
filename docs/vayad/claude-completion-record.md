@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Protect work across sign-in changes
+
+Checked Android provider return, device reservations, Premium boundaries, vault failures, logout and locked work in Chromium. The Android checks use a simulated bridge. Sign-in on a physical device remains open. The next change should open the sign-in screen before leaving the current account.
+
 ## 29 December 2026 — Apple product page and protected account recovery
 
 An independent iOS audit found that an expired login or downgrade could block the owner of a locked invoice. Ten session tests in the isolated Swift harness now cover the owner marker, file ownership, paid to Free transitions, older files, blocked secondary logins and logout before unlock. Five test checkout state cases also passed using simulated transactions. The toolchain used local vault, draft and chat fixtures. Run Xcode for the full app. Store metadata instructions and open requirements are in [Apple review](apple-review.md). App Store Connect was not edited. A passing local check does not verify what a reviewer will see.

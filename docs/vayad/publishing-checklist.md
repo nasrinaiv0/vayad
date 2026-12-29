@@ -10,6 +10,7 @@
 - [x] Support Apple, Google and email codes. Test Android external-browser callbacks, one-time verifier handling, cancellation and logout with synthetic identities. Add Apple code entry, AutoFill, paste and a branded email template.
 - [x] Check public hosted sign-in settings. Apple, Google and email are enabled and anonymous sign-in is off. Both OAuth requests reached the expected providers with the Android return address requested. Checks stopped before sign-in.
 - [x] Release the current device place on logout. Restore access after an older clean logout. Distinguish Free replacement, Premium switching, a full device and an expired session in automated tests.
+- [x] Protect an expired session’s local work on an attempted account change, including when the new user has Premium. Recheck after a secure storage failure and on downgrade.
 - [ ] Verify hosted Google and Apple clients, final callback allowlist, SMTP and actual delivery of the branded email. Check OTP on a fresh install and an upgrade. Revoke sign-in, log out, press Back and confirm no private content returns.
 - [ ] The owner will create a dedicated ordinary account and grant Premium through the MFA console. Verify [repeatable review access](store-review-access.md) on both stores. [Google Play](https://support.google.com/googleplay/android-developer/answer/15748846) requires reusable access without one-time codes.
 

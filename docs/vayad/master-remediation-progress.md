@@ -69,3 +69,7 @@ Codex continued 5f25e330 on PR 73. An old device association survived a successf
 ## 29 December 2026 · Apple product page and protected account recovery
 
 Codex continued 9a10c7f4 after an Apple rejection on another product. The English listing now includes the standard app license, Vayad terms and privacy. The iOS and Mac Plans page links to all three. Local tests include a second locale missing its license. A read-only inspection checks the exact remote app and version and all returned language records, with a separate anonymous page check. The [Apple handoff](apple-review.md) explains which checks still need a private environment. All 71 focused repository tests and the local store checker passed. Apple and the four Vayad public pages returned the expected titles over HTTPS. No App Store Connect credentials were available here.
+
+## 29 December 2026 · Protect work across sign-in changes
+
+Android and web now tie logout to the outgoing identity and clean up once. A late browser response, a changed plan or a failed secure-storage read cannot authorize removal of someone else’s work. A Premium account that returns on Free retains its own work. Device credentials stay behind the native vault. All 34 targeted browser cases passed against isolated synthetic users.

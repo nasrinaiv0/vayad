@@ -41,7 +41,8 @@ function blockVault() {
   listeners.forEach(listener => listener());
 }
 export const androidSessionPresent = () => hasCredentials && !vaultBlocked;
-export const useVaultBlocked = () => useSyncExternalStore(subscribe, () => vaultBlocked);
+export const isVaultBlocked = () => vaultBlocked;
+export const useVaultBlocked = () => useSyncExternalStore(subscribe, isVaultBlocked);
 
 async function bounded<T>(request:Promise<T>): Promise<T> {
   let timeout:number|undefined;

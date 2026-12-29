@@ -85,6 +85,36 @@ test('Android provider cancellation offers retry and keeps the account closed',a
   await expect(page.locator('.app-header')).toHaveCount(0);
 });
 
+test('Android ignores an in-flight browser return after switching to an email code',async ({page})=>{
+  await page.addInitScript(()=>{
+    let value:string|null=null, pending=false;
+    const VayadSecureSession={
+      read:async()=>({value}),write:async(input:{value:string})=>{value=input.value;},clear:async()=>{value=null;},
+      openProvider:async()=>{pending=true;},cancelProvider:async()=>{pending=false;},
+      takeProvider:async()=>pending ? new Promise(resolve=>{
+        Reflect.set(window,'finishReturn',()=>resolve({code:'old-code',verifier:'d'.repeat(43)}));
+      }) : {},
+    };
+    Object.assign(window,{Capacitor:{getPlatform:()=> 'android',Plugins:{VayadSecureSession}}});
+  });
+  await prepare(page);
+  let exchanged=false;
+  await page.route('**/auth/v1/token?grant_type=pkce',r=>{
+    exchanged=true;
+    return r.fulfill({json:grant()});
+  });
+  await button(page,'Continue with Google').click();
+  await page.evaluate(()=>window.dispatchEvent(new Event('vayadProviderReturn')));
+  await page.waitForFunction(()=>'finishReturn' in window);
+  await page.getByLabel('Email address').fill(email);
+  await button(page,'Email me a sign-in code').click();
+  await expect(page.getByLabel('Sign-in code')).toBeEditable();
+  await page.evaluate(()=>Reflect.get(window,'finishReturn')());
+  await page.getByLabel('Sign-in code').fill('123456');
+  await expect(button(page,'Skip for now')).toBeVisible();
+  expect(exchanged).toBe(false);
+});
+
 test('Android keeps only Vayad credentials even with a large provider grant, and logout survives restart', async ({page}) => {
   let saved: string | null = null;
   await page.exposeFunction('readSession', () => ({value:saved}));
@@ -135,7 +165,7 @@ test('Android keeps only Vayad credentials even with a large provider grant, and
   await page.getByRole('banner').getByRole('button',{name:/account/i}).click();
   await expect(page.getByText('person2@example.test',{exact:true})).toBeVisible();
   await expect(page.getByText('person1@example.test',{exact:true})).toHaveCount(0);
-  await page.screenshot({path:test.info().outputPath('android-switch.png')});
+  await page.screenshot({path:test.info().outputPath('android-switch.png'),animations:'disabled'});
   await button(page,'Use another account').click();
   await expect(page.getByLabel('Email address')).toBeVisible();
   expect(saved).toBeNull();

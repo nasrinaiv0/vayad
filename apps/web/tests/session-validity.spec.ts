@@ -155,34 +155,49 @@ for (const delayed of [false,true]) test(delayed
   await expect(page.getByText(/verify your session/)).toHaveCount(0);
 });
 
-test('retrying a temporary Android vault failure preserves the saved session',async({page})=>{
+for (const failure of ['restart', 'logout read', 'logout clear']) {
+test('retrying an Android vault failure preserves the saved session and its spot during ' + failure,async({page})=>{
   let value:string|null=null;
   let blocked=false;
   await page.exposeFunction('readSavedSignIn',()=>{
-    if(blocked)throw new Error('Locked');
+    if(blocked && failure !== 'logout clear')throw new Error('Locked');
     return {value};
   });
   await page.exposeFunction('writeSavedSignIn',(update:{value:string})=>{value=update.value;});
-  await page.exposeFunction('clearSavedSignIn',()=>{value=null;});
+  await page.exposeFunction('clearSavedSignIn',()=>{
+    if (blocked && failure === 'logout clear') throw new Error('Locked');
+    value=null;
+  });
   await page.addInitScript(()=>{
     const VayadSecureSession={read:Reflect.get(window,'readSavedSignIn'),write:Reflect.get(window,'writeSavedSignIn'),clear:Reflect.get(window,'clearSavedSignIn')};
     Object.assign(window,{Capacitor:{getPlatform:()=> 'android',Plugins:{VayadSecureSession}}});
   });
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
+  const records=()=>page.evaluate(id=>[localStorage.getItem('vayad.accountSlots.v1'),localStorage.getItem('vayad.record-version.'+id)],identity(1));
+  const before=await records();
+  expect(before.every(Boolean)).toBe(true);
   const saved=value;
   expect(saved).toBeTruthy();
-  blocked=true;
-  await page.goto('/#signin');
-  await page.reload();
+  if (failure === 'restart') {
+    blocked=true;
+    await page.goto('/#signin');
+    await page.reload();
+  } else {
+    await page.getByRole('banner').getByRole('button',{name:/account/i}).click();
+    blocked=true;
+    await page.getByRole('button',{name:'Log out',exact:true}).click();
+  }
   await expect(page.getByRole('alert')).toContainText('secure storage',{timeout:14500});
   expect(value).toEqual(saved);
+  expect(await records()).toEqual(before);
   blocked=false;
   await page.getByRole('button',{name:'Try again'}).click();
   await expect(page.locator('.app-header')).toBeVisible();
   expect(value).toEqual(saved);
 });
+}
 
 test('a rejected totals session closes an open editor, keeps what was typed and writes nothing afterwards',async({page})=>{
   const {login}=await prepare(page);

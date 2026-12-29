@@ -40,7 +40,7 @@ export function ProfilePanel({user, demoActive, onOpen, onSignIn}: {
           sub="Logs out and frees one of your account spots" onClick={() => setRemoving(true)}/>}
       </ul>
     </Block>}
-    {user && <RemoveDialog open={removing} onClose={() => setRemoving(false)}/>}
+    {user && <RemoveDialog owner={user.id} open={removing} onClose={() => setRemoving(false)}/>}
   </div>;
 }
 
@@ -80,7 +80,7 @@ function ProfileForm({user}: {user: User}) {
   </form>;
 }
 
-function RemoveDialog({open, onClose}: {open: boolean; onClose: () => void}) {
+function RemoveDialog({owner, open, onClose}: {owner: string; open: boolean; onClose: () => void}) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -88,7 +88,7 @@ function RemoveDialog({open, onClose}: {open: boolean; onClose: () => void}) {
     setBusy(true);
     setFailed(false);
     try {
-      if (!await signOut()) setFailed(true);
+      if (!await signOut(owner)) setFailed(true);
     } catch {
       setFailed(true);
     } finally {

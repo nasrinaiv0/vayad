@@ -95,6 +95,6 @@ export function SettingsIndex({user, demoActive, onOpen, exitTo}: {
         </section>}
       </div>
     </div>
-    {clears && <LogoutDialog {...(clears.length ? {clears} : {})} onClose={() => setClears(null)} onOpenDraft={() => onOpen({view: 'invoice-editor'})}/>}
+    {user && clears && <LogoutDialog owner={user.id} {...(clears.length ? {clears} : {})} onClose={() => setClears(null)} onOpenDraft={() => onOpen({view: 'invoice-editor'})}/>}
   </section>;
 }

@@ -43,16 +43,22 @@ test('a sign-in that ends by itself locks the invoice and gives it back to the s
   await expect(page.locator('.bill-to')).toContainText('Haven Coffee');
 });
 
-test('it is the same while the page stays open, and someone else finds nothing', async ({page}) => {
+test('a Premium sign-in cannot replace locked work while the page stays open', async ({page}) => {
   const session = await write(page);
   await endIt(page);
   await page.evaluate(async client => { const {workspace} = await import(client); await workspace.auth.refreshSession(); }, '/apps/web/src/utils/supabase/client.ts');
   await expect(page.getByRole('alert')).toHaveText('Your sign-in ended. Sign in again to go on with your invoice.');
   expect(await kept(page)).toBeGreaterThan(0);
-  // Premium has room for a second account on this device, so this one gets in.
   session.setPaid(true);
   await session.login(2);
-  await expect.poll(() => kept(page)).toBe(0);
+  await expect(page.getByRole('heading', {name:'Work locked'})).toBeVisible();
+  await expect(page.locator('.bill-to,.app-header')).toHaveCount(0);
+  expect(await kept(page)).toBeGreaterThan(0);
+  await page.getByRole('button', {name:'Use another account'}).click();
+  await session.login(1);
+  await expect(page.locator('.app-header')).toBeVisible();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to')).toContainText('Haven Coffee');
 });
 
 test('signing in with the wrong address doesn’t cost the invoice when this device has no place for that account', async ({page}) => {
@@ -80,6 +86,33 @@ async function deny(page: Page) {
   await expect(page.getByRole('alert')).toContainText('Sign in again to go on.');
   await expect(page.locator('.bill-to,.app-header,[role=dialog]')).toHaveCount(0);
   await page.unroute('**/api/v1/draft/invoice-totals');
+}
+
+for (const problem of ['plan unavailable', 'session_not_found', 'user_not_found']) {
+  test('a second account leaves the locked invoice and its spot intact after ' + problem, async ({page}) => {
+    const session = await write(page);
+    const slots = () => page.evaluate(() => localStorage.getItem('vayad.accountSlots.v1'));
+    const before = await slots();
+    await endIt(page);
+    await page.reload();
+    await expect(form(page)).toBeEditable();
+    const plan = problem === 'plan unavailable';
+    const path = plan ? '**/api/v1/capabilities' : '**/auth/v1/user';
+    await page.route(path, route => route.fulfill({status: plan ? 503 : 403, json: {error_code: problem, msg: problem}}));
+    await session.login(2);
+    if (plan) {
+      await page.getByRole('button', {name: 'Log out', exact: true}).click();
+      await page.getByRole('button', {name: 'Log out and clear'}).click();
+    }
+    await expect(form(page)).toBeEditable();
+    expect(await slots()).toBe(before);
+    expect(await kept(page)).toBeGreaterThan(0);
+    await page.unroute(path);
+    await session.login(1);
+    await expect(page.locator('.app-header')).toBeVisible();
+    await page.goto('/#invoices/new');
+    await expect(page.locator('.bill-to')).toContainText('Haven Coffee');
+  });
 }
 
 test('a sign-in the service refuses is renewed without losing the invoice', async ({page}) => {

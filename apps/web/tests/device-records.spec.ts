@@ -355,16 +355,15 @@ test('the next person to get in on a shared computer finds nothing of the last o
   await action(page,'Use another account').click();
   await expect(page.getByLabel('Email address')).toBeEditable();
   expect(await kept(page)).toContain('vayad.draft.'+identity(1));
-  // With a place on the device, the next person starts with a clean one.
+  // A spare Premium slot must not erase another person's locked work.
   session.setPaid(true);
   await session.login(2);
-  // The header can appear while the new account's profile loads. Setup replaces it.
-  const skip = action(page,'Skip for now');
-  await expect(skip).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Work locked'})).toBeVisible();
   await expect(page.locator('body')).not.toContainText('Private content');
-  await expect.poll(()=>kept(page)).toEqual([]);
-  await skip.click();
-  await expect(page.locator('.app-header')).toBeVisible();
-  await expect(page.locator('body')).not.toContainText('Private content');
-  expect(await kept(page)).toEqual([]);
+  expect(await kept(page)).toContain('vayad.draft.'+identity(1));
+  await action(page,'Use another account').click();
+  await session.login(1);
+  await expect(page.getByRole('banner')).toBeVisible();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to')).toContainText('Private content');
 });

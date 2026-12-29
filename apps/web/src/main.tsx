@@ -26,9 +26,8 @@ import {endSignIn, signOut, useWorkspaceIdentity} from './features/account/priva
 import {AuthenticatorChallenge} from './features/account/AuthenticatorChallenge';
 import {SignInFeedback} from './features/account/SignInCelebration';
 import type {WorkspaceChoice} from './features/account/AccountDialog';
-import {clearDraft, demoDraftOwner, DraftProvider} from './lib/draft';
-import {isLeaving} from './lib/leftRecords';
-import {clearProfile, ProfileProvider} from './lib/profile';
+import {demoDraftOwner, DraftProvider} from './lib/draft';
+import {ProfileProvider} from './lib/profile';
 import {followBarColour, useBarColour} from './lib/barColour';
 import {keepFocus} from './lib/keepFocus';
 import {useApplyPreferences} from './lib/preferences';
@@ -59,7 +58,7 @@ function AccountWorkspace({owner, user, identityResolved}: {owner: string; user:
 }
 
 /** The page in place of the app while the sign-in can't be trusted. The invoice waits behind it. */
-function AccessRetry({denied, busy, failed, onLeave}: {denied: boolean; busy: boolean; failed: boolean; onLeave: (leave: () => Promise<boolean>) => void}) {
+function AccessRetry({owner, denied, busy, failed, onLeave}: {owner: string | null; denied: boolean; busy: boolean; failed: boolean; onLeave: (leave: () => Promise<boolean>) => void}) {
   return <main className="access-retry">
     <p role="alert">{denied ? 'Your sign-in has to be renewed. Sign in again to go on. What you were working on waits on this device.'
       : 'We couldn’t verify your session. Check your connection.'}</p>
@@ -67,7 +66,7 @@ function AccessRetry({denied, busy, failed, onLeave}: {denied: boolean; busy: bo
       : <button type="button" className="button primary" disabled={busy} onClick={() => location.reload()}>Try again</button>}
     <p>Logging out clears this account’s invoice, contacts, logo and profile on this device. What you saved online stays.</p>
     {failed && <p role="alert">That didn’t work. Check your connection and try again.</p>}
-    <button type="button" className="button ghost" disabled={busy} onClick={() => onLeave(signOut)}>Log out</button>
+    <button type="button" className="button ghost" disabled={busy} onClick={() => onLeave(owner ? () => signOut(owner) : endSignIn)}>Log out</button>
     <nav aria-label="Account help"><a href="/support">Help Center</a><a href="/delete-account">Account deletion</a></nav>
   </main>;
 }
@@ -118,21 +117,17 @@ function Root() {
   }, [resolved, user, unavailable]);
   const previous = useRef<string | null>(null);
   const account = user?.id ?? challengeFor;
-  // Passive effects run after the outgoing editor has flushed its pending writes.
+  // Record cleanup belongs to confirmed logout or successful device admission.
+  // A different identity may still be refused its spot or its plan check.
   useEffect(() => {
     if (!resolved || vaultBlocked) return;
     const old = previous.current;
     if (old && old !== account) {
-      // A sign-in that ended by itself leaves the records where they are, for the same person.
-      if (account || isLeaving()) {
-        clearDraft(old);
-        clearProfile(old);
-      }
       try { for (const key of ['vayad.mail.pending', 'vayad.apple.pending']) sessionStorage.removeItem(key); } catch { /* unavailable */ }
     }
     previous.current = account;
   }, [account, resolved, vaultBlocked]);
-  if (unavailable) return <AccessRetry denied={unavailable === 'denied'} busy={signingOut} failed={logoutFailed} onLeave={leave => void leaveSession(leave)}/>;
+  if (unavailable) return <AccessRetry owner={resolved ? account : null} denied={unavailable === 'denied'} busy={signingOut} failed={logoutFailed} onLeave={leave => void leaveSession(leave)}/>;
   if (!resolved && !fixtureWorkspace) return <Boot/>;
   if (challengeFor) return <AuthenticatorChallenge key={challengeFor}/>;
   if (user && identity.suspended) return <Suspense fallback={<Boot/>}>

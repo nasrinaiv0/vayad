@@ -1,4 +1,4 @@
-import {android, androidSessionKey, androidStorage, openAndroidProvider, cancelAndroidProvider, takeAndroidProvider} from '../../utils/android';
+import {android, androidSessionKey, androidStorage, isVaultBlocked, openAndroidProvider, cancelAndroidProvider, takeAndroidProvider} from '../../utils/android';
 import {accountStatus, type Suspended} from './recovery';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {isAuthSessionMissingError, type AuthError, type Session, type User} from '@supabase/supabase-js';
@@ -7,7 +7,7 @@ import {priceAtCurrencyPrecision, type Draft} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {isObject, observeSessionDenial} from '../../lib/api';
 import {storeBeforeLock} from '../../lib/deviceRecords';
-import {forgetAccounts, forgetSuspendedAccount, leaveForGood} from '../../lib/leftRecords';
+import {forgetAccount, leaveForGood} from '../../lib/leftRecords';
 import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {parseSignInReturn, signInFailure, type SignInReturn} from './signInReturn';
 export type {SignInReturn} from './signInReturn';
@@ -115,8 +115,11 @@ export function useWorkspaceIdentity(signedOutPath = '/#signin') {
       // Do not hold the Supabase auth callback lock during network I/O.
       void Promise.resolve().then(async () => {
         const {data, error} = await client.auth.getUser(next.access_token);
-        // Someone ended this sign-in on purpose, from another device. The SDK has signed out by now.
-        if (isAuthSessionMissingError(error) && !accepted.current) forgetAccounts();
+        // A remote revocation emits SIGNED_OUT inside getUser. Only that immediate
+        // transition can remove the revoked owner's records, never a later login.
+        if (isAuthSessionMissingError(error) && generation === current + 1 && !accepted.current && !verifying) {
+          forgetAccount(next.user.id);
+        }
         if (generation !== current) return;
         if (error || !data.user || data.user.is_anonymous || data.user.id !== next.user?.id) {
           if (error && error.status !== 401 && error.status !== 403 && error.status !== 404) throw error;
@@ -124,7 +127,7 @@ export function useWorkspaceIdentity(signedOutPath = '/#signin') {
           // every denial a fresh form even when the loading view never mounted.
           setRejection(current);
           // The account is gone, so nobody can come back for its records.
-          if (error?.code === 'user_not_found') forgetAccounts();
+          if (error?.code === 'user_not_found') forgetAccount(next.user.id);
           accept(null);
           await client.auth.signOut({scope:'local'});
           return;
@@ -142,7 +145,7 @@ export function useWorkspaceIdentity(signedOutPath = '/#signin') {
         const status = challenge ? null : await accountStatus(next.access_token);
         if (generation !== current) return;
         const locked = status && status.status !== 'active' ? status : null;
-        if (locked) forgetSuspendedAccount(data.user.id);
+        if (locked) forgetAccount(data.user.id);
         setSuspended(locked);
         setReady(status?.status === 'active' && status.ready);
         accept({...grant, user:data.user});
@@ -311,7 +314,10 @@ const returnUrl = () => window.location.origin + '/';
 
 export async function signInWithProvider(provider: OAuthProvider): Promise<boolean> {
   if (!workspace || exchanging) return false;
-  if (android) return openAndroidProvider(provider);
+  if (android) {
+    androidAttempt++;
+    return openAndroidProvider(provider);
+  }
   const {error} = await workspace.auth.signInWithOAuth({provider, options: {
     redirectTo: returnUrl(), ...(provider === 'apple' ? {scopes: 'name email'} : {queryParams:{prompt:'select_account'}}),
   }});
@@ -350,6 +356,7 @@ function result(error: AuthError | null): EmailAuthResult {
 export async function sendEmailCode(email: string, existingOnly = false): Promise<EmailAuthResult> {
   if (!workspace) return {ok: false, reason: 'disabled'};
   if (exchanging) return {ok:false,reason:'unknown'};
+  if (android) androidAttempt++;
   await cancelAndroidProvider();
   const {error} = await workspace.auth.signInWithOtp({email, options: {shouldCreateUser: !existingOnly, emailRedirectTo: returnUrl() + (existingOnly ? '?request=delete-account' : '')}});
   return result(error);
@@ -386,16 +393,18 @@ async function completeSignInRedirect(): Promise<SignInReturn> {
 // Capacitor delivers the cold-start intent before React mounts and signals warm
 // returns without exposing any credential in a browser event or the WebView URL.
 let exchanging = false;
-async function completeAndroidReturn(): Promise<SignInReturn> {
+// Native cancellation clears the verifier, but a bridge response can already be on its way.
+let androidAttempt = 0;
+async function completeAndroidReturn(attempt:number): Promise<SignInReturn> {
   if (!workspace || !androidStorage || exchanging) return 'none';
   const result = await takeAndroidProvider();
-  if (!result || (!result.retry && !result.code)) return 'none';
+  if (attempt !== androidAttempt || !result || (!result.retry && !result.code)) return 'none';
   if (exchanging || location.hash==='#settings/delete') return 'none';
   exchanging = true;
   const key = androidSessionKey + '-code-verifier';
   try {
     const {data, error} = await workspace.auth.getSession();
-    if (error || data.session) return 'none';
+    if (attempt !== androidAttempt || isVaultBlocked() || error || data.session) return 'none';
     if (!result.code || !result.verifier || !/^[a-zA-Z0-9_-]{43}$/.test(result.verifier)) return 'denied';
     // Restore the SDK's in-memory PKCE slot only for this one native exchange.
     await androidStorage.setItem(key, JSON.stringify(result.verifier));
@@ -409,7 +418,9 @@ async function completeAndroidReturn(): Promise<SignInReturn> {
 }
 
 async function androidReturn(): Promise<SignInReturn> {
-  const result = await completeAndroidReturn().catch(()=>'failed' as const);
+  const attempt = androidAttempt;
+  const result = await completeAndroidReturn(attempt).catch(()=>'failed' as const);
+  if (attempt !== androidAttempt) return 'none';
   if (result !== 'none' && result !== 'signed-in') {
     if (!location.hash) history.replaceState(history.state, '', '/#signin');
     window.dispatchEvent(new CustomEvent('vayadProviderFailed'));
@@ -425,12 +436,13 @@ export const signInRedirect: Promise<SignInReturn> =
 /** Ends the sign-in. What the account keeps on this device stays, locked, for when the same person signs in again. */
 export async function endSignIn(): Promise<boolean> {
   if (!workspace) return false;
+  if (android) androidAttempt++;
   const {error} = await workspace.auth.signOut({scope: 'local'});
-  return !error;
+  return !error && !isVaultBlocked();
 }
 
 /** Logs out, and takes what the account keeps on this device. Every place that offers this says so first. */
-export const signOut = (): Promise<boolean> => leaveForGood(endSignIn);
+export const signOut = (owner: string): Promise<boolean> => leaveForGood(owner, endSignIn);
 
 /** Premium may remember a place, never a second credential or the outgoing workspace. */
-export const switchPremiumAccount = (): Promise<boolean> => leaveForGood(endSignIn, true);
+export const switchPremiumAccount = (owner: string): Promise<boolean> => leaveForGood(owner, endSignIn, true);
