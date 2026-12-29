@@ -24,7 +24,7 @@ export async function prepare(page:Page, paid=false, name='River Lane') {
     if(path==='/auth/v1/user')return r.fulfill({json:user});
     if(path==='/auth/v1/logout')return r.fulfill({status:204,body:''});
     // Every plan records which terms the person agreed to; terms-acceptance.spec.ts checks that request.
-    if(path.startsWith('/rest/') && path!=='/rest/v1/rpc/accept_terms') requests.push(path);
+    if(path.startsWith('/rest/') && path!=='/rest/v1/rpc/accept_terms' && path!=='/rest/v1/rpc/release_notice') requests.push(path);
     return r.fulfill({json:path.startsWith('/rest/')?[]:{}});
   });
   await page.context().route('**/api/v1/capabilities',async r=>{

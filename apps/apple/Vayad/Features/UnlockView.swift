@@ -1,3 +1,4 @@
+import LocalAuthentication
 import SwiftUI
 
 /// A saved sign-in waits here. Face ID starts by itself once, and after a cancel the button asks again.
@@ -17,11 +18,15 @@ struct UnlockView: View {
                          : "Your session ended to keep your account safe. Your invoice is waiting.")
                         .vayadFont(.callout).foregroundStyle(Look.inkSoft)
                 }
-                Button { open() } label: { Text(account.busy ? "Opening…" : "Open Vayad").frame(maxWidth: .infinity) }
-                    .buttonStyle(.vayadPrimary).disabled(account.busy)
-                if !account.message.isEmpty { SettingsAnswerLine(answer: SettingsAnswer(words: account.message, isProblem: true)) }
+                DeviceUnlockButtons(busy: account.busy || appLock.authenticating, open: open)
+                if let message = appLock.message {
+                    SettingsAnswerLine(answer: SettingsAnswer(words: message, isProblem: true))
+                } else if !account.message.isEmpty {
+                    SettingsAnswerLine(answer: SettingsAnswer(words: account.message, isProblem: true))
+                }
                 Button("Sign in another way") { account.endSignIn() }
-                    .buttonStyle(.plain).vayadFont(.callout, .semibold).foregroundStyle(Look.link).frame(minHeight: Look.control).disabled(account.busy)
+                    .buttonStyle(.plain).vayadFont(.callout, .semibold).foregroundStyle(Look.link).frame(minHeight: Look.control)
+                    .disabled(account.busy || appLock.authenticating)
             }
             .multilineTextAlignment(.center).padding(24)
             .frame(maxWidth: 440).frame(maxWidth: .infinity)
@@ -31,14 +36,17 @@ struct UnlockView: View {
         .onChange(of: phase, initial: true) {
             if phase == .background { asked = false }
             guard phase == .active, !asked else { return }
-            open()
+            open(.owner)
         }
         .onDisappear { account.recordTerms() }
     }
 
-    private func open() {
+    private func open(_ method: DeviceUnlock) {
         asked = true
-        let passed = appLock.takeVerified()
-        Task { await account.resume(passed) }
+        Task {
+            guard let passed = await appLock.authorizeSavedSession(using: method) else { return }
+            guard account.awaitsUnlock, !account.busy, !appLock.locked else { passed.invalidate(); return }
+            await account.resume(passed)
+        }
     }
 }

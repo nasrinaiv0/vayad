@@ -79,7 +79,7 @@ export function EmailProvider({provider, user, onSignIn, onOpen}: {provider: 'gm
     <MailProviderPage provider={provider} owner={user?.id ?? null} available={available} onSignIn={onSignIn} onOpen={onOpen}/></Suspense>;
 }
 
-export function ServiceStatus() {
+export function ServiceStatus({helpEnabled=true}: {helpEnabled?:boolean}) {
   const {state, retry} = useSettingsStatus();
   if (state.failed) return <StatusUnavailable retry={retry}/>;
   if (!state.data) return <PanelSkeleton label="Checking service status" rows={3}/>;
@@ -87,7 +87,7 @@ export function ServiceStatus() {
   const email = capabilities.email_live || capabilities.invoice_email_configured || capabilities.mailboxes_configured;
   return <div className="panel-stack"><Info rows={[
     ['Vayad service', 'Working'],
-    ['Aries AI', ai.help ? 'On' : 'Off'],
+    ['Aries AI', helpEnabled && ai.help ? 'On' : 'Off'],
     ['Email to clients', email ? 'On' : 'Off'],
     ['Automation', automation === 'preview-only' ? 'Preview only' : automation],
     ['Payments', capabilities.payments_live ? 'On' : 'Off'],

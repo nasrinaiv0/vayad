@@ -30,6 +30,22 @@ Codex traced the [last main upload](https://github.com/nasrinaiv0/vayad/actions/
 
 On `codex/testflight-preflight` the Apple scripts check both targets, build, app identity, privacy file, capabilities, signature and profile before delivery. Only the verified IPA goes to Apple's validation and upload commands. Existing RSA distribution keys can be reused. Profile replacement is limited to the correct App ID, type and name. The new local tests simulate Apple. They reproduced missing widgets, stale profiles, mismatched builds and unchecked re-export. Check the PR for the current commit, macOS and CI results. A merge also deploys main and starts the real Apple workflow. The owner must approve both. No database or Android build change.
 
+## 28 December 2026 — Passwordless console and sign-in boundary
+
+Codex · [PR #68](https://github.com/nasrinaiv0/vayad/pull/68). Owner correction after `5ff9b008`. The [developer console](developer-console.md) offers email codes for existing accounts only, then checks a fresh authenticator code and the server owner role. Removed guest invoices, tester invitations and reviewer controls across all clients, the API, generated contracts, workflows and database files. No migration is introduced by this PR. The public route test and console login test each failed before the change.
+
+The production web build, type check, route lint and migration checksums passed locally. Synthetic browser checks exercised the email form, rejected codes and fresh MFA. The first suite still expected the withdrawn reviewer control and ran during the removal. Use the clean rerun and [current PR checks](https://github.com/nasrinaiv0/vayad/pull/68/checks) for acceptance. The iPad job was cancelled on the previous head. No real account, live service, signing or production data was involved.
+
+Codex ran 261 repository and API checks, all passing with one Starlette deprecation warning. The layout check at `c111189e` still looked for the removed switch in Overview. Verify the Overview grid itself and check the grouped account label under Accounts. Recheck both sizes on Chromium, WebKit and Firefox. The local suite also encountered 30-second timeouts during simultaneous builds, so use the latest CI run for complete browser acceptance.
+
+## 28 December 2026 — Apple device unlock
+
+Codex started from `7faf1e19`. The owner selected a device passcode in Apple's prompt. [Choices](../superpowers/specs/2026-12-28-device-unlock-and-console.md) · [Implementation plan](../superpowers/plans/2026-12-28-device-unlock-and-console.md).
+
+On iPhone and iPad, App Lock and the returning-account screen now offer a device passcode separately from Face ID or Touch ID. The explicit passcode button asks LocalAuthentication to evaluate a device-passcode access control. Only the system receives input. A fresh authenticated context can go once to the existing Keychain check. The foreground cover stays in place until success. Tests cover a stale reply after backgrounding, rejection, cancellation, double taps, cold-start privacy and handing off the accepted context.
+
+The missing choice failed a repository test before implementation. The 61 focused Apple repository checks and Swift 6.2.3 source parsing passed. Check simulator results and inspect both screen sizes on the proposed commit. Real passcode, biometric enrollment, cancellation and Keychain behavior require a physical device. No signing, deployment or store submission is part of these tests.
+
 ## 21 December 2026 — signed-in workspace and automation
 
 The [next agent handover](next-agent.md) records the local setup reconciliation at `f9a135b`, the Apple update at `6710c1a`, outstanding provider and currency checks, and the order of work. Use the [verification guide](verification-2026-12-21.md) to reproduce the combined source. Read current PR results before relying on any older entry.
@@ -817,3 +833,9 @@ First test a visible password choice in the existing Apple sign-in screen. Reuse
 Codex added the existing-account choice to the Apple sign-in page and a password grant to `NativeAccount`. The ordinary identity, factor, plan, device and vault rules apply. No user flag or entitlement is taken from the client. The password field clears on submit, method change, background and leaving the form. Tests cover failure, 429, identity swaps, plan refusal, MFA, OTP and deletion states, renewal, logout, two invoice revisions, and a PDF request. Only blank password screens can be exported by the new screenshot entries.
 
 The four session tests first failed to compile without the method and then passed with Swift 6.2.3 on Linux, using temporary adapters for unavailable Apple frameworks and test-only service responses. Swift parsing passed for the simulator target. The repository test run found 178 tests, with one local skip and no failures. The isolated Supabase Auth 2.200.0, PostgreSQL 17 and PostgREST 14.18 rehearsal issued a real ES256 password session after 65 migrations. Review provisioning, actual RLS and invoice checks and the Xcode simulator jobs are still pending. No production account or live grant was created.
+
+## Codex · PR #68 · Cross-platform owner controls
+
+After 7601dfe2, added subscription details, explicit external billing protection, active and expiring counts, reviewed version notices, authenticated readers and audit entries. Owner MFA and an active session are required to edit. No guest or reviewer provisions. [Operations guide](developer-console.md) covers prerequisites, timing and limits.
+
+The web build and 21 Chromium owner tests passed. The first notice check exposed the separate Free home screen. Both Free and Premium now pass on web and the simulated Android bridge. A clean local PostgreSQL install passed owner-console, owner-releases and subscription-access using disposable users. Run the reviewed migration only after separate authorization. Integrate with #66 and #69, test MFA with authorized devices and confirm store-managed subscriptions remain outside manual grants. No production owner, setting, message or subscription was changed.

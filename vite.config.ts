@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {publicPages} from "./tools/publicPages.ts";
 import {appPreload,firstFiles} from './tools/appPreload.ts';
 import {fontPreload} from './tools/fontPreload.ts';
@@ -33,6 +34,7 @@ export default defineConfig(({mode})=>{
     }],
     cacheDir: mode === 'fixtures' ? 'node_modules/.vite-fixtures' : 'node_modules/.vite',
     define:{
+      'import.meta.env.VITE_APP_VERSION':JSON.stringify(JSON.parse(readFileSync('package.json','utf8')).version),
       'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(url),
       'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY':JSON.stringify(publicKey),
       'import.meta.env.VITE_REVISION':JSON.stringify(revision()),

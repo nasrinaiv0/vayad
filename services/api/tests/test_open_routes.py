@@ -77,3 +77,7 @@ def test_a_broken_body_is_refused_without_repeating_it(body: bytes) -> None:
                 answer = client.post(route.path, content=body, headers={"content-type": "application/json"})
                 assert 400 <= answer.status_code < 500 or answer.status_code == 503, route.path
                 assert answer.json().keys() == {"detail"} and len(answer.content) < 200
+
+
+def test_no_guest_entry_or_invoice_routes() -> None:
+    assert not any(route.path.startswith("/api/v1/guest/") for route in ROUTES)
