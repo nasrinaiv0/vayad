@@ -910,3 +910,6 @@ Codex continued from 4746a7dc. The shared client gates account access and JSON e
 ## Codex · Combined release verification · 29 December 2026
 
 The publishing candidate integrates PRs #65–72 in a separate branch. Sign-in checks the MFA grant and then the deletion state before permitting access. Pending deletion closes the owner console too. Resolved Apple access without restoring account passwords, and kept the Android PKCE return path. Recovery precedes owner controls in the migration inventory and upgrade rehearsal. The local web build, 15 combined browser checks, unsigned Android build and local database checks passed. See the publishing checklist for outstanding release gates. No production changes.
+Codex · #68 migration verification. The inventory check caught a missing entry after the first push. Appended the owner release migration checksum and included the same forward step in the restored-database rehearsal. Inventory checks pass with both the standalone and combined chains. No existing SQL was rewritten.
+
+Codex · [Publishing checklist](publishing-checklist.md) records the integrated heads, local evidence and remaining approvals. Start here for this candidate.
