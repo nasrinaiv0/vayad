@@ -112,7 +112,9 @@ test('upgrading Android drops old Vayad cookies without adopting them or removin
   expect((await page.context().cookies()).map(c=>c.name).sort()).toEqual(['device-language','sb-another-app-auth-token']);
 });
 
-test('a successful refresh keeps the editor available beyond the previous expiry',async({page})=>{
+for (const delayed of [false,true]) test(delayed
+  ? 'a pending account check locks the editor at expiry and resumes after verification'
+  : 'a successful refresh keeps the editor available beyond the previous expiry',async({page})=>{
   await page.clock.install({time:new Date('2026-12-21T02:15:00Z')});
   const {login}=await prepare(page);
   await login();
@@ -124,10 +126,30 @@ test('a successful refresh keeps the editor available beyond the previous expiry
   await page.route('**/auth/v1/token**',route=>route.fulfill({json:{
     user,access_token:refreshed,refresh_token:'next',token_type:'bearer',expires_in:3600,
   }}));
-  const verified=page.waitForResponse(r=>r.url().endsWith('/auth/v1/user')&&r.request().headers().authorization==='Bearer '+refreshed);
+  // getUser alone no longer unlocks the editor. Hold the second check explicitly
+  // to cover both sides of the old grant's expiry without racing the test clock.
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const check = '**/rpc/account_deletion_status';
+  const pending = page.waitForRequest(check);
+  const verified = page.waitForResponse(check);
+  await page.route(check, async route => {
+    expect(route.request().headers().authorization).toBe('Bearer '+refreshed);
+    if (delayed) await hold;
+    await route.fallback();
+  });
   await page.clock.fastForward(3_550_000);
-  await verified;
-  await page.clock.fastForward(70_000);
+  await pending;
+  if (delayed) {
+    // Resume after sleep without firing the 10-second request timeout.
+    await page.clock.setSystemTime(new Date("2026-12-21T03:16:00Z"));
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await expect(page.locator('.bill-to')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toContainText('verify your session');
+    release();
+  }
+  expect((await verified).ok()).toBe(true);
+  if (!delayed) await page.clock.fastForward(70_000);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await expect(page.locator('.bill-to')).toBeVisible();
   await expect(page.getByText(/verify your session/)).toHaveCount(0);

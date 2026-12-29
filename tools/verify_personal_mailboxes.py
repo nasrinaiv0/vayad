@@ -66,7 +66,7 @@ def follow_up(call: Any) -> None:
     saved = create_snapshot(DraftContent.model_validate(draft))
     with connect(ADMIN) as db:
         db.execute("select vayad_private.persist_complete_draft(%s,%s,%s,%s,%s::jsonb)",
-                   (OWNER, PERSON.session_id, PERSON.assurance, "93000000-0000-4000-8000-000000000003",
+                   (OWNER, PERSON.session_id, PERSON.assurance, "d3000000-0000-4000-8000-000000000003",
                     saved.model_dump_json()))
     delivered: list[bytes] = []
     answer: list[ClientEmail] = []

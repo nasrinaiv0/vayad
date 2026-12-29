@@ -20,12 +20,14 @@ Candidate branch [codex/publishing-candidate](https://github.com/nasrinaiv0/vaya
 ## 3. Account deletion and recovery
 
 - [x] Implement a 30-day recovery window, explicit reactivation, suspended-session restrictions, owner lockout, and a leased cleanup worker. Test fresh installations with disposable PostgreSQL users.
-- [ ] Approve and rehearse the upgrade with backup and rollback. Apply account recovery before owner releases. Configure worker credentials, schedule, heartbeat and alerts. Verify provider revocation, data deletion, holds, shared records and backup retention end to end before enabling requests.
+- [x] Dump and restore a synthetic baseline on PostgreSQL 17.12. Replay the upgrade, verify tenant isolation, simulate mailbox delivery and run manual erasure with provider failures and a retry.
+- [ ] Verify a current hosted backup and an approved recovery plan before the live upgrade. Apply account recovery before owner releases. Configure worker credentials, schedule, heartbeat and alerts. Verify provider revocation, data deletion, holds, shared records and backup retention end to end before enabling requests.
 
 ## 4. Subscriptions and paid features
 
 - [x] Implement Apple and Google sandbox restore verification and keep complimentary grants separate from external purchases.
-- [ ] Configure monthly and annual catalogs, purchase and restore flows, verified renewal notifications, reconciliation, cancellations and refunds. Test Free limits, one versus three accounts, upgrades, expiry, offline access and cross-device recovery. Keep checkout off until the store lifecycle passes.
+- [x] Direct subscription management, cancellation and refund requests to the store on the receipt. Web and Android show official Apple and Google Play destinations. The Apple app opens Apple subscription settings and Report a Problem. Account deletion never cancels a store subscription. The console protects external plans and can only change complimentary grants.
+- [ ] Configure monthly and annual catalogs, native purchase and restore flows, verified renewal notifications and reconciliation. Reflect cancellations at the store-confirmed end of access and process verified revocations. Apple and Google handle store refunds and cancellations. Test Free limits, one versus three accounts, upgrades, expiry, offline access and cross-device recovery. Keep checkout off until the store lifecycle passes.
 
 ## 5. Invoice automation and AI
 

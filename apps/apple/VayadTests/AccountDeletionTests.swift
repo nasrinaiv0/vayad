@@ -51,7 +51,8 @@ enum DeletionFixture: Sendable {
     }
 
     private func signIn(_ account: NativeAccount) async {
-        await account.signInWithPassword(email: "pat@example.test", password: UUID().uuidString)
+        await account.authenticate("/auth/v1/otp", body: ["email": "pat@example.test"])
+        await account.authenticate("/auth/v1/verify", body: ["email": "pat@example.test", "token": "123456", "type": "email"])
     }
 
     nonisolated private static let active = DeletionFixture.active.answer().body

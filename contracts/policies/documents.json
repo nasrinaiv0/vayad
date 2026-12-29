@@ -1,7 +1,7 @@
 {
     "terms-of-service": {
         "title": "Terms of Service",
-        "version": "2026-12-28.1",
+        "version": "2026-12-29.1",
         "status": "published",
         "sections": [
             {
@@ -58,7 +58,7 @@
             },
             {
                 "heading": "Canceling and refunds",
-                "body": "When subscriptions are available, cancel in the subscription settings of the app store that sold it to you. Canceling stops the next renewal. Deleting the app or your Vayad account does not cancel a store subscription.\n\nAsk the app store for a refund first. If that does not help, email support@nasrinai.com. Nothing in these terms takes away a refund or other remedy the law gives you."
+                "body": "For App Store purchases, manage or cancel your subscription and request refunds through Apple. For Google Play purchases, use Google Play. Sign in with the store account shown on your receipt. Canceling stops the next renewal. Deleting the app or your Vayad account does not cancel a store subscription.\n\nApple and Google Play review refund requests for their own purchases. Vayad cannot cancel a store subscription or issue a store refund. Nothing in these terms takes away a refund or other remedy the law gives you."
             },
             {
                 "heading": "When Premium ends",
@@ -82,7 +82,7 @@
             },
             {
                 "heading": "Changes to these terms",
-                "body": "This version applies from 28 December 2026. The current version is always shown in the app. If a change affects your rights or costs, we will tell you before it applies and ask you to agree where the law requires it. If you do not agree, you can stop using Vayad and close your account."
+                "body": "This version applies from 29 December 2026. The current version is always shown in the app. If a change affects your rights or costs, we will tell you before it applies and ask you to agree where the law requires it. If you do not agree, you can stop using Vayad and close your account."
             },
             {
                 "heading": "Complaints",
@@ -96,7 +96,7 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-28.1",
+        "version": "2026-12-29.1",
         "status": "published",
         "sections": [
             {
@@ -193,7 +193,7 @@
             },
             {
                 "heading": "Purchases",
-                "body": "Premium is not on sale yet. When it opens, the app store will take your payment. We will not receive your card or bank details. We will receive a record of the plan, its dates, renewal status and the store’s transaction number so we can unlock Premium and handle restores and refunds. We will update this policy before sales open."
+                "body": "Premium is not on sale yet. When it opens, the app store will take your payment. We will not receive your card or bank details. We will receive a record of the plan, its dates, renewal status and the store’s transaction number so we can restore access and update it when Apple or Google Play confirms a change, including a refund. We will update this policy before sales open."
             },
             {
                 "heading": "No ads, tracking or sale",
@@ -213,7 +213,7 @@
             },
             {
                 "heading": "Changes to this policy",
-                "body": "This version applies from 28 December 2026. If we change how we use your data in a way that matters, we will tell you in the app or by email before it applies, and ask for your permission where the law requires it.\n\nEmail dpo@nasrinai.com for an earlier version."
+                "body": "This version applies from 29 December 2026. If we change how we use your data in a way that matters, we will tell you in the app or by email before it applies, and ask for your permission where the law requires it.\n\nEmail dpo@nasrinai.com for an earlier version."
             }
         ]
     },
@@ -282,7 +282,7 @@
     },
     "delete-account": {
         "title": "Delete your Vayad account",
-        "version": "2026-12-28.1",
+        "version": "2026-12-29.1",
         "status": "published",
         "sections": [
             {
@@ -311,7 +311,7 @@
             },
             {
                 "heading": "Subscriptions",
-                "body": "Deleting your Vayad account does not cancel a subscription. The store that billed you can keep charging you until you cancel there. You can still request deletion while a subscription is active."
+                "body": "Deleting your Vayad account does not cancel a subscription. To stop renewal or request a refund, use the store on your receipt, either Apple or Google Play. You can do this after deletion with the same store account. You can still request deletion while a subscription is active."
             },
             {
                 "heading": "If you disagree",
@@ -330,7 +330,7 @@
             {
                 "topic": "Start",
                 "heading": "How do I sign in?",
-                "body": "Enter your email and use the latest code. Check your spam folder if it has not arrived. The Android app uses email codes. Other devices may also offer Apple or Google. If you enabled two-factor authentication, enter your authenticator code when prompted. Never share a code with support.\n\nOn iPhone and iPad with a passcode, Vayad keeps you signed in and opens with Face ID, Touch ID or your passcode. Sign out to remove it."
+                "body": "Enter your email and use the latest code. Check your spam folder if it has not arrived. On Android, you can also choose Apple or Google. If you enabled two-factor authentication, enter your authenticator code when prompted. Never share a code with support.\n\nOn iPhone and iPad with a passcode, Vayad keeps you signed in and opens with Face ID, Touch ID or your passcode. Sign out to remove it."
             },
             {
                 "topic": "Start",
@@ -385,7 +385,7 @@
             {
                 "topic": "Templates",
                 "heading": "How do I use a template?",
-                "body": "Open Templates and swipe through the designs. To start an invoice, sign in and choose the design you like. Looking around needs no account and changes nothing.\n\nStandard is included with Free. The other designs need Premium."
+                "body": "To browse designs, sign in and open Templates. Choose a design to start an invoice.\n\nStandard is included with Free. The other designs need Premium."
             },
             {
                 "topic": "Templates",

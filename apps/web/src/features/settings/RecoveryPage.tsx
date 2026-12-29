@@ -1,3 +1,4 @@
+import {StoreBilling} from '../premium/StoreBilling';
 import {useEffect, useState} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {changeDeletion, type Suspended} from '../account/recovery';
@@ -42,6 +43,7 @@ export default function RecoveryPage({user,status}:{user:User; status:Suspended}
       </section>
       {pending && usesApple(user) && <AppleStep owner={user.id} request={status.request}/>}
       <p>Manage any subscription separately in the App Store or Google Play. <EmailUs>Contact privacy support</EmailUs></p>
+      <StoreBilling/>
       {failed && <p role="alert">We couldn’t confirm the change. Check your connection and try again.</p>}
       <button className="button secondary" disabled={busy} onClick={()=>void act(false)}>Log out</button>
     </div>

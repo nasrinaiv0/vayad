@@ -1,3 +1,4 @@
+import {StoreBilling} from './StoreBilling';
 import {useState, type ReactNode} from 'react';
 import {CalendarClock, Check, Palette, QrCode, ShieldCheck} from 'lucide-react';
 import {AriesGlyph} from '../../components/ui/AriesBotIcon';
@@ -43,6 +44,7 @@ export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route:
       <p className="premium-fine">Prices will appear here when subscriptions open.</p>
     </div>
     <PlanComparison period={plan === 'annual' ? 'Annual' : 'Monthly'}/>
+    <StoreBilling/>
     <section aria-labelledby="premium-features">
       <h2 id="premium-features">Inside Premium</h2>
       <ul className="premium-included">{INCLUDED.map(([glyph, title, text]) => <li key={title}>

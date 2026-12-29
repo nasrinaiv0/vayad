@@ -1,3 +1,4 @@
+import {StoreBilling} from '../premium/StoreBilling';
 import {changeDeletion, SchedulingReady} from '../account/recovery';
 import {useContext, useEffect, useRef, useState, type RefObject} from 'react';
 import type {User} from '@supabase/supabase-js';
@@ -65,6 +66,7 @@ export const WhatDeletionDoes = () => <>
   <p>Issued invoices and the records of a business you share, because the law or the other members need them. We take your name off its history where we can. We also keep that you asked and when we did it, without your name.</p>
   <h2>Before you ask</h2>
   <p>Save a copy of what you need. If you pay through the App Store or Google Play, cancel there. Deleting your account doesn’t stop a store subscription.</p>
+  <StoreBilling/>
 </>;
 
 function OpenDeletion({request, email, busy, focus, onCancel}: {request: PrivacyRequest; email: string | undefined; busy: boolean; focus: boolean; onCancel: () => void}) {

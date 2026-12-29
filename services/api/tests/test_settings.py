@@ -87,6 +87,9 @@ def test_review_policies_disclose_actual_draft_and_provider_boundaries() -> None
     assert "read on your device and is not sent to us" in privacy["Invoices, client records and profiles"]
     assert "Browser print" in privacy["PDF export and sharing"]
     assert "They do not come from a bank, a payment company or a tax authority" in privacy["Personal dashboard"]
+    refunds = terms["Canceling and refunds"]
+    assert "through Apple" in refunds and "use Google Play" in refunds
+    assert "Vayad cannot cancel a store subscription or issue a store refund" in refunds
     assert "no payment is collected" in terms["Plans and charges"]
     assert "does not delete the account immediately" in retention["Recurring invoices and request history"]
     designs = privacy["Optional design generation"]
@@ -122,12 +125,14 @@ PUBLISHED = {
         "2026-12-26.2": "6ccef8d937a27ea59eb151e5f39167447afc1db18974246aca1ba47d12d3c160",
         "2026-12-26.3": "9a0716abc4ed0eac82da38f8df0d17c41078107ef4cb7491ddff7013a20b3f50",
         "2026-12-28.1": "2f51d1bf7481bf68544853ed2b272bf37a7b978311319c04c8dcc33d0fd10650",
+        "2026-12-29.1": "934d155f0614a4c29b992f275d91a81a99ee8a33908753255a60aa1801b109e0",
     },
     "privacy-policy": {
         "2026-12-26.1": "3d3b0e623afe03773e9b4bafb2892768b3b161da8816fb8bf4aeb27ea7df4b5c",
         "2026-12-26.2": "60e8a70ed5d50cc86c6eedb4a7dff663c65df3e376ee331ae4d7e80b6c156f51",
         "2026-12-26.3": "0be69c16e823f93f1519b512d4076bc502ffccaf860e5f0a44ef057fb72a2133",
         "2026-12-28.1": "2e9314a3952bcf751a785152482b81e60b03092afdb3cf2b3dd621eb662ffc76",
+        "2026-12-29.1": "88b9512a23ddc026bd3dac0ed8bc8d2a26cefc75ba950e1536b9229a102e800e",
     },
     "retention": {
         "2026-12-26.1": "17a87ac4af914657d4474b2b24eccb4de166a72d998c7a89a04afb46788ac1f5",
@@ -140,6 +145,7 @@ PUBLISHED = {
         "2026-12-26.2": "ebf7228ba75b182e3051f551ecfe9ff91e1e20277017f6c3af3ad3f78e47bfa7",
         "2026-12-26.3": "086ab2772bb43cfa084e2dc86fcc07bf7e91b56faf38a6b05f6e9c73bc9b980c",
         "2026-12-28.1": "11ef926cc4dba346f1e464947be05b65f0637658b5d8032ad7f93c69ca5c7dd9",
+        "2026-12-29.1": "0bb91825b00b689b7ff567827a34d3f7a9ab72a2a4becdcf0a3fe7611d1dc25b",
     },
 }
 

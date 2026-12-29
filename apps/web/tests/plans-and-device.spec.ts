@@ -481,15 +481,16 @@ test('an unverified plan response grants neither the paid workspace nor a device
   expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
 });
 
-test('the old support shortcut opens sign-in, and public help links only to a preview', async ({page}) => {
+test('the old support shortcut opens sign-in, and the help shortcut protects templates', async ({page}) => {
   const {requests} = await prepare(page);
   await page.goto('/#local/settings/contact');
   await expect(page.getByLabel('Email address')).toBeEditable();
   await page.goto('/support');
   await page.locator('summary', {hasText: 'How do I use a template?'}).click();
-  await page.getByRole('link', {name:'Browse templates'}).click();
+  await page.getByRole('link', {name:'Sign in to view templates'}).click();
   await expect(page).toHaveURL(/#templates$/);
-  await expect(page.locator('.app-header,.bill-to')).toHaveCount(0);
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  await expect(page.locator('.app-header,.bill-to,.design-tile,.designs')).toHaveCount(0);
   expect(requests).toEqual([]);
 });
 
@@ -566,7 +567,7 @@ test('a signed-in reader opening the public templates link stays in their own wo
   await expect(page.getByRole('navigation',{name:'Primary'})).toBeVisible();
   await page.goto('/support');
   await page.locator('summary', {hasText: 'How do I use a template?'}).click();
-  await page.getByRole('link',{name:'Browse templates'}).click();
+  await page.getByRole('link',{name:'Sign in to view templates'}).click();
   await expect(page).toHaveURL(/#templates$/);
   await expect(page.getByRole('heading',{name:'Templates',exact:true}).first()).toBeVisible();
   await expect(page.locator('.app-header')).not.toContainText('Local mode');
@@ -584,7 +585,9 @@ test('Android keeps the session in the native vault and clears it on logout',asy
   });
   const {login}=await prepare(page);
   await expect(page.getByLabel('Email address')).toBeEditable();
-  await expect(page.getByRole('button',{name:/Continue with (Apple|Google)/})).toHaveCount(0);
+  for (const name of ['Continue with Apple','Continue with Google']) {
+    await expect(page.getByRole('button',{name,exact:true})).toBeEnabled();
+  }
   await login();
   await page.getByText('Skip for now').click();
   expect(vault.writes).toBeGreaterThan(0);

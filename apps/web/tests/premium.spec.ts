@@ -75,3 +75,25 @@ test('plans remain usable with larger text and while the gallery is offline', as
     expect(await page.locator('.premium-plan').evaluateAll(els => els.every(el=>el.scrollWidth<=el.clientWidth))).toBe(true);
   }
 });
+
+test('store billing stays with the original store, even on Free or after expiry', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 680});
+  for (const route of ['#settings/plan', '#premium']) {
+    await page.goto('/' + route);
+    const billing = page.locator('details.store-billing');
+    await billing.locator('summary').click({timeout: 4000});
+    const links = billing.getByRole('link');
+    await expect(links).toHaveCount(4);
+    expect(await links.evaluateAll(nodes => nodes.map(a => a.getAttribute('href')))).toEqual([
+      'https://apps.apple.com/account/subscriptions',
+      'https://reportaproblem.apple.com/',
+      'https://play.google.com/store/account/subscriptions',
+      'https://support.google.com/googleplay/workflow/9813244',
+    ]);
+    expect(await links.evaluateAll(nodes => nodes.every(a => a.getAttribute('rel')?.includes('noreferrer') &&
+      a.getBoundingClientRect().height >= 44 && a.getBoundingClientRect().right <= innerWidth))).toBe(true);
+    await expect(billing).toContainText('Deleting Vayad doesn’t cancel a subscription');
+    await billing.scrollIntoViewIfNeeded();
+    await page.screenshot({path:test.info().outputPath(route === '#premium' ? 'premium.png' : 'plan.png')});
+  }
+});

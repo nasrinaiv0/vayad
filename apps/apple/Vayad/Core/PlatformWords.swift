@@ -13,7 +13,11 @@ enum PlatformWords {
         ("Android stores your sign-in encrypted in the app. ", ""),
         ("Web and Android versions remove ", "The web version removes "),
         ("in that browser or Android app ", "in that browser "),
-        ("The Android app uses email codes. Other devices ", "Some devices "),
+        ("On Android, you can also choose", "You can also choose"),
+        ("For Google Play purchases, use Google Play", "For purchases elsewhere, use the store on your receipt"),
+        ("Apple and Google Play review refund requests for their own", "Each store reviews refund requests for its own"),
+        ("when Apple or Google Play confirms a change", "when the store confirms a change"),
+        ("the store on your receipt, either Apple or Google Play.", "the store on your receipt."),
         ("The web and Android apps keep ", "The web app keeps ")
     ]
 

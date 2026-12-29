@@ -15,6 +15,9 @@ struct PlanView: View {
                 VayadRow("Recurring invoices", detail: "Set a schedule. Each invoice waits for your check before you send it.", icon: .calendar)
                 VayadRow("Help from Aries", detail: "Start with a brief description and check the suggested line items.", icon: .aries)
             }
+            SettingsGroup("App Store purchases", note: "Use the Apple Account you paid with. If you paid elsewhere, contact the store on your receipt.") {
+                AppleBillingLinks()
+            }
             SettingsGroup("Help with your account") {
                 Button { URL(string: "mailto:support@nasrinai.com").map { openURL($0) } } label: {
                     VayadRow("Email support", detail: "A person reads every message.", icon: .mail)
@@ -38,6 +41,23 @@ struct PlanView: View {
     private var state: LocalizedStringKey {
         if account.grant == nil { return "Sign in to check your plan." }
         return account.premium ? "Premium is active on this account." : "Save a PDF before you log out to keep your invoice."
+    }
+}
+
+/// A plan alone cannot identify the billing store. Keep help available even after access expires.
+struct AppleBillingLinks: View {
+    var body: some View {
+        Group {
+            Link("Manage or cancel with Apple", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
+                .accessibilityHint("Opens your App Store subscriptions.")
+            Link("Request a refund from Apple", destination: URL(string: "https://reportaproblem.apple.com/")!)
+                .accessibilityHint("Opens Apple’s website to request a refund.")
+        }
+        .buttonStyle(.plain)
+        .vayadFont(.callout, .semibold)
+        .foregroundStyle(Look.link)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: Look.control)
     }
 }
 

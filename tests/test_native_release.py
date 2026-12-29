@@ -331,7 +331,10 @@ class NativeReleaseTests(unittest.TestCase):
         sign_in = (root / "Features/SignInView.swift").read_text()
         self.assertIn("requestedScopes = [.email]", sign_in)
         plans = (root / "Features/PlanView.swift").read_text()
-        self.assertNotIn("https://", plans)
+        # Only the two store-owned support destinations are allowed. No external checkout.
+        self.assertEqual(re.findall(r'https?://[^"]+', plans), [
+            "https://apps.apple.com/account/subscriptions", "https://reportaproblem.apple.com/",
+        ])
         self.assertNotIn("Billing period", plans)
         self.assertIn("mailto:support@nasrinai.com", plans)
 

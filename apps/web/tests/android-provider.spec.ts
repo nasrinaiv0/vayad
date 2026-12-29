@@ -83,3 +83,46 @@ test('Android provider cancellation offers retry and keeps the account closed',a
   await expect(button(page,'Email me a sign-in code')).toBeEnabled();
   await expect(page.locator('.app-header')).toHaveCount(0);
 });
+
+test('Android keeps only Vayad credentials even with a large provider grant, and logout survives restart', async ({page}) => {
+  let saved: string | null = null;
+  await page.exposeFunction('readSession', () => ({value:saved}));
+  await page.exposeFunction('writeSession', ({value}:{value:string}) => {
+    if (Buffer.byteLength(value) > 16_384) throw new Error('Native vault limit exceeded');
+    saved = value;
+  });
+  await page.exposeFunction('clearSession', () => { saved = null; });
+  await page.addInitScript(() => {
+    let pending = false;
+    const VayadSecureSession = {
+      read:Reflect.get(window,'readSession'), write:Reflect.get(window,'writeSession'), clear:Reflect.get(window,'clearSession'),
+      openProvider:async () => { pending = true; },
+      takeProvider:async () => {
+        if (!pending) return {};
+        pending = false;
+        return {code:'login', verifier:'c'.repeat(43)};
+      },
+    };
+    Object.assign(window,{Capacitor:{getPlatform:()=> 'android',Plugins:{VayadSecureSession}}});
+  });
+  await prepare(page);
+  await page.route('**/auth/v1/token?grant_type=pkce', r => r.fulfill({json:{
+    ...grant(), provider_token:'a'.repeat(8192), provider_refresh_token:'b'.repeat(8192),
+  }}));
+  await button(page,'Continue with Google').click();
+  await page.evaluate(() => window.dispatchEvent(new Event('vayadProviderReturn')));
+  await button(page,'Skip for now').click({timeout:5000});
+  expect(saved).toBeTruthy();
+  expect(saved).not.toContain('provider_token');
+  expect(saved).not.toContain('provider_refresh_token');
+  expect(JSON.parse(saved ?? '{}')).toMatchObject({refresh_token:'fixture',user:{id:identity(1)}});
+  await page.reload();
+  await page.getByRole('banner').getByRole('button',{name:/account/i}).click();
+  await button(page,'Log out').click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  expect(saved).toBeNull();
+  await page.goto('/#invoices/new');
+  await page.reload();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await expect(page.locator('.app-header,.bill-to')).toHaveCount(0);
+});

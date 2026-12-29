@@ -1,3 +1,4 @@
+import {StoreBilling} from '../premium/StoreBilling';
 import {useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {LogOut, Users, Wallet} from 'lucide-react';
@@ -30,6 +31,7 @@ export function ProfilePanel({user, demoActive, onOpen, onSignIn}: {
       </dl></div>
       {(!paid || fixtureWorkspace) && <ul className="card grouped"><LinkRow icon={Wallet} title="See Vayad Premium"
         sub="Compare the plans. Premium can’t be bought yet." onClick={() => onOpen({view: 'premium'})}/></ul>}
+      <StoreBilling/>
     </Block>
     {(paid || (user && !fixtureWorkspace)) && <Block anchor="more" title="More">
       <ul className="card grouped">

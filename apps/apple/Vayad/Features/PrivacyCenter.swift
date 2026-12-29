@@ -112,8 +112,9 @@ struct PrivacyCenter: View {
             .buttonStyle(.vayadPrimary).disabled(desk.isBusy)
     }
 
-    private var storeReminder: some View {
+    @ViewBuilder private var storeReminder: some View {
         SettingsText("Deleting your account doesn’t stop a store subscription. Cancel it in the store where you paid.")
+        AppleBillingLinks()
     }
 
     /// Requests made before automatic deletion was available keep their original terms.
@@ -146,6 +147,7 @@ struct PrivacyCenter: View {
 
     @ViewBuilder private var beforeYouAsk: some View {
         SettingsText("Save a copy of what you need. If you pay through an app store, cancel in the store where you paid. Deleting your account doesn’t stop a store subscription.")
+        AppleBillingLinks()
         if let current = account.grant { PersonalCopyButton(grant: current) }
     }
 

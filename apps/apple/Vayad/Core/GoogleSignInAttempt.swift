@@ -32,11 +32,11 @@ struct GoogleSignInAttempt {
         guard let request = current, request.state == state else { return nil }
         current = nil
         guard (0..<600).contains(now.timeIntervalSince(request.created)), let returned,
+              returned.absoluteString.hasPrefix(Self.callback + "?"),
               let parts = URLComponents(url: returned, resolvingAgainstBaseURL: false),
-              parts.scheme == Self.callbackScheme, parts.host == "signed-in", parts.path.isEmpty,
-              let items = parts.queryItems, !items.contains(where: { $0.name.hasPrefix("error") }) else { return nil }
-        let codes = items.filter { $0.name == "code" }.compactMap(\.value)
-        guard codes.count == 1, let code = codes.first, (1...512).contains(code.count),
+              parts.percentEncodedFragment?.isEmpty != false,
+              let items = parts.queryItems, items.count == 1, items[0].name == "code",
+              let code = items[0].value, (1...512).contains(code.count),
               code.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }) else { return nil }
         return ["auth_code": code, "code_verifier": request.verifier]
     }

@@ -78,6 +78,22 @@ class AppleSettingsTests(unittest.TestCase):
             for word in ("systemImage", "systemName", "crown", "sparkle", "Gradient(", ".yellow"):
                 self.assertNotIn(word, source, name)
 
+    def test_store_requests_go_to_apple_from_plans_and_deletion(self):
+        plans = (SWIFT / "Features/PlanView.swift").read_text()
+        deletion = (SWIFT / "Features/PrivacyCenter.swift").read_text()
+        self.assertIn("AppleBillingLinks()", plans)
+        links = plans.split("struct AppleBillingLinks: View {")[1].split("\n}")[0]
+        self.assertEqual(re.findall(r'Link\("([^"]+)", destination: URL\(string: "([^"]+)"\)!\)', links), [
+            ("Manage or cancel with Apple", "https://apps.apple.com/account/subscriptions"),
+            ("Request a refund from Apple", "https://reportaproblem.apple.com/"),
+        ])
+        self.assertNotIn("account.", links)
+        for block in ("private var beforeYouAsk", "private var storeReminder"):
+            self.assertIn("AppleBillingLinks()", deletion.split(block)[1].split("\n    }")[0])
+        self.assertIn("Deleting your account doesn’t stop a store subscription.", deletion)
+        for block in ("private func scheduled", "case .processing:"):
+            self.assertIn("storeReminder", deletion.split(block)[1].split("\n    }")[0])
+
     def test_the_lock_keeps_what_was_open(self):
         lock = (SWIFT / "Core/DeviceAppLock.swift").read_text()
         # Coming back from another app, the question "Did you send it?" and a form that is half done are still there.

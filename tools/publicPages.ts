@@ -28,7 +28,7 @@ const action=(href:string,label:string)=>`<a class="reader-action" href="${href}
 /** What to open after reading an answer. */
 const NEXT:Readonly<Partial<Record<string,string>>>={
   'Where do I start?':action('/#invoices','Open Invoices'),
-  'How do I use a template?':action('/#signin','Sign in to view templates'),
+  'How do I use a template?':action('/#templates','Sign in to view templates'),
 };
 /** Help by topic, in the order of the document. Every answer opens in place, without a script. */
 function answers() {

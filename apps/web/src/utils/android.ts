@@ -90,7 +90,13 @@ function sessionStore(bridge: Vault | undefined) {
       if (key !== androidSessionKey) { temporary.set(key,value); return; }
       if (vaultBlocked) throw new Error('Storage unavailable.');
       try {
-        await bounded(bridge.write({value}));
+        // Supabase also returns credentials for the provider’s own APIs.
+        // Vayad never uses them. Keep them off the bridge and out of the 16 KiB vault.
+        const session:unknown = JSON.parse(value);
+        if (!session || typeof session !== 'object' || Array.isArray(session)) throw new Error('Invalid session.');
+        if ('provider_token' in session) delete session.provider_token;
+        if ('provider_refresh_token' in session) delete session.provider_refresh_token;
+        await bounded(bridge.write({value:JSON.stringify(session)}));
         hasCredentials = true;
       } catch {
         blockVault();

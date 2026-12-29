@@ -1,5 +1,11 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Store support and sign-in checks
+
+Codex continued [PR #73](https://github.com/nasrinaiv0/vayad/pull/73) from f669b055. Apple plan and deletion screens link to Apple only. Web and Android offer Apple and Google Play under Cancellation & refunds, including during recovery. Store actions are external, require the store account, and do not grant access. The public help link goes through the protected template route. Updated policy versions keep prior text digests. The mobile audits tightened Google callbacks on Apple and removed unused provider credentials before Android vault writes. The iPad recovery test now authenticates by OTP.
+
+Codex reviewed the 320 px synthetic plan captures and checked the official destinations and touch targets. Local tests covered account suspension, Android restart and logout, expired sessions, and responsive plan comparison. The web suite uses local identity fixtures. No production approvals, signed builds or store interactions. See [publishing status](publishing-checklist.md) and [the remediation log](master-remediation-progress.md#29-december--integrated-candidate).
+
 ## 27 December 2026 — Publication checks
 
 Codex reproduced a release check failure on `3460d6e2`. Both public capability reports include `message_apps` now. The older checker rejected even an empty list. Four tests failed with the current response shape before the correction. The checker now requires the empty list on both routes in preview and production. A contract test compares the fixture's keys to OpenAPI. Missing, enabled and malformed lists still stop the check. No service flag, app behavior or deployment setting changed.
