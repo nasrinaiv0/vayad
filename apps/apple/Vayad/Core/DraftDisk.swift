@@ -72,6 +72,11 @@ struct DraftDisk: Sendable {
     }
     func write(_ plan: SavedPlan, owner: UUID) throws { try put(plan, in: planFile(owner)) }
 
+    func erasePlan(_ owner: UUID) throws {
+        guard FileManager.default.fileExists(atPath: planFile(owner).path) else { return }
+        try FileManager.default.removeItem(at: planFile(owner))
+    }
+
     /// There is a file, also while nobody has opened the account yet.
     var holdsSomething: Bool { (try? FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty) == false }
 

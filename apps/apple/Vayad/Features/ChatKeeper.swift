@@ -15,6 +15,7 @@ struct ChatKeeper: ViewModifier {
     }
 
     private func follow() {
+        guard !account.deletionOnly else { return }
         if let kept, kept !== account.draft?.chats { kept.end() }
         kept = account.draft?.chats
         if let draft = account.draft { draft.chats.keep(for: draft.owner) }

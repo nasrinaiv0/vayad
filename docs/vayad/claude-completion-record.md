@@ -98,6 +98,12 @@ Codex checked the [iPhone and iPad captures](https://github.com/nasrinaiv0/vayad
 
 The greeting test now waits for the background plan check before closing the browser. A local 300 ms delay reproduced the disposed response [seen in CI](https://github.com/nasrinaiv0/vayad/actions/runs/52037737060/job/160899034999). Four delayed repetitions passed with the change. TypeScript and the 13 store checks passed. The separate artwork freshness check still needs the new captures and visual inspection. See the PR for the exact revision and run results. No production code, migration, deployment or signing change in this checkpoint.
 
+## 28 December 2026 — recoverable deletion
+
+Codex added CI for the recovery upgrade, concurrency and least-privilege worker tests plus eight recovery screenshot fixtures. A fresh install, restored upgrade and proposal-first upgrade passed PostgreSQL 17.12 including 16 preflight checks. The worker itself and web flow remain pending.
+
+Codex implemented the PostgreSQL schedule, reactivation and erasure contracts plus Apple settings, pending-account gating and export cancellation. [Recovery handoff](account-recovery-handoff.md) records the isolated tests, remaining clients, worker and release safeguards. This checkpoint is incomplete and has no live effect.
+
 ## 20 December 2026 — source and database verification
 
 Independent audit36 review of d12f1ea identified untrusted Git rewrites, duplicate or conflicting flags and stale export wrappers. Codex reproduced eight response or ref failures plus a stale wrapper. The tool now verifies the public GitHub main ref directly and checks schemas precisely. The read-only SQL pins both function bodies, safe search paths and privileges. Checks passed with PR 35 on clean and restored synthetic databases. The 019 baseline failed every required flag as expected. 21 repository tests, 388 API tests, OpenAPI, mypy and Ruff passed on the integrated mail branch. No deployment or remote SQL.
@@ -892,3 +898,15 @@ The API remains disabled in production. Live checkout is still open.
 ### Codex · PR #72 · Scheduled delivery rehearsal
 
 GitHub job 161999602316 failed on a synthetic invoice that had never been saved and listed a different customer email. Reproduced the failure on a disposable PostgreSQL instance. The mailbox fixture now persists its validated invoice with the recipient used for the simulated delivery. No change to the payment check or missing-invoice behavior. The integration rehearsal passed with isolated database roles and simulated providers. All 130 focused mailbox, client mail and runner cases passed. Verify the new head in hosted CI, including the iPad check cancelled on the previous head. External delivery and payment acceptance remain off.
+
+### PR #70 · suspended personal API access
+
+Codex extended the verified identity middleware from 141d7641. Only a validated personal session with the exact suspended response receives 423, with GET and POST on the Apple disconnect path still subject to owner checks. The new test reproduced 503 before the fix. All 139 focused API tests, Ruff and strict mypy passed after it. Continue the [recovery handoff](account-recovery-handoff.md) with web and Android gating and the isolated worker. No live operation or release approval.
+
+### PR #70 · recovery and worker verification
+
+Codex continued from 4746a7dc. The shared client gates account access and JSON exports, and handles scheduling, reactivation and the deadline. The scheduler handler is disabled and has no cron entry. The policy catalog and version hashes distinguish scheduled and manual cases. Nineteen synthetic Chromium recovery and privacy checks passed including a 320 × 640 light recovery capture inspected locally. The export guard and policy updates followed this browser run. The 145 targeted API checks passed with one deprecation warning, including synthetic provider, retry and duplicate poll cases. Ruff and strict mypy passed. Full regression, linked PostgreSQL worker rehearsal, native testing, policy acceptance and owner approvals remain open in the [recovery handoff](account-recovery-handoff.md). No live action.
+
+## Codex · Combined release verification · 29 December 2026
+
+The publishing candidate integrates PRs #65–72 in a separate branch. Sign-in checks the MFA grant and then the deletion state before permitting access. Pending deletion closes the owner console too. Resolved Apple access without restoring account passwords, and kept the Android PKCE return path. Recovery precedes owner controls in the migration inventory and upgrade rehearsal. The local web build, 15 combined browser checks, unsigned Android build and local database checks passed. See the publishing checklist for outstanding release gates. No production changes.

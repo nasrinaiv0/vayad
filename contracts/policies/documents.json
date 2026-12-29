@@ -1,7 +1,7 @@
 {
     "terms-of-service": {
         "title": "Terms of Service",
-        "version": "2026-12-26.3",
+        "version": "2026-12-28.1",
         "status": "published",
         "sections": [
             {
@@ -78,11 +78,11 @@
             },
             {
                 "heading": "Closing your account",
-                "body": "Save a copy of the records you have a right to keep. To request account deletion, open Settings and choose Privacy & security, then Delete account. We aim to finish within 30 days. We check your identity and review any shared workspace responsibilities, retention duties and legal holds."
+                "body": "Save a copy of the records you have a right to keep. To request account deletion, open Settings and choose Privacy & security, then Delete account. If you confirm Schedule deletion, your workspace closes immediately. Sign in again and choose Reactivate account within 30 days (720 hours), before the time shown. Signing in alone does not cancel deletion. Once that time passes, recovery ends and removal can begin. If the app offers Request deletion instead, a person reviews your request. You can cancel it while it is marked Received. We aim to finish these requests within 30 days. We check your identity and review any shared workspace responsibilities, retention duties and legal holds."
             },
             {
                 "heading": "Changes to these terms",
-                "body": "This version applies from 26 December 2026. The current version is always shown in the app. If a change affects your rights or costs, we will tell you before it applies and ask you to agree where the law requires it. If you do not agree, you can stop using Vayad and close your account."
+                "body": "This version applies from 28 December 2026. The current version is always shown in the app. If a change affects your rights or costs, we will tell you before it applies and ask you to agree where the law requires it. If you do not agree, you can stop using Vayad and close your account."
             },
             {
                 "heading": "Complaints",
@@ -96,12 +96,12 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-26.3",
+        "version": "2026-12-28.1",
         "status": "published",
         "sections": [
             {
                 "heading": "In short",
-                "body": "You need an email address to have an account. Everything else you add is your choice, and we use it to run Vayad for you.\n\nWe show no ads, do not track you and do not sell your data. AI answers and AI designs stay off until you allow them.\n\nYou can download, correct or delete your data. A person reads every request, and we aim to answer within 30 days. The rest of this page gives the details."
+                "body": "You need an email address to have an account. Everything else you add is your choice, and we use it to run Vayad for you.\n\nWe show no ads, do not track you and do not sell your data. AI answers and AI designs stay off until you allow them.\n\nYou can download, correct or delete your data. We aim to answer privacy requests within 30 days. The rest of this page gives the details."
             },
             {
                 "heading": "Who is responsible for your data",
@@ -189,7 +189,7 @@
             },
             {
                 "heading": "Retention and requests",
-                "body": "Clearing your device or uninstalling Vayad leaves your account in place. To request deletion, open Settings, choose Privacy & security and select Delete account. If requests are closed, email dpo@nasrinai.com. We may need to retain particular records for legal duties or disputes. Our retention policy explains which copies are affected."
+                "body": "Clearing your device or uninstalling Vayad leaves your account in place. To request deletion, open Settings, choose Privacy & security and select Delete account. If requests are closed, email dpo@nasrinai.com. We may need to retain particular records for legal duties or disputes. Our retention policy explains which copies are affected.\n\nIf you confirm Schedule deletion, your workspace closes immediately. Sign in again and choose Reactivate account within 30 days (720 hours), before the time shown. Signing in alone does not cancel deletion. Once that time passes, recovery ends and removal can begin. If the app offers Request deletion instead, a person reviews your request. You can cancel it while it is marked Received. We aim to finish these requests within 30 days."
             },
             {
                 "heading": "Purchases",
@@ -213,13 +213,13 @@
             },
             {
                 "heading": "Changes to this policy",
-                "body": "This version applies from 26 December 2026. If we change how we use your data in a way that matters, we will tell you in the app or by email before it applies, and ask for your permission where the law requires it.\n\nEmail dpo@nasrinai.com for an earlier version."
+                "body": "This version applies from 28 December 2026. If we change how we use your data in a way that matters, we will tell you in the app or by email before it applies, and ask for your permission where the law requires it.\n\nEmail dpo@nasrinai.com for an earlier version."
             }
         ]
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-26.3",
+        "version": "2026-12-28.1",
         "status": "published",
         "sections": [
             {
@@ -236,7 +236,7 @@
             },
             {
                 "heading": "Recurring invoices and request history",
-                "body": "Canceling a recurring schedule stops future copies. Invoices already made and the history remain in the account. Where privacy intake is available, an account deletion request starts a review. Submitting the request does not delete the account immediately. Until it is done or you cancel it, reminders and recurring invoices pause."
+                "body": "Canceling a recurring schedule stops future copies. Invoices already made and the history remain in the account. Submitting the request does not delete the account immediately. Until it is done or you cancel it, reminders and recurring invoices pause."
             },
             {
                 "heading": "Deleting a saved invoice",
@@ -248,7 +248,7 @@
             },
             {
                 "heading": "Account deletion and holds",
-                "body": "Eligible personal records should be removed after identity checks and review. A business may need to retain particular invoices, transactions or dispute evidence under local law. Any exception must have a documented purpose and duration. Recovery procedures must prevent an erased account from reappearing after a restore."
+                "body": "If you confirm Schedule deletion, your workspace closes immediately. Sign in again and choose Reactivate account within 30 days (720 hours), before the time shown. Signing in alone does not cancel deletion. Once that time passes, recovery ends and removal can begin.\n\nLegal holds, files still in cloud storage and shared accounts that need another owner can delay removal. Previously downloaded copies remain with whoever saved them. Eligible personal records should be removed after identity checks and review. A business may need to retain particular invoices, transactions or dispute evidence under local law. Any exception must have a documented purpose and duration. Recovery procedures must prevent an erased account from reappearing after a restore."
             },
             {
                 "heading": "Account, profile and contacts",
@@ -282,7 +282,7 @@
     },
     "delete-account": {
         "title": "Delete your Vayad account",
-        "version": "2026-12-26.3",
+        "version": "2026-12-28.1",
         "status": "published",
         "sections": [
             {
@@ -291,7 +291,7 @@
             },
             {
                 "heading": "What happens next",
-                "body": "A person reviews each request, so your account is not deleted at once. It keeps working until then, but reminders and recurring invoices pause. Check the status in Privacy & security and cancel the request while it is marked Received. If you own a shared workspace, we will ask you who should take it over.\n\nWe aim to finish within 30 days and will email you when it is done. If we need longer, we will tell you why. If requests are closed or you cannot sign in, email dpo@nasrinai.com or support@nasrinai.com with the subject Vayad account deletion. Leave out passwords, codes, bank details and invoices."
+                "body": "If you confirm Schedule deletion, your workspace closes immediately. Sign in again and choose Reactivate account within 30 days (720 hours), before the time shown. Signing in alone does not cancel deletion. Once that time passes, recovery ends and removal can begin.\n\nIf the app offers Request deletion instead, a person reviews your request. You can cancel it while it is marked Received. We aim to finish these requests within 30 days. Reminders and recurring invoices pause in both cases. If requests are closed or you cannot sign in, email dpo@nasrinai.com or support@nasrinai.com with the subject Vayad account deletion. Leave out passwords, codes, bank details and invoices."
             },
             {
                 "heading": "Which data is affected",
@@ -440,7 +440,7 @@
             {
                 "topic": "Account & privacy",
                 "heading": "How do I delete my account?",
-                "body": "Open Settings, then Privacy & security, and choose Delete account. Save a copy of what you need first.\n\nA person reviews each request. We aim to finish within 30 days and email you when it is done. You can cancel while the request is marked Received. Deleting your account does not cancel a store subscription."
+                "body": "Open Settings, then Privacy & security, and choose Delete account. Save a copy of what you need first.\n\nIf you confirm Schedule deletion, your workspace closes immediately. Sign in again and choose Reactivate account within 30 days (720 hours), before the time shown. Signing in alone does not cancel deletion. Once that time passes, recovery ends and removal can begin.\n\nIf the app offers Request deletion instead, a person reviews your request. You can cancel it while it is marked Received. We aim to finish these requests within 30 days. Deleting your account does not cancel a store subscription."
             },
             {
                 "topic": "Account & privacy",

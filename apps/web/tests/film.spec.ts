@@ -374,6 +374,7 @@ for (const [plan, premium] of [['free', false], ['paid', true]] as const) {
     await page.route('https://vayad-fixture.supabase.co/**', route => {
       const path = new URL(route.request().url()).pathname;
       if (path === '/auth/v1/verify' || path === '/auth/v1/token') return route.fulfill({json: {access_token: token, refresh_token: 'fixture', expires_in: 3600, token_type: 'bearer', user}});
+      if (path === '/rest/v1/rpc/account_deletion_status') return route.fulfill({json: {status:'active',ready:false,can_reactivate:false,delete_at:null,request_id:null}});
       return route.fulfill({json: path === '/auth/v1/user' ? user : path.startsWith('/rest/') ? [] : {}});
     });
     await page.goto(PUBLIC + '#signin');

@@ -38,6 +38,7 @@ from .collection_decisions import (
     forecast,
     simulate_steps,
 )
+from .deletion_runner import router as deletion_runner_router
 from .demo import DemoWorkspace, demo_workspace
 from .design_backgrounds import ai_backgrounds_configured
 from .design_backgrounds import router as design_backgrounds_router
@@ -208,6 +209,7 @@ class BoundedRequests:
 app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
               redoc_url=None, openapi_url=None, redirect_slashes=False)
 app.include_router(recurring_runtime_router)
+app.include_router(deletion_runner_router)
 app.include_router(records_router)
 app.include_router(client_profiles_router)
 app.include_router(receivables_router)
@@ -244,9 +246,14 @@ async def verified_identity(request: Request, call_next):  # type: ignore[no-unt
         scheme, _, token = credentials[0].partition(" ")
         if scheme.lower() == "bearer" and token:
             try:
-                request.state.verified_principal = await run_in_threadpool(
+                principal = await run_in_threadpool(
                     auth.verify, token, workspaces[0], request.app.state.jwt_config,
                     request.app.state.membership_resolver)
+                if principal and principal.suspended and not (
+                    request.method in {"GET", "POST"} and request.url.path == "/api/v1/account/deletion/apple"
+                ):
+                    return JSONResponse({"detail": "Account scheduled for deletion"}, status_code=423)
+                request.state.verified_principal = principal
             except auth.MembershipUnavailable:
                 # Public catalogs remain readable without a principal. Session checks
                 # must signal an outage without converting it to a logout or Free plan.

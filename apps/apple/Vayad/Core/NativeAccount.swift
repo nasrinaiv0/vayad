@@ -24,7 +24,9 @@ final class NativeAccount {
     /// True while the device holds this sign-in behind Face ID or the passcode.
     private(set) var staysSignedIn: Bool
     /// Set by the scene. A sign-in renews by itself only while the person has Vayad open.
-    var foreground = true
+    var foreground = true {
+        didSet { if !foreground { checkedAt = nil } }
+    }
 
     init(service: AccountService = AccountService(), vault: (any SessionVault)? = nil, slots: AccountSlots? = nil,
          checks: SessionChecks = .live, owed: OwedStore? = nil, notices: NoticeStore? = nil) {
@@ -60,7 +62,9 @@ final class NativeAccount {
             paid = try await checks.subscribed(service, current)
         } catch {
             guard !Task.isCancelled, generation == attempt else { return }
-            if let reason = error as? APIError, reason == .server(401) || reason == .server(403) {
+            if error as? APIError == .server(423) {
+                suspendForDeletion(current)
+            } else if let reason = error as? APIError, reason == .server(401) || reason == .server(403) {
                 close(refused:current)
             }
             // A temporary failure must not end an open session or claim a Free slot.
@@ -122,7 +126,7 @@ final class NativeAccount {
     private(set) var busy = false
     var message = ""
     var needsFactor: Bool { pending != nil }
-    var needsPlan: Bool { awaitingPlan != nil }
+    var needsPlan: Bool { !deletionOnly && awaitingPlan != nil }
     private var generation = UUID()
     private var appleLogin = AppleSignInAttempt()
     // Keep Apple's opaque identifier only in memory for this sign-in. A late
@@ -182,7 +186,83 @@ final class NativeAccount {
         await authenticate("/auth/v1/token?grant_type=pkce", body:body)
     }
     private(set) var deletionOnly = false
+    private(set) var suspended = false
+    private var suspendedLogin: UUID?
+    private(set) var deletionNotice: String?
     var deletionGrant: AccountService.Grant? { deletionOnly && awaitingPlan?.isCurrent == true ? awaitingPlan : nil }
+
+    /// A token may renew while a page is open. An earlier login, even of this person, cannot act for the new one.
+    func deletionSession(for original: AccountService.Grant) -> AccountService.Grant? {
+        guard original.login == generation, let current = deletionGrant ?? grant,
+              current.user.id == original.user.id else { return nil }
+        return current
+    }
+
+    /// A workspace refusal closes every scene and outstanding export. The verified person may check deletion
+    /// and choose whether to reactivate. Do not reserve a slot, save the sign-in or reopen through a plan retry.
+    func suspendForDeletion(_ refused: AccountService.Grant) {
+        guard refused.login == generation else { return }
+        if deletionOnly {
+            suspended = true
+            return
+        }
+        var current = activeGrant ?? awaitingPlan ?? refused
+        let credential = appleCredential
+        forgetSavedSignIn()
+        lock()
+        setupOffered = false
+        shareNotice = ""
+        guard current.isCurrent else { return }
+        appleCredential = credential
+        deletionOnly = true
+        suspended = true
+        suspendedLogin = refused.login
+        current.refresh_token = nil
+        let restricted = bound(current, to: generation)
+        awaitingPlan = restricted
+        watchExpiry(restricted, attempt: generation)
+    }
+
+    /// Unlike a full device logout, verification can be for a different person than the one who left work here.
+    func deletionScheduled(_ deadline: Date, for grant: AccountService.Grant) {
+        // A concurrent workspace call can receive 423 before the scheduling reply arrives.
+        // Only that same login can finish cleanup after its transition to the restricted page.
+        let owner = grant.user.id
+        let justSuspended = suspendedLogin != nil && suspendedLogin == grant.login && deletionGrant?.user.id == owner
+        guard justSuspended || deletionSession(for: grant) != nil else { return }
+        if draft?.owner == owner {
+            draft?.chats.end()
+            draft?.cancel()
+            draft = nil
+            contacts.removeAll()
+        }
+        PlanStudio.forget(for: owner)
+        for use in AiConsent.Use.allCases { AiConsent.shared.change(to: false, for: owner, use) }
+        SetupRecord().forget(owner)
+        slots.remove(owner)
+        var leftFiles = false
+        for erase in [DraftDisk.standard.erase, DraftDisk.standard.erasePlan, ChatDisk.standard.erase] {
+            do { try erase(owner) } catch { leftFiles = true }
+        }
+        endSignIn()
+        let when = AccountDeletion.shown(deadline)
+        deletionNotice = String(localized: "Deletion scheduled. To keep your account, sign in and choose Reactivate account before \(when).")
+        if leftFiles {
+            message = String(localized: "Some files couldn’t be removed from this device. Contact support for help.")
+        }
+    }
+
+    func reactivated(_ grant: AccountService.Grant) {
+        guard deletionOnly, deletionSession(for: grant) != nil else { return }
+        endSignIn()
+        deletionNotice = String(localized: "Your account is active again. Sign in to continue.")
+    }
+
+    func signInAgainForDeletion() {
+        guard deletionGrant != nil else { return }
+        endSignIn()
+        deletionNotice = String(localized: "Sign in again to check your account and choose whether to reactivate it.")
+    }
 
     // A suspended scene may resume before its timer. The gate also checks the
     // deadline directly, so it never reopens an expired account in that interval.
@@ -213,12 +293,13 @@ final class NativeAccount {
     /// A verified deletion session gets no plan, account slot, draft or contact data.
     func startDeletion() {
         guard grant == nil, !busy else { return }
-        logout()
+        endSignIn()
         deletionOnly = true
     }
 
     func authenticate(_ path: String, body: [String:String]) async {
         guard !busy, grant == nil, awaitingPlan == nil, pending == nil || body["code"] != nil else { return }
+        deletionNotice = nil
         appleLogin = AppleSignInAttempt()
         googleLogin = GoogleSignInAttempt()
         if pending == nil && body["provider"] != "apple" { appleCredential = nil }
@@ -303,7 +384,9 @@ final class NativeAccount {
             keep(result)
         } catch {
             guard generation == attempt else { return }
-            if let reason = error as? APIError, reason == .server(401) || reason == .server(403) {
+            if error as? APIError == .server(423) {
+                suspendForDeletion(result)
+            } else if let reason = error as? APIError, reason == .server(401) || reason == .server(403) {
                 close(refused:result)
             } else {
                 message = String(localized: "We couldn’t check your plan. Check your connection and try again.")
@@ -338,6 +421,9 @@ final class NativeAccount {
         forgetSavedSignIn()
         lock()
         deletionOnly = false
+        suspended = false
+        suspendedLogin = nil
+        deletionNotice = nil
         setupOffered = false
         shareNotice = ""
         if let token {
@@ -446,6 +532,8 @@ extension NativeAccount {
     /// Ties a sign-in to this one login: a refusal first asks for its replacement, and then locks.
     private func bound(_ grant: AccountService.Grant, to attempt: UUID) -> AccountService.Grant {
         var grant = grant
+        grant.login = attempt
+        grant.onSuspended = { [weak self] in self?.suspendForDeletion($0) }
         grant.renewal = { [weak self] in await self?.replacement(for:$0, attempt:attempt) }
         grant.onUnauthorized = { [weak self] in
             guard let self, self.generation == attempt else { return }
@@ -483,6 +571,10 @@ extension NativeAccount {
             return true
         } catch {
             guard generation == attempt else { return true }
+            if error as? APIError == .server(423) {
+                suspendForDeletion(old)
+                return true
+            }
             guard let refused = error as? APIError, [400, 401, 403].contains(where:{ refused == .server($0) }) else { return false }
             closeForGood(refused:old)
             return true
@@ -522,7 +614,7 @@ extension NativeAccount {
     /// sign-in, and otherwise until the same person signs in again. `refused` is a sign-in that the service turned down.
     private func close(refused: AccountService.Grant? = nil) {
         guard !deletionOnly else {
-            logout()
+            endSignIn()
             message = endedWords
             return
         }

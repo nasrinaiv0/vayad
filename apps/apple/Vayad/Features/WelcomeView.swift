@@ -8,10 +8,10 @@ struct WelcomeView: View {
     var body: some View {
         if let grant = account.deletionGrant {
             NavigationStack {
-                PrivacyCenter(grant: grant, deletionOnly: true)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Sign out") { account.signOut() } } }
+                PrivacyCenter(grant: grant).id(grant.login)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Log out") { account.endSignIn() } } }
             }
-        } else if signingIn || !account.message.isEmpty || account.deletionOnly || account.needsPlan || account.needsFactor || account.codeEmail != nil {
+        } else if signingIn || account.deletionNotice != nil || !account.message.isEmpty || account.deletionOnly || account.needsPlan || account.needsFactor || account.codeEmail != nil {
             NavigationStack {
                 SignInView()
                     .onAppear { signingIn = true }

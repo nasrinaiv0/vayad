@@ -21,6 +21,7 @@ export async function prepare(page:Page, paid=false, name='River Lane') {
       app_metadata:{premium:true},user_metadata:{display_name:name,premium:true}};
     const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:id,aal:'aal1',exp:2147483647})).toString('base64url'),'fixture'].join('.');
     if(path==='/auth/v1/verify')return r.fulfill({json:{user,access_token:token,refresh_token:'test',token_type:'bearer',expires_in:3600}});
+    if (path === '/rest/v1/rpc/account_deletion_status') return r.fulfill({json: {status:'active',ready:false,can_reactivate:false,delete_at:null,request_id:null}});
     if(path==='/auth/v1/user')return r.fulfill({json:user});
     if(path==='/auth/v1/logout')return r.fulfill({status:204,body:''});
     // Every plan records which terms the person agreed to; terms-acceptance.spec.ts checks that request.

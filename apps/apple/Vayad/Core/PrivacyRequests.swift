@@ -147,7 +147,7 @@ final class PrivacyDesk {
     }
 
     func send(_ kind: PrivacyKind, _ service: AccountService, _ grant: AccountService.Grant) async {
-        guard isTaking, open(kind) == nil else { return }
+        guard kind != .deletion, isTaking, open(kind) == nil else { return }
         await change(service, grant) {
             _ = try await service.privacyRecords(.submit(kind), grant: grant)
             return Said(words: String(localized: "We have your request."))
@@ -161,7 +161,7 @@ final class PrivacyDesk {
     }
 
     func cancel(_ request: PrivacyRequest, _ service: AccountService, _ grant: AccountService.Grant) async {
-        guard request.canBeCancelled else { return }
+        guard request.kind != .deletion, request.canBeCancelled else { return }
         await change(service, grant) {
             _ = try await service.privacyRecords(.cancel(request.id), grant: grant)
             return Said(words: String(localized: "Your request is canceled."))

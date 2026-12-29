@@ -165,7 +165,7 @@ function OwnerSession({owner, lock}: {owner:string; lock:()=>void}) {
 
 export function OwnerPortal() {
   useApplyPreferences();
-  const {resolved,user,challengeFor,unavailable}=useWorkspaceIdentity('/owner');
+  const {resolved,user,challengeFor,unavailable,suspended}=useWorkspaceIdentity('/owner');
   const owner=user?.id ?? challengeFor;
   const [generation,reset]=useState(0);
   const lock=useCallback(()=>reset(n=>n+1),[]);
@@ -187,6 +187,7 @@ export function OwnerPortal() {
     {!workspace || unavailable ? <div className="owner-gate"><h1>Sign-in unavailable</h1><p>Check your connection and try again.</p>
       <button className="button secondary" onClick={()=>location.reload()}>Retry</button></div> :
       !resolved || leaving ? <p className="owner-gate" role="status">Checking sign-in…</p> :
+      suspended ? <div className="owner-gate"><h1>Account scheduled for deletion</h1><a href="/">Review account recovery</a></div> :
       owner ? <OwnerSession key={owner+'-'+generation} owner={owner} lock={lock}/> :
         <div className="owner-gate"><LockKeyhole size={32} aria-hidden="true"/><Login/></div>}
   </main>;

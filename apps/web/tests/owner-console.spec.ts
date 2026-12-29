@@ -409,3 +409,18 @@ for(const paid of [true,false])for(const android of [true,false])test((android?'
   await notice.getByRole('button',{name:'Dismiss notice'}).click();
   await expect(notice).toHaveCount(0);
 });
+
+test('an owner pending deletion is sent to recovery before any console data loads',async({page})=>{
+  const {calls}=await signIn(page,'open','aal1',[],true);
+  await page.route('**/rpc/account_deletion_status',r=>r.fulfill({json:{status:'pending',request_id:identity(12),
+    delete_at:'2099-10-11T11:12:13.000Z',can_reactivate:true,ready:true}}));
+  await page.goto('/owner');
+  await page.getByLabel('Email address').fill('person1@example.test');
+  await page.getByRole('button',{name:'Email me a code'}).click();
+  await page.getByLabel('Email code',{exact:true}).fill('123456');
+  await page.getByRole('button',{name:'Continue'}).click();
+  await page.getByLabel('Authenticator code').fill('789123');
+  await page.getByRole('button',{name:'Verify code'}).click();
+  await expect(page.getByRole('link',{name:'Review account recovery'})).toBeVisible();
+  expect(calls.some(c=>c.name==='console_read')).toBe(false);
+});

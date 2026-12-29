@@ -44,18 +44,31 @@ import XCTest
         }.joined(separator: ",") + "]"
     }
 
-    /// A signed-in person with a plan. Nothing is saved outside this test.
-    private func account(paid: Bool, asked: [(kind: String, status: String)] = []) async throws -> NativeAccount {
+    /// A signed-in person with a plan, or the same person restricted to recovery. No live requests.
+    private func account(paid: Bool, asked: [(kind: String, status: String)] = [],
+                         deletion: DeletionFixture = .active) async throws -> NativeAccount {
         let requests = Self.asked(asked)
+        let status = deletion.answer()
+        let locked = deletion != .active
         let suite = "vayad-pictures." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
         let grant = AccountService.Grant(access_token: "test", expiresAt: Date().addingTimeInterval(300),
-                                         user: .init(id: Self.person, email: "dirk@nasrinai.example", factors: nil))
+                                         user: .init(id: Self.person, email: "dirk@nasrinai.example", factors: nil, usesApple: locked))
         let account = NativeAccount(service: ServiceStub.service { seen in
-            seen.request.url?.path == "/rest/v1/rpc/read_privacy_requests" ? .init(body: requests) : Self.answer(seen)
+            switch seen.request.url?.path {
+            case "/api/v1/capabilities" where locked: .init(status: 423)
+            case "/rest/v1/rpc/account_deletion_status": status
+            case "/rest/v1/rpc/schedule_account_deletion": DeletionFixture.verify.answer()
+            case "/rest/v1/rpc/read_privacy_requests": .init(body: requests)
+            case "/auth/v1/logout": .init(status: 204)
+            default: Self.answer(seen)
+            }
         }, vault: Pocket(Self.person), slots: AccountSlots(defaults: defaults),
-                                    checks: .init(renew: { _, _ in grant }, validate: { _, grant in grant }, subscribed: { _, _ in paid }),
+                                    checks: .init(renew: { _, _ in grant }, validate: { _, grant in grant }, subscribed: { service, current in
+                                        if locked { return try await service.subscribed(current) }
+                                        return paid
+                                    }),
                                     owed: OwedStore(file: OwedFile(folder: nil), defaults: defaults, fetch: { _ in throw CancellationError() }))
         await account.resume()
         return account
@@ -209,16 +222,82 @@ import XCTest
         defer { person.logout() }
         let grant = try XCTUnwrap(person.grant)
         try await picture("requests", shown(PrivacySettings(), person))
-        try await picture("deletion-asked", shown(PrivacyCenter(grant: grant), person))
+        try await picture("deletion-asked", shown(PrivacyCenter(grant: grant), person).environment(\.scenePhase, .active))
+        XCTAssertTrue(ServiceStub.requests.contains { $0.request.url?.path == "/rest/v1/rpc/account_deletion_status" })
     }
 
     func testAskingForDeletion() async throws {
         let person = try await account(paid: false)
         defer { person.logout() }
         let grant = try XCTUnwrap(person.grant)
-        try await picture("deletion", shown(PrivacyCenter(grant: grant), person))
-        try await picture("deletion-dark", dark: true, shown(PrivacyCenter(grant: grant), person))
-        try await picture("deletion-large", shown(PrivacyCenter(grant: grant), person).environment(\.dynamicTypeSize, .accessibility2))
+        let page = shown(PrivacyCenter(grant: grant), person).environment(\.scenePhase, .active)
+        try await picture("deletion", page)
+        try await picture("deletion-dark", dark: true, page)
+        try await picture("deletion-large", page.environment(\.dynamicTypeSize, .accessibility2))
+        XCTAssertTrue(ServiceStub.requests.contains { $0.request.url?.path == "/rest/v1/rpc/read_privacy_requests" })
+    }
+
+    /// The real welcome gate must offer only recovery after a workspace lock, even for a previously paid account.
+    private func restricted(_ fixture: DeletionFixture) async throws -> NativeAccount {
+        let person = try await account(paid: true, deletion: fixture)
+        let grant = try XCTUnwrap(person.deletionGrant)
+        XCTAssertTrue(grant.user.usesApple)
+        XCTAssertNil(person.grant)
+        XCTAssertNil(person.draft)
+        XCTAssertFalse(person.premium)
+        return person
+    }
+
+    private func checkRecoveryRequests() {
+        // Logging out an earlier test account can finish while the next page opens.
+        let paths = ServiceStub.requests.compactMap { $0.request.url?.path }.filter { $0 != "/auth/v1/logout" }
+        XCTAssertEqual(Set(paths), ["/api/v1/capabilities", "/rest/v1/rpc/account_deletion_status"])
+    }
+
+    private func recoveryPage(_ person: NativeAccount) -> some View {
+        WelcomeView().environment(person).environment(\.scenePhase, .active)
+    }
+
+    func testScheduledDeletion() async throws {
+        let person = try await restricted(.pending)
+        defer { person.endSignIn() }
+        let page = recoveryPage(person)
+        try await picture("recovery", page)
+        try await picture("recovery-dark", dark: true, page)
+        try await picture("recovery-large", page.environment(\.dynamicTypeSize, .accessibility2))
+        try await picture("recovery-small", on: .narrow, page)
+        checkRecoveryRequests()
+    }
+
+    func testOtherRecoveryStates() async throws {
+        let older = try await restricted(.verify)
+        try await picture("recovery-verify", recoveryPage(older))
+        checkRecoveryRequests()
+        older.endSignIn()
+
+        let past = try await restricted(.processing)
+        try await picture("recovery-processing", recoveryPage(past))
+        checkRecoveryRequests()
+        past.endSignIn()
+
+        let offline = try await restricted(.offline)
+        try await picture("recovery-offline", recoveryPage(offline))
+        checkRecoveryRequests()
+        XCTAssertNotNil(offline.deletionGrant)
+        XCTAssertNil(offline.grant)
+        offline.endSignIn()
+    }
+
+    func testAfterSchedulingDeletion() async throws {
+        let person = try await account(paid: false)
+        let grant = try XCTUnwrap(person.grant)
+        let desk = DeletionDesk()
+        await desk.load(person, grant)
+        await desk.schedule(person, grant)
+        XCTAssertNil(person.grant)
+        XCTAssertNil(person.deletionGrant)
+        XCTAssertNotNil(person.deletionNotice)
+        try await picture("recovery-scheduled", recoveryPage(person))
     }
 
     func testABusinessOnThisDeviceOnly() async throws {

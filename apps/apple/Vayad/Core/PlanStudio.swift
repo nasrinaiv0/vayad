@@ -35,6 +35,7 @@ import Observation
     }
 
     @ObservationIgnored private static var kept: PlanStudio?
+    @ObservationIgnored private var ended = false
 
     /// The plan of this account. Another account starts with its own.
     static func open(for owner: UUID, disk: DraftDisk = .standard) -> PlanStudio {
@@ -44,7 +45,11 @@ import Observation
         return studio
     }
     /// Signing out erases the plan on the device. This one goes with it.
-    static func forget() { kept = nil }
+    static func forget(for person: UUID? = nil) {
+        guard person == nil || kept?.owner == person else { return }
+        kept?.ended = true
+        kept = nil
+    }
 
     var plan: PlanDraft { now.plan }
     var people: OwnPlan.People { now.people }
@@ -64,6 +69,7 @@ import Observation
 
     /// The device keeps every step of the way, so closing the app loses nothing.
     private func put(_ next: OwnPlan) {
+        guard !ended else { return }
         now = next
         do {
             try disk.write(SavedPlan(next), owner: owner)

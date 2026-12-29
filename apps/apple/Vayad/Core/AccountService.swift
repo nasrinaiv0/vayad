@@ -55,9 +55,12 @@ struct AccountService: Sendable {
 
         // Bound to one verified login. A forbidden operation or a temporary
         // outage does not invalidate other work in the same account.
+        var login: UUID?
         var onUnauthorized: (@MainActor @Sendable () -> Void)?
+        var onSuspended: (@MainActor @Sendable (Grant) -> Void)?
         func checkResponse(_ status: Int) async {
             if status == 401 { await onUnauthorized?() }
+            if status == 423 { await onSuspended?(self) }
         }
         /// Asks the account for the sign-in that replaces this one after a 401. Nil when there is none.
         var renewal: (@MainActor @Sendable (Grant) async -> Grant?)?
@@ -265,7 +268,7 @@ extension AccountService {
 // Missing flags are allowed for providers that omit false values.
 extension AccountService.Person {
     private enum Field: String, CodingKey { case id, email, factors, is_anonymous, app_metadata }
-    private struct Providers: Decodable { let providers: [String]? }
+    private struct Providers: Decodable { let provider: String?, providers: [String]? }
 
     init(from decoder: Decoder) throws {
         let record = try decoder.container(keyedBy:Field.self)
@@ -276,7 +279,7 @@ extension AccountService.Person {
         email = try record.decodeIfPresent(String.self, forKey:.email)
         factors = try record.decodeIfPresent([AccountService.Factor].self, forKey:.factors)
         let linked = try record.decodeIfPresent(Providers.self, forKey:.app_metadata)
-        usesApple = linked?.providers?.contains("apple") == true
+        usesApple = linked?.provider == "apple" || linked?.providers?.contains("apple") == true
     }
 }
 
@@ -294,6 +297,8 @@ extension AccountService {
             return try databaseRequest(.get, base + own + filter + "&order=created_at.desc,id.asc&limit=30",
                                        token: grant.access_token)
         case .submit(let kind):
+            // New account deletions must go through the scheduling RPC.
+            guard kind != .deletion else { throw APIError.decoding }
             return try databaseRequest(.post, base, token: grant.access_token,
                                        body: Self.json(["kind": kind.rawValue]), prefer: returned)
         case .cancel(let id):

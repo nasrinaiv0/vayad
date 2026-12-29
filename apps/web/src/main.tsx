@@ -1,3 +1,4 @@
+import {SchedulingReady} from './features/account/recovery';
 import {DeviceGate} from './features/account/DeviceGate';
 import {useSubscription} from './lib/entitlement';
 import {WeatherProvider} from './features/weather/Weather';
@@ -40,6 +41,7 @@ const PreviousLocalData = lazy(() => import('./features/landing/PreviousLocalDat
 const RemindersPage = lazy(() => import('./features/channels/RemindersPage').then(m => ({default: m.RemindersPage})));
 const InvoiceBalance = lazy(() => import('./features/followUps/InvoiceBalance'));
 const ChoosePayDate = lazy(() => import('./features/followUps/ChoosePayDate').then(m => ({default: m.ChoosePayDate})));
+const RecoveryPage = lazy(() => import('./features/settings/RecoveryPage'));
 const DeletionPage = lazy(() => import('./features/settings/PrivacyRequests').then(m => ({default: m.DeletionPage})));
 
 function AccountWorkspace({owner, user, identityResolved}: {owner: string; user: User | null; identityResolved: boolean}) {
@@ -133,6 +135,9 @@ function Root() {
   if (unavailable) return <AccessRetry denied={unavailable === 'denied'} busy={signingOut} failed={logoutFailed} onLeave={leave => void leaveSession(leave)}/>;
   if (!resolved && !fixtureWorkspace) return <Boot/>;
   if (challengeFor) return <AuthenticatorChallenge key={challengeFor}/>;
+  if (user && identity.suspended) return <Suspense fallback={<Boot/>}>
+    <RecoveryPage key={user.id} user={user} status={identity.suspended}/>
+  </Suspense>;
   if (user && localData) return <main className="content full-screen">
     <div className="deletion-review panel-stack">
       <h1>Local data is separate</h1>
@@ -154,10 +159,10 @@ function Root() {
   // Public account deletion needs the authenticated owner and any MFA challenge, never a
   // subscription, a device slot, onboarding or data from an invoice workspace.
   if (user && !fixtureWorkspace && directDeletion.current && hash === '#settings/delete') {
-    return <Suspense fallback={<Boot/>}><DeletionPage key={user.id} user={user}/></Suspense>;
+    return <SchedulingReady.Provider value={identity.ready}><Suspense fallback={<Boot/>}><DeletionPage key={user.id} user={user}/></Suspense></SchedulingReady.Provider>;
   }
   const owner = user?.id ?? 'guest';
-  return <WorkspaceDataProvider key={owner} owner={user?.id ?? null}>
+  return <SchedulingReady.Provider value={identity.ready}><WorkspaceDataProvider key={owner} owner={user?.id ?? null}>
     <DeviceGate owner={owner} hasCurrentSession={identity.hasCurrentSession}>
       <SignInFeedback active={!!user && showWelcome}>
         <ToastProvider><WeatherProvider>
@@ -165,7 +170,7 @@ function Root() {
         </WeatherProvider></ToastProvider>
       </SignInFeedback>
     </DeviceGate>
-  </WorkspaceDataProvider>;
+  </WorkspaceDataProvider></SchedulingReady.Provider>;
 }
 
 // Remove a provider's one-time code from the address bar before anything renders.

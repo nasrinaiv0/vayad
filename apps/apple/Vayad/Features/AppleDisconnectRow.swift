@@ -21,7 +21,7 @@ struct AppleDisconnectRow: View {
             case .sending:
                 ProgressView("Checking with Apple…")
             case .manual:
-                SettingsText("You sign in with Apple. After we email you that your account is deleted, open your Apple Account settings, choose Sign in with Apple and remove Vayad.")
+                SettingsText("You sign in with Apple. After deletion, open your Apple Account settings, choose Sign in with Apple and remove Vayad.")
             case .ready:
                 SettingsText("You sign in with Apple. Confirm with Apple now, and we remove Vayad from your Apple Account when we delete your account.")
                 button

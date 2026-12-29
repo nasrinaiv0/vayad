@@ -19,13 +19,14 @@ final class PrivacyTests: XCTestCase {
     }
 
     func testRequestScopeAndBodyAreFixed() throws {
-        let request = try service.privacyRequest(.submit(.deletion), grant: grant)
+        XCTAssertThrowsError(try service.privacyRequest(.submit(.deletion), grant: grant))
+        let request = try service.privacyRequest(.submit(.access), grant: grant)
         XCTAssertEqual(request.url?.host, "zeuvupohuhhmlwhcomnb.supabase.co")
         XCTAssertEqual(request.url?.path, "/rest/v1/privacy_requests")
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer fixture")
         XCTAssertEqual(try JSONDecoder().decode([String: String].self, from: XCTUnwrap(request.httpBody)),
-                       ["kind": "account_deletion"])
+                       ["kind": "access"])
         let history = try service.privacyRequest(.history(deletionOnly: true), grant: grant)
         XCTAssertTrue(history.url?.query?.contains("kind=eq.account_deletion") == true)
         XCTAssertTrue(history.url?.query?.contains("requester_id=eq.\(owner.uuidString)") == true)
@@ -66,6 +67,7 @@ final class PrivacyTests: XCTestCase {
             try JSONDecoder().decode(AccountService.Person.self, from: Data("{\"id\":\"\(owner)\"\(metadata)}".utf8))
         }
         XCTAssertTrue(try person(#","app_metadata":{"provider":"email","providers":["email","apple"]}"#).usesApple)
+        XCTAssertTrue(try person(#","app_metadata":{"provider":"apple"}"#).usesApple)
         XCTAssertFalse(try person(#","app_metadata":{"providers":["email"]}"#).usesApple)
         XCTAssertFalse(try person(#","app_metadata":{}"#).usesApple)
         XCTAssertFalse(try person("").usesApple)

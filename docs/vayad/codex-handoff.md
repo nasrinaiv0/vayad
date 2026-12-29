@@ -470,6 +470,12 @@ The owner then asked for an image model. Production now has `VAYAD_OPENROUTER_IM
   licence for product icons such as Outlook's. iCloud Mail keeps a plain mail icon.
 - **To check.** Frame rate and battery on real phones: tests here draw in software.
 
+## 28 December 2026 — account recovery and erasure
+
+The final migration passed three isolated upgrade paths. CI now includes the SQL fixtures. Recheck native exports for the new recovery screenshots. The server worker and web client remain release blockers.
+
+Read the [branch handoff](account-recovery-handoff.md) before changing the worker or unlocking the release. The recovery migration and Apple changes are staged for review. The production database has not been changed. Keep this PR in draft while service, client and rollout checks remain open.
+
 ## 23 December 2026 — Owner console
 
 Executed by Claude Code at the owner's request. Open it from **Settings → Owner console**, or `#settings/console`.
@@ -1184,3 +1190,15 @@ revocation and the payment ledger in an authorized staging rehearsal.
 ### Codex · PR #72 · Scheduled delivery rehearsal
 
 GitHub job 161999602316 failed on a synthetic invoice that had never been saved and listed a different customer email. Reproduced the failure on a disposable PostgreSQL instance. The mailbox fixture now persists its validated invoice with the recipient used for the simulated delivery. No change to the payment check or missing-invoice behavior. The integration rehearsal passed with isolated database roles and simulated providers. All 130 focused mailbox, client mail and runner cases passed. Verify the new head in hosted CI, including the iPad check cancelled on the previous head. External delivery and payment acceptance remain off.
+
+### PR #70 · suspended personal API access
+
+Codex extended the verified identity middleware from 141d7641. Only a validated personal session with the exact suspended response receives 423, with GET and POST on the Apple disconnect path still subject to owner checks. The new test reproduced 503 before the fix. All 139 focused API tests, Ruff and strict mypy passed after it. Continue the [recovery handoff](account-recovery-handoff.md) with web and Android gating and the isolated worker. No live operation or release approval.
+
+### PR #70 · recovery and worker verification
+
+Codex continued from 4746a7dc. The shared client gates account access and JSON exports, and handles scheduling, reactivation and the deadline. The scheduler handler is disabled and has no cron entry. The policy catalog and version hashes distinguish scheduled and manual cases. Nineteen synthetic Chromium recovery and privacy checks passed including a 320 × 640 light recovery capture inspected locally. The export guard and policy updates followed this browser run. The 145 targeted API checks passed with one deprecation warning, including synthetic provider, retry and duplicate poll cases. Ruff and strict mypy passed. Full regression, linked PostgreSQL worker rehearsal, native testing, policy acceptance and owner approvals remain open in the [recovery handoff](account-recovery-handoff.md). No live action.
+
+## Codex · Combined release verification · 29 December 2026
+
+The publishing candidate integrates PRs #65–72 in a separate branch. Sign-in checks the MFA grant and then the deletion state before permitting access. Pending deletion closes the owner console too. Resolved Apple access without restoring account passwords, and kept the Android PKCE return path. Recovery precedes owner controls in the migration inventory and upgrade rehearsal. The local web build, 15 combined browser checks, unsigned Android build and local database checks passed. See the publishing checklist for outstanding release gates. No production changes.

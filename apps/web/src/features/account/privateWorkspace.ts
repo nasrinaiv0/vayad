@@ -1,4 +1,5 @@
 import {android, androidSessionKey, androidStorage, openAndroidProvider, cancelAndroidProvider, takeAndroidProvider} from '../../utils/android';
+import {accountStatus, type Suspended} from './recovery';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {isAuthSessionMissingError, type AuthError, type Session, type User} from '@supabase/supabase-js';
 import {fixtureWorkspace, sessionRecordPresent, validSession, workspace} from '../../utils/supabase/client';
@@ -6,7 +7,7 @@ import {priceAtCurrencyPrecision, type Draft} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {isObject, observeSessionDenial} from '../../lib/api';
 import {storeBeforeLock} from '../../lib/deviceRecords';
-import {forgetAccounts, leaveForGood} from '../../lib/leftRecords';
+import {forgetAccounts, forgetSuspendedAccount, leaveForGood} from '../../lib/leftRecords';
 import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {parseSignInReturn, signInFailure, type SignInReturn} from './signInReturn';
 export type {SignInReturn} from './signInReturn';
@@ -24,6 +25,8 @@ function hasSecondFactor(session: Session): boolean {
 
 /** Never mount owner data from a cookie alone. Ignore late checks after logout or account changes. */
 export function useWorkspaceIdentity(signedOutPath = '/#signin') {
+  const [suspended,setSuspended] = useState<Suspended | null>(null);
+  const [ready,setReady] = useState(false);
   const accepted = useRef<Session | null>(null);
   const hasCurrentSession = useCallback((owner: string) => validSession(accepted.current, owner), []);
   const [session, setSession] = useState<Session | null>(null);
@@ -37,7 +40,7 @@ export function useWorkspaceIdentity(signedOutPath = '/#signin') {
     let expiry: number | undefined;
     let denied: string | undefined;
     let verifying: string | undefined;
-    const stopObserving = observeSessionDenial(token => {
+    const stopObserving = observeSessionDenial((token,status) => {
       if (fixtureWorkspace || (accepted.current?.access_token !== token && verifying !== token)) return;
       // The SDK may already be using a replacement token before getUser
       // completes. Lock the editor immediately in either case. Only invalidate
@@ -51,12 +54,13 @@ export function useWorkspaceIdentity(signedOutPath = '/#signin') {
       storeBeforeLock();
       accepted.current = null;
       setUnavailable('denied');
+      if (status === 423) location.reload();
     });
     function accept(next: Session | null) {
       verifying = undefined;
       window.clearTimeout(expiry);
       accepted.current = next;
-      if (next) setRejection(0);
+      if (next) setRejection(0); else { setSuspended(null); setReady(false); }
       setSession(next);
       setResolved(true);
       denied = undefined;
@@ -125,14 +129,23 @@ export function useWorkspaceIdentity(signedOutPath = '/#signin') {
           await client.auth.signOut({scope:'local'});
           return;
         }
+        let grant = next;
         // Supabase can emit the raw MFA response without the expiry that it
         // persisted. Only accept the matching saved grant, never extend it.
         if (event === 'MFA_CHALLENGE_VERIFIED' && !next.expires_at) {
           const saved = (await client.auth.getSession()).data.session;
           if (generation !== current) return;
           if (!validSession(saved, data.user.id) || saved.access_token !== next.access_token) throw new Error();
-          accept({...saved, user:data.user});
-        } else accept({...next, user:data.user});
+          grant = saved;
+        }
+        const challenge = data.user.factors?.some(factor => factor.status === 'verified') && !hasSecondFactor(next);
+        const status = challenge ? null : await accountStatus(next.access_token);
+        if (generation !== current) return;
+        const locked = status && status.status !== 'active' ? status : null;
+        if (locked) forgetSuspendedAccount(data.user.id);
+        setSuspended(locked);
+        setReady(status?.status === 'active' && status.ready);
+        accept({...grant, user:data.user});
       }).catch(() => {
         if (generation !== current) return;
         verifying = undefined;
@@ -158,7 +171,7 @@ export function useWorkspaceIdentity(signedOutPath = '/#signin') {
   }, [signedOutPath]);
   const user = session?.user ?? null;
   const challenge = session && user?.factors?.some(factor => factor.status === 'verified') && !hasSecondFactor(session);
-  return {hasCurrentSession, user: challenge ? null : user, challengeFor: challenge ? session.user.id : null, resolved, unavailable, rejection, setRejection};
+  return {hasCurrentSession, suspended, ready, user: challenge ? null : user, challengeFor: challenge ? session.user.id : null, resolved, unavailable, rejection, setRejection};
 }
 
 export const privateStorageConfigured = workspace !== null;

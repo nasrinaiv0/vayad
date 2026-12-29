@@ -343,6 +343,49 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         XCTAssertEqual(vault.saved?.refreshToken, "second")
     }
 
+    func testAWorkspaceLockOnResumeOrForegroundReplacesTheSavedSession() async throws {
+        for suspendedAtOpening in [true, false] {
+            keep()
+            let fresh = grant("fresh")
+            let checks = Counter()
+            let account = try account(service: ServiceStub.service { _ in .init(status: 404) }, renew: { _ in fresh }, paid: {
+                await checks.add()
+                let count = await checks.count
+                if suspendedAtOpening || count > 1 { throw APIError.server(423) }
+                return true
+            })
+            await account.resume()
+            if !suspendedAtOpening {
+                XCTAssertTrue(account.premium)
+                account.foreground = false
+                account.foreground = true
+                await account.recheckPlan()
+            }
+            XCTAssertEqual(account.deletionGrant?.user.id, person)
+            XCTAssertNil(account.deletionGrant?.refresh_token)
+            XCTAssertNil(account.grant)
+            XCTAssertFalse(account.premium)
+            XCTAssertFalse(account.awaitsUnlock)
+            XCTAssertFalse(account.setupOffered)
+            XCTAssertNil(vault.saved)
+            account.endSignIn()
+        }
+    }
+
+    func testAWorkspaceLockAfterRenewalUsesTheReplacementForDeletionOnly() async throws {
+        keep()
+        let old = grant("old"), renewed = grant("renewed")
+        let service = ServiceStub.service { .init(status: $0.token == "Bearer old" ? 401 : 423) }
+        let account = try account(service: service, renew: { $0 == "saved" ? old : renewed })
+        await account.resume()
+        let open = try XCTUnwrap(account.grant)
+        try? await service.vayad(.get, "/api/v1/personal/clients", grant: open)
+        XCTAssertEqual(account.deletionGrant?.access_token, "renewed")
+        XCTAssertNil(account.grant)
+        XCTAssertNil(vault.saved)
+        account.endSignIn()
+    }
+
     /// The first total is asked for before any page has opened. It has to reach the account's own service too.
     func testTheInvoiceAsksTheServiceOfItsAccount() async throws {
         keep()
