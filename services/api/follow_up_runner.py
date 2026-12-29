@@ -26,6 +26,7 @@ from .draft_snapshots import DraftSnapshot
 from .follow_up_email import compose_reminder
 from .follow_ups import VERSION, FollowUpSetup, choice_token, follow_up_setup
 from .invoice_summary import Owed, Summary, summarize
+from .invoicing import money
 from .mail import MailCredentialUnavailable
 from .mail_tokens import can_read
 from .mailbox_send import OutgoingMail, Result, dispatch, usable
@@ -102,9 +103,17 @@ def _take(setup: FollowUpSetup) -> Due | None:
     return None if row is None else Due(*row)
 
 
-def _claimed(setup: FollowUpSetup, due: Due, outcome: str) -> bool:
+def _claimed(setup: FollowUpSetup, due: Due, outcome: str, invoice: SavedInvoice | None = None) -> bool:
     """Records what the check found. True only when the reminder may go out now."""
     with runner_database(setup) as db:
+        if outcome == "send":
+            # The client check can take several seconds. Never claim a message
+            # built from an older invoice or an older payment balance.
+            current = _invoice(db, due)
+            if isinstance(current, Settled):
+                outcome = "paid"
+            elif invoice is None or current != invoice:
+                outcome = "check_failed"
         row = db.execute("select vayad_private.decide_follow_up(%s,%s,%s,%s,%s,%s)",
                          (due.id, due.lease, due.send_on, outcome, VERSION, list(setup.providers))).fetchone()
     return row == (True,)
@@ -118,10 +127,11 @@ def _finish(setup: FollowUpSetup, due: Due, result: str) -> None:
 def _access(setup: FollowUpSetup, due: Due) -> Access:
     box = MailboxBinding(due.owner_id, due.mailbox_id, due.provider, due.mailbox_address)
 
-    def keep(renewed: Access) -> None:
+    def keep(renewed: Access) -> bool:
         with runner_database(setup) as db:
-            db.execute("select vayad_private.renew_follow_up_mailbox(%s,%s,%s,%s)",
-                       (due.id, due.lease, due.credential, seal(setup.mailboxes.keys, box, renewed)))
+            row = db.execute("select vayad_private.renew_follow_up_mailbox(%s,%s,%s,%s)",
+                       (due.id, due.lease, due.credential, seal(setup.mailboxes.keys, box, renewed))).fetchone()
+            return row == (True,)
 
     try:
         access = usable(setup.mailboxes, box, unseal(setup.mailboxes.keys, box, due.credential), keep)
@@ -136,23 +146,22 @@ def _access(setup: FollowUpSetup, due: Due) -> Access:
     return access
 
 
-def _summary(setup: FollowUpSetup, due: Due) -> Summary | Settled | None:
-    """The saved invoice this reminder is about, or that it is paid. When it can't be read, the reminder goes out without it."""
-    try:
-        with runner_database(setup) as db:
-            row = db.execute("select vayad_private.read_follow_up_invoice(%s,%s)::text", (due.id, due.lease)).fetchone()
-        if row is None or row[0] is None:
-            return None
-        saved = _found.validate_json(row[0])
-        if isinstance(saved, Settled):
-            return saved
-        return summarize(saved.snapshot, Owed(Decimal(saved.paid), Decimal(saved.balance)), pdf="the PDF of the invoice in the first email")
-    except Exception as error:  # noqa: BLE001 - the summary is an addition, and a reminder never waits for it
-        log.warning("follow-up invoice was not read (%s)", type(error).__name__)
-        return None
+def _invoice(db: psycopg.Connection[tuple[Any, ...]], due: Due) -> SavedInvoice | Settled:
+    row = db.execute("select vayad_private.read_follow_up_invoice(%s,%s)::text", (due.id, due.lease)).fetchone()
+    if row is None or row[0] is None:
+        raise ValueError("No current invoice")
+    saved = _found.validate_json(row[0])
+    if isinstance(saved, SavedInvoice):
+        paid, balance = Decimal(saved.paid), Decimal(saved.balance)
+        currency = saved.snapshot.content.invoice.currency
+        if (not paid.is_finite() or not balance.is_finite() or paid < 0 or balance <= 0
+                or paid != money(paid, currency) or balance != money(balance, currency)
+                or paid + balance != Decimal(saved.snapshot.totals.total)):
+            raise ValueError("Inconsistent balance")
+    return saved
 
 
-def _reminder(setup: FollowUpSetup, due: Due, summary: Summary | None) -> OutgoingMail:
+def _reminder(setup: FollowUpSetup, due: Due, summary: Summary) -> OutgoingMail:
     link = f"{setup.origin}/#pay-date/{choice_token(setup.mailboxes.state_key, due.id)}"
     return compose_reminder(business=due.business, address=due.mailbox_address, to=due.client_address, subject=due.subject,
                             message_id=due.message_id, label=due.label, amount=due.amount, due_date=due.due_date,
@@ -168,19 +177,22 @@ def _check(setup: FollowUpSetup, due: Due) -> tuple[Access, Outcome]:
 
 
 def _handle(setup: FollowUpSetup, due: Due) -> bool:
-    invoice = _summary(setup, due)
-    if isinstance(invoice, Settled):  # the person's own record. It pauses the follow-up as a client's "I paid" does.
-        return _claimed(setup, due, invoice.settled)
     try:
-        mail = _reminder(setup, due, invoice)
+        with runner_database(setup) as db:
+            invoice = _invoice(db, due)
+        if isinstance(invoice, Settled):
+            return _claimed(setup, due, invoice.settled)
+        summary = summarize(invoice.snapshot, Owed(Decimal(invoice.paid), Decimal(invoice.balance)),
+                            pdf="the PDF of the invoice in the first email")
+        mail = _reminder(setup, due, summary)
         access, outcome = _check(setup, due)
+        if not _claimed(setup, due, outcome, invoice):
+            return False
     except ReadRefused:
         return _claimed(setup, due, "refused")
-    except Exception as error:  # noqa: BLE001 - silence is never assumed: without a finished check, nothing is sent
+    except Exception as error:  # noqa: BLE001 - without a finished check, nothing is sent
         log.warning("follow-up check did not finish (%s)", type(error).__name__)
         return _claimed(setup, due, "check_failed")
-    if not _claimed(setup, due, outcome):
-        return False
     digest = sha256(b"follow-up:" + due.id.bytes + due.send_on.isoformat().encode()).digest()
     try:
         result = RECORDED[dispatch(due.provider, access, mail, digest)]

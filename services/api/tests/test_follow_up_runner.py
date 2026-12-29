@@ -44,7 +44,9 @@ class Job:
         self.asked: list[tuple[Any, ...]] = []
         self.allow = True
         self.invoices: list[tuple[UUID, UUID]] = []
-        self.invoice: str | None | Exception = None
+        self.invoice: str | None | Exception = saved_invoice()
+        self.after_read: str | None = None
+        self.keep_renewal = True
         self.failure: Exception | None = None
         self.open = 0
         self.reads: list[tuple[str, Any, str, datetime]] = []
@@ -94,13 +96,15 @@ class Job:
 
     def renew_follow_up_mailbox(self, item: UUID, lease: UUID, old: bytes, new: bytes) -> tuple[bool]:
         self.renewed.append((old, new))
-        return (True,)
+        return (self.keep_renewal,)
 
     def read(self, provider: str, access: Any, client: str, since: datetime) -> Reading:
         assert self.open == 0, "no database connection is held while a mailbox answers"
         self.reads.append((provider, access, client, since))
         if isinstance(self.reading, Exception):
             raise self.reading
+        if self.after_read:
+            self.invoice = self.after_read
         return self.reading
 
     def http(self, url: str, body: bytes, headers: dict[str, str]) -> int:
@@ -133,7 +137,7 @@ class Job:
         row: dict[str, object] = {
             "id": item, "lease": uuid4(), "owner_id": UUID(SUBJECT), "mailbox_id": box.mailbox, "provider": provider, "mailbox_address": ADDRESS,
             "credential": seal(setup.keys, box, access), "client_address": CLIENT, "business": "Altavera <Studio>", "label": "EST-22",
-            "amount": "PHP 224.00", "subject": "Estimate EST-22 from Altavera", "message_id": FIRST_ID, "due_date": date(2027, 1, 10),
+            "amount": "PHP 250.00", "subject": "Estimate EST-22 from Altavera", "message_id": FIRST_ID, "due_date": date(2027, 1, 10),
             "wording": {k: f"Hi <Ana>,\n{k} text" for k in ("before", "due", "after", "weekly", "chosen")}, "kind": kind,
             "send_on": date(2027, 1, 10), "read_from": datetime(2027, 1, 7, 1, 0, tzinfo=UTC)} | changes
         self.waiting.append(tuple(row.values()))
@@ -181,8 +185,8 @@ def test_a_reminder_goes_out_in_the_same_conversation(job: Job) -> None:
     assert html is not None and text is not None
     link = f"https://vayad.example/#pay-date/{choice_token(decode_key(ENV['VAYAD_MAIL_STATE_KEY']), item)}"
     for part, name in ((html.get_content(), "Hi &lt;Ana&gt;,<br>due text"), (text.get_content().replace("\r\n", "\n"), "Hi <Ana>,\ndue text")):
-        assert name in part and link in part and "Choose when to pay" in part and "PHP 224.00" in part and "Jan 10, 2027" in part
-        assert "Invoice EST-22: PHP 224.00" in part and "not a tax invoice" not in part
+        assert name in part and link in part and "Choose when to pay" in part and "PHP 250.00" in part and "Jan 10, 2027" in part
+        assert "Invoice EST-22" in part and "not a tax invoice" not in part
     assert "<Ana>" not in html.get_content() and "<Studio>" not in html.get_content()
 
 
@@ -213,7 +217,8 @@ def test_a_reminder_carries_the_saved_invoice_between_the_words_and_the_button(j
     item = job.add()
     job.invoice = saved_invoice("100.0000", "150.0000")
     assert run() == {"handled": 1, "sent": 1}
-    [(asked, lease)] = job.invoices
+    [(asked, lease), again] = job.invoices
+    assert again == (asked, lease)
     assert asked == item and isinstance(lease, UUID)
     html, text = parts(job)
     for part in (html, text):
@@ -231,13 +236,38 @@ def test_a_reminder_carries_the_saved_invoice_between_the_words_and_the_button(j
 
 @pytest.mark.parametrize("invoice", [None, psycopg.OperationalError("down"), "{}", '{"snapshot": {"version": 1}, "paid": "0", "balance": "1"}', "not json",
                                      '{"settled": "archived"}', '{"settled": "paid", "more": 1}'])
-def test_a_reminder_goes_out_as_before_when_the_invoice_cannot_be_read(job: Job, invoice: str | None | Exception) -> None:
+def test_no_reminder_goes_out_when_the_invoice_cannot_be_read(job: Job, invoice: str | None | Exception) -> None:
     item = job.add()
     job.invoice = invoice
-    assert run() == {"handled": 1, "sent": 1} and job.finished == [(item, "sent")]
-    html, text = parts(job)
-    assert "Invoice EST-22: PHP 224.00, due Jan 10, 2027" in html and "Invoice EST-22: PHP 224.00, due Jan 10, 2027" in text
-    assert "How to pay" not in html + text and html.count("<a ") == 1
+    assert run() == {"handled": 1, "sent": 0}
+    assert job.decided == [(item, "check_failed")] and not job.finished
+    assert not job.reads and not job.posts and not job.smtp
+
+
+@pytest.mark.parametrize(("invoice", "decision"), [
+    ('{"settled":"paid"}', "paid"), (saved_invoice("20", "230"), "check_failed"),
+])
+def test_payment_during_mailbox_lookup_stops_stale_reminder(job: Job, invoice: str, decision: str) -> None:
+    item = job.add("gmail")
+    job.after_read = invoice
+    assert run() == {"handled": 1, "sent": 0}
+    assert job.decided == [(item, decision)] and not job.posts and not job.finished
+
+
+@pytest.mark.parametrize("provider", ["gmail", "outlook"])
+def test_changed_mailbox_during_renewal_stops_follow_up(job: Job, provider: str) -> None:
+    item = job.add(provider, minutes=1)
+    job.keep_renewal = False
+    assert run() == {"handled": 1, "sent": 0}
+    assert job.decided == [(item, "check_failed")] and not job.reads and not job.posts
+
+
+@pytest.mark.parametrize(("paid", "balance"), [("1", "250"), ("-1", "251"), ("0.001", "249.999"), ("NaN", "250")])
+def test_invalid_payment_is_never_mailed(job: Job, paid: str, balance: str) -> None:
+    item = job.add()
+    job.invoice = saved_invoice(paid, balance)
+    assert run() == {"handled": 1, "sent": 0}
+    assert job.decided == [(item, "check_failed")] and not job.reads and not job.smtp
 
 
 def test_no_reminder_goes_out_for_an_invoice_the_person_recorded_as_paid(job: Job) -> None:
@@ -252,8 +282,7 @@ def test_an_invoice_whose_stored_total_does_not_add_up_is_never_shown(job: Job) 
     job.add()
     job.invoice = saved_invoice().replace('"total": "250.00"', '"total": "2.50"')
     run()
-    html, _ = parts(job)
-    assert "2.50" not in html and "Invoice EST-22: PHP 224.00" in html
+    assert not job.smtp and not job.reads and not job.finished
 
 
 @pytest.mark.parametrize(("text", "outcome"), [

@@ -203,9 +203,14 @@ def _best(parts: Sequence[tuple[str, str]]) -> str:
 
 def _gmail(token: str, client: str, since: datetime, budget: _Budget) -> Reading:
     query = urlencode({"q": f'from:"{client}" after:{int(since.timestamp())}', "maxResults": MAX_EMAILS + 1})
-    listed = _json(GMAIL_HOST, f"{GMAIL_PATH}?{query}", token).get("messages", [])
+    page = _json(GMAIL_HOST, f"{GMAIL_PATH}?{query}", token)
+    if "nextPageToken" in page:
+        return Reading(complete=False)
+    if "messages" not in page and page.get("resultSizeEstimate") != 0:
+        raise ReadFailed("answer")
+    listed = page.get("messages", [])
     if not isinstance(listed, list) or any(
-            not isinstance(row, dict) or not MESSAGE_ID.fullmatch(str(row.get("id", ""))) for row in listed):
+            not isinstance(row, dict) or not isinstance(row.get("id"), str) or not MESSAGE_ID.fullmatch(row["id"]) for row in listed):
         raise ReadFailed("answer")
     if len(listed) > MAX_EMAILS:
         return Reading(complete=False)
@@ -230,7 +235,10 @@ def _outlook(token: str, client: str, since: datetime) -> Reading:
     query = urlencode({
         "$filter": f"from/emailAddress/address eq '{address}' and receivedDateTime ge {since.astimezone(UTC):%Y-%m-%dT%H:%M:%SZ}",
         "$select": "from,subject,uniqueBody,internetMessageHeaders", "$top": MAX_EMAILS + 1})
-    listed = _json(GRAPH_HOST, f"{GRAPH_PATH}?{query}", token, {"Prefer": 'outlook.body-content-type="text"'}).get("value")
+    page = _json(GRAPH_HOST, f"{GRAPH_PATH}?{query}", token, {"Prefer": 'outlook.body-content-type="text"'})
+    if "@odata.nextLink" in page:
+        return Reading(complete=False)
+    listed = page.get("value")
     if not isinstance(listed, list):
         raise ReadFailed("answer")
     if len(listed) > MAX_EMAILS:
