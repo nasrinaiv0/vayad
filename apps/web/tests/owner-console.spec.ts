@@ -7,7 +7,7 @@ test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}}
    who is asked, what is sent, and that the page shows only stored results. */
 
 type Call = {name: string; body: Record<string, unknown>};
-const customer = {id: identity(7), email: 'studio.with.a.long.address@example.test', joined: '2026-12-20T00:00:00Z', last_seen: null as string | null, until: null as string | null, owner: false};
+const customer = {source: 'none', id: identity(7), email: 'studio.with.a.long.address@example.test', joined: '2026-12-20T00:00:00Z', last_seen: null as string | null, until: null as string | null, owner: false};
 const request = {id: identity(8), kind: 'account_deletion', status: 'received', received: '2026-12-21T00:00:00Z', changed: '2026-12-21T00:00:00Z', email: customer.email as string | null, open: true,
   due_on: '2099-01-20', hold_reason: null as string | null, hold_until: null as string | null, told_at: null as string | null, notify: null as string | null};
 
@@ -16,7 +16,7 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
   const calls: Call[] = [];
   const store = {
     releases:['web','android','ios','ipados','macos'].map(platform=>({platform,kind:'off',message:'',version:null,revision:0,changed:null})),
-    accounts: {total: 2, rows: [{...customer}, {...customer, id: identity(1), email: 'person1@example.test', owner: true, until: '2099-12-23T00:00:00Z', last_seen: '2026-12-23T00:00:00Z'}]},
+    accounts: {total: 2, rows: [{...customer}, {...customer, id: identity(1), email: 'person1@example.test', owner: true, source: 'owner', started: '2026-12-23T00:00:00Z', plan: 'annual', until: '2099-12-23T00:00:00Z', last_seen: '2026-12-23T00:00:00Z'}]},
     requests: requests.map(item => ({...item})), ai: {designs: true, help: true, backgrounds: false, daily_limit: null, used: 4}, history: [] as object[],
   };
   const fail = {code: ''};
@@ -46,7 +46,8 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
     }
     if (name === 'console_set_access') {
       const row = store.accounts.rows.find(item => item.id === body.p_account);
-      if (row) row.until = body.p_term === 'end' ? null : '2099-01-23T00:00:00Z';
+      if (row) Object.assign(row, {source: 'owner', plan: body.p_term === 'month' ? 'monthly' : 'annual',
+        started: '2026-12-23T00:00:00Z', until: body.p_term === 'end' ? null : '2099-01-23T00:00:00Z'});
       store.history = [{id: 1, at: '2026-12-23T04:00:00Z', action: 'access_given', detail: '2099-01-23', email: customer.email}];
     }
     if (name === 'console_set_ai') store.ai = {...store.ai, [String(body.p_feature)]: body.p_on};
@@ -375,6 +376,19 @@ test('owner previews a version notice, publishes it and withdraws it using the s
   await page.getByRole('dialog').getByRole('button',{name:'Withdraw notice'}).click();
   await expect(page.getByText('Android notice withdrawn.')).toBeVisible();
   expect(calls.filter(c=>c.name==='console_publish').at(-1)?.body).toMatchObject({p_kind:'off',p_seen:1});
+});
+
+for (const source of [undefined, 'none']) test('an unconfirmed subscription source stays read only (' + source + ')', async ({page}) => {
+  const {store, calls} = await signIn(page, 'open');
+  Object.assign(store.accounts.rows[0]!, {source, until: '2099-01-23T00:00:00Z'});
+  await open(page);
+  await page.getByRole('button', {name: new RegExp(customer.email)}).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Add access'})).toHaveCount(0);
+  await expect(dialog.getByRole('radio', {name: 'End access'})).toHaveCount(0);
+  await expect(dialog).toContainText('Check the subscription source');
+  expect(calls.some(call => call.name === 'console_set_access')).toBe(false);
 });
 
 test('an externally managed plan is read only',async({page})=>{

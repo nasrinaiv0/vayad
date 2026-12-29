@@ -1,4 +1,4 @@
-"""Check that everything in store/ can be uploaded: picture sizes, see-through pixels, text lengths and wording.
+"""Check store asset dimensions, transparency, text lengths and wording.
 
 Run `python3 tools/store_check.py` right before an upload. It needs nothing installed. After making the pictures again and
 looking at every one, run it with `--looked-at`. Until then it refuses pictures that are older than what they are made from.
@@ -140,5 +140,5 @@ if __name__ == "__main__":
     if "--looked-at" in sys.argv[1:] and not wrong:
         (STORE / LOOKED_AT).write_text(sources() + "\n")
     wrong += old_pictures()
-    print("\n".join(wrong) or "Everything in store/ can be uploaded.")
+    print("\n".join(wrong) or "Store asset checks passed. Verify paid features and review access separately before submission.")
     sys.exit(bool(wrong))

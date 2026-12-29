@@ -29,3 +29,21 @@ An active renewal uses the new signed expiry. Cancellation preserves paid time u
 ### Remaining release checks
 
 Codex needs the owner's approved store catalogs, test accounts, Apple trust anchor and restricted sandbox credentials for device and provider tests. Compare actual certificate and payload profiles, verify certificate revocation online before production use, and validate StoreKit and Play checkout and restore across reinstallation and account switching. The sandbox verifier deliberately does no online certificate status checks. Reconcile linked purchases, Play acknowledgement, Apple transaction completion, refunds, ownership conflicts and duplicate or out-of-order provider notifications in a separately reviewed durable service before writing any production entitlement. Keep the existing subscription access checks in place. No production billing or release approval is recorded.
+
+## Release acceptance record · 29 December 2026
+
+**Hold publication for both stores.** Use a clean purchase account without an owner grant, a second ordinary account for isolation checks and separate store review identities. The 33 Apple and 55 Play tests use synthetic transactions and stand-in responses. No signed device purchase has passed this matrix. Never copy transaction bodies, receipts, account IDs, codes or credentials into this record.
+
+| Test on a signed candidate | Expected result | Apple | Play |
+| --- | --- | --- | --- |
+| Monthly and annual product fetch | Correct app and catalog, local currency, period, renewal terms and working policy links | Open | Open |
+| Purchase with an empty account | Server ties the verified purchase to that account. Premium works on relaunch and the second signed-in device. Finish or acknowledge the purchase exactly once | Open | Open |
+| Interrupted, pending or rejected order | No premature grant or duplicate charge. Resume a verified order after a crash | Open | Open |
+| Restore after reinstall and account switch | Only the original Vayad account can restore. A spoofed client result or replay cannot transfer access | Open | Open |
+| Renewal, grace, retry, hold and expiry | Apply the latest provider state and actual paid-through date. Repeat and reorder notifications, then reconcile missed ones against the store | Open | Open |
+| Store cancellation | Open management at the original store. Stop renewal there and keep any remaining paid term. Deleting Vayad never cancels a subscription | Open | Open |
+| Refund, revocation and resubscription | Request refunds with the original store. Follow verified access changes, including an immediate revocation. Old events cannot overwrite a new purchase | Open | Open |
+| Premium features and downgrade | Test designs, sharing, automation, AI consent, cloud data, archive and account limits. After expiry verify Free restrictions and no loss of saved work | Open | Open |
+| Independent review access | Follow [store review access](store-review-access.md) on a clean installation and repeat without developer intervention | Open | Open |
+
+For every row record the commit, build number, device and OS, test environment, UTC time, outcome, defect link and location of redacted evidence. A successful SQL grant, a sandbox parser test or a working cancellation link alone cannot close a purchase row. After provider tests, reconcile the product copy, actual price disclosures, store screenshots and privacy answers against the release binary. Record a separate owner decision before enabling billing or submitting the app.

@@ -2,32 +2,35 @@
 
 **29 December 2026 · Codex · Release on hold**
 
-Candidate branch [codex/publishing-candidate](https://github.com/nasrinaiv0/vayad/tree/codex/publishing-candidate). This combines eight workstreams on main 7faf1e19. Deploy only after the checks below. A completed implementation means the code is in the candidate. It does not certify a production service, a signed binary or a store release.
+**Hold the entire release until paid features and store billing are verified.** [Draft PR #73](https://github.com/nasrinaiv0/vayad/pull/73) combines eight workstreams on main 7faf1e19. Checked items indicate implementation or a specific test. Production activation, signing and store submission still require approval.
 
 ## 1. Account access and sign-in
 
-- [x] Require sign-in for templates, invoices and workspace routes. Preserve public policies, help and deletion instructions. Remove guest, reviewer and account-password paths. Keep device passcode unlock.
+- [x] Require sign-in for templates, invoices and workspace routes. Preserve public policies, help and deletion instructions. Remove guest access, special reviewer entry and account passwords. Keep device passcode unlock.
 - [x] Support Apple, Google and email codes. Test Android external-browser callbacks, one-time verifier handling, cancellation and logout with synthetic identities. Add Apple code entry, AutoFill, paste and a branded email template.
-- [ ] Verify hosted Google and Apple clients, callback allowlist, SMTP and actual delivery of the branded email. Check OTP on a fresh install and an upgrade. Revoke sign-in, log out, press Back and confirm no private content returns.
-- [ ] Resolve review access with both stores under the no-guest, no-tester rule. No bypass or shared personal credentials.
+- [x] Check public hosted sign-in settings. Apple, Google and email are enabled and anonymous sign-in is off. Both OAuth requests reached the expected providers with the Android return address requested. Checks stopped before sign-in.
+- [ ] Verify hosted Google and Apple clients, final callback allowlist, SMTP and actual delivery of the branded email. Check OTP on a fresh install and an upgrade. Revoke sign-in, log out, press Back and confirm no private content returns.
+- [ ] The owner will create a dedicated ordinary account and grant Premium through the MFA console. Verify [repeatable review access](store-review-access.md) on both stores. [Google Play](https://support.google.com/googleplay/android-developer/answer/15748846) requires reusable access without one-time codes.
 
 ## 2. Owner console and plan management
 
 - [x] Protect /owner with an existing account, fresh MFA and server-side authorization. Search accounts, review Premium dates and expiry counts, add or end complimentary access and protect external entitlements.
 - [x] Manage AI switches, moderation, privacy queues, history and service status. Preview, publish and withdraw plain-text notices for all compatible versions or one version of Web, Android, iPhone, iPad or Mac.
+- [x] Test a single ordinary session before, during and after an owner grant. Verify Free → Premium → Free without console privileges. Protect external plans and hide editing when the billing source is unclear.
 - [ ] Provision the verified owner through the approved database process. Enroll MFA, check recovery, revocation and audit history. Confirm target app versions on each platform. Notices cannot upgrade installed apps or change billing.
 
 ## 3. Account deletion and recovery
 
 - [x] Implement a 30-day recovery window, explicit reactivation, suspended-session restrictions, owner lockout, and a leased cleanup worker. Test fresh installations with disposable PostgreSQL users.
 - [x] Dump and restore a synthetic baseline on PostgreSQL 17.12. Replay the upgrade, verify tenant isolation, simulate mailbox delivery and run manual erasure with provider failures and a retry.
-- [ ] Verify a current hosted backup and an approved recovery plan before the live upgrade. Apply account recovery before owner releases. Configure worker credentials, schedule, heartbeat and alerts. Verify provider revocation, data deletion, holds, shared records and backup retention end to end before enabling requests.
+- [x] Schedule the authenticated cleanup poll every 15 minutes in the candidate. Default it off. Rehearse the deadline, outage, backoff, retry, erasure and duplicate poll on a restored synthetic database.
+- [ ] Verify a current hosted backup and an approved recovery plan before the live upgrade. Apply account recovery before owner releases. Configure worker credentials, verify the deployed schedule, heartbeat and alerts. Verify provider revocation, data deletion, holds, shared records and backup retention end to end before enabling requests.
 
 ## 4. Subscriptions and paid features
 
-- [x] Implement Apple and Google sandbox restore verification and keep complimentary grants separate from external purchases.
+- [x] Test Apple and Google sandbox verification with synthetic receipts and provider responses. Keep complimentary grants separate from purchases. A grant cannot validate checkout.
 - [x] Direct subscription management, cancellation and refund requests to the store on the receipt. Web and Android show official Apple and Google Play destinations. The Apple app opens Apple subscription settings and Report a Problem. Account deletion never cancels a store subscription. The console protects external plans and can only change complimentary grants.
-- [ ] Configure monthly and annual catalogs, native purchase and restore flows, verified renewal notifications and reconciliation. Reflect cancellations at the store-confirmed end of access and process verified revocations. Apple and Google handle store refunds and cancellations. Test Free limits, one versus three accounts, upgrades, expiry, offline access and cross-device recovery. Keep checkout off until the store lifecycle passes.
+- [ ] Configure monthly and annual products, localized prices and terms. Implement and test native checkout, restore, server verification, Apple transaction completion, Play acknowledgment, verified renewal notifications and durable reconciliation. Reflect cancellations at the store-confirmed end of access and process verified revocations. Apple and Google handle store refunds and cancellations. Test Free limits, one versus three accounts, upgrades, expiry, offline access and cross-device recovery. Keep checkout off until the [store test matrix](play-billing-sandbox.md#release-acceptance-record--29-december-2026) passes.
 
 ## 5. Invoice automation and AI
 
@@ -44,11 +47,19 @@ Candidate branch [codex/publishing-candidate](https://github.com/nasrinaiv0/vaya
 - [x] Adapt Android to a separating hinge, remove dark dock shadows and page zoom, correct AI consent controls, fit automation add buttons and keep the composer visible in a short window. Adapt Apple navigation and insets for iPhone Duo.
 - [x] Integrate the sign-in, MFA and recovery changes. Pass the local build, synthetic browser and database checks below.
 - [ ] Pass hosted checks on the combined commit. Test on physical iPhone Duo, iPhone, iPad, Mac, Android phone and foldable devices. Fold and rotate with an invoice, keyboard, sheet, and unsent message open. Check safe areas, large text, TalkBack, VoiceOver, offline behavior, low memory and installation over an existing app.
-- [ ] Verify store assets, privacy and data-safety disclosures, support and deletion URLs, current terms, reviewer access, build numbers and signing. Approve migration and release separately. A main merge deploys Vercel and can start a signed TestFlight upload and Android AAB build. Store submission is a separate decision.
+- [ ] Refresh store assets for Premium. Verify provider agreements, privacy and data-safety disclosures, support and deletion URLs, terms, review access, build numbers and signing. Approve migration and release separately. A main merge deploys Vercel and can start a signed TestFlight upload and Android AAB build. Store submission is a separate decision.
+
+## Read-only production checks
+
+Public health, support, terms, privacy and account deletion responded with HTTP 200 on the earlier deployment. The owner route returned 404. Public service reports showed AI configuration, preview automation and inactive live messaging and payments. No AI response, real delivery or payment was tested.
+
+The hosted migration list ended at `follow_up_invoice`. Apply `20261228030000_account_recovery.sql` before `20261229101500_owner_releases.sql` only after approval. The Vercel variable inventory showed scheduler and mail key names, with deletion enablement, worker connection and Apple revocation keys absent. Names alone do not verify values. See [worker requirements](account-recovery-handoff.md).
 
 ## Evidence and handoff
 
-The combined candidate passed the production web build, Android unsigned package build (137 Gradle tasks, 14 native tests), iOS and macOS Swift parsing, 15 focused browser checks, 189 repository checks with one skip, migration inventory, and isolated PostgreSQL owner, subscription and recovery suites. The owner branch passed 21 console browser cases. The automation branch passed 130 focused mail and runner tests plus the disposable mailbox integration. The Android build used synthetic configuration. Apple parsing is not an Xcode build. No production migration, live email, customer payment or store submission was performed.
+The API suite passed 1,890 tests with three warnings. Static checks passed across 179 typed files including the deletion rehearsal. A new PostgreSQL database passed the owner, release, subscription, recovery and due-deletion suites. The upgraded fixture also passed the grant and worker rehearsals. Check the current commit’s [hosted results](https://github.com/nasrinaiv0/vayad/pull/73/checks) separately.
+
+The combined candidate passed the production web build, Android unsigned package build (137 Gradle tasks, 14 native tests), iOS and macOS Swift parsing, 15 focused browser checks, 189 repository checks with one skip, migration inventory, and isolated PostgreSQL owner, subscription and recovery suites. The combined candidate passed 80 Chromium cases for access, device limits and sharing. All 24 console cases passed after adding two billing-source regressions. The automation branch passed 130 focused mail and runner tests plus the disposable mailbox integration. The Android build used synthetic configuration. Apple parsing is not an Xcode build. No production migration, live email, customer payment or store submission was performed.
 
 | Workstream | Pull request | Integrated commit |
 | --- | --- | --- |

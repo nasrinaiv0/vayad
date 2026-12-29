@@ -105,6 +105,12 @@ export type Change =
   | {type: 'release'; request: PrivacyRequest}
   | {type: 'told'; request: PrivacyRequest};
 
+// Older console replies did not distinguish complimentary and store-managed terms.
+export function canChangeAccess(account: Account): boolean {
+  if (account.source === 'none') return !account.plan && !account.started && !account.ended && !account.until;
+  return account.source === 'owner' && !!account.plan && !!account.started && (!!account.until !== !!account.ended);
+}
+
 export async function applyChange(owner: string, change: Change): Promise<void> {
   const {signal} = new AbortController();
   switch (change.type) {
@@ -113,7 +119,10 @@ export async function applyChange(owner: string, change: Change): Promise<void> 
       await call(owner,'console_publish',{p_platform:platform,p_kind:kind,p_message:message,p_version:version,p_seen:revision},signal);
       return;
     }
-    case 'access': await call(owner, 'console_set_access', {p_account: change.account.id, p_term: change.term, p_seen: change.account.until}, signal); return;
+    case 'access':
+      if (!canChangeAccess(change.account)) throw new ConsoleError('Check the subscription source before changing access.', 'stale');
+      await call(owner, 'console_set_access', {p_account: change.account.id, p_term: change.term, p_seen: change.account.until}, signal);
+      return;
     case 'ai': await call(owner, 'console_set_ai', {p_feature: change.feature, p_on: change.on}, signal); return;
     case 'request': await call(owner, 'console_move_request', {p_request: change.request.id, p_from: change.request.status, p_to: change.to}, signal); return;
     case 'hold': await call(owner, 'console_hold_request', {p_request: change.request.id, p_reason: change.reason, p_until: change.until}, signal); return;

@@ -11,6 +11,10 @@ The web console lives at **https://vayad.nasrinai.com/owner** after the release 
 
 The browser loads the dashboard only after a fresh Supabase TOTP challenge, a matching account and token, AAL2 and a successful access check. No unlock flag persists across reloads. The browser locks after 15 minutes, on leaving the page or after a session change. It rechecks access on focus and once a minute. Access failures close the dashboard. The SQL authorization boundary is the existing live authenticated owner session and AAL2 check on every protected RPC. The fresh challenge on each visit and 15-minute screen lock are additional browser controls. Locking the screen does not revoke a Supabase session. Remove the owner role through private administration and revoke sessions if an account or device is compromised.
 
+## Store review
+
+Use the [dedicated account procedure](store-review-access.md) after deployment. Keep reviewers outside the owner list. Only the developer uses this console. Verify store purchases separately with an account that has no complimentary grant.
+
 ## Maintenance
 
 - **Overview** shows total accounts, privacy work awaiting action, AI requests over 24 hours, service configuration and recent changes. Use **Check again** to refresh service availability. These are application capabilities. Check provider monitoring separately for end-to-end delivery and outages.

@@ -1,5 +1,7 @@
 """Leased deletion exercises real sealed fixtures and fake remote services only."""
+import json
 from contextlib import nullcontext
+from pathlib import Path
 from unittest.mock import Mock
 from uuid import UUID
 
@@ -15,6 +17,11 @@ SECRET = "fixture_only_" * 4
 LEASE = UUID(int=222)
 
 
+def test_schedule_polls_between_message_jobs() -> None:
+    config = json.loads((Path(__file__).resolve().parents[3] / "vercel.json").read_text())
+    assert [cron["schedule"] for cron in config["crons"] if cron["path"] == PATH] == ["7,22,37,52 * * * *"]
+
+
 def test_disabled_or_untrusted_scheduler_never_contacts_database(monkeypatch: pytest.MonkeyPatch) -> None:
     work = Mock(return_value=False)
     monkeypatch.setattr(runner, "poll", work)
@@ -22,12 +29,25 @@ def test_disabled_or_untrusted_scheduler_never_contacts_database(monkeypatch: py
     monkeypatch.delenv("VAYAD_DELETION_ENABLED", raising=False)
     client = TestClient(app, base_url="https://localhost")
     auth = {"Authorization": "Bearer " + SECRET}
-    assert client.get(PATH, headers=auth).status_code == 503
+    assert client.get(PATH).status_code == 401
+    for flag in ("0", "true", ""):
+        monkeypatch.setenv("VAYAD_DELETION_ENABLED", flag)
+        assert client.get(PATH, headers=auth).json() == {"enabled": False, "completed": False}
+    monkeypatch.delenv("VAYAD_DELETION_ENABLED")
+    assert client.get(PATH, headers=auth).json() == {"enabled": False, "completed": False}
     monkeypatch.setenv("VAYAD_DELETION_ENABLED", "1")
     assert client.get(PATH).status_code == 401
     work.assert_not_called()
     assert client.get(PATH, headers=auth).json() == {"completed": False}
     work.assert_called_once()
+
+
+def test_missing_database_never_looks_like_an_idle_healthy_worker(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CRON_SECRET", SECRET)
+    monkeypatch.setenv("VAYAD_DELETION_ENABLED", "1")
+    monkeypatch.delenv("VAYAD_DELETION_DATABASE_URL", raising=False)
+    client = TestClient(app, base_url="https://localhost")
+    assert client.get(PATH, headers={"Authorization": "Bearer " + SECRET}).status_code == 503
 
 
 @pytest.mark.parametrize("failure", ["none", "provider", "changed", "lease"])

@@ -107,9 +107,10 @@ def poll() -> bool:
 
 @router.get("/account-deletion", include_in_schema=False)
 def delete_due_account(request: Request) -> dict[str, bool]:
-    if os.getenv("VAYAD_DELETION_ENABLED") != "1":
-        raise HTTPException(503, UNAVAILABLE)
     require_scheduler(request, UNAVAILABLE)
+    # A deployed timer is not permission to erase. No poll means no readiness heartbeat.
+    if os.getenv("VAYAD_DELETION_ENABLED") != "1":
+        return {"enabled": False, "completed": False}
     try:
         return {"completed": poll()}
     except (ValueError, TypeError, KeyError, RuntimeError, OSError, providers.Stopped, psycopg.Error) as exc:

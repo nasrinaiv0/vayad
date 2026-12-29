@@ -8,7 +8,7 @@ See the [mobile acceptance checklist](../../docs/vayad/native-acceptance.md) for
 
 Tap **Sign in**, then use Sign in with Apple, Continue with Google or **Email me a sign-in code** and the latest six digits sent to that address. Complete any authenticator challenge. The same service verifies identity, plan and device limits for everyone. The device passcode can unlock a saved session.
 
-There is no guest mode, tester account, fixed code or reviewer override. [App Review access is unresolved](../../store/README.md#review-rules). Do not submit, promise a demo or share a personal account.
+The owner will provide an ordinary dedicated account and grant complimentary Premium through the MFA console. Follow [store review access](../../docs/vayad/store-review-access.md). Keep sign-in mandatory. Do not submit until repeatable access and paid features are verified.
 
 ## iPhone Duo checks
 

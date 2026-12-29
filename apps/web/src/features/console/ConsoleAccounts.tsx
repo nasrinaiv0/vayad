@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Dialog} from '../../components/ui/Dialog';
 import {Badge, EmptyState, SearchField, Segmented} from '../../components/ui/primitives';
 import {formatDate} from '../../lib/format';
-import {hasAccess, type Account, type ConsoleData, type Term} from './consoleData';
+import {canChangeAccess, hasAccess, type Account, type ConsoleData, type Term} from './consoleData';
 import type {Save} from './useConsole';
 
 const day = (value: string | null) => value ? formatDate(value) : 'Never';
@@ -49,7 +49,9 @@ function AccessForm({account, busy, onSave}: {account: Account; busy: boolean; o
       <div><dt>Joined</dt><dd>{day(account.joined)}</dd></div>
       <div><dt>Last sign-in</dt><dd>{day(account.last_seen)}</dd></div>
     </dl>
-    {account.source==='external' ? <p>Managed outside Vayad. Verify the purchase with the original billing provider. Changes here cannot cancel a renewal or issue a refund.</p> : <>
+    {account.source==='external' ? <p>Managed outside Vayad. Verify the purchase with the original billing provider. Changes here cannot cancel a renewal or issue a refund.</p>
+      : !canChangeAccess(account) ? <p>Check the subscription source before changing access. Close this account and refresh the console.</p>
+      : <>
     <p className="field-hint">Complimentary access across all devices. Store billing stays unchanged.</p>
     <Segmented label="Change access" value={term} onChange={setTerm} options={options} disabled={busy}/>
     <p className="fine-print">{term === 'end' ? 'Premium features stop straight away. Their saved work is kept and comes back if you add access again.'

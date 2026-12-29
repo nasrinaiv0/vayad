@@ -16,8 +16,8 @@ If the build fails, the previous version stays live. If the new version is fault
 
 ## Checking a reviewer build
 
-- Confirm that the binary offers the sign-in method you intend to provide. For a password account, verify **Use a password** on the sign-in page. An email-code-only flow requires an accessible inbox. Keep credentials in the store's private sign-in fields and leave them out of release notes, screenshots and logs.
-- From a clean installation, sign in with a dedicated ordinary account, complete setup with fictional details, open a new Standard invoice, check the total, download the PDF and log out. Reopen the app and confirm account data stays locked. Repeat on every supported device family. The first listing covers Free features. A password for that account does not grant a subscription.
+- Follow [store review access](store-review-access.md). Keep normal sign-in and provide a dedicated account through the private review fields. The owner grants complimentary Premium through the MFA console. Resolve repeatable access for each store, especially Google Play’s requirement for reusable login without one-time codes.
+- On a clean install verify the Standard PDF, Premium designs, sharing, logout and a second sign-in. Confirm Back cannot return to private data. Repeat on every supported device family. Keep the entire release on hold until paid features and store billing pass with separate purchase accounts.
 - Check both public capability reports. The release profile requires `message_apps` to be an empty list. Missing values, other types and enabled messaging channels stop the check. Any change to live delivery requires an approved release profile and separate verification.
 
 ## Releasing real invoices

@@ -31,10 +31,12 @@ Upload the numbered pictures in order. One invoice folds itself into Vayad's pla
 
 ## Before you send the listing for review
 
+**Hold the complete release until paid features and billing are verified.** The current assets cover Free features only. Refresh the listing, subscription disclosures and screenshots against the final reviewed build before submission.
+
 - **The listing describes what every account gets.** Premium can't be bought in the app yet, so the texts and the pictures leave it out (owner decision, 27 December 2026). Every picture is a page of an account without a subscription, and all of them show the same invoice, INV-0104 for ₱10,000.00. `tests/test_store.py` checks the panels in `art/screens.ts` against the captures. Bring Premium back into both when in-app purchases exist.
 - **No picture shows reminders or sending.** Never write that Vayad sends an invoice or a reminder by itself.
 - **The iPhone and iPad review screen has a small *Compare plans* link** under *Download PDF* (picture 2). It is the real page of the live version. Decide with the owner whether it stays in the first release, then photograph that page again.
-- Hold submission until each store confirms a review path consistent with required login and no guest or tester accounts. Never send personal credentials or a static sign-in code.
+- Follow the [dedicated review account procedure](../docs/vayad/store-review-access.md). Keep normal sign-in. Verify independent repeat access with each store.
 - **Leave *Custom License Agreement* empty in App Store Connect.** Apple's standard agreement then applies to the App Store app, next to our own terms for the service. A custom one has to carry clauses that Apple sets.
 - **The texts say what is true today.** Vayad makes invoices and doesn't register them with a tax authority. Email from Vayad's own address, automatic follow-ups and payment collection are off, so the texts leave them out. Change the texts when that changes. `store_check.py` refuses "draft", "estimate" and "quote", because Vayad makes neither.
 - `listing/google-play/whats-new.txt` is the note for the first release in Google Play. `listing/app-store/whats-new.txt` describes the update of 26 December 2026 and waits for the second version, because Apple has no such field for the first one. Write a new one for every release, at most 500 letters for Google.
@@ -117,12 +119,12 @@ What a reviewer is likely to check, and where Vayad stands. **Missing** means do
 | --- | --- | --- |
 | 1.2 | AI apps filter bad content, let people report it and show how to reach us | Descriptions are checked before a picture is made. Every AI answer and design has *Report* in its menu, on iPhone too, and support is in the app |
 | 1.5 | An easy way to contact us, in the app and at the support link | `/support` works without an account or a script. *Support & about* in Settings |
-| 2.1(a) | Finished app, working links, demo account | **Blocked**. Apple requires demo account details for login apps. Its exception for a built-in demo requires prior approval and legal or security grounds. Vayad offers neither a demo nor test accounts. Confirm an acceptable path with Apple before submission. [Normal sign-in steps](../apps/apple/README.md#app-review-access) alone do not establish compliance. |
+| 2.1(a) | Finished app, working links, demo account | **Blocked**. The owner will provide an ordinary dedicated account with complimentary Premium. Confirm full independent access on the signed build before submission. |
 | 2.3.1, 2.3.2 | Show only what the app offers, and say what needs a purchase | The texts and pictures show what every account gets (owner decision, 27 December 2026). **Open**: the app still has the *Compare plans* page, which describes Premium with the note *Purchases are unavailable here*, and picture 2 for iPhone and iPad shows the link to it. A reviewer can ask about it |
 | 2.3.6 | Honest age rating | Our terms say 18 and over. Answer the questions about AI and web access from the build |
 | 2.3.10 | Name no other mobile platform, in the app and in the texts and pictures of the store | The policies and the help leave those parts out in this app (`PlatformWords`), and the website keeps the full text. `tests/test_apple_base.py` checks it |
 | 3.1.1 | Unlock features only with in-app purchase | Nothing is sold anywhere yet. The app has no link to buy elsewhere. Tell the reviewer that QR codes on an invoice are how a client pays the business. They unlock nothing in Vayad |
-| 3.1.2 | Say what a subscription gives, its price and its length before asking | **Missing** with purchases, together with *Restore* and *Manage subscription* |
+| 3.1.2 | Say what a subscription gives, its price and its length before asking | **Missing** purchase flow, store pricing and *Restore*. The candidate opens Apple subscription management and Report a Problem |
 | 4.2 | More than a website in a frame | A native SwiftUI app with widgets, Siri and on-device reading |
 | 4.8 | Another private way to sign in next to a social login | Sign in with Apple stands first, above "Continue with Google" and the email code |
 | 5.1.1(i) | Privacy policy in the app and in App Store Connect. It says what is collected, how long it is kept, and that companies we use protect it equally | In both places, `https://vayad.nasrinai.com/privacy`. **Missing**: the equal protection sentence. It can go in once the provider agreements are accepted |
@@ -137,6 +139,7 @@ These points come from searches of Google's help pages, which could not be opene
 
 | Policy | What it asks | Where Vayad stands |
 | --- | --- | --- |
+| [App access](https://support.google.com/googleplay/android-developer/answer/15748846) | Always available, reusable sign-in from any location | **Blocked** until the dedicated identity can sign in without a one-time code or help from the owner |
 | [AI-generated content](https://support.google.com/googleplay/android-developer/answer/13985936) | A way to report a bad result without leaving the app | *Report* is in the menu under every AI answer and design |
 | [Account deletion](https://support.google.com/googleplay/android-developer/answer/13327111) | A way in the app, and a web page that names the app and works after uninstalling it | Both exist. **Missing**: open online requests, as above |
 | [User data](https://support.google.com/googleplay/android-developer/answer/10144311) | Privacy policy, only the data needed, a clear question before anything unexpected. This covers AI companies too | Policy at `/privacy`. AI answers are off until the person says yes. Mailboxes and follow-ups explain themselves before they start |

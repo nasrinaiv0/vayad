@@ -1,5 +1,13 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Paid release hold and recovery verification
+
+Codex continued [PR #73](https://github.com/nasrinaiv0/vayad/pull/73) from 58a8ee76. The owner will create an ordinary account for store review. The console can grant complimentary access after MFA. Keep sign-in mandatory. Do not publish a Free-only substitute. The [review steps](store-review-access.md) and [purchase test matrix](play-billing-sandbox.md#release-acceptance-record--29-december-2026) distinguish complimentary review from actual checkout. Confirm Google Play's reusable access requirement before submission.
+
+Two new browser cases reproduced an editable plan when the source was missing or contradicted the stored expiry. The console now keeps those plans read-only and checks again before sending an edit. A synthetic SQL session gained and lost Premium through the separate MFA owner while always denied access to the console. Store plans rejected all three edit operations.
+
+The authenticated deletion timer defaults to disabled. The upgraded synthetic database exercised both the operator command and the scheduled worker with a provider outage, retry and replay. No real grants, deletion, deployment, purchase or signing action. See the [current checklist](publishing-checklist.md) and [worker handoff](account-recovery-handoff.md).
+
 ## 29 December 2026 — Store support and sign-in checks
 
 Codex continued [PR #73](https://github.com/nasrinaiv0/vayad/pull/73) from f669b055. Apple plan and deletion screens link to Apple only. Web and Android offer Apple and Google Play under Cancellation & refunds, including during recovery. Store actions are external, require the store account, and do not grant access. The public help link goes through the protected template route. Updated policy versions keep prior text digests. The mobile audits tightened Google callbacks on Apple and removed unused provider credentials before Android vault writes. The iPad recovery test now authenticates by OTP.

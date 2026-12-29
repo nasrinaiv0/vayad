@@ -43,6 +43,10 @@
       "schedule": "*/15 * * * *"
     },
     {
+      "path": "/api/v1/automation/internal/account-deletion",
+      "schedule": "7,22,37,52 * * * *"
+    },
+    {
       "path": "/api/v1/automation/internal/messages",
       "schedule": "*/15 * * * *"
     }
