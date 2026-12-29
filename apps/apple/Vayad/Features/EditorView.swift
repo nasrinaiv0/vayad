@@ -38,7 +38,7 @@ struct EditorView: View {
         .scrollContentBackground(.hidden)
         .readingWidth()
         .background(Look.canvas)
-        .safeAreaInset(edge: .bottom) { bottom }
+        .safeAreaInset(edge: .bottom) { bottom.clearOfFold() }
         .navigationTitle(draft.saved == nil ? "New invoice" : "Saved invoice")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

@@ -110,15 +110,16 @@ import XCTest
                        DraftLine(description: "Care plan, 3 months", quantity: "3", unit: "month", unitPrice: "4000.00", taxPercent: "12")]
     }
 
-    /// Exercise the password session all the way through a new invoice, an edit and the PDF request.
+    /// Exercise an email code session all the way through a new invoice, an edit and the PDF request.
     /// The test service only returns the fixed, synthetic page above. No live account or mail client is used.
-    func testInvoiceAfterPasswordSignIn() async throws {
+    func testInvoiceAfterEmailCodeSignIn() async throws {
         let person = UUID(), token = UUID().uuidString, suite = "vayad-login." + UUID().uuidString
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let service = ServiceStub.service { seen in
             let path = seen.request.url?.path ?? ""
-            if path == "/auth/v1/token", seen.request.url?.query == "grant_type=password" {
+            if path == "/auth/v1/otp" { return .init(body: "{}") }
+            if path == "/auth/v1/verify" {
                 return .init(body: "{\"user\":{\"id\":\"\(person)\"},\"access_token\":\"\(token)\",\"expires_in\":600}")
             }
             guard seen.token == "Bearer " + token else { return .init(status: 401) }
@@ -131,7 +132,11 @@ import XCTest
             return Self.answer(seen)
         }
         let app = NativeAccount(service: service, vault: NoVault(), slots: AccountSlots(defaults: defaults))
-        await app.signInWithPassword(email: "\(person)@example.test", password: UUID().uuidString)
+        let address = "\(person)@example.test"
+        await app.authenticate("/auth/v1/otp", body: ["email": address])
+        XCTAssertNil(app.draft)
+        XCTAssertEqual(app.codeEmail, address)
+        await app.authenticate("/auth/v1/verify", body: ["email": address, "token": "012345", "type": "email"])
         defer { app.logout() }
         let grant = try XCTUnwrap(app.grant), draft = try XCTUnwrap(app.draft)
         XCTAssertEqual(draft.owner, person)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Public previews and documents never create a draft. AccountGate owns the editor.
+/// AccountGate owns the workspace, including templates. Help and policies are public.
 struct WelcomeView: View {
     @Environment(NativeAccount.self) private var account
     @State private var signingIn = false
@@ -35,7 +35,6 @@ struct WelcomeView: View {
 private struct FrontPage: View {
     let signIn: () -> Void
     @Environment(\.dynamicTypeSize) private var size
-    @State private var previewingTemplates = false
     @State private var reader: PolicyDraftView.Document?
 
     var body: some View {
@@ -63,10 +62,8 @@ private struct FrontPage: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .clearOfFold()
         .background(Look.canvas)
-        .sheet(isPresented: $previewingTemplates) {
-            templates.modifier(AppLockPrivacyCover())
-        }
         .sheet(item: $reader) { document in
             ReaderSheet(document: document).modifier(AppLockPrivacyCover())
         }
@@ -92,22 +89,8 @@ private struct FrontPage: View {
     private var buttons: some View {
         VStack(spacing: 12) {
             Button(action: signIn) { Text("Sign in").frame(maxWidth: .infinity) }.buttonStyle(.vayadPrimary)
-            Button { previewingTemplates = true } label: { Text("Browse templates").frame(maxWidth: .infinity) }.buttonStyle(.vayadQuiet)
             Text("Sign in to create an invoice.").vayadFont(.callout).foregroundStyle(Look.muted).multilineTextAlignment(.center)
         }
-    }
-
-    private var templates: some View {
-        NavigationStack {
-            TemplatesView(onOpenDraft: {
-                previewingTemplates = false
-                signIn()
-            })
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { previewingTemplates = false } } }
-        }
-        #if os(macOS)
-        .frame(minWidth: 520, minHeight: 560)
-        #endif
     }
 
     @ViewBuilder private var legal: some View {

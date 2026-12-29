@@ -27,7 +27,6 @@ struct DesignCarousel: View {
     /// The picture behind the design in use.
     var background = ""
     let premium: Bool
-    var signedOut = false
     /// The whole screen or sheet, and how much of its height the page can't have.
     let room: CGSize
     let around: CGFloat
@@ -127,17 +126,13 @@ struct DesignCarousel: View {
 
     @ViewBuilder private var buttons: some View {
         if isLocked(choice) {
-            if signedOut {
-                Button { use(choice) } label: { wide(Label("Sign in to see plans", icon: .lock)) }.buttonStyle(.vayadPrimary)
-            } else {
-                NavigationLink { PlanView() } label: { wide(Label("Unlock with Premium", icon: .lock)) }.buttonStyle(.vayadPrimary)
-            }
+            NavigationLink { PlanView() } label: { wide(Label("Unlock with Premium", icon: .lock)) }.buttonStyle(.vayadPrimary)
         } else {
             if let design = choice.design, let customise {
                 Button { customise(design) } label: { wide(Text("Customize")) }.buttonStyle(.vayadQuiet)
             }
             if choice.id != used {
-                Button { use(choice) } label: { wide(signedOut ? Text("Sign in to use this") : Text("Use this")) }.buttonStyle(.vayadPrimary)
+                Button { use(choice) } label: { wide(Text("Use this")) }.buttonStyle(.vayadPrimary)
             } else if let start {
                 Button(action: start) { wide(Text("New invoice")) }.buttonStyle(.vayadPrimary)
             }
