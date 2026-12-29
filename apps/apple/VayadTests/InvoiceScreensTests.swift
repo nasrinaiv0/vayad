@@ -182,7 +182,7 @@ import XCTest
 
     func testTheListOfInvoices() async throws {
         try await withAccount(paid: true) { paid, draft in
-            func list() -> some View { NavigationStack { InvoicesView(onEditor: {}, onDesigns: {}) }.environment(paid).environment(draft) }
+            @MainActor func list() -> some View { NavigationStack { InvoicesView(onEditor: {}, onDesigns: {}) }.environment(paid).environment(draft) }
             try await picture("list", list())
             fill(draft)
             try await picture("list-dark", dark: true, list())
@@ -190,7 +190,7 @@ import XCTest
             try await picture("list-large", list().dynamicTypeSize(.accessibility2))
         }
         try await withAccount(paid: false) { free, own in
-            func device() -> some View { NavigationStack { InvoicesView(onEditor: {}, onDesigns: {}) }.environment(free).environment(own) }
+            @MainActor func device() -> some View { NavigationStack { InvoicesView(onEditor: {}, onDesigns: {}) }.environment(free).environment(own) }
             try await picture("list-free-new", device())
             fill(own)
             try await picture("list-free", device())
@@ -200,7 +200,7 @@ import XCTest
 
     func testTheEditorAndItsPages() async throws {
         try await withAccount(paid: true) { paid, draft in
-            func shown(_ page: some View) -> some View { NavigationStack { page }.environment(paid).environment(draft) }
+            @MainActor func shown(_ page: some View) -> some View { NavigationStack { page }.environment(paid).environment(draft) }
             try await picture("editor-new", shown(EditorView()))
             fill(draft)
             try await picture("editor", shown(EditorView()))
@@ -246,7 +246,7 @@ import XCTest
             await draft.follow(premium: true, service: paid.service)
             for _ in 0..<50 where draft.message == nil { try await Task.sleep(for: .milliseconds(100)) }
             let message = try XCTUnwrap(draft.message), page = Data(Self.paper.utf8)
-            func send(_ path: SendSheet.Step..., handedOver: Bool = false) -> some View {
+            @MainActor func send(_ path: SendSheet.Step..., handedOver: Bool = false) -> some View {
                 let desk = SendDesk(message, to: .init(name: "Dirk"), home: "PH")
                 if handedOver { desk.handOver() }
                 return SendSheet(invoice: OutgoingInvoice(file: InvoicePDF(page, permit: draft.exportPermit), desk: desk), path: path)
@@ -283,13 +283,13 @@ import XCTest
         try await withAccount(paid: true) { paid, draft in
             fill(draft)
             await draft.follow(premium: true, service: paid.service)
-            func shown(_ page: some View, _ account: NativeAccount, _ draft: DraftStore) -> some View {
+            @MainActor func shown(_ page: some View, _ account: NativeAccount, _ draft: DraftStore) -> some View {
                 NavigationStack { page }.environment(account).environment(draft)
             }
             try await picture("templates", shown(TemplatesView {}, paid, draft))
             try await picture("templates-dark", dark: true, shown(TemplatesView {}, paid, draft))
             try await picture("design", shown(DesignPicker(), paid, draft))
-            func customise(_ part: CustomiseDesign.Part) -> some View {
+            @MainActor func customise(_ part: CustomiseDesign.Part) -> some View {
                 CustomiseDesign(base: designs[0], start: nil, content: page, background: "", logoColours: [], part: part) { _ in nil } onClose: { _ in }
             }
             try await picture("customise", customise(.colours))

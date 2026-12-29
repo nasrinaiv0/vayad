@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Keep nested invoice screen helpers on the Apple main actor
+
+Codex reproduced the Xcode actor errors from the iPad run for 2b7b4758 using an extracted send helper. Added explicit main actor isolation to each local view function in an invoice capture callback. Type checking passed in Swift 5 and 6 modes. Apple source parsing and all 201 repository tests passed. Require successful iPhone and iPad tests, including the Free invoice captures and Add another account, before recording simulator acceptance. No production changes.
+
 ## 29 December 2026 — Isolate Premium and Free invoice screenshots
 
 The [bf8cd053 iPhone job](https://github.com/nasrinaiv0/vayad/actions/runs/52580851448/job/162697217919) captured the Free account sheet and the new sign-in screen in light, dark and large text. Account tests passed. Paid invoice fixture files prevented three Free invoice screenshots. Codex isolated the fixture lifetime and added a test that writes a paid draft and opens a different Free login with no previous content. Both Swift targets parse and the 46 expected invoice screens are preserved. A Linux harness with framework test doubles passed all 49 isolated tests. The test service’s Linux URL protocol cannot reliably separate delayed requests from several tests in one process. Check Xcode evidence on the latest [PR #73](https://github.com/nasrinaiv0/vayad/pull/73/checks). Do not relax protection of another account’s files.
