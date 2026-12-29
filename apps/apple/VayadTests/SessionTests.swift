@@ -228,6 +228,86 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         next.logout()
     }
 
+    @Sendable nonisolated private static func withRefresh(_ seen: ServiceStub.Seen) -> ServiceStub.Answer {
+        guard seen.request.url?.path == "/auth/v1/verify" else { return provider(seen) }
+        let id = (seen.json?["email"] as? String ?? "").prefix { $0 != "@" }
+        return .init(body: "{\"access_token\":\"\(id)\",\"refresh_token\":\"new-\(id)\",\"expires_in\":600,\"user\":{\"id\":\"\(id)\"}}")
+    }
+
+    func testBackFromAddingAnAccountRetainsLoginInvoiceAndVault() async throws {
+        let app = try account(service: ServiceStub.service(Self.withRefresh), renew: { _ in throw APIError.server(400) }, paid: { false })
+        await signIn(app, as: person)
+        app.draft?.clientName = "Private"
+        app.contacts = [LocalContact(name: "Private")]
+        let original = try XCTUnwrap(app.grant?.login)
+        let second = try XCTUnwrap(app.addingAccount())
+        let target = UUID()
+        await signIn(second, as: target)
+        XCTAssertNil(second.grant)
+        XCTAssertNil(second.draft)
+        XCTAssertEqual(second.proposal?.user.id, target)
+        XCTAssertEqual(app.grant?.login, original)
+        second.endSignIn()
+        XCTAssertFalse(app.acceptAccount(second))
+        XCTAssertEqual(app.grant?.login, original)
+        XCTAssertEqual(app.draft?.clientName, "Private")
+        XCTAssertEqual(app.contacts.first?.name, "Private")
+        XCTAssertEqual(vault.saved?.person, person)
+        let same = try XCTUnwrap(app.addingAccount())
+        await signIn(same, as: person)
+        XCTAssertNil(same.proposal)
+        XCTAssertFalse(app.acceptAccount(same))
+        XCTAssertEqual(app.draft?.clientName, "Private")
+        app.logout()
+    }
+
+    func testOnlyAConfirmedAdditionReplacesTheFreeDeviceAccount() async throws {
+        let app = try account(service: ServiceStub.service(Self.withRefresh), renew: { _ in throw APIError.server(400) }, paid: { false })
+        await signIn(app, as: person)
+        app.draft?.clientName = "Private"
+        let second = try XCTUnwrap(app.addingAccount())
+        let target = UUID()
+        await signIn(second, as: target)
+        XCTAssertTrue(app.acceptAccount(second))
+        XCTAssertNil(second.proposal)
+        second.endSignIn()
+        XCTAssertEqual(app.grant?.user.id, target)
+        XCTAssertEqual(app.draft?.owner, target)
+        XCTAssertEqual(app.draft?.clientName, "")
+        XCTAssertEqual(vault.saved?.person, target)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1")?.count, 1)
+        XCTAssertTrue(AccountSlots(defaults: defaults).isActive(target))
+        app.logout()
+    }
+
+    func testFourthAndStaleAdditionsCannotEvictTheCurrentAccount() async throws {
+        let app = try account(service: ServiceStub.service(Self.withRefresh), renew: { _ in throw APIError.server(400) })
+        await signIn(app, as: person)
+        let stale = try XCTUnwrap(app.addingAccount())
+        await signIn(stale, as: UUID())
+        let third = UUID()
+        for target in [UUID(), third] {
+            let next = try XCTUnwrap(app.addingAccount())
+            await signIn(next, as: target)
+            XCTAssertTrue(app.acceptAccount(next))
+        }
+        app.draft?.clientName = "Private"
+        XCTAssertFalse(app.acceptAccount(stale))
+        let full = try XCTUnwrap(app.addingAccount())
+        await signIn(full, as: UUID())
+        XCTAssertNil(full.proposal)
+        XCTAssertTrue(full.message.contains("three accounts"))
+        XCTAssertFalse(app.acceptAccount(full))
+        XCTAssertEqual(app.grant?.user.id, third)
+        XCTAssertEqual(app.draft?.clientName, "Private")
+        let again = try XCTUnwrap(app.addingAccount())
+        await signIn(again, as: person)
+        XCTAssertTrue(app.acceptAccount(again))
+        XCTAssertEqual(app.grant?.user.id, person)
+        app.logout()
+    }
+
     func testFreeLoginAfterOlderCleanLogoutRepairsAnOrphanedReservation() async throws {
         let app = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(400) }, paid: { false })
         app.logout()

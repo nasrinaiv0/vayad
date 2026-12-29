@@ -7,9 +7,10 @@ import {Avatar, Badge, Icon, Segmented} from '../../components/ui/primitives';
 import {useSubscription} from '../../lib/entitlement';
 import type {Route} from '../../lib/router';
 import {fixtureWorkspace} from '../../utils/supabase/client';
+import {AddAccount} from './AddAccount';
 import {AccountPanel} from './AccountPanel';
 import {LogoutDialog, useOnlyOnDevice} from './LogoutDialog';
-import {privateStorageConfigured, signOut, switchPremiumAccount} from './privateWorkspace';
+import {privateStorageConfigured, signOut} from './privateWorkspace';
 import {SignInForm} from './SignInForm';
 
 export type WorkspaceChoice = 'personal' | 'demo';
@@ -34,22 +35,23 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   /** What log-out would remove for good, while the question about it is open. */
   const [clears, setClears] = useState<readonly string[]>([]);
   const onlyOnDevice = useOnlyOnDevice(user?.id);
-  const [adding, setAdding] = useState(false);
-  async function logout(keepSpot = false) {
+  async function logout() {
     if (!user) return;
     const records = onlyOnDevice();
-    if (records.length) { setAdding(keepSpot); setClears(records); return; }
+    if (records.length) { setClears(records); return; }
     setBusy(true);
-    const ok = await (keepSpot ? switchPremiumAccount : signOut)(user.id).catch(() => false);
+    const ok = await signOut(user.id).catch(() => false);
     setBusy(false);
     if (!ok) { setMessage('Sign-out failed. Try again.'); return; }
     onClose();
   }
 
-  if (user && clears.length) return <LogoutDialog owner={user.id} clears={clears} leave={adding ? switchPremiumAccount : signOut} onBack={() => setClears([])} onClose={onClose}
+  if (user && clears.length) return <LogoutDialog owner={user.id} clears={clears} onBack={() => setClears([])} onClose={onClose}
     onOpenDraft={() => { onClose(); onOpen({view: 'invoice-editor'}); }}/>;
+  if (user && !fixtureWorkspace && signingIn) return <AddAccount owner={user.id} paid={paid} back={()=>setSigningIn(false)} close={onClose}
+    openDraft={()=>{onClose();onOpen({view:'invoice-editor'});}}/>;
   if (user && !fixtureWorkspace) return <AccountPanel user={user} paid={paid} busy={busy} message={message}
-    logout={() => void logout()} switchAccount={() => void logout(paid)} close={onClose} open={route=>{onClose(); onOpen(route);}}/>;
+    logout={() => void logout()} switchAccount={() => { setMessage(''); setSigningIn(true); }} close={onClose} open={route=>{onClose(); onOpen(route);}}/>;
 
   return <Dialog open={open} onClose={() => { setMessage(''); setSigningIn(startWithSignIn); onClose(); }} title={signingIn ? 'Sign in to Vayad' : 'Switch account'} busy={busy} size="sm"
     onBack={signingIn && !startWithSignIn ? () => setSigningIn(false) : undefined}>

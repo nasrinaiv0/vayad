@@ -31,8 +31,8 @@ export function AccountPanel({user,paid,busy,message,open,logout,switchAccount,c
       <button type="button" className="account-plan" onClick={()=>open({view:'premium'})} disabled={busy}>
         <Icon as={CreditCard} size={20}/><span>{paid ? 'Your plan' : 'Compare plans'}</span>{paid && <Icon as={ChevronRight} size={17}/>}
       </button>
-      <button type="button" className="account-plan" disabled={busy} onClick={switchAccount}>
-        <Icon as={UserPlus}/><span>Use another account</span><Icon as={ChevronRight} size={17}/>
+      <button type="button" className="button primary block account-add" disabled={busy} onClick={switchAccount}>
+        <Icon as={UserPlus} size={19}/>Add another account
       </button>
       <button type="button" className="button danger block" disabled={busy} onClick={logout}>
         <Icon as={LogOut} size={18}/>{busy ? 'Logging out…' : 'Log out'}

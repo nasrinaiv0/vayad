@@ -62,3 +62,15 @@ export function deviceSlot(owner:string, paid:boolean, canOpen:()=>boolean, curr
   };
   return navigator.locks ? navigator.locks.request(storageKey,update) : update();
 }
+
+/** Inspect capacity before committing a switch. Reading must never reserve a spot. */
+export async function canAddAccount(current:string, next:string, paid:boolean) {
+  const slots = readSlots();
+  if (!slots.active || slots.active !== await slotId(current,slots.salt)) throw new Error('Account changed');
+  return !paid || slots.ids.length < 3 || slots.ids.includes(await slotId(next,slots.salt));
+}
+
+/** A redirect may only return to the account that launched it, even in the same tab. */
+export function activeAssociation() {
+  try { return readSlots().active ?? null; } catch { return null; }
+}

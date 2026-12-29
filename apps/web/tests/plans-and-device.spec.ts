@@ -189,7 +189,7 @@ test('Free releases its one account spot after logout and accepts a different lo
   const panel=page.getByRole('dialog',{name:'Your account'});
   await expect(panel.getByText('River Lane')).toBeVisible();
   await expect(panel.getByText('Free', {exact:true})).toBeVisible();
-  await expect(panel.getByRole('button',{name:'Use another account'})).toBeVisible();
+  await expect(panel.getByRole('button',{name:'Add another account'})).toBeVisible();
   await expect(panel.getByRole('button',{name:'Security'})).toBeVisible();
   expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
   await panel.getByRole('button',{name:'Log out'}).click();
@@ -202,8 +202,9 @@ test('Free releases its one account spot after logout and accepts a different lo
   await page.locator('.profile').click();
   await expect(page.getByText('person2@example.test',{exact:true})).toBeVisible();
   await expect(page.getByText('person1@example.test',{exact:true})).toHaveCount(0);
-  await page.getByRole('button',{name:'Use another account'}).click();
+  await page.getByRole('button',{name:'Add another account'}).click();
   await login(3);
+  await page.getByRole('button',{name:'Switch account',exact:true}).click();
   await expect(page.getByText('Skip for now')).toBeVisible();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('vayad.accountSlots.v1')!).ids)).toHaveLength(1);
 });
@@ -212,11 +213,12 @@ test('a second Premium account keeps its own invoice and one spot through downgr
   const {login,setPaid}=await prepare(page,true);
   for (const n of [1,2]) {
     await login(n);
+    if(n>1) await page.getByRole('button',{name:'Switch account',exact:true}).click();
     await skipSetupToHome(page);
     await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
     if (n===1) {
       await page.locator('.profile').click();
-      await page.getByRole('button',{name:'Use another account'}).click();
+      await page.getByRole('button',{name:'Add another account'}).click();
     }
   }
   await page.goto('/#invoices/new');
@@ -252,11 +254,12 @@ test('a failed plan check never shows a paid account the Free device limit or cl
   const {login}=await prepare(page,true);
   for (const n of [1,2]) {
     await login(n);
+    if(n>1) await page.getByRole('button',{name:'Switch account',exact:true}).click();
     await page.getByText('Skip for now').click();
     await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
     if (n===1) {
       await page.locator('.profile').click();
-      await page.getByRole('button',{name:'Use another account'}).click();
+      await page.getByRole('button',{name:'Add another account'}).click();
     }
   }
   // Second account open; the background recheck fails (e.g. the phone returns without signal).
@@ -327,17 +330,20 @@ test('Premium switching reserves three spots until an account logs out',async ({
   const {login}=await prepare(page,true);
   for(const n of [1,2,3]){
     await login(n);
+    if(n>1) await page.getByRole('button',{name:'Switch account',exact:true}).click();
     await skipSetupToHome(page);
     await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
     await page.getByRole('banner').getByRole('button',{name:/account/i}).click();
     await expect(page.getByText('person'+n+'@example.test',{exact:true})).toBeVisible();
-    await page.getByRole('button',{name:'Use another account'}).click();
+    await page.getByRole('button',{name:'Add another account'}).click();
   }
   await login(4);
   await expect(page.getByText(/three accounts on this device/i)).toBeVisible();
-  await expect(page.locator('.app-header')).toHaveCount(0);
-  await page.getByRole('button',{name:'Use another account'}).click();
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  await expect(page.getByText('person3@example.test',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Add another account'}).click();
   await login(2);
+  await page.getByRole('button',{name:'Switch account',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Home',exact:true,level:1})).toBeVisible();
   await page.getByRole('banner').getByRole('button',{name:/account/i}).click();
   await page.getByRole('button',{name:'Log out'}).click();

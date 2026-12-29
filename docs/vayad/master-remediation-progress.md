@@ -77,3 +77,7 @@ Android and web now tie logout to the outgoing identity and clean up once. A lat
 ## 29 December 2026 · Native store test clients and disclosures
 
 Added StoreKit 2 product checks, sandbox purchase, restore, verification and finish, gated by Vayad account and TestFlight receipt. Included the Android Play Billing bridge and account checks. The Android plan screen integration follows separately. Added purchase history to the privacy manifest and store handoff. No public checkout or release action.
+
+## 29 December 2026 · Add another account without losing the current sign-in
+
+Replaced the immediate switch action with Add another account and Back on web, Android and Apple. The second login uses the regular passwordless methods and its own MFA. The current login and work stay available through cancellation, plan errors, an accidental repeat login and a refused fourth Premium account. Confirming names any device records about to be lost. A Free login replaces its single association. Premium can remember up to three anonymous associations. No saved credential chooser, password or alternate entry was added.

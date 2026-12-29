@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Add another account without losing the current sign-in
+
+Tested the account sheet, secure handoff, failed and canceled sign-ins, browser PKCE, MFA and a late Android provider callback with synthetic identities. All seven new browser tests and 18 related cases passed. The portable Swift harness passed 13 session and eight checkout tests. Both Swift targets parsed and TypeScript passed. Repeat on physical devices, including provider cancellation, swipe dismissal and a vault failure. No live identities, deployment or purchase.
+
 ## 29 December 2026 — Native store test clients and disclosures
 
 The portable Swift harness passed 18 session and checkout tests with synthetic stores, and Android passed 25 JVM tests plus release Java compilation. The repository suite ran 200 tests with one skip. Check the hosted Xcode run and signed device matrix before treating a native build as verified. Public sales, uploads and production entitlements remain on hold.

@@ -117,6 +117,48 @@ final class NativeAccount {
     }
 
 
+    /// A second sign-in never owns the active workspace or its Keychain item. It can
+    /// only propose a switch to the exact login that opened the sheet.
+    private var replacing: (owner: UUID, login: UUID)?
+    private var approvedAddition = false
+    var isAdding: Bool { replacing != nil }
+    var proposal: AccountService.Grant? {
+        guard approvedAddition, awaitingPlan?.isCurrent == true else { return nil }
+        return awaitingPlan
+    }
+
+    func addingAccount() -> NativeAccount? {
+        guard let current = grant, let login = current.login, !isAdding else { return nil }
+        let candidate = NativeAccount(service: service, vault: NoVault(), slots: slots, checks: checks)
+        candidate.replacing = (current.user.id, login)
+        return candidate
+    }
+
+    /// Main-actor, no suspension between the final checks, changing the spot and
+    /// opening the new draft. The previous login alone gets a remote sign-out.
+    func acceptAccount(_ other: NativeAccount) -> Bool {
+        guard let current = grant, let from = other.replacing, from.login == current.login,
+              from.owner == current.user.id, !other.busy, let next = other.proposal,
+              next.user.id != current.user.id, slots.isActive(current.user.id),
+              deviceWork(for: current.user.id) != .locked,
+              slots.canAdd(next.user.id, paid: other.premium) else { return false }
+        let paid = other.premium
+        let credential = other.appleCredential
+        guard slots.reserve(next.user.id, paid: paid, cleanStart: true) else { return false }
+        if !premium && paid { slots.remove(current.user.id) }
+        other.lock()
+        clearWorkspace()
+        let verified = bound(next, to: generation)
+        premium = paid
+        checkedAt = Date()
+        appleCredential = credential
+        startFresh(verified)
+        activeGrant = verified
+        keep(verified)
+        watchExpiry(verified, attempt: generation)
+        return true
+    }
+
     func connect() async {
         guard !service.configured, !connecting else { return }
         connecting = true
@@ -211,6 +253,11 @@ final class NativeAccount {
     /// and choose whether to reactivate. Do not reserve a slot, save the sign-in or reopen through a plan retry.
     func suspendForDeletion(_ refused: AccountService.Grant) {
         guard refused.login == generation else { return }
+        if isAdding {
+            endSignIn()
+            message = String(localized: "This account is scheduled for deletion. Sign in separately to reactivate it.")
+            return
+        }
         if deletionOnly {
             suspended = true
             return
@@ -378,6 +425,21 @@ final class NativeAccount {
             let paid = try await checks.subscribed(service, result)
             guard generation == attempt, !Task.isCancelled else { return }
             try result.requireCurrent()
+            if let replacing {
+                guard result.user.id != replacing.owner else {
+                    endSignIn()
+                    message = String(localized: "You’re already signed in to this account.")
+                    return
+                }
+                guard slots.canAdd(result.user.id, paid: paid) else {
+                    endSignIn()
+                    message = String(localized: "Premium allows three accounts on this device. Log out of one to free a spot.")
+                    return
+                }
+                premium = paid
+                approvedAddition = true
+                return
+            }
             let work = deviceWork(for: result.user.id)
             guard work != .locked else {
                 endSignIn()
@@ -433,7 +495,12 @@ final class NativeAccount {
     func logout() { leaveDevice(keepSpot: false) }
 
     private func leaveDevice(keepSpot: Bool) {
+        guard !isAdding else { endSignIn(); return }
         slots.leave(activeGrant?.user.id ?? draft?.owner, keepSpot: keepSpot)
+        clearWorkspace()
+    }
+
+    private func clearWorkspace() {
         AiConsent.shared.forget()
         contacts.removeAll()
         draft?.cancel()
@@ -477,7 +544,10 @@ final class NativeAccount {
         googleLogin = GoogleSignInAttempt()
         appleCredential = nil
         // Behind Face ID the widgets and the bell go on. Without a saved sign-in nobody may be coming back.
-        if staysSignedIn {
+        approvedAddition = false
+        if isAdding {
+            // The signed-in account still owns its reminders and widgets.
+        } else if staysSignedIn {
             owed.close()
             notices.close()
         } else {
@@ -672,7 +742,7 @@ extension NativeAccount {
         // A different person's refused sign-in never acquired the workspace, even if the
         // provider subsequently confirms that their session was revoked.
         let owner = grant.user.id
-        guard draft?.owner == owner || slots.isActive(owner) else { return }
+        guard !isAdding, draft?.owner == owner || slots.isActive(owner) else { return }
         let attempt = generation
         Task {
             guard await checks.wasEnded(service, grant), generation == attempt,

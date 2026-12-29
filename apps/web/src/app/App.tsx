@@ -26,6 +26,7 @@ import {Dock} from '../shell/Dock';
 import {Header, InnerHeader, type Identity} from '../shell/Header';
 import {Landing} from '../features/landing/Landing';
 import {FilmGate} from '../features/film/FilmGate';
+import {resumingAddition} from '../features/account/addAccountReturn';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
 import {dismissSignInNotice, pendingSignInNotice} from '../features/account/signInReturn';
 import {fixtureWorkspace} from '../utils/supabase/client';
@@ -188,7 +189,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     owner: paid && user && !demoActive && capabilities?.complete_drafts_configured === true ? user.id : null});
   /** Setup opened by itself for a new account, so someone who skipped the public page still gets the introduction. */
   const [newcomer, setNewcomer] = useState(false);
-  const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
+  const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>(()=>resumingAddition() ? 'signin' : 'closed');
   /** The id of a client being added from the plus menu. It is chosen here, so their page can open once saved. */
   const [newClient, setNewClient] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);

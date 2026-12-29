@@ -17,6 +17,12 @@ struct AccountSlots {
         return SHA256.hash(data:Data((salt + id.uuidString).utf8)).map { String(format:"%02x", $0) }.joined()
     }
 
+    /// Check capacity without changing the active account while the user decides.
+    func canAdd(_ id: UUID, paid: Bool) -> Bool {
+        let ids = defaults.stringArray(forKey: idsKey) ?? []
+        return !paid || ids.count < 3 || ids.contains(digest(id))
+    }
+
     func reserve(_ id: UUID, paid: Bool, cleanStart: Bool = false, restoring: Bool = false) -> Bool {
         let hash = digest(id)
         var slots = defaults.stringArray(forKey:idsKey) ?? []

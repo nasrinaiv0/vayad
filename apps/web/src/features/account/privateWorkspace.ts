@@ -1,3 +1,4 @@
+import {captureAddition, returnToAddition} from './addAccountReturn';
 import {android, androidSessionKey, androidStorage, isVaultBlocked, openAndroidProvider, cancelAndroidProvider, takeAndroidProvider} from '../../utils/android';
 import {accountStatus, type Suspended} from './recovery';
 import {useCallback, useEffect, useRef, useState} from 'react';
@@ -14,7 +15,7 @@ export type {SignInReturn} from './signInReturn';
 
 /* Private, owner-scoped storage. Row-level security limits every query to the signed-in user. */
 
-function hasSecondFactor(session: Session): boolean {
+export function hasSecondFactor(session: Session): boolean {
   const encoded = session.access_token.split('.')[1];
   if (!encoded) return false;
   try {
@@ -312,6 +313,11 @@ export async function saveDraft(owner: string, id: string, draft: Draft, signal:
 export type OAuthProvider = 'apple' | 'google';
 const returnUrl = () => window.location.origin + '/';
 
+/** Invalidate even a native result already in flight when Back or another method wins. */
+export async function cancelProviderAttempt() {
+  if (android) { androidAttempt++; await cancelAndroidProvider(); }
+}
+
 export async function signInWithProvider(provider: OAuthProvider): Promise<boolean> {
   if (!workspace || exchanging) return false;
   if (android) {
@@ -344,7 +350,7 @@ function failureFrom(error: AuthError): EmailAuthFailure {
   }
 }
 
-function result(error: AuthError | null): EmailAuthResult {
+export function emailResult(error: AuthError | null): EmailAuthResult {
   if (!error) return {ok: true};
   const reason = failureFrom(error);
   // The code and status (no address, no message text) help diagnose delivery setup from the console.
@@ -359,14 +365,14 @@ export async function sendEmailCode(email: string, existingOnly = false): Promis
   if (android) androidAttempt++;
   await cancelAndroidProvider();
   const {error} = await workspace.auth.signInWithOtp({email, options: {shouldCreateUser: !existingOnly, emailRedirectTo: returnUrl() + (existingOnly ? '?request=delete-account' : '')}});
-  return result(error);
+  return emailResult(error);
 }
 
 export async function verifyEmailCode(email: string, token: string): Promise<EmailAuthResult> {
   if (!workspace) return {ok: false, reason: 'disabled'};
   const {error} = await workspace.auth.verifyOtp({email, token, type: 'email'});
   if (error?.status === 403) return {ok: false, reason: 'code-wrong'};
-  return result(error);
+  return emailResult(error);
 }
 
 /** Apple, Google and email-link sign-ins come back with ?code= (PKCE). The client does not read URLs
@@ -375,6 +381,7 @@ async function completeSignInRedirect(): Promise<SignInReturn> {
   const parsed = parseSignInReturn(window.location.href);
   if (parsed.kind === 'none') return 'none';
   window.history.replaceState(window.history.state, '', window.location.origin + parsed.path);
+  if (captureAddition(parsed.kind==='code' ? parsed.code : null)) return 'none';
   if (parsed.kind !== 'code') return parsed.kind;
   try {
     if (workspace) {
@@ -404,7 +411,14 @@ async function completeAndroidReturn(attempt:number): Promise<SignInReturn> {
   const key = androidSessionKey + '-code-verifier';
   try {
     const {data, error} = await workspace.auth.getSession();
-    if (attempt !== androidAttempt || isVaultBlocked() || error || data.session) return 'none';
+    if (attempt !== androidAttempt || isVaultBlocked() || error) return 'none';
+    if (data.session) {
+      if (validSession(data.session,data.session.user.id)) {
+        returnToAddition(data.session.user.id, result.code && result.verifier && /^[a-zA-Z0-9_-]{43}$/.test(result.verifier)
+          ? {code:result.code, verifier:result.verifier} : null);
+      }
+      return 'none';
+    }
     if (!result.code || !result.verifier || !/^[a-zA-Z0-9_-]{43}$/.test(result.verifier)) return 'denied';
     // Restore the SDK's in-memory PKCE slot only for this one native exchange.
     await androidStorage.setItem(key, JSON.stringify(result.verifier));

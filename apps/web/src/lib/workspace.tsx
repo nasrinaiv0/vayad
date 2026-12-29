@@ -54,7 +54,7 @@ export function isCapabilities(v: unknown): v is Capabilities {
     payments_live: b => b === false, ai_assistant: b => typeof b === 'boolean', demo_fixtures: b => typeof b === 'boolean'});
 }
 
-function isAccountReport(value:unknown): value is Capabilities {
+export function isAccountReport(value:unknown): value is Capabilities {
   return isCapabilities(value) && value.verified_identity === true && typeof value.premium_designs === 'boolean';
 }
 

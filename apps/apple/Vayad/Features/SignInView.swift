@@ -44,6 +44,10 @@ struct SignInView: View {
         VStack(spacing: 6) {
             Text(enteringCode ? "Enter your code" : account.deletionOnly ? "Verify your account" : "Sign in to Vayad")
                 .vayadFont(.title, .bold).foregroundStyle(Look.ink).accessibilityAddTraits(.isHeader)
+            if account.isAdding && isAsking {
+                Text("Your current account stays open until you confirm the switch.")
+                    .vayadFont(.callout).foregroundStyle(Look.inkSoft)
+            }
             if account.deletionOnly && !enteringCode {
                 Text("Use the email of your account. Signing in alone won’t delete it.").vayadFont(.callout).foregroundStyle(Look.inkSoft)
             }
@@ -91,7 +95,7 @@ struct SignInView: View {
             if account.deletionOnly {
                 Button("How deletion works") { policy = .deletion }.frame(minHeight: Look.control)
                 Link("Email our privacy team", destination: URL(string: "mailto:dpo@nasrinai.com")!).frame(minHeight: Look.control)
-            } else if isAsking && !account.busy {
+            } else if !account.isAdding && isAsking && !account.busy {
                 Button("Delete account") { account.startDeletion() }.frame(minHeight: Look.control)
             }
         }
