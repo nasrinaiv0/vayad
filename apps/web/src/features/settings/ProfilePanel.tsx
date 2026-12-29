@@ -11,7 +11,6 @@ import {assertPersonalSession} from '../../lib/personalRecords';
 import type {Route} from '../../lib/router';
 import {NOT_SAVED, useUnsavedText} from '../../lib/unsaved';
 import {fixtureWorkspace, workspace} from '../../utils/supabase/client';
-import {deviceSlot} from '../account/deviceAccounts';
 import {signOut} from '../account/privateWorkspace';
 import {Block, LinkRow} from './SettingsParts';
 
@@ -41,7 +40,7 @@ export function ProfilePanel({user, demoActive, onOpen, onSignIn}: {
           sub="Logs out and frees one of your account spots" onClick={() => setRemoving(true)}/>}
       </ul>
     </Block>}
-    {user && <RemoveDialog owner={user.id} open={removing} onClose={() => setRemoving(false)}/>}
+    {user && <RemoveDialog open={removing} onClose={() => setRemoving(false)}/>}
   </div>;
 }
 
@@ -81,7 +80,7 @@ function ProfileForm({user}: {user: User}) {
   </form>;
 }
 
-function RemoveDialog({owner, open, onClose}: {owner: string; open: boolean; onClose: () => void}) {
+function RemoveDialog({open, onClose}: {open: boolean; onClose: () => void}) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -89,7 +88,6 @@ function RemoveDialog({owner, open, onClose}: {owner: string; open: boolean; onC
     setBusy(true);
     setFailed(false);
     try {
-      await deviceSlot(owner, false, true);
       if (!await signOut()) setFailed(true);
     } catch {
       setFailed(true);

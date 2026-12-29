@@ -1,5 +1,6 @@
 /* What an account leaves on a device. It goes when the person logs out or someone else gets a place here. A sign-in that ends by
    itself takes nothing: the records stay locked until the same person signs in again. */
+import {releaseActiveSlot} from '../features/account/deviceAccounts';
 import {workspace} from '../utils/supabase/client';
 
 // Every kind of record for an account is kept under `vayad.<kind>.<account>`, also a kind that is added later.
@@ -36,24 +37,47 @@ function removeRecords(matches: (owner:string)=>boolean): void {
   } catch { /* storage unavailable */ }
 }
 
+export function hasDeviceRecords(): boolean {
+  try { return Object.keys(localStorage).some(key => RECORD.test(key)); } catch { return true; }
+}
+
 /** Whether this account wrote anything on this device. When that can't be read, it may have. */
 export function hasRecords(owner: string): boolean {
   try { return Object.keys(localStorage).some(key => RECORD.exec(key)?.[2] === owner); } catch { return true; }
 }
 
-// At this moment the sign-in page isn't there yet, so it never speaks of records that are going.
-workspace?.auth.onAuthStateChange(event => { if (event === 'SIGNED_OUT' && leaving) forgetAccounts(); });
+interface Departure {keepSpot:boolean; complete:boolean}
+let departure:Departure|undefined;
 
-/** Logs out with `end`, and takes the records along when that worked. */
-export async function leaveForGood(end: () => Promise<boolean>): Promise<boolean> {
+// The SDK clears the local session before attempting remote revocation, which can fail
+// offline or return after a new sign-in. Clean up once, at the local boundary.
+function left(attempt:Departure) {
+  if (departure !== attempt || attempt.complete) return;
+  attempt.complete = true;
+  if (!attempt.keepSpot) releaseActiveSlot();
+  forgetAccounts();
+}
+
+workspace?.auth.onAuthStateChange(event => {
+  if (event === 'SIGNED_OUT' && departure) left(departure);
+});
+
+export async function leaveForGood(end: () => Promise<boolean>, keepSpot=false): Promise<boolean> {
+  if (departure && !departure.complete) return false;
+  const attempt:Departure = {keepSpot,complete:false};
+  departure = attempt;
   leaving = true;
   try {
-    const ended = await end();
-    if (ended) forgetAccounts(); else leaving = false;
-    return ended;
+    if (await end()) left(attempt);
+    return attempt.complete;
   } catch (error) {
-    leaving = false;
+    if (attempt.complete) return true;
     throw error;
+  } finally {
+    if (departure === attempt) {
+      if (!attempt.complete) leaving = false;
+      departure = undefined;
+    }
   }
 }
 

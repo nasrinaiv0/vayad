@@ -5,6 +5,7 @@ struct AccountSheet: View {
     @Environment(NativeAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
     @State private var leaving = false
+    @State private var switching = false
 
     var body: some View {
         NavigationStack {
@@ -18,10 +19,15 @@ struct AccountSheet: View {
                     }
                 }
                 SettingsGroup(note: account.staysSignedIn ? "This device keeps you signed in behind Face ID, Touch ID or your passcode." : nil) {
-                    if account.premium {
-                        Button { leaving = true } label: { VayadRow("Use another account", icon: .personAdd) }.buttonStyle(.plain)
-                    }
-                    Button { leaving = true } label: { VayadRow("Log out", icon: .signOut) }.buttonStyle(.plain)
+                    Button {
+                        switching = true
+                        leaving = true
+                    } label: {
+                        VayadRow("Use another account", detail: account.premium
+                            ? "Sign in with up to three accounts on this device"
+                            : "Log out and sign in with a different account", icon: .personAdd)
+                    }.buttonStyle(.plain)
+                    Button { switching = false; leaving = true } label: { VayadRow("Log out", icon: .signOut) }.buttonStyle(.plain)
                 }
                 SettingsGroup { opens(.deleteAccount) }
             }
@@ -30,7 +36,7 @@ struct AccountSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .sheetClose { dismiss() }
-            .logOutQuestion(isPresented: $leaving)
+            .logOutQuestion(isPresented: $leaving, switching: switching)
         }
         .presentationDetents([.medium, .large])
     }
@@ -161,23 +167,25 @@ private struct ProfileNameGroup: View {
 // MARK: Logging out
 
 extension View {
-    /// The one question before an account leaves this device. It names what would be lost. Without `leave`, yes logs out.
-    func logOutQuestion(isPresented: Binding<Bool>, leave: (() -> Void)? = nil) -> some View {
-        modifier(LogOutQuestion(isPresented: isPresented, leave: leave))
+    /// Both actions name exactly what leaves this device before the user confirms.
+    func logOutQuestion(isPresented: Binding<Bool>, switching: Bool = false) -> some View {
+        modifier(LogOutQuestion(isPresented: isPresented, switching: switching))
     }
 }
 
 private struct LogOutQuestion: ViewModifier {
     @Binding var isPresented: Bool
-    let leave: (() -> Void)?
+    let switching: Bool
     @Environment(NativeAccount.self) private var account
 
     func body(content: Content) -> some View {
-        content.alert("Log out and clear device data?", isPresented: $isPresented) {
+        content.alert(switching ? "Use another account?" : "Log out and clear device data?", isPresented: $isPresented) {
             Button("Cancel", role: .cancel) {}
             // A locked account has no editor to open.
             if account.grant != nil, account.deviceOnly.openDraft { Button("Open the invoice first") { AppRouter.shared.open(.openInvoice) } }
-            Button("Log out and clear", role: .destructive) { if let leave { leave() } else { account.signOut() } }
+            Button(switching ? "Log out and switch" : "Log out and clear", role: .destructive) {
+                if switching { account.useAnotherAccount() } else { account.signOut() }
+            }
         } message: {
             Text(verbatim: account.deviceOnly.warning)
         }

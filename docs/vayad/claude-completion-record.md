@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Logout and switching on Apple, Android and web
+
+On Apple see AccountSlots.swift, NativeAccount.swift, AccountViews.swift, WelcomeView.swift and SessionTests.swift. On Android and web see DeviceGate, deviceAccounts, leftRecords and the account sheets. A Supabase SIGNED_OUT during an intentional departure clears the local data once, even if the remote revoke response arrives later. A session timeout alone never does. A paid switch stores only a salted association. Repeat on a device upgraded from the rejected Free sign-in screen. Check the next login can only see its own work. Keep ordinary provider or email-code sign-in, with no password or guest access. The earlier revision df3e5c84 passed all five GitHub workflows including iPhone and iPad.
+
 ## 29 December 2026 — Authenticated test checkout server
 
 Codex added two personal-session endpoints and generated the OpenAPI and web types. Exact Vayad user UUIDs and per-store switches restrict the real app identifier to approved testers. TestFlight uses a sandbox server token and the current signed transaction. Play uses an Android Publisher token, a license-test marker and a fresh lookup after acknowledgment. Earlier local paths retain their separate debug restrictions. See [build instructions](store-test-builds.md) before enabling either switch. Live subscription records remain untouched. Signed-device testing, native clients, catalog provisioning and live reconciliation are outstanding. The synthetic API suite passed 1,946 tests with three warnings.

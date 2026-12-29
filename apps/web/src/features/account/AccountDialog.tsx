@@ -9,7 +9,7 @@ import type {Route} from '../../lib/router';
 import {fixtureWorkspace} from '../../utils/supabase/client';
 import {AccountPanel} from './AccountPanel';
 import {LogoutDialog, useOnlyOnDevice} from './LogoutDialog';
-import {privateStorageConfigured, signOut} from './privateWorkspace';
+import {privateStorageConfigured, signOut, switchPremiumAccount} from './privateWorkspace';
 import {SignInForm} from './SignInForm';
 
 export type WorkspaceChoice = 'personal' | 'demo';
@@ -34,20 +34,21 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   /** What log-out would remove for good, while the question about it is open. */
   const [clears, setClears] = useState<readonly string[]>([]);
   const onlyOnDevice = useOnlyOnDevice(user?.id);
-  async function logout() {
+  const [adding, setAdding] = useState(false);
+  async function logout(keepSpot = false) {
     const records = onlyOnDevice();
-    if (records.length) { setClears(records); return; }
+    if (records.length) { setAdding(keepSpot); setClears(records); return; }
     setBusy(true);
-    const ok = await signOut().catch(() => false);
+    const ok = await (keepSpot ? switchPremiumAccount : signOut)().catch(() => false);
     setBusy(false);
     if (!ok) { setMessage('Sign-out failed. Try again.'); return; }
     onClose();
   }
 
-  if (clears.length) return <LogoutDialog clears={clears} onBack={() => setClears([])} onClose={onClose}
+  if (clears.length) return <LogoutDialog clears={clears} leave={adding ? switchPremiumAccount : signOut} onBack={() => setClears([])} onClose={onClose}
     onOpenDraft={() => { onClose(); onOpen({view: 'invoice-editor'}); }}/>;
   if (user && !fixtureWorkspace) return <AccountPanel user={user} paid={paid} busy={busy} message={message}
-    logout={() => void logout()} close={onClose} open={route=>{onClose(); onOpen(route);}}/>;
+    logout={() => void logout()} switchAccount={() => void logout(paid)} close={onClose} open={route=>{onClose(); onOpen(route);}}/>;
 
   return <Dialog open={open} onClose={() => { setMessage(''); setSigningIn(startWithSignIn); onClose(); }} title={signingIn ? 'Sign in to Vayad' : 'Switch account'} busy={busy} size="sm"
     onBack={signingIn && !startWithSignIn ? () => setSigningIn(false) : undefined}>

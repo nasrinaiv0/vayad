@@ -13,6 +13,7 @@ final class NativeAccount {
     private(set) var service: AccountService
     private(set) var connecting = false
     private(set) var premium = false
+    private(set) var switchingAccount = false
     var contacts = [LocalContact]()
     var setupOffered = false
     var shareNotice = ""
@@ -74,7 +75,7 @@ final class NativeAccount {
         checkedAt = Date()
         guard slots.reserve(current.user.id, paid:paid) else {
             endSignIn()
-            message = String(localized: "This device already has a Free account. Sign in with the first account or remove it in Your account.")
+            message = String(localized: "Free allows one account on this device. Log out of the previous account to switch.")
             return
         }
         premium = paid
@@ -102,9 +103,14 @@ final class NativeAccount {
         }
     }
 
-    func removeFromDevice() {
-        if let user = grant?.user { slots.remove(user.id) }
-        logout()
+    func removeFromDevice() { logout() }
+
+    /// Free replaces its one account. Premium may keep up to three anonymous associations.
+    /// Either choice still requires a fresh sign-in and clears the previous local workspace.
+    func useAnotherAccount() {
+        guard grant != nil else { return }
+        leaveDevice(keepSpot: premium)
+        switchingAccount = true
     }
 
 
@@ -369,12 +375,15 @@ final class NativeAccount {
             let paid = try await checks.subscribed(service, result)
             guard generation == attempt, !Task.isCancelled else { return }
             try result.requireCurrent()
-            guard slots.reserve(result.user.id, paid:paid) else {
+            let cleanStart = !staysSignedIn && draft == nil && contacts.isEmpty
+                && !DraftDisk.standard.holdsSomething && !ChatDisk.standard.holdsSomething
+            guard slots.reserve(result.user.id, paid: paid, cleanStart: cleanStart) else {
                 endSignIn()
-                message = paid ? String(localized: "Premium allows three accounts on this device. Remove an account first.")
-                    : String(localized: "Free allows one account on this device. Sign in with the first account or remove it in Your account.")
+                message = paid ? String(localized: "Premium allows three accounts on this device. Sign in to one of them and log out to free a spot.")
+                    : String(localized: "Free allows one account on this device. Sign in to the previous account and log out to keep its work safe.")
                 return
             }
+            switchingAccount = false
             premium = paid
             checkedAt = Date()
             awaitingPlan = nil
@@ -403,7 +412,13 @@ final class NativeAccount {
     }
 
     /// Logs out, and takes what the account keeps on this device along. Every place that offers this says so first.
-    func logout() {
+    func logout() { leaveDevice(keepSpot: false) }
+
+    private func leaveDevice(keepSpot: Bool) {
+        if !keepSpot {
+            if let owner = activeGrant?.user.id ?? draft?.owner { slots.remove(owner) }
+            else { slots.clear() }
+        }
         AiConsent.shared.forget()
         contacts.removeAll()
         draft?.cancel()
@@ -417,6 +432,7 @@ final class NativeAccount {
 
     /// Ends the sign-in. What the account keeps on this device stays, locked, for when the same person signs in again.
     func endSignIn() {
+        switchingAccount = false
         let token = (activeGrant ?? awaitingPlan ?? pending)?.access_token
         forgetSavedSignIn()
         lock()

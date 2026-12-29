@@ -6,7 +6,7 @@ import {LogoutDialog} from './LogoutDialog';
 import {endSignIn} from './privateWorkspace';
 import {deviceSlot} from './deviceAccounts';
 import {useSubscription} from '../../lib/entitlement';
-import {forgetAccounts, hasRecords} from '../../lib/leftRecords';
+import {forgetAccounts, hasDeviceRecords, hasRecords} from '../../lib/leftRecords';
 import {fixtureWorkspace} from '../../utils/supabase/client';
 import {useWorkspaceData} from '../../lib/workspace';
 
@@ -35,7 +35,7 @@ export function DeviceGate({owner,children,hasCurrentSession}:{owner:string;chil
       retry();
     };
     window.addEventListener('storage',reset);
-    void deviceSlot(owner,paid).then(ok=>{
+    void deviceSlot(owner,paid,()=>!hasDeviceRecords(),()=>current && hasCurrentSession(owner)).then(ok=>{
       if (!current) return;
       // Only now can this account work here. Someone refused by the limit takes nothing from the person before them.
       if (ok) forgetAccounts(owner);
@@ -46,7 +46,7 @@ export function DeviceGate({owner,children,hasCurrentSession}:{owner:string;chil
       setCheck({owner,paid,status:quota ? 'quota' : 'unavailable'});
     });
     return ()=>{current=false;window.removeEventListener('storage',reset);};
-  },[owner,paid,ready,planKnown,retry]);
+  },[owner,paid,ready,planKnown,retry,hasCurrentSession]);
   const access = useMemo(() => check?.status === 'ready'
     ? deviceAccess(check.owner, check.version, hasCurrentSession, version => setCheck(active => active === check ? {...check, version} : active))
     : null, [check,hasCurrentSession]);
@@ -85,7 +85,7 @@ function DeviceLimit({owner,paid}:{owner:string;paid:boolean}) {
     <Fox pose="working" size={120}/>
     <h1>Device limit reached</h1>
     <p role="alert">{paid ? 'Premium allows up to three accounts on this device.' : 'Free allows one account on this device.'}</p>
-    <p>Sign in with an existing account. To free a spot, open Profile and choose Remove from this device.</p>
+    <p>Sign in with an existing account and log out to free its spot. Save any work you want to keep first.</p>
     <button type="button" className="button primary" onClick={()=>void leave()}>Use another account</button>
     {asking && <LogoutDialog onClose={()=>setAsking(false)}/>}
   </main>;

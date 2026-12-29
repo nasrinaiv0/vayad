@@ -8,10 +8,10 @@ import './account.css';
 
 interface Props {
   user:User; paid:boolean; busy:boolean; message:string;
-  open:(route:Route)=>void; logout:()=>void; close:()=>void;
+  open:(route:Route)=>void; logout:()=>void; switchAccount:()=>void; close:()=>void;
 }
 
-export function AccountPanel({user,paid,busy,message,open,logout,close}:Props) {
+export function AccountPanel({user,paid,busy,message,open,logout,switchAccount,close}:Props) {
   const display = user.user_metadata.display_name;
   const name = typeof display === 'string' && display.trim() || user.email?.split('@')[0] || 'Personal account';
   return <Dialog open title="Your account" onClose={close} busy={busy} size="sm">
@@ -31,9 +31,9 @@ export function AccountPanel({user,paid,busy,message,open,logout,close}:Props) {
       <button type="button" className="account-plan" onClick={()=>open({view:'premium'})} disabled={busy}>
         <Icon as={CreditCard} size={20}/><span>{paid ? 'Your plan' : 'Compare plans'}</span>{paid && <Icon as={ChevronRight} size={17}/>}
       </button>
-      {paid && <button type="button" className="account-plan" disabled={busy} onClick={logout}>
+      <button type="button" className="account-plan" disabled={busy} onClick={switchAccount}>
         <Icon as={UserPlus}/><span>Use another account</span><Icon as={ChevronRight} size={17}/>
-      </button>}
+      </button>
       <button type="button" className="button danger block" disabled={busy} onClick={logout}>
         <Icon as={LogOut} size={18}/>{busy ? 'Logging out…' : 'Log out'}
       </button>

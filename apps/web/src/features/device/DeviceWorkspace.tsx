@@ -4,6 +4,7 @@ import {FoxChase} from '../../components/ui/FoxChase';
 import {Icon, PageHeader} from '../../components/ui/primitives';
 import {useDraft} from '../../lib/draft';
 import {useLargeTitle} from '../../lib/pageTitle';
+import {android} from '../../utils/android';
 import type {Route} from '../../lib/router';
 import {AutomationFlight} from '../account/AutomationFlight';
 import {FROM_CLIENT, Shortcuts, type Shortcut} from '../home/Shortcuts';
@@ -49,6 +50,6 @@ export function DeviceWorkspace({invoices = false, owner, onNew, onOpen}: {owner
         Add a client and your items, check the total and download a standard PDF.</StartCard>
       {!invoices && <Shortcuts title={draftSender ? 'Shortcuts' : 'Get started'} items={draftSender ? NEXT : [SET_UP, ...NEXT]} onOpen={onOpen}/>}
     </div>
-    <p className="device-note"><Icon as={Download} size={17}/>Your invoice and contacts stay in this browser until you log out. Download a PDF to keep a copy.</p>
+    <p className="device-note"><Icon as={Download} size={17}/>Your invoice and contacts stay {android ? 'on this device' : 'in this browser'} until you log out. Download a PDF to keep a copy.</p>
   </section>;
 }

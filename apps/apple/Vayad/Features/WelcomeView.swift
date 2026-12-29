@@ -11,7 +11,7 @@ struct WelcomeView: View {
                 PrivacyCenter(grant: grant).id(grant.login)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Log out") { account.endSignIn() } } }
             }
-        } else if signingIn || account.deletionNotice != nil || !account.message.isEmpty || account.deletionOnly || account.needsPlan || account.needsFactor || account.codeEmail != nil {
+        } else if signingIn || account.switchingAccount || account.deletionNotice != nil || !account.message.isEmpty || account.deletionOnly || account.needsPlan || account.needsFactor || account.codeEmail != nil {
             NavigationStack {
                 SignInView()
                     .onAppear { signingIn = true }

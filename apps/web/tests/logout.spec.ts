@@ -65,3 +65,17 @@ test('log out with nothing to lose asks nothing', async ({page}) => {
   await panel(page).getByRole('button', {name: 'Log out'}).click();
   await expect(page.getByLabel('Email address')).toBeVisible();
 });
+
+test('Free switching keeps unsaved work until confirmation and opens a clean login', async ({page}) => {
+  await signIn(page, false, true);
+  await panel(page).getByRole('button', {name:'Use another account'}).click();
+  await expect(question(page)).toContainText('Your open invoice');
+  await question(page).getByRole('button', {name:'Cancel'}).click();
+  await expect(panel(page)).toBeVisible();
+  expect(await stored(page,'draft')).toContain('River Lane Studio');
+  await panel(page).getByRole('button', {name:'Use another account'}).click();
+  await question(page).getByRole('button', {name:'Log out and clear'}).click();
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  expect(await stored(page,'draft')).toBeNull();
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
+});

@@ -431,3 +431,6 @@ export async function endSignIn(): Promise<boolean> {
 
 /** Logs out, and takes what the account keeps on this device. Every place that offers this says so first. */
 export const signOut = (): Promise<boolean> => leaveForGood(endSignIn);
+
+/** Premium may remember a place, never a second credential or the outgoing workspace. */
+export const switchPremiumAccount = (): Promise<boolean> => leaveForGood(endSignIn, true);

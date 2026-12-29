@@ -121,7 +121,7 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
     }
 
     /// Signs someone in with a code by email. The address starts with the account's number.
-    @Sendable private static func provider(_ seen: ServiceStub.Seen) -> ServiceStub.Answer {
+    @Sendable nonisolated private static func provider(_ seen: ServiceStub.Seen) -> ServiceStub.Answer {
         switch seen.request.url?.path {
         case "/auth/v1/verify":
             let id = (seen.json?["email"] as? String ?? "").prefix { $0 != "@" }
@@ -189,6 +189,70 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         XCTAssertEqual(DraftDisk.standard.read(person)?.form?.client, "River Lane")
         account.signOut()
         XCTAssertNil(DraftDisk.standard.read(person))
+    }
+
+    func testFreeLogoutReleasesItsSpotBeforeADifferentVerifiedLogin() async throws {
+        let service = ServiceStub.service(Self.provider)
+        let first = try account(service: service, renew: { _ in throw APIError.server(400) }, paid: { false })
+        await signIn(first, as: person)
+        XCTAssertEqual(first.grant?.user.id, person)
+        first.draft?.clientName = "Private"
+        first.contacts = [LocalContact(name: "Private")]
+        first.logout()
+        XCTAssertFalse(vault.holdsSession)
+        XCTAssertNil(first.grant)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        XCTAssertNil(defaults.object(forKey: "vayad.accountSlots.v1"))
+        let next = try account(service: service, renew: { _ in throw APIError.server(400) }, paid: { false })
+        let other = UUID()
+        await signIn(next, as: other)
+        XCTAssertEqual(next.grant?.user.id, other)
+        XCTAssertEqual(next.draft?.owner, other)
+        XCTAssertEqual(next.draft?.clientName, "")
+        XCTAssertTrue(next.contacts.isEmpty)
+        next.useAnotherAccount()
+        XCTAssertTrue(next.switchingAccount)
+        XCTAssertNil(next.grant)
+        await signIn(next, as: person)
+        XCTAssertFalse(next.switchingAccount)
+        XCTAssertEqual(next.grant?.user.id, person)
+        XCTAssertEqual(next.draft?.clientName, "")
+        XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1")?.count, 1)
+        next.logout()
+    }
+
+    func testFreeLoginAfterOlderCleanLogoutRepairsAnOrphanedReservation() async throws {
+        let app = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(400) }, paid: { false })
+        app.logout()
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.set([String(repeating: "a", count: 64)], forKey: "vayad.accountSlots.v1")
+        await signIn(app, as: person)
+        XCTAssertEqual(app.grant?.user.id, person)
+        XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1")?.count, 1)
+        app.logout()
+    }
+
+    func testPaidSwitchRetainsThreeSpotsAndLogoutReleasesOne() async throws {
+        let app = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(400) })
+        let people = [person, UUID(), UUID()]
+        for id in people {
+            await signIn(app, as: id)
+            XCTAssertEqual(app.grant?.user.id, id)
+            app.useAnotherAccount()
+            XCTAssertTrue(app.switchingAccount)
+            XCTAssertNil(app.grant)
+            XCTAssertNil(app.draft)
+        }
+        let next = UUID()
+        await signIn(app, as: next)
+        XCTAssertNil(app.grant)
+        XCTAssertTrue(app.message.contains("three accounts"))
+        await signIn(app, as: person)
+        XCTAssertEqual(app.grant?.user.id, person)
+        app.logout()
+        await signIn(app, as: next)
+        XCTAssertEqual(app.grant?.user.id, next)
+        app.logout()
     }
 
     /// Free has room for one account. Someone who is turned away takes nothing from the one who was here.

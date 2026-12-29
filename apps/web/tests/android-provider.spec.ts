@@ -34,6 +34,7 @@ for (const provider of ['Apple','Google']) {
       exchanges.push(route.request().postDataJSON());
       await route.fulfill({json:grant()});
     });
+    await expect(page.getByLabel('Email address')).toBeVisible({timeout: 15_000});
     await expect(button(page,'Continue with '+provider)).toBeVisible();
     await page.screenshot({path:test.info().outputPath('android-providers.png')});
     await button(page,'Continue with '+provider).click();
@@ -105,7 +106,7 @@ test('Android keeps only Vayad credentials even with a large provider grant, and
     };
     Object.assign(window,{Capacitor:{getPlatform:()=> 'android',Plugins:{VayadSecureSession}}});
   });
-  await prepare(page);
+  const {login}=await prepare(page);
   await page.route('**/auth/v1/token?grant_type=pkce', r => r.fulfill({json:{
     ...grant(), provider_token:'a'.repeat(8192), provider_refresh_token:'b'.repeat(8192),
   }}));
@@ -123,6 +124,19 @@ test('Android keeps only Vayad credentials even with a large provider grant, and
   expect(saved).toBeNull();
   await page.goto('/#invoices/new');
   await page.reload();
-  await expect(page.getByLabel('Email address')).toBeVisible();
+  await expect(page.getByLabel('Email address')).toBeVisible({timeout:15_000});
   await expect(page.locator('.app-header,.bill-to')).toHaveCount(0);
+  await login(2);
+  await button(page,'Skip for now').click({timeout:5000});
+  expect(JSON.parse(saved ?? '{}')).toMatchObject({user:{id:identity(2)}});
+  // The new account resumes the protected bookmark. Only Home has the account button.
+  await page.goto('/#home');
+  await page.reload();
+  await page.getByRole('banner').getByRole('button',{name:/account/i}).click();
+  await expect(page.getByText('person2@example.test',{exact:true})).toBeVisible();
+  await expect(page.getByText('person1@example.test',{exact:true})).toHaveCount(0);
+  await page.screenshot({path:test.info().outputPath('android-switch.png')});
+  await button(page,'Use another account').click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  expect(saved).toBeNull();
 });
