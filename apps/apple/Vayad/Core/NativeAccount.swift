@@ -280,12 +280,14 @@ final class NativeAccount {
     }
 
     /// Unlike a full device logout, verification can be for a different person than the one who left work here.
-    func deletionScheduled(_ deadline: Date, for grant: AccountService.Grant) {
+    @discardableResult
+    func deletionScheduled(_ deadline: Date, for grant: AccountService.Grant,
+                           request: UUID? = nil, apple: AppleDeletionApproval? = nil) -> Task<Void, Never>? {
         // A concurrent workspace call can receive 423 before the scheduling reply arrives.
         // Only that same login can finish cleanup after its transition to the restricted page.
         let owner = grant.user.id
         let justSuspended = suspendedLogin != nil && suspendedLogin == grant.login && deletionGrant?.user.id == owner
-        guard justSuspended || deletionSession(for: grant) != nil else { return }
+        guard let current = justSuspended ? deletionGrant : deletionSession(for: grant) else { return nil }
         if draft?.owner == owner {
             draft?.chats.end()
             draft?.cancel()
@@ -300,12 +302,31 @@ final class NativeAccount {
         for erase in [DraftDisk.standard.erase, DraftDisk.standard.erasePlan, ChatDisk.standard.erase] {
             do { try erase(owner) } catch { leftFiles = true }
         }
-        endSignIn()
-        let when = AccountDeletion.shown(deadline)
-        deletionNotice = String(localized: "Deletion scheduled. To keep your account, sign in and choose Reactivate account before \(when).")
+        // Close the workspace and erase the saved sign-in immediately. Only
+        // the one confirmed request may use this session before remote logout.
+        let code = apple?.code(for: grant)
+        let finish = endSignIn { [weak self, service] attempt in
+            guard let request, let code else { return }
+            do {
+                try await service.confirmAppleDeletion(request: request, code: code, grant: current)
+                guard let self, generation == attempt, deletionNotice != nil else { return }
+                deletionNotice = Self.scheduledNotice(deadline, usesApple: true, confirmed: true)
+            } catch { /* Keep the retry instructions. The deletion still stands. */ }
+        }
+        deletionNotice = Self.scheduledNotice(deadline, usesApple: current.user.usesApple, confirmed: false)
         if leftFiles {
             message = String(localized: "Some files couldn’t be removed from this device. Contact support for help.")
         }
+        return finish
+    }
+
+    private static func scheduledNotice(_ deadline: Date, usesApple: Bool, confirmed: Bool) -> String {
+        let when = AccountDeletion.shown(deadline)
+        let text = String(localized: "Deletion scheduled. To keep your account, sign in and choose Reactivate account before \(when).")
+        guard usesApple else { return text }
+        return text + " " + (confirmed
+            ? String(localized: "Apple confirmed. We’ll disconnect Vayad when your account is deleted.")
+            : String(localized: "To disconnect Apple, sign in again before that date and confirm with Apple. Your deletion stays scheduled."))
     }
 
     func reactivated(_ grant: AccountService.Grant) {
@@ -364,10 +385,9 @@ final class NativeAccount {
         message = ""
         defer { if generation == attempt { busy = false } }
         do {
-            let result: AccountService.Grant
+            let issued: AccountService.Grant
             if let pending, let factor = pending.user.enrolled, let code = body["code"] {
-                let verified = try await service.verify(code, factor:factor, grant:pending)
-                result = try await service.validate(verified)
+                issued = try await service.verify(code, factor:factor, grant:pending)
             } else {
                 if path == "/auth/v1/otp", let email = body["email"] {
                     try await service.emailCode(email, existingOnly: deletionOnly)
@@ -377,18 +397,29 @@ final class NativeAccount {
                 guard !deletionOnly || (path == "/auth/v1/verify" && codeEmail != nil) else { return }
                 let requestedAt = Date()
                 let data = try await service.request(path, body:body)
-                guard generation == attempt else { return }
-                let issued = try AccountService.Grant.issued(data, requestedAt:requestedAt)
-                result = try await service.validate(issued)
-                guard generation == attempt else { return }
-                if let factor = result.user.enrolled {
-                    pending = result
-                    watchExpiry(result, attempt:attempt)
-                    if factor.factor_type != "totp" { message = String(localized: "Complete this sign-in on the web.") }
-                    return
-                }
+                issued = try AccountService.Grant.issued(data, requestedAt:requestedAt)
             }
-            guard generation == attempt else { return }
+            let result: AccountService.Grant
+            do {
+                guard generation == attempt else { throw CancellationError() }
+                result = try await service.validate(issued)
+                guard generation == attempt else { throw CancellationError() }
+            } catch {
+                // Back may run before the second login has reached pending or awaitingPlan.
+                // Only the new session belongs to this sheet. Never revoke the open account.
+                if isAdding && (generation != attempt || pending == nil) {
+                    await Task { [service] in
+                        _ = try? await service.request("/auth/v1/logout?scope=local", token: issued.access_token, body: [:])
+                    }.value
+                }
+                throw error
+            }
+            if pending == nil, let factor = result.user.enrolled {
+                pending = result
+                watchExpiry(result, attempt:attempt)
+                if factor.factor_type != "totp" { message = String(localized: "Complete this sign-in on the web.") }
+                return
+            }
             pending = nil
             codeEmail = nil
             let checked = bound(result, to:attempt)
@@ -513,7 +544,9 @@ final class NativeAccount {
     }
 
     /// Ends the sign-in. What the account keeps on this device stays, locked, for when the same person signs in again.
-    func endSignIn() {
+    func endSignIn() { _ = endSignIn(beforeRevoke: nil) }
+
+    private func endSignIn(beforeRevoke: (@MainActor @Sendable (UUID) async -> Void)?) -> Task<Void, Never>? {
         switchingAccount = false
         let token = (activeGrant ?? awaitingPlan ?? pending)?.access_token
         forgetSavedSignIn()
@@ -524,8 +557,11 @@ final class NativeAccount {
         deletionNotice = nil
         setupOffered = false
         shareNotice = ""
-        if let token {
-            Task { [service] in _ = try? await service.request("/auth/v1/logout?scope=local", token:token, body:[:]) }
+        guard let token else { return nil }
+        let attempt = generation
+        return Task { [service] in
+            await beforeRevoke?(attempt)
+            _ = try? await service.request("/auth/v1/logout?scope=local", token:token, body:[:])
         }
     }
 
@@ -545,14 +581,15 @@ final class NativeAccount {
         appleCredential = nil
         // Behind Face ID the widgets and the bell go on. Without a saved sign-in nobody may be coming back.
         approvedAddition = false
-        if isAdding {
-            // The signed-in account still owns its reminders and widgets.
-        } else if staysSignedIn {
-            owed.close()
-            notices.close()
-        } else {
-            owed.forget()
-            notices.forget()
+        // A pending addition never owns reminders or widgets.
+        if !isAdding {
+            if staysSignedIn {
+                owed.close()
+                notices.close()
+            } else {
+                owed.forget()
+                notices.forget()
+            }
         }
         draft?.suspend()
         activeGrant = nil

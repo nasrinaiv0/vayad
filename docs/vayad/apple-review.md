@@ -34,6 +34,12 @@ https://vayad.nasrinai.com/terms
 | [5.1.1 and 5.1.2](https://developer.apple.com/app-store/review/guidelines/#privacy) · privacy | Compare privacy labels with actual data flows, third-party protection agreements, retention and store purchase data. Verify clear opt-in before sharing with AI providers from all entry points, revocation and reporting. Check the archive's privacy report, required reasons, SDK signatures, tracking disclosures and permission prompts. |
 | Final binary | Check [current SDK deadlines](https://developer.apple.com/support/upcoming-requirements/), App Store Connect processing and warnings. Test iPhone, iPad and supported screen sizes in portrait, landscape, split view where supported, light and dark, offline, large text and VoiceOver. Match every result to the signed build, revision and date. |
 
+## Exercise account changes on the review build
+
+Open **Your account → Add another account**. Use Back on the sign-in and code screens. Check that the original invoice and account remain available. Check an interrupted provider return, MFA, a rejected code and a confirmed switch separately. Free keeps one account on this device. Premium allows up to three account associations. Confirm the warning before clearing local-only work.
+
+On an Apple-linked account, start deletion and cancel the Apple sheet. Confirm that deletion can still be scheduled without disconnect approval. On a different test identity, authorize Apple and cancel the deletion itself. No revocation request should be sent. Then verify a confirmed schedule, immediate local sign-out, restricted re-entry, retry after an expired authorization, reactivation within 30 days and removal at the deadline. Check server-side Apple revocation and its audit evidence. Restore any test purchase separately. Apple handles cancellation and refunds.
+
 ## Evidence and remaining work
 
 On 29 December, all five anonymous HTTPS pages returned 200 with the expected document titles, including the [account deletion page](https://vayad.nasrinai.com/delete-account). Tests cover a missing license in a secondary locale, malformed URLs, unrelated product descriptions, missing privacy or support fields, ambiguous records and partial results. Saved Apple fields and signed purchase flows still need verification. See the [publishing checklist](publishing-checklist.md) for remaining release gates. No automated check predicts Apple's decision.

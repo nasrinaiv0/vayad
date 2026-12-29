@@ -7,6 +7,8 @@ struct PrivacyCenter: View {
     @Environment(\.scenePhase) private var scene
     @State private var desk = DeletionDesk()
     @State private var asking = false
+    @State private var approval: AppleDeletionApproval?
+    @State private var appleRetry = false
 
     var body: some View {
         SettingsForm {
@@ -29,9 +31,15 @@ struct PrivacyCenter: View {
         .modifier(DeletionTitle(isRoot: account.deletionGrant != nil))
         .task(id: scene == .background) { if scene != .background { await load() } }
         .refreshable { await load() }
+        .onChange(of: grant.login) { approval = nil; appleRetry = false }
+        .onChange(of: scene) { if scene == .background { approval = nil } }
         .alert("Delete your account?", isPresented: $asking) {
-            Button("Keep my account", role: .cancel) {}
-            Button("Delete account", role: .destructive) { Task { await desk.schedule(account, grant) } }
+            Button("Keep my account", role: .cancel) { approval = nil }
+            Button("Delete account", role: .destructive) {
+                let once = approval
+                approval = nil
+                Task { await desk.schedule(account, grant, apple: once) }
+            }
         } message: {
             Text("You’ll be logged out now. Work saved only on this device will be lost for good. You have 30 days to sign in and choose Reactivate account before Vayad permanently deletes your account and cloud data.")
         }
@@ -66,6 +74,23 @@ struct PrivacyCenter: View {
             if let email = grant.user.email { FactRow("Account", verbatim: email) }
             SettingsText("Vayad logs you out and pauses reminders and recurring invoices. To keep your account, sign in and choose Reactivate account within 30 days. After that, Vayad automatically deletes your account and cloud data.")
             SettingsText("Work saved only on this device is removed right away. Reactivating won’t bring it back.")
+        }
+        if ready && grant.user.usesApple {
+            SettingsGroup("Sign in with Apple") {
+                if approval?.code(for: grant) != nil {
+                    SettingsText("Ready to disconnect Vayad when your account is deleted. You still need to confirm deletion below.")
+                    Button("Undo", role: .cancel) { approval = nil }.buttonStyle(.vayadQuiet)
+                } else {
+                    SettingsText("Confirm with Apple to disconnect Vayad at deletion. You can still delete your account if you skip this step.")
+                    if appleRetry { SettingsText("Apple didn’t confirm. You can try again.") }
+                    AppleDeletionButton { code in
+                        guard !desk.isBusy, account.deletionSession(for: grant) != nil else { return }
+                        approval = AppleDeletionApproval(code, for: grant)
+                        appleRetry = approval == nil
+                    }
+                    .disabled(desk.isBusy)
+                }
+            }
         }
         SettingsGroup("Before you ask") {
             beforeYouAsk

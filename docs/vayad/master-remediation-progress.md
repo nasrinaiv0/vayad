@@ -81,3 +81,9 @@ Added StoreKit 2 product checks, sandbox purchase, restore, verification and fin
 ## 29 December 2026 · Add another account without losing the current sign-in
 
 Replaced the immediate switch action with Add another account and Back on web, Android and Apple. The second login uses the regular passwordless methods and its own MFA. The current login and work stay available through cancellation, plan errors, an accidental repeat login and a refused fourth Premium account. Confirming names any device records about to be lost. A Free login replaces its single association. Premium can remember up to three anonymous associations. No saved credential chooser, password or alternate entry was added.
+
+## 29 December 2026 · Abandoned sign-ins, Apple deletion and Play test checkout
+
+Codex continued #73 from 84a9ff7d. Delayed OTP tests reproduced an abandoned second login on Apple and web. Account cancellation now revokes that login when it arrives. The active account stays open. Android and web use an isolated SDK for each attempt. Account recovery tests now cover both an empty device and another person’s locked invoice. Screenshot tests finish each synthetic Apple workspace and erase only its own files, including the reminder plan. The six-login limit test has a longer budget. Device protection is unchanged.
+
+The Apple deletion screen can take an optional one-time Sign in with Apple approval and tie it to the scheduled request before remote logout. It retains restricted retry. The Android Plans page uses Play prices, license tester confirmation, server checks and recovery through the existing test-only routes. See apple-review.md, store-test-builds.md and publishing-checklist.md. Keep sales, migrations, deployment and store submission on hold. No external account was used.

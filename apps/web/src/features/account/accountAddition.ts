@@ -32,6 +32,15 @@ export function beginAddition(owner:string, show:(step:AdditionStep)=>void) {
   let release:(()=>void)|undefined;
   const fail=(message:string)=>{if(!signal.aborted)show({step:'failed',message});};
 
+  // Back closes the UI immediately. The SDK can still write a session after
+  // dispose(), so finish any in-flight grant before revoking the isolated login.
+  const issuing=new Set<Promise<unknown>>();
+  async function issue<T>(request:Promise<T>) {
+    issuing.add(request);
+    try { return await request; }
+    finally { issuing.delete(request); }
+  }
+
   async function check() {
     if (signal.aborted) return;
     show({step:'checking'});
@@ -72,7 +81,7 @@ export function beginAddition(owner:string, show:(step:AdditionStep)=>void) {
     if (!reply) { fail(providerFailure); return; }
     show({step:'checking'});
     try {
-      const {error}=await candidate.exchange(reply.code,reply.verifier);
+      const {error}=await issue(candidate.exchange(reply.code,reply.verifier));
       if(error)fail(providerFailure); else await check();
     } catch { fail(providerFailure); }
   }
@@ -102,7 +111,7 @@ export function beginAddition(owner:string, show:(step:AdditionStep)=>void) {
       return emailResult((await candidate.auth.signInWithOtp({email,options:{shouldCreateUser:true}})).error);
     },
     async verify(email,token) {
-      const {error}=await candidate.auth.verifyOtp({email,token,type:'email'});
+      const {error}=await issue(candidate.auth.verifyOtp({email,token,type:'email'}));
       return error?.status===403 ? {ok:false,reason:'code-wrong'} : emailResult(error);
     },
   };
@@ -119,7 +128,7 @@ export function beginAddition(owner:string, show:(step:AdditionStep)=>void) {
     async factor(id:string,code:string,factors:Factor[]) {
       show({step:'checking'});
       try {
-        const {error}=await candidate.auth.mfa.challengeAndVerify({factorId:id,code});
+        const {error}=await issue(candidate.auth.mfa.challengeAndVerify({factorId:id,code}));
         if(error)throw error;
         await check();
       } catch {
@@ -151,7 +160,7 @@ export function beginAddition(owner:string, show:(step:AdditionStep)=>void) {
       controller.abort();
       release?.();
       if(awaitingProvider)void cancelProviderAttempt().catch(()=>undefined);
-      if(!accepting)void candidate.close(true).catch(()=>undefined);
+      if(!accepting)void Promise.allSettled(issuing).then(()=>candidate.close(true)).catch(()=>undefined);
     },
   };
 }

@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Abandoned sign-ins, Apple deletion and Play test checkout
+
+Codex tested the late-login regression before and after the fix in accountAddition.ts and NativeAccount.swift. The portable harness passed 27 session, checkout and deletion tests. Swift parsed for both targets. Chromium passed 18 targeted cases, including the Play bridge and Android logout. WebKit passed 13 account and recovery cases. The repository suite ran 200 tests with one skip. Verify the new WorkWorld cleanup in hosted Xcode, inspect the screenshots and repeat on signed devices. Tests use simulated stores, synthetic sessions and disposable local records. No production or App Store Connect changes.
+
 ## 29 December 2026 — Add another account without losing the current sign-in
 
 Tested the account sheet, secure handoff, failed and canceled sign-ins, browser PKCE, MFA and a late Android provider callback with synthetic identities. All seven new browser tests and 18 related cases passed. The portable Swift harness passed 13 session and eight checkout tests. Both Swift targets parsed and TypeScript passed. Repeat on physical devices, including provider cancellation, swipe dismissal and a vault failure. No live identities, deployment or purchase.

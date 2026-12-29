@@ -163,6 +163,60 @@ enum DeletionFixture: Sendable {
         }
     }
 
+    func testAppleApprovalIsScopedToOneFreshLogin() async throws {
+        let app = account()
+        await signIn(app)
+        let grant = try XCTUnwrap(app.grant)
+        let now = Date()
+        let code = Data("one-use".utf8)
+        let approval = try XCTUnwrap(AppleDeletionApproval(code, for: grant, now: now))
+        XCTAssertEqual(approval.code(for: grant, now: now), code)
+        XCTAssertNil(approval.code(for: grant, now: now.addingTimeInterval(300)))
+        XCTAssertNil(approval.code(for: grant, now: now.addingTimeInterval(-1)))
+        XCTAssertNil(AppleDeletionApproval(nil, for: grant))
+        XCTAssertNil(AppleDeletionApproval(Data(), for: grant))
+        var other = grant
+        other.login = UUID()
+        XCTAssertNil(approval.code(for: other, now: now))
+        app.logout()
+    }
+
+    func testAppleAuthorizationOnlyFollowsAConfirmedRequestAndPrecedesRevocation() async throws {
+        for accepted in [true, false] {
+            let scheduled = pending(allowed: false)
+            let app = account { seen in
+                switch seen.request.url?.path {
+                case Self.status: return .init(body: Self.active)
+                case Self.history: return .init(body: "[]")
+                case Self.schedule: return .init(body: scheduled)
+                case "/api/v1/account/deletion/apple": return accepted ? .init(body: #"{"status":"confirmed"}"#) : .init(status: 503)
+                default: return .init(status: 404)
+                }
+            }
+            await signIn(app)
+            let grant = try XCTUnwrap(app.grant)
+            let desk = DeletionDesk()
+            await desk.load(app, grant)
+            let approved = try XCTUnwrap(AppleDeletionApproval(Data("one-use".utf8), for: grant))
+            await desk.schedule(app, grant, apple: approved)
+            XCTAssertNil(app.grant)
+            XCTAssertNil(app.deletionGrant)
+            XCTAssertNil(app.draft)
+            let notice = try XCTUnwrap(app.deletionNotice)
+            XCTAssertTrue(notice.contains("Deletion scheduled"))
+            XCTAssertTrue(notice.contains(accepted ? "Apple confirmed" : "disconnect Apple"))
+            let calls = ServiceStub.requests
+            let sent = try XCTUnwrap(calls.firstIndex { $0.request.url?.path == "/api/v1/account/deletion/apple" })
+            let scheduledAt = try XCTUnwrap(calls.firstIndex { $0.request.url?.path == Self.schedule })
+            let revoked = try XCTUnwrap(calls.lastIndex { $0.request.url?.path == "/auth/v1/logout" })
+            XCTAssertTrue(scheduledAt < sent && sent < revoked)
+            XCTAssertEqual(calls[sent].json?["code"] as? String, "one-use")
+            XCTAssertEqual(calls[sent].json?["request_id"] as? String, request.uuidString.lowercased())
+            XCTAssertEqual(calls[sent].token, "Bearer current")
+            XCTAssertEqual(calls.filter { $0.json?["code"] != nil }.count, 1)
+        }
+    }
+
     func testLostOrUnconfirmedScheduleRetainsWorkAndNeverSubmitsAManualRequest() async throws {
         for response in [ServiceStub.Answer(status: 503), .init(body: "{}"), .init(body: Self.active)] {
             let app = account { seen in
@@ -178,7 +232,9 @@ enum DeletionFixture: Sendable {
             app.draft?.clientName = "Keep this invoice"
             let desk = DeletionDesk()
             await desk.load(app, grant)
-            await desk.schedule(app, grant)
+            let approved = try XCTUnwrap(AppleDeletionApproval(Data("one-use".utf8), for: grant))
+            await desk.schedule(app, grant, apple: approved)
+            XCTAssertFalse(ServiceStub.requests.contains { $0.request.url?.path == "/api/v1/account/deletion/apple" })
             XCTAssertEqual(app.grant?.user.id, owner)
             XCTAssertEqual(app.draft?.clientName, "Keep this invoice")
             XCTAssertNil(app.deletionNotice)

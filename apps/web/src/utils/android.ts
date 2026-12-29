@@ -1,4 +1,16 @@
 import {useSyncExternalStore} from 'react';
+import type {components} from '../schema';
+
+export type PlayCatalog = components['schemas']['PlayCatalog'];
+export type PlayTerm = 'annual' | 'monthly';
+export type PlayPrices = Record<PlayTerm,string>;
+type PlayResult = {status:'purchased';token:string} | {status:'empty'|'cancelled'|'pending'|'changed'|'wrongAccount'};
+interface PlayBilling {
+  offers(catalog:PlayCatalog): Promise<PlayPrices>;
+  buy(input:PlayCatalog & {plan:PlayTerm;price:string}): Promise<PlayResult>;
+  restore(catalog:PlayCatalog): Promise<PlayResult>;
+}
+
 
 /** The installed shell supplies a marker even when the native bridge fails to initialize. */
 type Vault = {
@@ -16,7 +28,7 @@ type Picker = {
 /** Part of Capacitor itself. DARK means light icons, for a dark page. */
 type Bars = {setStyle(input: {style: 'DARK' | 'LIGHT'}): Promise<void>};
 const shell = typeof window === 'undefined' ? undefined :
-  (window as Window & {Capacitor?: {getPlatform?: () => string; Plugins?: {VayadSecureSession?: Vault; VayadPDF?: Picker; SystemBars?: Bars}}}).Capacitor;
+  (window as Window & {Capacitor?: {getPlatform?: () => string; Plugins?: {VayadSecureSession?: Vault; VayadPlayCheckout?: PlayBilling; VayadPDF?: Picker; SystemBars?: Bars}}}).Capacitor;
 export const android = typeof document !== 'undefined' &&
   (document.querySelector('meta[name="vayad-android"]') !== null || shell?.getPlatform?.() === 'android');
 if (android) document.documentElement.dataset.android = 'true';
@@ -24,6 +36,7 @@ if (android) document.documentElement.dataset.android = 'true';
 export function darkBars(dark: boolean): void {
   void shell?.Plugins?.SystemBars?.setStyle({style: dark ? 'DARK' : 'LIGHT'}).catch(() => undefined);
 }
+export const playBilling = shell?.getPlatform?.()==='android' ? shell.Plugins?.VayadPlayCheckout : undefined;
 export const androidSessionKey = 'vayad-android-session-v1';
 
 // The SDK must get an initial result even when Android cannot unlock the vault.

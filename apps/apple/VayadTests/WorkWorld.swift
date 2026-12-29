@@ -17,6 +17,7 @@ import XCTest
     nonisolated static let river = "cc000000-0000-4000-8000-000000000001", dirk = "cc000000-0000-4000-8000-000000000002"
     let account: NativeAccount
     let draft: DraftStore
+    private var closed = false
     private let suite = "vayad-pictures." + UUID().uuidString
 
     /// `answers` maps the end of a path to a reply. A path that nobody answers gets the usual made-up reply. `long` gives
@@ -43,8 +44,15 @@ import XCTest
         await account.refreshNotices()
     }
 
+    /// Screens use the real device stores. Remove only this fixture's files before opening another account.
     func close() {
+        guard !closed else { return }
+        closed = true
+        let owner = draft.owner
+        PlanStudio.forget(for: owner)
+        draft.chats.end()
         draft.cancel()
+        XCTAssertNoThrow(try DraftDisk.standard.erasePlan(owner))
         UserDefaults().removePersistentDomain(forName: suite)
     }
 

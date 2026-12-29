@@ -327,6 +327,7 @@ test('a malformed plan response cannot claim a device slot',async ({page})=>{
 });
 
 test('Premium switching reserves three spots until an account logs out',async ({page})=>{
+  test.slow(); // Six complete sign-ins, including a rejected fourth account and a return visit.
   const {login}=await prepare(page,true);
   for(const n of [1,2,3]){
     await login(n);

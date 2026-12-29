@@ -39,16 +39,40 @@ enum AccountDeletion: Equatable, Decodable, Sendable {
     }
 }
 
+/// Short-lived authorization held only on the deletion screen. The service
+/// separately checks Apple's subject and ownership of the scheduled request.
+struct AppleDeletionApproval: Sendable {
+    private let login: UUID
+    private let person: UUID
+    private let issued: Date
+    private let bytes: Data
+
+    init?(_ data: Data?, for grant: AccountService.Grant, now: Date = Date()) {
+        guard grant.user.usesApple, let login = grant.login, let data, !data.isEmpty, data.count <= 2_048,
+              String(data: data, encoding: .utf8) != nil else { return nil }
+        self.login = login
+        person = grant.user.id
+        bytes = data
+        issued = now
+    }
+
+    func code(for grant: AccountService.Grant, now: Date = Date()) -> Data? {
+        guard grant.login == login, grant.user.id == person, grant.user.usesApple,
+              (0..<240).contains(now.timeIntervalSince(issued)) else { return nil }
+        return bytes
+    }
+}
+
 extension AccountService {
     func deletionStatus(_ grant: Grant) async throws -> AccountDeletion {
         try await database(.post, "/rest/v1/rpc/account_deletion_status", grant: grant, body: [String: String]())
     }
 
-    func scheduleDeletion(_ grant: Grant) async throws -> Date {
+    func scheduleDeletion(_ grant: Grant) async throws -> (request: UUID, deadline: Date) {
         let result: AccountDeletion = try await database(.post, "/rest/v1/rpc/schedule_account_deletion",
                                                           grant: grant, body: [String: String]())
-        guard case .pending(_, let deadline, _) = result else { throw APIError.decoding }
-        return deadline
+        guard case .pending(let request, let deadline, _) = result else { throw APIError.decoding }
+        return (request, deadline)
     }
 
     func reactivateAccount(_ request: UUID, grant: Grant) async throws {
@@ -99,11 +123,12 @@ final class DeletionDesk {
         }
     }
 
-    func schedule(_ account: NativeAccount, _ original: AccountService.Grant) async {
+    func schedule(_ account: NativeAccount, _ original: AccountService.Grant, apple: AppleDeletionApproval? = nil) async {
         guard status == .active(ready: true), manual == nil, !account.suspended else { return }
         await change(account, original) { grant in
-            let deadline = try await account.service.scheduleDeletion(grant)
-            account.deletionScheduled(deadline, for: grant)
+            let scheduled = try await account.service.scheduleDeletion(grant)
+            let finish = account.deletionScheduled(scheduled.deadline, for: grant, request: scheduled.request, apple: apple)
+            await finish?.value
         }
     }
 

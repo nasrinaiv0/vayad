@@ -261,6 +261,40 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         app.logout()
     }
 
+    func testBackRevokesALateSignInWithoutTouchingTheOpenAccount() async throws {
+        let target = UUID()
+        let release = DispatchSemaphore(value: 0)
+        let service = ServiceStub.service { seen in
+            if seen.request.url?.path == "/auth/v1/verify",
+               seen.json?["email"] as? String == "\(target)@example.test" {
+                guard release.wait(timeout: .now() + 5) == .success else { return .init(status: 503) }
+            }
+            return Self.withRefresh(seen)
+        }
+        let app = try account(service: service, renew: { _ in throw APIError.server(400) }, paid: { false })
+        await signIn(app, as: person)
+        defer { app.logout() }
+        app.draft?.clientName = "Private"
+        let original = try XCTUnwrap(app.grant?.login)
+        let second = try XCTUnwrap(app.addingAccount())
+        let pending = Task { await signIn(second, as: target) }
+        func requested() -> Bool {
+            ServiceStub.requests.contains { $0.json?["email"] as? String == "\(target)@example.test" }
+        }
+        for _ in 0..<100 where !requested() { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(requested())
+        second.endSignIn()
+        release.signal()
+        await pending.value
+        let revoked = ServiceStub.requests.filter { $0.request.url?.path == "/auth/v1/logout" }
+        XCTAssertEqual(revoked.compactMap(\.token), ["Bearer \(target)"])
+        XCTAssertEqual(revoked.first?.request.url?.query, "scope=local")
+        XCTAssertNil(second.proposal)
+        XCTAssertEqual(app.grant?.login, original)
+        XCTAssertEqual(vault.saved?.person, person)
+        XCTAssertEqual(app.draft?.clientName, "Private")
+    }
+
     func testOnlyAConfirmedAdditionReplacesTheFreeDeviceAccount() async throws {
         let app = try account(service: ServiceStub.service(Self.withRefresh), renew: { _ in throw APIError.server(400) }, paid: { false })
         await signIn(app, as: person)

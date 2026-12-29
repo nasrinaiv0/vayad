@@ -9,7 +9,6 @@ struct AppleDisconnectRow: View {
     let service: AccountService
     let validSession: () -> Bool
     @State private var phase = Phase.ready
-    @State private var attempt: String?
 
     private enum Phase: Equatable { case ready, sending, confirmed, retry, otherAccount, manual }
 
@@ -37,29 +36,10 @@ struct AppleDisconnectRow: View {
     }
 
     private var button: some View {
-        SignInWithAppleButton(.continue) { sheet in
-            let state = UUID().uuidString
-            attempt = state
-            sheet.state = state
-            sheet.requestedScopes = []
-        } onCompletion: { result in
-            let expected = attempt
-            attempt = nil
-            switch result {
-            case .success(let authorization):
-                guard let apple = authorization.credential as? ASAuthorizationAppleIDCredential,
-                      expected != nil, apple.state == expected else {
-                    phase = .retry
-                    return
-                }
-                let code = apple.authorizationCode
-                Task { await confirm(code) }
-            case .failure(let error):
-                if (error as? ASAuthorizationError)?.code != .canceled { phase = .retry }
-            }
+        AppleDeletionButton { code in
+            guard let code else { phase = .retry; return }
+            Task { await confirm(code) }
         }
-        .appleButtonLook(whileOpen: attempt != nil)
-        .frame(height: Look.control).clipShape(Capsule())
     }
 
     @MainActor private func confirm(_ code: Data?) async {
@@ -75,5 +55,37 @@ struct AppleDisconnectRow: View {
         } catch {
             phase = .retry
         }
+    }
+}
+
+/// Both the first request and the suspended account use Apple's secure
+/// authorization sheet. No user information or identity token is requested.
+struct AppleDeletionButton: View {
+    let authorized: (Data?) -> Void
+    @State private var attempt: String?
+
+    var body: some View {
+        SignInWithAppleButton(.continue) { sheet in
+            let state = UUID().uuidString
+            attempt = state
+            sheet.state = state
+            sheet.requestedScopes = []
+        } onCompletion: { result in
+            let expected = attempt
+            attempt = nil
+            switch result {
+            case .success(let authorization):
+                guard let apple = authorization.credential as? ASAuthorizationAppleIDCredential,
+                      expected != nil, apple.state == expected else {
+                    authorized(nil)
+                    return
+                }
+                authorized(apple.authorizationCode)
+            case .failure(let error):
+                if (error as? ASAuthorizationError)?.code != .canceled { authorized(nil) }
+            }
+        }
+        .appleButtonLook(whileOpen: attempt != nil)
+        .frame(height: Look.control).clipShape(Capsule())
     }
 }

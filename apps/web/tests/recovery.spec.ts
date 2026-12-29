@@ -5,7 +5,9 @@ test.use({baseURL:'http://127.0.0.1:4174', viewport:{width:320,height:640}, redu
 const active = {status:'active', request_id:null, delete_at:null, can_reactivate:false, ready:true};
 const pending = {...active,status:'pending',request_id:identity(12),delete_at:'2099-10-11T11:12:13.000000Z'};
 
-test('a fresh session requires explicit reactivation before any workspace or onboarding', async ({page}) => {
+for (const foreign of [false, true]) test(foreign
+  ? 'reactivation cannot displace another account’s locked work'
+  : 'a fresh session requires explicit reactivation before any workspace or onboarding', async ({page}) => {
   const {login,requests} = await prepare(page);
   let restored = false;
   await page.route('**/rpc/account_deletion_status', r=>r.fulfill({json:restored ? active : {...pending,can_reactivate:true}}));
@@ -14,22 +16,30 @@ test('a fresh session requires explicit reactivation before any workspace or onb
     restored = true;
     return r.fulfill({json:true});
   });
-  await page.evaluate(([first,second])=>{
+  await page.evaluate(({first,second,foreign})=>{
     localStorage.setItem('vayad.draft.'+first,'a');
-    localStorage.setItem('vayad.draft.'+second,'b');
-  },[identity(1),identity(2)]);
+    if(foreign) localStorage.setItem('vayad.draft.'+second,'b');
+  },{first:identity(1),second:identity(2),foreign});
   await login();
   await expect(page.getByRole('heading',{name:'Account scheduled for deletion'})).toBeVisible();
   await expect(page.locator('time')).toHaveAttribute('datetime',pending.delete_at);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('vayad.draft.')))).toEqual(['vayad.draft.'+identity(2)]);
+  expect(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('vayad.draft.')))).toEqual(foreign ? ['vayad.draft.'+identity(2)] : []);
   await page.reload();
   await expect(page.getByRole('button',{name:'Reactivate account'})).toBeEnabled();
   expect(restored).toBe(false);
   expect(requests).toEqual([]);
   await page.screenshot({path:test.info().outputPath('pending.png')});
   await page.getByRole('button',{name:'Reactivate account'}).click();
-  await expect(page.getByText('Skip for now')).toBeVisible();
+  if(foreign){
+    await expect(page.getByRole('heading',{name:'Device limit reached'})).toBeVisible();
+    await expect(page.locator('.app-header,.onboarding')).toHaveCount(0);
+    await page.getByRole('button',{name:'Use another account'}).click();
+    await expect(page.getByLabel('Email address')).toBeVisible();
+    expect(await page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),identity(2))).toBe('b');
+  } else {
+    await expect(page.getByText('Skip for now')).toBeVisible();
+  }
   expect(restored).toBe(true);
 });
 

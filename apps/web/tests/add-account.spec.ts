@@ -1,5 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import {settled} from './helpers';
 import {prepare, skipSetupToHome} from './sessionFixture';
 
 test.use({baseURL:'http://127.0.0.1:4174', viewport:{width:390,height:844}});
@@ -26,6 +27,7 @@ for (const paid of [false,true]) test((paid?'Premium':'Free')+' can leave Add an
   for(const provider of ['Apple','Google'])await expect(button(page,'Continue with '+provider)).toBeVisible();
   await expect(page.getByLabel('Email address')).toBeEditable();
   await expect(button(page,'Back')).toBeVisible();
+  await settled(page);
   const axe=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
   expect(axe.violations).toEqual([]);
   for(const width of [320,390,640]){
@@ -97,6 +99,33 @@ async function secondIdentity(page:Page,mfa=false){
   return logouts;
 }
 
+test('Back during code verification revokes only the late sign-in and leaves the current account open',async({page})=>{
+  await open(page);
+  const logouts=await secondIdentity(page);
+  const original=await slots(page);
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{ release=resolve; });
+  await page.route('**/auth/v1/verify',async route=>{
+    await pending;
+    await route.fulfill({json:candidateGrant()});
+  });
+  await button(page,'Add another account').click();
+  await page.getByLabel('Email address').fill('person2@example.test');
+  await button(page,'Email me a sign-in code').click();
+  const requested=page.waitForRequest('**/auth/v1/verify');
+  await page.getByLabel('Sign-in code').fill('123456');
+  await requested;
+  await button(page,'Back').click();
+  await expect(panel(page)).toContainText('person1@example.test');
+  release();
+  await expect.poll(()=>logouts).toEqual(['Bearer '+candidateGrant().access_token]);
+  await expect(panel(page)).toContainText('person1@example.test');
+  expect(await slots(page)).toBe(original);
+  await page.reload();
+  await page.locator('.profile').click();
+  await expect(panel(page)).toContainText('person1@example.test');
+});
+
 test('web provider returns to the switch confirmation and the original login survives Cancel', async({page})=>{
   await open(page);
   const logouts=await secondIdentity(page);
@@ -107,7 +136,8 @@ test('web provider returns to the switch confirmation and the original login sur
     expect(url.searchParams.get('provider')).toBe('google');
     expect(url.searchParams.get('code_challenge')).toBeTruthy();
     expect(url.searchParams.get('prompt')).toBe('select_account');
-    return r.fulfill({status:302,headers:{location:callback}});
+    // WebKit's request interception cannot fulfill a 302. Navigate from the provider page.
+    return r.fulfill({contentType:'text/html',body:'<!doctype html><script>location.replace('+JSON.stringify(callback)+')</script>'});
   });
   let exchanges=0;
   await page.route('**/auth/v1/token?grant_type=pkce',r=>{
