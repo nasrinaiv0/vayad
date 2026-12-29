@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Simulator regressions
+
+Codex traced [two iPad failures](https://github.com/nasrinaiv0/vayad/actions/runs/52459162848/job/162284260709) to outdated expectations. A locked sign-in uses OTP and verify before user and capabilities. The unchanged retention document retains revision 2026-12-28.1 while three policies use 2026-12-29.1. Pin all four revisions in the offline test. No sign-in behavior or legal text changed. Swift parsing and a comparison with the source JSON passed locally. Recheck hosted Xcode jobs.
+
 ## 29 December 2026 — Owner startup and release verification
 
 Codex reproduced a failed DOM removal when loading the built owner page. Vite had put shared code in the invoice entry, which ran alongside the owner console. The build now isolates both roots, rejects cross-imports and emits the full commit for the anonymous release smoke check. Both CSP cases passed in Chromium. The packaged sign-in page worked in Chromium, WebKit and Firefox at /owner and /owner/. This tests startup only. The production alias still returned 404. MFA and production access require a separate check.

@@ -277,7 +277,7 @@ enum DeletionFixture: Sendable {
         XCTAssertTrue(slots.reserve(UUID(), paid: false))
         await app.retryPlan()
         XCTAssertEqual(ServiceStub.requests.compactMap { $0.request.url?.path },
-                       ["/auth/v1/token", "/auth/v1/user", "/api/v1/capabilities"])
+                       ["/auth/v1/otp", "/auth/v1/verify", "/auth/v1/user", "/api/v1/capabilities"])
         app.endSignIn()
     }
 
