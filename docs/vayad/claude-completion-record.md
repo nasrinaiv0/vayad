@@ -808,3 +808,7 @@ sandbox. Delivery evidence and production activation remain open.
 Codex added the sandbox web client page and checked it with synthetic
 records in Chromium. See [scope and remaining checks](autopilot-progress.md#sandbox-balance-page-28-december-2026).
 The API remains disabled in production. Live checkout is still open.
+
+### Codex · PR #72 · Scheduled delivery rehearsal
+
+GitHub job 161999602316 failed on a synthetic invoice that had never been saved and listed a different customer email. Reproduced the failure on a disposable PostgreSQL instance. The mailbox fixture now persists its validated invoice with the recipient used for the simulated delivery. No change to the payment check or missing-invoice behavior. The integration rehearsal passed with isolated database roles and simulated providers. All 130 focused mailbox, client mail and runner cases passed. Verify the new head in hosted CI, including the iPad check cancelled on the previous head. External delivery and payment acceptance remain off.

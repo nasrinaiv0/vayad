@@ -1124,3 +1124,7 @@ bounce and revocation with approved test accounts before activation.
 Codex extended the follow-up checkpoint 30ed3bbc. The [balance view](autopilot-progress.md#sandbox-balance-page-28-december-2026)
 uses the existing sandbox contract. Check hosted CI, link routing,
 revocation and the payment ledger in an authorized staging rehearsal.
+
+### Codex · PR #72 · Scheduled delivery rehearsal
+
+GitHub job 161999602316 failed on a synthetic invoice that had never been saved and listed a different customer email. Reproduced the failure on a disposable PostgreSQL instance. The mailbox fixture now persists its validated invoice with the recipient used for the simulated delivery. No change to the payment check or missing-invoice behavior. The integration rehearsal passed with isolated database roles and simulated providers. All 130 focused mailbox, client mail and runner cases passed. Verify the new head in hosted CI, including the iPad check cancelled on the previous head. External delivery and payment acceptance remain off.

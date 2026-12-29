@@ -20,6 +20,7 @@ from services.api.auth import VerifiedPrincipal, checked_identity
 from services.api.client_mail import Reading
 from services.api.client_reply import ClientEmail
 from services.api.designs import BUILT_IN
+from services.api.draft_snapshots import DraftContent, create_snapshot
 from services.api.google_revocation import GOOGLE_REVOKE_URL
 from services.api.mail import GMAIL_SCOPES
 from services.api.mailbox_vault import PasswordAccess
@@ -59,6 +60,14 @@ def follow_up(call: Any) -> None:
     due = date.today() + timedelta(days=20)
     draft: dict[str, Any] = invoice(BUILT_IN["emerald"])
     draft["invoice"] |= {"issue_date": str(due - timedelta(days=30)), "due_date": str(due)}
+    # The runner checks the balance of a saved invoice for this exact recipient.
+    # Persist the same validated content before scheduling, as the workspace does.
+    draft["customer"]["email"] = "client@example.test"
+    saved = create_snapshot(DraftContent.model_validate(draft))
+    with connect(ADMIN) as db:
+        db.execute("select vayad_private.persist_complete_draft(%s,%s,%s,%s,%s::jsonb)",
+                   (OWNER, PERSON.session_id, PERSON.assurance, "93000000-0000-4000-8000-000000000003",
+                    saved.model_dump_json()))
     delivered: list[bytes] = []
     answer: list[ClientEmail] = []
     secret = "cron" * 10
