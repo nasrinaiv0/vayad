@@ -326,6 +326,17 @@ test('a malformed plan response cannot claim a device slot',async ({page})=>{
   expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
 });
 
+test('returning sign-in focuses Home and leaves the account button reachable',async ({page})=>{
+  const {login}=await prepare(page,true);
+  // A returning person has already seen setup. Nothing else moves focus after the code field disappears.
+  await page.evaluate(id=>sessionStorage.setItem('vayad.onboarding.offered.'+id,'1'),identity(1));
+  await login();
+  await expect(page.getByRole('heading',{name:'Home',level:1,exact:true})).toBeVisible();
+  await expect(page.locator('main#content')).toBeFocused();
+  await page.getByRole('banner').getByRole('button',{name:/account/i}).click();
+  await expect(page.getByRole('dialog',{name:'Your account'})).toContainText('person1@example.test');
+});
+
 test('Premium switching reserves three spots until an account logs out',async ({page})=>{
   test.slow(); // Six complete sign-ins, including a rejected fourth account and a return visit.
   const {login}=await prepare(page,true);
@@ -347,6 +358,7 @@ test('Premium switching reserves three spots until an account logs out',async ({
   await page.getByRole('button',{name:'Switch account',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Home',exact:true,level:1})).toBeVisible();
   await page.getByRole('banner').getByRole('button',{name:/account/i}).click();
+  await expect(page.getByRole('dialog',{name:'Your account'})).toContainText('person2@example.test');
   await page.getByRole('button',{name:'Log out'}).click();
   await expect(page.getByLabel('Email address')).toBeVisible();
   const remaining=await page.evaluate(()=>JSON.parse(localStorage.getItem('vayad.accountSlots.v1')!));

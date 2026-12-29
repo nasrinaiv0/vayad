@@ -13,6 +13,7 @@
 - [x] Protect an expired session’s local work on an attempted account change, including when the new user has Premium. Recheck after a secure storage failure and on downgrade.
 - [x] Open Add another account straight from Your account. Back, cancellation and failed verification preserve the current login. Check the new identity, MFA, plan and capacity before asking to switch.
 - [x] Revoke a second login that finishes after Back. Test that the original identity, invoice and account slot remain unchanged. Check both clean recovery and recovery with another account’s locked invoice.
+- [x] Restore focus to the main content after returning sign-in. Verify that the account button remains tappable, keyboard navigation works and the correct identity appears before logout.
 - [ ] Verify hosted Google and Apple clients, final callback allowlist, SMTP and actual delivery of the branded email. Check OTP on a fresh install and an upgrade. Revoke sign-in, log out, press Back and confirm no private content returns.
 - [ ] The owner will create a dedicated ordinary account and grant Premium through the MFA console. Verify [repeatable review access](store-review-access.md) on both stores. [Google Play](https://support.google.com/googleplay/android-developer/answer/15748846) requires reusable access without one-time codes.
 

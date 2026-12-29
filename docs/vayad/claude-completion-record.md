@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Returning accounts keep the avatar reachable
+
+Codex fixed account access after signing in to an existing workspace on the web and Android. The browser failure in [the previous verification run](https://github.com/nasrinaiv0/vayad/actions/runs/52580851541) reproduced with the skip link intercepting the profile button. The new test checks initial focus and real avatar clicks. The Premium test verifies which account regained the screen. The fix leaves keyboard access intact. Nine focused Chromium checks passed, including two concurrent workers and coverage of the original failure. Four repeats under load passed all 12 checks. Chromium, Firefox and WebKit passed all 15 sign-in, cancellation and account limit checks. The web build and 201 repository tests passed. Recheck [PR #73](https://github.com/nasrinaiv0/vayad/pull/73/checks) on its latest commit before merging. Keep store release on hold.
+
 ## 29 December 2026 — Make the native account action visible at first open
 
 SettingsScreensTests and reader_screens.py cover the Free account sheet and three sign-in views without a real login. A missing capture failed the local contract before implementation. All 20 Apple Settings checks passed afterward. Both Swift targets parsed and the repository ran 201 checks with one skip. Inspect the new hosted iPhone and iPad captures, including large text, before treating those layouts as verified. Prior b72c78d8 Firefox passed all 20 local account, recovery and Play cases. No approval, store action, live account or deployment.
