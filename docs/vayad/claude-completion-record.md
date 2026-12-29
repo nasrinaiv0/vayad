@@ -24,6 +24,12 @@ Local checks include 178 repository tests, all eight mobile access checks, Ruff 
 
 Codex · PR #43. The [foundation failure](https://github.com/nasrinaiv0/vayad/actions/runs/50929232095/job/157217064165) at `96a77a7` reproduced on both lockfiles. Keep Capacitor 9.2.0. The scoped Android override selects MIT-licensed `plist` 5.0.1. A clean install, strict npm audit with zero findings, dependency tree, CycloneDX SBOM, CLI version, type check, web build and Capacitor sync passed. The separate `review_mobile_vayad` session verified the lock, SBOM and direct, wrapper and default-import XML checks on Node 24.22.3. The local Gradle run could not recognize the installed SDK 37.2 platform. Use the latest hosted build and emulator receipts before accepting packaging. No product, signing or release configuration changed. The updated [handover](next-agent.md) also records the 176 passing combined Chromium checks in the [verification guide](verification-2026-12-21.md).
 
+## 28 December 2026 — Check sign-in emails before delivery
+
+Codex reproduced Go's HTML context error with a synthetic email ending inside a tag. A complete template now has a single code and an escaped sign-in link. [Recovery instructions](email-templates/README.md) distinguish new and returning accounts. The offline check executes the template. The optional project check is read-only unless an authorized operator explicitly selects the repair flag. Tests use synthetic credentials and an in-memory transport, including partial bodies, incompatible code lengths, redirect rejection, readback differences and output privacy.
+
+The brand header uses the public 128-pixel PNG, shown at 40 pixels. Codex checked that the file served by Vayad matches the official asset, tested the layout with images blocked and kept an independent text label. Checks use Go 1.27.5, go test and go vet. Browser previews used synthetic values in light and dark mode at 320, 390 and 800 pixels. No app change, dependency, migration, delivery or hosted modification is part of the check. A real inbox and a clean device still need a separately approved delivery test.
+
 ## 27 December 2026 — TestFlight package verification
 
 Codex traced the [last main upload](https://github.com/nasrinaiv0/vayad/actions/runs/51985727306) at `c908385` through archive success to a cloud signing refusal on the app and widget. The store key and profiles remain an owner action. No upload or review was completed. See [app builds](app-builds.md#testflight-audit-on-27-december-2026).

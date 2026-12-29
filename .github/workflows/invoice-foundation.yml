@@ -22,6 +22,12 @@ jobs:
           version: '0.13.12'
           enable-cache: false
       - run: uv python install 3.14.4
+      - name: Render sign-in emails with synthetic codes and a local test transport
+        working-directory: tools/signin-email
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+        run: go test main.go main_test.go
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: uv sync --locked --python 3.14.4
       - run: mkdir -p artifacts
