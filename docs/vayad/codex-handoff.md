@@ -1,5 +1,17 @@
 # Vayad implementation queue
 
+## 29 December 2026 · Publishing candidate
+
+Codex owns [draft PR #73](https://github.com/nasrinaiv0/vayad/pull/73) on `codex/publishing-candidate`. Work from that branch. The older individual branches below do not include all the fixes. The [publishing checklist](publishing-checklist.md) distinguishes implemented work from deployment, device and store evidence.
+
+1. Check the current commit and [GitHub results](https://github.com/nasrinaiv0/vayad/pull/73/checks). The Apple jobs export only named synthetic screenshots. Inspect the Free account sheet (`settings-account-free`) and `settings-add-account` on both iPhone and iPad, including dark and narrow large-text views. The tests share app storage. Close each WorkWorld before creating another and retain the production check for locked files.
+2. Exercise **Your account → Add another account**. Code starts in Apple AccountViews.swift and NativeAccount.swift and web AccountPanel.tsx and accountAddition.ts. Keep the original login until explicit confirmation. Keep the one and three device limits. Verify Back before and after OTP, provider cancellation, an in-flight return, MFA, logout, restart, switch and downgrade. See [device verification](android-provider-sign-in.md).
+3. The owner must approve a backup and both hosted migrations in order before approving a merge. Verify the worker, owner provisioning, /owner and /owner/ with MFA, and recovery with [the deletion checklist](account-recovery-handoff.md). A merge deploys Vercel and may trigger signed TestFlight and Android builds. Keep public release on hold until paid features pass. Do not send messages, initiate live payments or submit to either store without separate approval.
+4. Configure [test checkout](store-test-builds.md) privately. Test with a sandbox or Google license testing identity and a normal Vayad account without a complimentary grant. Test purchases never issue live access. Complete the [lifecycle matrix](play-billing-sandbox.md#release-acceptance-record--29-december-2026) and live entitlement implementation before public sales. Apple and Google handle cancellations and refunds.
+5. The owner will make the [ordinary review account](store-review-access.md) and configure access via the console. No guest, password or tester bypass. Verify independent repeat access. Check [every Apple localization](apple-review.md) for the standard license, policy and support links. Validate the exact signed build, reviewer paths, physical devices and store declarations. Record results without secrets.
+
+The [progress log](master-remediation-progress.md) and [completion register](claude-completion-record.md) document the implementation and test limits. Earlier records are retained for history.
+
 **28 December 2026 — Codex, owner console and Apple unlock**
 
 [PR #68](https://github.com/nasrinaiv0/vayad/pull/68) keeps [Apple device unlock](../superpowers/plans/2026-12-28-device-unlock-and-console.md) and the [web console](developer-console.md). The owner withdrew guest and tester entry. No special reviewer login, invitation or guest schema belongs in the release. The standalone console requires an existing account, a fresh authenticator challenge and current owner authorization. Verify both URL forms, sign-out and revocation on an approved deployment. Coordinate regular account entry and template access with the other sign-in changes before release.

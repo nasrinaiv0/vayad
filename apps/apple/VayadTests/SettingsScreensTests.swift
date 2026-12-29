@@ -97,6 +97,27 @@ import XCTest
         try await picture("profile", shown(ProfileSettings(), paid))
     }
 
+    func testAddingAnAccount() async throws {
+        let free = try await account(paid: false)
+        defer { free.logout() }
+        let original = try XCTUnwrap(free.grant?.login)
+        let candidate = try XCTUnwrap(free.addingAccount())
+        defer { candidate.endSignIn() }
+        let lock = DeviceAppLock()
+        // Present the actual half-height sheet so a button pushed below the fold is visible in review.
+        let accountPage = Look.canvas.sheet(isPresented: .constant(true)) { AccountSheet() }
+            .environment(free).environment(lock)
+        try await picture("account-free", accountPage)
+        let next = AddAccountSheet(candidate: candidate, back: {}, finished: {})
+            .environment(free).environment(lock).environment(\.scenePhase, .active)
+        try await picture("add-account", next)
+        try await picture("add-account-dark", dark: true, next)
+        try await picture("add-account-large", on: .narrow, next.dynamicTypeSize(.accessibility2))
+        XCTAssertEqual(free.grant?.login, original)
+        XCTAssertNil(candidate.draft)
+        XCTAssertNil(candidate.proposal)
+    }
+
     func testThePagesOfSettings() async throws {
         let paid = try await account(paid: true)
         defer { paid.logout() }

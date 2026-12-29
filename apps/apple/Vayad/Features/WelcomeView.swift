@@ -16,12 +16,9 @@ struct WelcomeView: View {
                 SignInView()
                     .onAppear { signingIn = true }
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            BackButton(inBar: true) {
-                                account.endSignIn()
-                                signingIn = false
-                            }
-                            .disabled(account.busy)
+                        BackToolbarItem(disabled: account.busy) {
+                            account.endSignIn()
+                            signingIn = false
                         }
                     }
             }

@@ -51,6 +51,8 @@ SCREENS = {
         "work-follow-ups-dark", "work-follow-ups", "work-follow-up"),
     "SettingsScreensTests/testTheIndexAndTheAccount": (
         "settings-index-dark", "settings-index-large", "settings-index", "settings-account-dark", "settings-account", "settings-profile"),
+    "SettingsScreensTests/testAddingAnAccount": (
+        "settings-account-free", "settings-add-account-dark", "settings-add-account-large", "settings-add-account"),
     "SettingsScreensTests/testTheBusinessAndItsTerms": (
         "settings-business-dark", "settings-business-large", "settings-business", "settings-wording", "settings-terms-dark", "settings-terms",
         "settings-consent", "settings-country"),

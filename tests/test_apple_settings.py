@@ -202,6 +202,17 @@ class AppleSettingsTests(unittest.TestCase):
         self.assertIn("PersonalCopyButton(grant:", page)
         self.assertNotIn("Everything else works until", page)
 
+    def test_add_account_screens_are_exported_from_the_isolated_simulator_only(self):
+        pictures = (SWIFT.parent / "VayadTests/SettingsScreensTests.swift").read_text()
+        exported = runpy.run_path(str(SWIFT.parent / "scripts/reader_screens.py"))["SCREENS"]
+        expected = {"account-free", "add-account", "add-account-dark", "add-account-large"}
+        self.assertEqual(set(exported.get("SettingsScreensTests/testAddingAnAccount", ())),
+                         {"settings-" + name for name in expected})
+        body = pictures.split("func testAddingAnAccount()", 1)[1].split("\n    }", 1)[0]
+        self.assertEqual(set(re.findall(r'picture\("([^"]+)"', body)), expected)
+        self.assertIn("AddAccountSheet(", body)
+        self.assertIn("account(paid: false)", body)
+
     def test_recovery_screens_match_the_simulator_export_list(self):
         pictures = (SWIFT.parent / "VayadTests/SettingsScreensTests.swift").read_text()
         exported = runpy.run_path(str(SWIFT.parent / "scripts/reader_screens.py"))["SCREENS"]

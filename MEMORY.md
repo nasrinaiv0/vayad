@@ -1,6 +1,6 @@
 # Working memory
 
-After [AGENTS.md](AGENTS.md), use the [engineering handoff](docs/vayad/continue.md) and [next agent handover](docs/vayad/next-agent.md) to locate the latest work and outstanding acceptance checks. Recheck the actual remote heads and review threads. Require sign-in before draft creation or editing, including on device. Public templates are read-only.
+After [AGENTS.md](AGENTS.md), use the [engineering handoff](docs/vayad/continue.md) and [next agent handover](docs/vayad/next-agent.md) to locate the latest work and outstanding acceptance checks. Recheck the actual remote heads and review threads. Use the [publishing checklist](docs/vayad/publishing-checklist.md) for the current candidate. Templates and invoices require sign-in on every device. Keep help, policies and deletion instructions public. The owner provisions an ordinary reviewer identity. Do not add a guest or password route.
 
 ## Git workflow
 

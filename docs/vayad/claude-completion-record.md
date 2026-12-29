@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 29 December 2026 — Make the native account action visible at first open
+
+SettingsScreensTests and reader_screens.py cover the Free account sheet and three sign-in views without a real login. A missing capture failed the local contract before implementation. All 20 Apple Settings checks passed afterward. Both Swift targets parsed and the repository ran 201 checks with one skip. Inspect the new hosted iPhone and iPad captures, including large text, before treating those layouts as verified. Prior b72c78d8 Firefox passed all 20 local account, recovery and Play cases. No approval, store action, live account or deployment.
+
 ## 29 December 2026 — Abandoned sign-ins, Apple deletion and Play test checkout
 
 Codex tested the late-login regression before and after the fix in accountAddition.ts and NativeAccount.swift. The portable harness passed 27 session, checkout and deletion tests. Swift parsed for both targets. Chromium passed 18 targeted cases, including the Play bridge and Android logout. WebKit passed 13 account and recovery cases. The repository suite ran 200 tests with one skip. Verify the new WorkWorld cleanup in hosted Xcode, inspect the screenshots and repeat on signed devices. Tests use simulated stores, synthetic sessions and disposable local records. No production or App Store Connect changes.

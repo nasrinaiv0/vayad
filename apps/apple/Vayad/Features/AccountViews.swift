@@ -4,13 +4,24 @@ import SwiftUI
 struct AccountSheet: View {
     @Environment(NativeAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var leaving = false
     @State private var adding: NativeAccount?
 
     var body: some View {
         NavigationStack {
             SettingsForm {
-                SettingsGroup { AccountIdentity() }
+                SettingsGroup(note: account.premium ? "Up to three accounts on this device." : "Free keeps one account on this device.") {
+                    VStack(spacing: 12) {
+                        AccountIdentity()
+                        Button { adding = account.addingAccount() } label: {
+                            Label("Add another account", icon: .personAdd, size: 18)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.vayadPrimary)
+                        .accessibilityHint("Opens sign-in. You can go back before switching.")
+                    }
+                }
                 SettingsGroup {
                     opens(.profile)
                     opens(.appLock)
@@ -19,11 +30,6 @@ struct AccountSheet: View {
                     }
                 }
                 SettingsGroup(note: account.staysSignedIn ? "This device keeps you signed in behind Face ID, Touch ID or your passcode." : nil) {
-                    Button { adding = account.addingAccount() } label: {
-                        VayadRow("Add another account", detail: account.premium
-                            ? "Up to three accounts on this device"
-                            : "Switch accounts on this device", icon: .personAdd)
-                    }.buttonStyle(.plain)
                     Button { leaving = true } label: { VayadRow("Log out", icon: .signOut) }.buttonStyle(.plain)
                 }
                 SettingsGroup { opens(.deleteAccount) }
@@ -43,7 +49,7 @@ struct AccountSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(textSize.isAccessibilitySize ? [.large] : [.medium, .large])
     }
 
     private func back() {
@@ -60,7 +66,7 @@ struct AccountSheet: View {
 
 /// The active account stays behind this screen until the person has verified
 /// the new account and chosen Switch. Dismissal revokes only the pending sign-in.
-private struct AddAccountSheet: View {
+struct AddAccountSheet: View {
     @Environment(NativeAccount.self) private var current
     let candidate: NativeAccount
     let back: () -> Void
@@ -97,9 +103,7 @@ private struct AddAccountSheet: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    BackButton(inBar: true, action: back)
-                }
+                BackToolbarItem(to: String(localized: "Your account"), action: back)
             }
         }
         .modifier(AppLockPrivacyCover())

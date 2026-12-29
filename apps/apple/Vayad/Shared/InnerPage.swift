@@ -31,6 +31,27 @@ struct BackButton: View {
     }
 }
 
+/// Keep Back readable without the shared glass surround. The toolbar still
+/// supplies its tap area, keyboard shortcut and vertical layout on iPhone Duo.
+struct BackToolbarItem: ToolbarContent {
+    var to: String?
+    var placement: ToolbarItemPlacement = .cancellationAction
+    var disabled = false
+    let action: () -> Void
+
+    var body: some ToolbarContent {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            ToolbarItem(placement: placement) { button }.sharedBackgroundVisibility(.hidden)
+        } else {
+            ToolbarItem(placement: placement) { button }
+        }
+    }
+
+    private var button: some View {
+        BackButton(to: to, inBar: true, action: action).disabled(disabled)
+    }
+}
+
 extension View {
     /// A page inside another page: its title, a visible Back, and room for one action through `.toolbar`.
     /// The swipe from the edge still goes back. `action` replaces going back, for a page that must ask first.
@@ -76,7 +97,7 @@ private struct InnerPage: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { BackButton(to: place, inBar: true) { if let action { action() } else { dismiss() } } }
+                BackToolbarItem(to: place) { if let action { action() } else { dismiss() } }
             }
             // A page that must ask first keeps the swipe off, so nothing is lost by accident.
             .background { SwipeBack(allowed: action == nil).frame(width: 0, height: 0).accessibilityHidden(true) }
