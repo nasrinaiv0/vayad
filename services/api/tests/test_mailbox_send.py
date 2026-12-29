@@ -272,3 +272,24 @@ def test_nothing_private_is_logged(world: World, caplog: pytest.LogCaptureFixtur
 def test_the_provider_request_goes_only_to_the_two_send_addresses() -> None:
     with pytest.raises(ValueError):
         mailbox_send._post("https://evil.example.test/send", b"", {})
+
+
+@pytest.mark.parametrize(("payload", "expected"), [
+    (b'{"id":"a43f"}', 200), (b'{}', 502), (b'{"id":123}', 502), (b'{"id":""}', 502),
+    (b'{"id":"one","id":"two"}', 502), (b'{"id":"partial"', 502), (b" " * 65536 + b'{"id":"a"}', 502),
+])
+def test_google_acceptance_requires_a_message_identifier(
+    world: World, monkeypatch: pytest.MonkeyPatch, payload: bytes, expected: int,
+) -> None:
+    from unittest.mock import MagicMock
+    connection = MagicMock()
+    response = connection.return_value.getresponse.return_value.__enter__.return_value
+    response.status = 200
+    response.read.return_value = payload
+    response.length = len(payload)
+    monkeypatch.setattr(mailbox_send, "HTTPSConnection", connection)
+    monkeypatch.setattr(mailbox_send, "post", mailbox_send._post)
+    box = world.connect("gmail")
+    assert world.send(box)[0] == expected
+    assert world.send(box)[0] == expected
+    connection.return_value.request.assert_called_once()
