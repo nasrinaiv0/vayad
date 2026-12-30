@@ -1,0 +1,22 @@
+{
+  "app-store": {
+    "group": "Vayad Premium",
+    "monthly": {
+      "name": "Vayad Premium Monthly",
+      "description": "Share invoices and use more designs."
+    },
+    "annual": {
+      "name": "Vayad Premium Annual",
+      "description": "Share invoices and use more designs."
+    }
+  },
+  "google-play": {
+    "name": "Vayad Premium",
+    "benefits": [
+      "Choose more invoice designs",
+      "Share PDFs from the app",
+      "Keep invoices in the cloud",
+      "Archive completed invoices"
+    ]
+  }
+}

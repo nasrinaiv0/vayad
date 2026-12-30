@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 30 December 2026 — Subscription descriptions for store review
+
+All 2,044 API tests, 204 repository checks, 79 minified browser checks and the store validator passed locally. The subscription files are proposed text for owner review. App Store Connect, Play Console and the live listing were not edited. Verify each product, actual signed build and purchase screenshot before release. Recheck all saved Apple locales with the authenticated read-only check. The public metadata URLs passed separately.
+
 ## 30 December 2026 — One settled charge per checkout
 
 Reproduced a second allocation with signed synthetic PayMongo evidence. PostgreSQL 17.12 then passed the isolated two-connection settlement and arithmetic checks, including the independent Maya inquiry and held excess. Another 121 targeted API tests passed. Strict typing passed across 189 files, including the settlement rehearsal. This remains an isolated proposal, outside the four candidate migrations. Real merchant reconciliation, reversals, disputes and delivery still require separate approval and verification.

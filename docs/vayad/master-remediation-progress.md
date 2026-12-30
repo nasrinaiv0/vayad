@@ -133,3 +133,7 @@ An expired Premium receipt left a restore-only catalog on iPhone and could start
 ## 30 December 2026 · One settled charge per checkout
 
 A new payment identifier on an already settled checkout changed balances in the isolated PostgreSQL rehearsal. The private function now records the first charge atomically and sends a second charge to review without another credit, cancellation or allocation. Replaying changed event facts cannot replace the original evidence. The reference ledger rejects ambiguous JSON, records conflicts without raw identifiers and prevents old pending and failed reports from reopening a hold. No process here issues refunds or takes money.
+
+## 30 December 2026 · Subscription descriptions for store review
+
+Prepared separate English App Store and Play descriptions, subscription product fields and a submission guide under store/paid-review. The default public gallery and Free listing stay unchanged. Both descriptions identify the optional subscription, monthly and annual periods, renewal, cancellation and provider refunds. The Apple description includes the full standard license URL. Missing disclosures, pricing claims and invalid field lengths fail the new tests.

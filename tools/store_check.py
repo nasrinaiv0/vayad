@@ -5,6 +5,7 @@ looking at every one, run it with `--looked-at`. Until then it refuses pictures 
 """
 
 import hashlib
+import json
 import re
 import struct
 import sys
@@ -84,7 +85,7 @@ def picture_problem(file: Path, rule: Picture) -> str | None:
     return None
 
 
-def word_problems(field: str, text: str) -> list[str]:
+def _word_problems(field: str, text: str) -> list[str]:
     found = []
     length, limit = len(text.strip()), LENGTHS[field]
     if not length:
@@ -93,8 +94,6 @@ def word_problems(field: str, text: str) -> list[str]:
         found.append(f"has {length} letters, and the store takes {limit}")
     if claim := CLAIMS.search(text):
         found.append(f"makes a claim or names a price: {claim[0]!r}")
-    if unavailable := UNAVAILABLE.search(text):
-        found.append(f"advertises a feature unavailable on the free plan: {unavailable[0]!r}")
     if old := OLD_WORDS.search(text):
         found.append(f"calls an invoice something else: {old[0]!r}")
     if other := OTHER_STORE[field.split("/")[0]].search(text):
@@ -103,6 +102,13 @@ def word_problems(field: str, text: str) -> list[str]:
         words = text.strip().split(",")
         if len(set(words)) < len(words) or any(word != word.strip() for word in words):
             found.append("wastes room on spaces or repeated words")
+    return found
+
+
+def word_problems(field: str, text: str) -> list[str]:
+    found = _word_problems(field, text)
+    if unavailable := UNAVAILABLE.search(text):
+        found.append(f"advertises a feature unavailable on the free plan: {unavailable[0]!r}")
     return found
 
 
@@ -131,9 +137,55 @@ def apple_descriptions(store: Path = STORE) -> list[str]:
     return problems
 
 
+def paid_review(root: Path = STORE / "paid-review") -> list[str]:
+    """Validate the staged English subscription fields. They are never upload inputs."""
+    problems: list[str] = []
+    for field, provider in (("app-store/description", "Apple"), ("google-play/full-description", "Google Play")):
+        path = root / f"{field}.txt"
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+        issues = _word_problems(field, text)
+        if provider == "Apple":
+            issues.extend(apple_links(text))
+        for word in ("Free", "Vayad Premium", "monthly", "annual", "renews automatically", "cancel", "refund", provider):
+            if not re.search(r"\b" + re.escape(word) + r"\b", text):
+                issues.append(f"missing disclosure for {word}")
+        for link in (PRIVACY, SERVICE_TERMS):
+            if link not in text.split():
+                issues.append(f"missing {link}")
+        problems.extend(f"paid-review/{field} {issue}" for issue in issues)
+
+    def check(field: str, value: object, limit: int, platform: str, minimum: int = 1) -> None:
+        if not (isinstance(value, str) and value == value.strip() and minimum <= len(value) <= limit
+                and value.isprintable() and not re.search(r"[<>]", value)
+                and not any(rule.search(value) for rule in (CLAIMS, OLD_WORDS, OTHER_STORE[platform]))):
+            problems.append(f"Check {platform} {field} wording and length ({minimum}–{limit})")
+
+    try:
+        data = json.loads((root / "products.json").read_text(encoding="utf-8"))
+        apple, google = data["app-store"], data["google-play"]
+        if apple["group"] != "Vayad Premium":
+            problems.append("Check the Vayad Premium subscription group")
+        for term in ("monthly", "annual"):
+            check(f"{term} name", apple[term]["name"], 30, "app-store", 2)
+            check(f"{term} description", apple[term]["description"], 45, "app-store")
+        if apple["monthly"]["name"] == apple["annual"]["name"]:
+            problems.append("Give each billing period a distinct display name")
+        check("name", google["name"], 55, "google-play")
+        benefits = google["benefits"]
+        if not isinstance(benefits, list) or not 1 <= len(benefits) <= 4:
+            problems.append("Check the Google Play benefit list (1–4 entries)")
+        else:
+            for benefit in benefits:
+                check("benefit", benefit, 40, "google-play")
+    except (KeyError, TypeError, ValueError, OSError):
+        problems.append("Missing or invalid paid-review/products.json")
+    return problems
+
+
 def problems(store: Path = STORE) -> list[str]:
     found = []
     found.extend(apple_descriptions(store))
+    found.extend(paid_review(store / "paid-review"))
     pictures = dict(PICTURES)
     for folder, (rule, count) in SETS.items():
         files = sorted(path.name for path in (store / folder).glob("*.png"))

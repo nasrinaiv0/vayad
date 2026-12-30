@@ -33,7 +33,7 @@ Upload the numbered pictures in order. One invoice folds itself into Vayad's pla
 
 ## Before you send the listing for review
 
-**Hold the complete release until paid features and billing are verified.** The current assets cover Free features only. Refresh the listing, subscription disclosures and screenshots against the final reviewed build before submission.
+**Hold the complete release until paid features and billing are verified.** The current gallery and default listing cover Free features only. A separate [Premium submission package](paid-review/README.md) contains proposed English descriptions, product names and benefits. Compare all copy, disclosures and screenshots with the final signed build before submission.
 
 - **The listing describes what every account gets.** Premium can't be bought in the app yet, so the texts and the pictures leave it out (owner decision, 27 December 2026). Every picture is a page of an account without a subscription, and all of them show the same invoice, INV-0104 for ₱10,000.00. `tests/test_store.py` checks the panels in `art/screens.ts` against the captures. Bring Premium back into both when in-app purchases exist.
 - **No picture shows reminders or sending.** Never write that Vayad sends an invoice or a reminder by itself.
