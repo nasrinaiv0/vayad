@@ -62,7 +62,7 @@ export function AcceptReading({owner, provider, box, version, onBack, onClose, o
         <li>{at ? `${at} will describe this as access to read your mailbox. It has no “clients only” choice, so Vayad sets that limit itself.`
           : 'This password can open your whole mailbox. There is no “clients only” choice, so Vayad sets that limit itself.'}</li>
         <li>Reminders go out without asking you again. Check the client, amount and dates first.</li>
-        <li>Vayad can misread an email, and can’t see payments. Turn a follow-up off when you’re paid.</li>
+        <li>Vayad can misread an email and can’t check your bank. Record payments or turn off reminders when you’re paid.</li>
         <li>Emails from a different address are missed.</li>
         <li>You’re responsible for what is sent in your name.</li>
       </ul>

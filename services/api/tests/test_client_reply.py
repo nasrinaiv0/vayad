@@ -111,3 +111,26 @@ def test_the_text_cannot_give_orders() -> None:
 
 def test_a_very_long_email_is_not_clear_and_is_quick() -> None:
     assert outcome(mail("more time " + "a " * 200_000)) == "unclear"
+
+
+@pytest.mark.parametrize(("subject", "text"), [
+    ("Hello", "STOP"), ("Stop", "Thanks."), ("Unsubscribe", "Thanks"),
+    ("Hello", "Pakitigil po"), ("Hello", "No more reminders please"),
+    ("Invoice", "Please stop\n\n> Paid already?"),
+    ("Hello", "STOP\n\nAna Cruz\nRevenue and Operations Manager"),
+])
+def test_a_clear_stop_also_counts_outside_the_original_thread(subject: str, text: str) -> None:
+    assert outcome(mail(text, subject=subject, references="")) == "stop"
+
+
+def test_a_stop_cannot_be_cancelled_by_another_email_or_a_quoted_request() -> None:
+    stop = mail("STOP", subject="", references="")
+    later = mail("Can I pay on Friday?")
+    assert outcome(later, stop, later) == outcome(stop, later) == "stop"
+    assert outcome(mail("Can I pay on Friday?\n> STOP")) == "more_time"
+    assert outcome(mail("I can stop by tomorrow", subject="Lunch", references="")) == "send"
+    assert outcome(mail("Stop by tomorrow", subject="Lunch", references="")) == "send"
+
+
+def test_an_ambiguous_stop_request_needs_review_even_outside_the_thread() -> None:
+    assert outcome(mail("Hi, I think we should stop with this for now.", subject="Hello", references="")) == "unclear"

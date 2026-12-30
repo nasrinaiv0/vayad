@@ -34,6 +34,10 @@ An active renewal uses the new signed expiry. Cancellation preserves paid time u
 
 Codex needs the owner's approved store catalogs, test accounts, Apple trust anchor and restricted sandbox credentials for device and provider tests. Compare actual certificate and payload profiles, verify certificate revocation online before production use, and validate StoreKit and Play checkout and restore across reinstallation and account switching. The sandbox verifier deliberately does no online certificate status checks. Reconcile linked purchases, Play acknowledgement, Apple transaction completion, refunds, ownership conflicts and duplicate or out-of-order provider notifications in a separately reviewed durable service before writing any production entitlement. Keep the existing subscription access checks in place. No production billing or release approval is recorded.
 
+## Verification environments · 30 December 2026
+
+The [production verifier and rollout procedure](store-lifecycle.md) are separate from the sandbox. Use TestFlight and Play license testing for product display, checkout, cancellation, verification, acknowledgment and restore. They cannot issue a live grant. Use a separate approved complimentary account for Premium feature checks. Record the environment for each row below. Only a verified commercial transaction can establish cross-device store access in production. Keep the public release on hold until all applicable evidence is recorded and reviewed.
+
 ## Release acceptance record · 29 December 2026
 
 **Hold publication for both stores.** Use a clean purchase account without an owner grant, a second ordinary account for isolation checks and separate store review identities. The 33 Apple and 55 Play tests use synthetic transactions and stand-in responses. No signed device purchase has passed this matrix. Never copy transaction bodies, receipts, account IDs, codes or credentials into this record.

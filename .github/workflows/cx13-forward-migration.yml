@@ -7,6 +7,7 @@ on:
       - 'tools/verify_worker_roles.py'
       - 'tools/verify_worker_roles.sh'
       - 'tools/verify_group_collection.py'
+      - 'tools/verify_store_delivery.py'
       - 'services/api/**'
       - 'supabase/**'
       - '.github/workflows/cx13-forward-migration.yml'
@@ -100,6 +101,8 @@ jobs:
           sql vayad_snapshot_rehearsal supabase/tests/account-recovery-upgrade-fixture.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261228030000_account_recovery.sql
           sql vayad_snapshot_rehearsal supabase/migrations/20261229101500_owner_releases.sql
+          sql vayad_snapshot_rehearsal supabase/migrations/20261230030000_store_subscriptions.sql
+          sql vayad_snapshot_rehearsal supabase/migrations/20261230031500_follow_up_delivery.sql
           sql vayad_snapshot_rehearsal supabase/tests/upgrade-preservation.sql
           for check in subscription-access draft-archive collection-plan-guard collection-overlapping-holds group-collection-runtime group-collection-subscription; do
             sql vayad_snapshot_rehearsal "supabase/tests/$check.sql"
@@ -109,6 +112,8 @@ jobs:
             sql "$db" supabase/tests/advisor-hardening.sql
             sql "$db" supabase/tests/owner-console.sql
             sql "$db" supabase/tests/owner-releases.sql
+            sql "$db" supabase/tests/store-subscriptions.sql
+            sql "$db" supabase/tests/follow-up-delivery.sql
             sql "$db" supabase/tests/provider-ai-limits.sql
             sql "$db" supabase/tests/monthly-background-allowance.sql
             sql "$db" supabase/tests/personal-mailboxes.sql
@@ -151,6 +156,13 @@ jobs:
       - run: uv sync --locked --python 3.14.4
       - name: Reject elevated worker memberships in a new local cluster
         run: bash tools/verify_worker_roles.sh
+      - name: Exercise subscription delivery under a restricted login
+        run: |
+          set -euo pipefail
+          export PGPASSWORD="$(openssl rand -hex 24)"
+          sudo -u postgres env PGPASSWORD="$PGPASSWORD" psql -Xqv ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/store-fixture.sql
+          PGHOST=127.0.0.1 uv run --locked python -m tools.verify_store_delivery vayad_snapshot_rehearsal
+          sudo -u postgres psql -Xqv ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/store-after.sql
       - name: Verify real RPCs, concurrent workers and replay with synthetic data
         run: |
           set -euo pipefail

@@ -83,6 +83,8 @@ from .receivables import router as receivables_router
 from .recurring_runtime import router as recurring_runtime_router
 from .settings_policy import router as settings_policy_router
 from .store_checkout import router as store_checkout_router
+from .store_delivery import APPLE_PUSH
+from .store_delivery import router as store_delivery_router
 from .templates import router
 
 
@@ -174,6 +176,7 @@ class BoundedRequests:
                  MAX_CLIENT_REQUEST_BYTES if path.startswith(f"{CLIENTS_PATH}/") else
                  MAX_PLAN_REQUEST_BYTES if path == MESSAGE_PLANS_PATH else
                  MAX_NOTICE_BYTES if notice else
+                 102400 if path == APPLE_PUSH else
                  MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
                  or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
         # A full 100-line calculation can carry 200 Unicode characters per
@@ -480,6 +483,7 @@ app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)
 app.include_router(apple_deletion_router)
 app.include_router(store_checkout_router)
+app.include_router(store_delivery_router)
 app.include_router(payment_portal_router)
 app.include_router(mail_connections_router)
 app.include_router(mailboxes_router)

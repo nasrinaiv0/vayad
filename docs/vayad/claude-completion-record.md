@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 30 December 2026 — Protect subscription access and reminder delivery
+
+The API, SQL, native and web contracts now include store mode, purchase permission, restore, delivery protection and account export. Read [store-lifecycle.md](store-lifecycle.md), [delivery-acceptance.md](delivery-acceptance.md) and [publishing-checklist.md](publishing-checklist.md) before enabling any switch. The previous checkout-only handoff predates the production verification path. The release remains held. Codex verified 2,029 API cases, Python checks on 187 files, isolated clean and restored databases, account erasure and competing receipt claims. Production remains at 7faf1e19. Confirm backup recovery and obtain approval for all four migration files before the merge. Signed store acceptance, public metadata checks, provider permissions and an ordinary dedicated reviewer account are still outstanding. Never use store fixtures or a complimentary plan as proof of a commercial purchase.
+
 ## 30 December 2026 — Optional coarse weather and plan-aware help
 
 Codex implemented and reviewed Apple, Android and web weather and personalized support access with separate client agents. New Apple clients use Core Location and Android uses its coarse-only bridge. All fall back to the regular background. The public guides and essential contact routes remain available. The weather and help checks used controlled locations and synthetic accounts. Real permission prompts, on-device backgrounding, MET Norway terms and the final store disclosures remain release checks. See [the evidence](master-remediation-progress.md#30-december-2026--optional-coarse-weather-and-plan-aware-help).

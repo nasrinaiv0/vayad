@@ -179,6 +179,7 @@ def test_an_unknown_result_is_never_repeated(world: World) -> None:
 
 
 @pytest.mark.parametrize(("answer", "expected", "words"), [
+    ("bad_recipient", 422, "address"), ("later", 503, "Nothing was sent"),
     ("refused", 422, "didn't accept this message"), (SignInRefused("x"), 409, "Connect studio@example.test again"),
     (Unreachable("x"), 503, "Nothing was sent")])
 def test_a_message_that_was_not_sent_can_be_tried_again(world: World, answer: str | Exception, expected: int, words: str) -> None:

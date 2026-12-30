@@ -113,6 +113,13 @@ insert into public.client_activity(workspace_id, client_id, kind, summary, sourc
 insert into public.email_connections(id, workspace_id, provider, sender) values
   (pg_temp.thing(306), pg_temp.business(6), 'fake', 'billing@example.test'), (pg_temp.thing(303), pg_temp.business(3), 'gmail', 'studio-1@example.test');
 
+-- Both customers have subscriptions. Download only their own readable facts.
+insert into vayad_private.store_accounts(owner_id, store, account_tag)
+  select pg_temp.person(n), 'play', repeat(n::text,64) from generate_series(1,2) n;
+insert into vayad_private.store_receipts(owner_id,store,fingerprint,sealed,plan,state,starts_at,valid_until,active,ack_pending,revision,next_check)
+  select pg_temp.person(n),'play',decode(repeat(n::text,64),'hex'),decode(repeat('cd',50),'hex'),
+    'annual',case n when 1 then 'ACTIVE' else 'CANCELED' end,now()-interval '1 day',
+    now()+interval '1 year',true,false,n,now()+interval '1 hour' from generate_series(1,2) n;
 -- Every table with a person's records is in their download, or it is here with the reason it is not.
 do $$
 declare
@@ -127,8 +134,12 @@ declare
     'vayad_private.message_plans', 'message_plans', 'vayad_private.message_steps', 'message_plans',
     'vayad_private.message_approvals', 'message_plans', 'vayad_private.message_accounts', 'message_accounts',
     'vayad_private.message_agreements', 'message_agreements', 'vayad_private.message_sends', 'message_sends',
-    'vayad_private.ai_reports', 'ai_reports', 'vayad_private.terms_acceptances', 'terms_accepted', 'vayad_private.subscription_entitlements', 'plan');
+    'vayad_private.ai_reports', 'ai_reports', 'vayad_private.terms_acceptances', 'terms_accepted', 'vayad_private.subscription_entitlements', 'plan',
+    'vayad_private.store_receipts', 'store_purchases');
   reasons constant jsonb := jsonb_build_object(
+    'vayad_private.store_accounts', 'Pseudonymous store bindings used to verify ownership. No secrets belong in the download',
+    'vayad_private.store_events', 'One-way delivery identifiers to keep notifications from applying twice',
+    'vayad_private.store_retired', 'Only keyed hashes blocking replaced Google Play purchase tokens from reuse',
     'vayad_private.client_estimates', 'Worked out from the drafts, which are included',
     'vayad_private.deleted_draft_revisions', 'Only the numbers of deleted drafts, so that an old device cannot bring them back',
     'vayad_private.personal_mailbox_states', 'A one-time code for a sign-in that is under way, gone after ten minutes',
@@ -174,6 +185,11 @@ begin
   end loop;
   perform pg_temp.must(mine#>>'{client_details,0,phone}' = '+639170000000' and mine#>>'{client_details,0,opted_out}' = 'true'
     and not mine#>'{client_details,0}' ? 'owner_id', 'A client''s card is incomplete');
+  perform pg_temp.must(jsonb_array_length(mine->'store_purchases')=1 and
+    mine#>'{store_purchases,0}' = jsonb_build_object('store','play','plan','annual','state','ACTIVE',
+      'starts_at',now()-interval '1 day','valid_until',now()+interval '1 year')
+    and strpos(mine::text,repeat('cd',25))=0 and strpos(mine::text,repeat('1',64))=0,
+    'A store secret, unrelated order or missing subscription in personal records');
   perform pg_temp.must(mine#>>'{mailboxes,0,address}' = 'studio-1@example.test' and strpos(mine::text, repeat('ab', 20)) = 0, 'The download shows the stored access');
   perform pg_temp.must(mine#>>'{message_agreements,0,state}' = 'agreed' and mine#>>'{message_agreements,0,reaches}' = '771' and mine#>>'{message_plans,0,sent_by_vayad,wording}' = 'v1'
     and strpos(mine::text, 'digest') = 0 and strpos(mine::text, '@studio_2_bot') = 0, 'The download of automatic reminders is wrong');

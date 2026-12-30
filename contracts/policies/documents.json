@@ -1,7 +1,7 @@
 {
     "terms-of-service": {
         "title": "Terms of Service",
-        "version": "2026-12-29.1",
+        "version": "2026-12-30.1",
         "status": "published",
         "sections": [
             {
@@ -46,7 +46,7 @@
             },
             {
                 "heading": "Recurring invoices and connections",
-                "body": "When available, a schedule makes a copy of a saved invoice with new dates and the next number, for you to check. Pausing or canceling a schedule stops future copies. Invoices already made and the history stay available. Making a copy does not send it or collect payment. A test of your reminders does not send a message. Any connected service requires its own authorization and may have separate terms.\n\nWhere automatic follow-ups are available, you can turn them on for an email you sent. You approve the dates and the wording once. Vayad then sends those reminders from your mailbox without asking again, until you pause or remove the follow-up or it ends. Before each reminder, Vayad looks for new emails from that client and may pause, or change the dates, because of what they say.\n\nYou are responsible for the reminders sent in your name. Turn on follow-ups only for people who owe you a reply, keep the wording fair and follow the rules on contacting people about payment where they live. Vayad can misread an email, does not know whether you were paid and cannot promise that a reminder arrives. Check your follow-ups, and turn one off as soon as you are paid or the client disagrees.\n\nA reminder has a link where your client can choose a date to pay. That choice only changes when Vayad reminds them. It does not change the due date, your agreement or any right you have."
+                "body": "When available, a schedule makes a copy of a saved invoice with new dates and the next number, for you to check. Pausing or canceling a schedule stops future copies. Invoices already made and the history stay available. Making a copy does not send it or collect payment. A test of your reminders does not send a message. Any connected service requires its own authorization and may have separate terms.\n\nWhere automatic follow-ups are available, you can turn them on for an email you sent. You approve the dates and the wording once. Vayad then sends those reminders from your mailbox without asking again, until you pause or remove the follow-up or it ends. Before sending each reminder, Vayad checks the saved invoice and payments you recorded. It also looks for new emails from that client and may pause or change the dates because of what they say. A message already being sent can still arrive.\n\nYou are responsible for the reminders sent in your name. Turn on follow-ups only for people who owe you a reply, keep the wording fair and follow the rules on contacting people about payment where they live. Vayad can misread an email, does not know whether you were paid and cannot promise that a reminder arrives. Check your follow-ups, and turn one off as soon as you are paid or the client disagrees.\n\nA reminder has a link where your client can choose a date to pay. That choice only changes when Vayad reminds them. It does not change the due date, your agreement or any right you have."
             },
             {
                 "heading": "Responsible use",
@@ -54,7 +54,7 @@
             },
             {
                 "heading": "Plans and charges",
-                "body": "You can use Vayad without paying. The plan comparison shows what Free and Premium include. Premium is not on sale yet. A preview does not start a subscription, and no payment is collected by opening a plan comparison.\n\nWhen sales open, Premium will be sold monthly and yearly inside the Vayad apps. The app store on your device will take the payment and renew the plan until you cancel. The price is the one the store shows for your country. Before you confirm, the app must show that price, how often you pay, any trial and how to cancel."
+                "body": "You can use Vayad Free. Opening Compare plans or previewing a design costs nothing. Where subscriptions are available, choose a monthly or annual plan. Check the full price, currency and billing period shown by Apple or Google Play before you confirm. Only confirm a purchase for the Vayad account you intend to use.\n\nThe store charges your store account when you confirm. The subscription renews automatically for the same period until you cancel. To avoid another charge, cancel before the next renewal. Apple asks you to cancel at least 24 hours in advance. A cancellation normally keeps Premium available until the end of the paid period. A refund or a payment problem can change your access sooner.\n\nUse Restore Purchases with the same Vayad account and store account to check an existing subscription. A test purchase does not grant paid access."
             },
             {
                 "heading": "Canceling and refunds",
@@ -82,7 +82,7 @@
             },
             {
                 "heading": "Changes to these terms",
-                "body": "This version applies from 29 December 2026. The current version is always shown in the app. If a change affects your rights or costs, we will tell you before it applies and ask you to agree where the law requires it. If you do not agree, you can stop using Vayad and close your account."
+                "body": "This version applies from 30 December 2026. The current version is always shown in the app. If a change affects your rights or costs, we will tell you before it applies and ask you to agree where the law requires it. If you do not agree, you can stop using Vayad and close your account."
             },
             {
                 "heading": "Complaints",
@@ -96,7 +96,7 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-30.1",
+        "version": "2026-12-30.2",
         "status": "published",
         "sections": [
             {
@@ -145,7 +145,7 @@
             },
             {
                 "heading": "Automatic follow-ups",
-                "body": "Follow-ups are optional and off until you accept a page that explains them. We record which version you accepted and when.\n\nJust before a reminder is due, Vayad searches your mailbox for new emails from that one client’s address and reads them. Mail providers do not offer a permission for one sender only, so the access you give covers the mailbox, and Vayad sets this limit itself. Fixed rules on our server decide whether to send, wait or pause. No AI model reads the emails, no person at Vayad reads them, and they are not used for advertising.\n\nWe do not store the subject or text of your client’s emails. We keep the result, such as “asked for more time”, and the time of the check. For each follow-up we also store your address, your client’s address, your business name, the invoice’s label, amount and due date, the subject of the email you sent, the reminder dates and the wording you approved.\n\nEach reminder has a private link. Whoever has it can see your business name, the label, the amount and the due date, and can choose a date to pay. The page needs no account and takes no payment. We keep the chosen date and show it to you.\n\nIf you received a reminder, the business that sent it decides how your details are used. Reply to ask it to stop, which pauses the reminders, or email dpo@nasrinai.com. Emails you send to that business from the same address may be read as described here."
+                "body": "Follow-ups are optional and off until you accept a page that explains them. We record which version you accepted and when.\n\nJust before a reminder is due, Vayad searches your mailbox for new emails from that one client’s address and reads them. Mail providers do not offer a permission for one sender only, so the access you give covers the mailbox, and Vayad sets this limit itself. We check the saved invoice and payments you recorded before sending a reminder. A reminder can include invoice items, the amount paid, the balance and your payment instructions. Fixed rules on our server decide whether to send, wait or pause. No AI model reads the emails, no person at Vayad reads them, and they are not used for advertising.\n\nWe do not store the subject or text of your client’s emails. We keep the result, such as “asked for more time”, and the time of the check. For each follow-up we also store your address, your client’s address, your business name, the invoice’s label, amount and due date, the subject of the email you sent, the reminder dates and the wording you approved.\n\nEach reminder has a private link. Whoever has it can see your business name, the label, the amount and the due date, and can choose a date to pay. The page needs no account and takes no payment. We keep the chosen date and show it to you.\n\nIf you received a reminder, the business that sent it decides how your details are used. Reply to ask it to stop, which pauses the reminders, or email dpo@nasrinai.com. Emails you send to that business from the same address may be read as described here."
             },
             {
                 "heading": "Messages in other apps",
@@ -193,7 +193,7 @@
             },
             {
                 "heading": "Purchases",
-                "body": "Premium is not on sale yet. When it opens, the app store will take your payment. We will not receive your card or bank details. We will receive a record of the plan, its dates, renewal status and the store’s transaction number so we can restore access and update it when Apple or Google Play confirms a change, including a refund. We will update this policy before sales open."
+                "body": "Apple or Google Play handles your subscription payment. Vayad does not receive your card details. When the app checks available plans, we create an account code for that store. The app sends this code to the store with a purchase so another Vayad account cannot claim it.\n\nTo verify a purchase, restore access and apply renewals, cancellations or refunds, we check the transaction number or purchase token with the store. We keep the reference encrypted, along with your plan, store, dates and status. We use separate codes to recognize repeated notices and replaced purchases. The subscription section in your data download excludes those security codes and purchase tokens. Apple and Google keep their own records under their privacy policies."
             },
             {
                 "heading": "No ads, tracking or sale",
@@ -219,7 +219,7 @@
     },
     "retention": {
         "title": "Data retention policy",
-        "version": "2026-12-28.1",
+        "version": "2026-12-30.1",
         "status": "published",
         "sections": [
             {
@@ -259,6 +259,10 @@
                 "body": "Payment methods, terms and design changes stay in your business profile until you remove them or your account is deleted. A saved invoice keeps what it showed when you saved it.\n\nA plan for reminders in another app belongs to its invoice. It goes when that invoice is deleted."
             },
             {
+                "heading": "Subscription records",
+                "body": "For as long as your Vayad account exists, we keep the store account code and any subscription status, dates and encrypted purchase reference we need to restore or verify access. When Google Play replaces a purchase, we keep a one-way code for the old purchase so it cannot be used again. The verification service removes duplicate-notification codes in batches after 45 days.\n\nWhen we erase the account, we remove these records from Vayad’s active database. Apple and Google Play control their own records. Deleting your account does not cancel your subscription."
+            },
+            {
                 "heading": "Chats, AI requests and reports",
                 "body": "Your chats with Aries stay on your device until you delete them, clear your records or sign out. Our service keeps no copy.\n\nWe clear the count of AI requests once a day and the count of AI backgrounds after the month ends. If you report an AI result, we delete the report after 180 days, or with your account if that is sooner."
             },
@@ -276,13 +280,13 @@
             },
             {
                 "heading": "Retention and deletion decisions",
-                "body": "When we no longer need personal data for the service, a legal duty, a dispute or security, we aim to delete it. We handle most deletions by hand after a request.\n\nWe have not yet set record-specific retention periods, backup expiry or legal holds. An adviser must also confirm the tax period."
+                "body": "When we no longer need personal data for the service, a legal duty, a dispute or security, we aim to delete it. We handle most deletions by hand after a request.\n\nWe have not yet set all record-specific retention periods, backup expiry or legal holds. An adviser must also confirm the tax period."
             }
         ]
     },
     "delete-account": {
         "title": "Delete your Vayad account",
-        "version": "2026-12-30.1",
+        "version": "2026-12-30.2",
         "status": "published",
         "sections": [
             {
@@ -295,7 +299,7 @@
             },
             {
                 "heading": "Which data is affected",
-                "body": "The request covers the account and associated personal data, including personal invoices, contacts, recorded payments, business details, payment methods, connected mailboxes and follow-ups. Some shared business records, security evidence and legally required records may have to be retained. We have not yet set record-specific periods or backup expiry. A request is not confirmation that information has been erased.\n\nIf you used Local weather, MET Norway logged your IP address and approximate location separately. Deleting your Vayad account does not erase those logs."
+                "body": "The request covers the account and associated personal data, including personal invoices, contacts, recorded payments, store purchase records, business details, payment methods, connected mailboxes and follow-ups. Some shared business records, security evidence and legally required records may have to be retained. We have not yet set all record-specific periods or backup expiry. A request is not confirmation that information has been erased.\n\nIf you used Local weather, MET Norway logged your IP address and approximate location separately. Deleting your Vayad account does not erase those logs."
             },
             {
                 "heading": "Delete only some data",
@@ -335,7 +339,7 @@
             {
                 "topic": "Start",
                 "heading": "What do Free and Premium include?",
-                "body": "Free covers one account on a device, invoices with the Standard design and PDF downloads. Your invoices and contacts stay on that device. Everyone can use the Help Center.\n\nPremium adds the other designs, payment methods with QR codes, your own colors and background, records saved in your account, automation, Aries AI and personalized email support. Premium is not on sale yet."
+                "body": "Free covers one account on a device, invoices with the Standard design and PDF downloads. Your invoices and contacts stay on that device. Everyone can use the Help Center.\n\nPremium adds the other designs, payment methods with QR codes, your own colors and background, records saved in your account, automation, Aries AI and personalized email support. Premium supports up to three accounts on a device. Where subscriptions are available, your app shows the store price and billing period before you confirm. Use Restore Purchases on the same Vayad account if you already paid. For cancellation or a refund, use the store on your receipt."
             },
             {
                 "topic": "Start",
@@ -380,7 +384,7 @@
             {
                 "topic": "Payments",
                 "heading": "How do I note that a client paid me?",
-                "body": "With Premium, open the client, find the invoice and choose Record payment. Enter the amount and the date you received it. The invoice then shows as partly paid or paid, and its planned reminders stop once it is paid in full. An automatic follow-up by email goes on until you remove it.\n\nThis is for your own records. Vayad does not check your bank or wallet."
+                "body": "With Premium, open the client, find the invoice and choose Record payment. Enter the amount and the date you received it. The invoice then shows as partly paid or paid, and its planned reminders stop once it is paid in full. Before sending the next reminder, Vayad also pauses email follow-ups for a matching invoice you recorded as paid in full.\n\nThis is for your own records. Vayad does not check your bank or wallet."
             },
             {
                 "topic": "Templates",
@@ -405,7 +409,7 @@
             {
                 "topic": "Automation",
                 "heading": "How do automatic follow-ups work?",
-                "body": "Where they are available, open Automation with Premium and choose Turn on follow-ups. Then email an invoice from that mailbox and choose Follow up. You can turn off any date and change every message before you start.\n\nBefore each reminder, Vayad checks for new emails from that client. It pauses if they say they paid, ask a question, disagree or ask you to stop. If they ask for more time, it reminds them every 7 days, up to four times. It understands English and Filipino, and pauses for other languages.\n\nIf a follow-up is paused, read the client’s email first, then choose Continue or Remove. Vayad cannot see payments, so remove a follow-up when you are paid."
+                "body": "Where they are available, open Automation with Premium and choose Turn on follow-ups. Then email an invoice from that mailbox and choose Follow up. You can turn off any date and change every message before you start.\n\nBefore each reminder, Vayad checks the saved invoice balance and looks for replies. A recorded full payment, a question, a disagreement or a reply saying they paid will pause the follow-up. A request to stop pauses all follow-ups to that address in your account. If they ask for more time, it reminds them every 7 days, up to four times. It understands English and Filipino, and pauses for other languages.\n\nIf a follow-up pauses, check the invoice, replies and Sent folder before you continue. Only resume after a stop request if the client agrees. Vayad cannot check your bank. Record payments promptly or remove the follow-up yourself. A reminder already being sent can still arrive."
             },
             {
                 "topic": "Automation",

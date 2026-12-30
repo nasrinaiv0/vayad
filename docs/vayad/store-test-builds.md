@@ -36,6 +36,6 @@ The two POST routes require a verified personal session. `/api/v1/store/catalog`
 
 Record results in the [acceptance matrix](play-billing-sandbox.md#release-acceptance-record--29-december-2026). Include version, build, commit, OS, time, account type and outcome without personal identifiers. Test wrong accounts, interrupted confirmation, rejection, pending, restore, expiry and revocation. For a non-test Google order, stop testing and handle cancellation and refunds through Google. Apple handles its own cancellations and refunds.
 
-## Production work remaining
+## Before commercial checkout
 
-Live entitlement issuance, durable provider event processing, cross-device reconciliation, renewal, revocation and linked purchases still need a separate rollout and test evidence. A successful test acknowledgment or complimentary grant cannot certify these. Keep commercial checkout, public submission and production subscription writes on hold.
+The [subscription rollout guide](store-lifecycle.md) covers the separate production catalog, signed provider notifications, reconciliation and recovery. A test acknowledgment or a complimentary grant cannot certify a live renewal, cancellation, refund, linked purchase or restore. Reserved test identities stay out of commercial checkout even if a test switch is turned off. Keep commercial checkout, public submission and production writes on hold until approved.

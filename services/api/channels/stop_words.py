@@ -6,7 +6,12 @@ import re
 import unicodedata
 from typing import Literal
 
-from ..client_reply import STOP
+STOP = re.compile(
+    r"\bunsubscribe\b|\bstop (?:email|e-mail|contact|send|messag|remind|writ|bother|this|these|it)\w*|\bremove me\b"
+    r"|\b(?:don't|do not|never) (?:email|e-mail|contact|message|write)\b"
+    r"|\b(?:huwag|wag)\b.{0,30}\b(?:mag-?)?(?:email|message|text|contact)\b|\btigilan\b",
+    re.IGNORECASE,
+)
 
 STRONG = """
 stop stopall unsubscribe revoke optout
@@ -45,14 +50,19 @@ UNSPACED = tuple(word for word in STRONG_WORDS if len(word) > 1 and unicodedata.
 
 
 def says_stop(text: str) -> bool:
-    words = _words(text[:500])
+    start = text[:500]
+    words = _words(start)
     if not words:
         return False
-    if " ".join(words) in ALONE_WORDS or "".join(words) in STRONG_WORDS:
+    plain = " ".join(words)
+    if plain in ALONE_WORDS or "".join(words) in STRONG_WORDS:
         return True
-    if len(words) <= SHORT and (words[0] in STRONG_WORDS or words[-1] in STRONG_WORDS):
+    # A signature can follow a one-line request. A visit ("stop by") is not a request.
+    if "\n" in start and " ".join(_words(start.partition("\n")[0])) in STRONG_WORDS:
         return True
-    return any(phrase.search(" ".join(words)) for phrase in PHRASES) or STOP.search(text[:500].replace("’", "'")) is not None
+    if len(words) <= SHORT and (words[-1] in STRONG_WORDS or (words[0] in STRONG_WORDS and not VISIT.match(plain))):
+        return True
+    return any(phrase.search(plain) for phrase in PHRASES) or STOP.search(start.replace("’", "'")) is not None
 
 
 def may_say_stop(text: str) -> bool:

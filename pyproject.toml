@@ -3,6 +3,7 @@ name = "vayad-invoice-foundation"
 version = "0.1.0"
 requires-python = ">=3.14,<3.15"
 dependencies = [
+    "app-store-server-library==4.0.0",
     "fastapi==0.165.2",
     "pillow==13.0.0",
     "psycopg[binary]==3.3.9",

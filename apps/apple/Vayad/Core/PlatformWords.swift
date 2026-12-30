@@ -16,7 +16,10 @@ enum PlatformWords {
         ("On Android, you can also choose", "You can also choose"),
         ("For Google Play purchases, use Google Play", "For purchases elsewhere, use the store on your receipt"),
         ("Apple and Google Play review refund requests for their own", "Each store reviews refund requests for its own"),
-        ("when Apple or Google Play confirms a change", "when the store confirms a change"),
+        ("billing period shown by Apple or Google Play", "billing period shown by Apple"),
+        ("Apple or Google Play handles your subscription payment.", "The store on your receipt handles your subscription payment."),
+        ("When Google Play replaces a purchase", "When a store replaces a purchase"),
+        ("Apple and Google Play control their own records.", "Each store controls its own records."),
         ("the store on your receipt, either Apple or Google Play.", "the store on your receipt."),
         ("The web and Android apps keep ", "The web app keeps ")
     ]

@@ -41,6 +41,10 @@ extension FollowUps.Item {
 
     /// One line for the list: what the person most needs to know.
     var summary: (words: String, mood: Mood) {
+        if status == .ended, problem == .unknown { return (String(localized: "Follow-up ended. Check your Sent folder"), .attention) }
+        if status == .paused, let problem, reason == .unclear || (reason == .person && problem == .unknown) {
+            return (problem.pausedWords, .attention)
+        }
         if let reason { return reason.summary }
         if let problem { return (problem.words, .attention) }
         let next = next_on.map(Dates.short)
@@ -49,6 +53,14 @@ extension FollowUps.Item {
             return (next.map { String(localized: "Asked for more time. Next \($0)") } ?? String(localized: "Asked for more time"), .quiet)
         }
         return (next.map { String(localized: "Next reminder \($0)") } ?? String(localized: "Waiting"), .quiet)
+    }
+
+    var beforeContinuing: String? {
+        guard status == .paused else { return nil }
+        if reason == .stop { return String(localized: "They don’t want reminders. Continue only if they told you they changed their mind.") }
+        if reason == .refused { return String(localized: "Check the client’s address and your mailbox before continuing. Vayad will only check new replies.") }
+        if problem != nil || reason == .paid { return String(localized: "Check the invoice and any replies before continuing. Vayad will only check new replies.") }
+        return reason == .person ? nil : String(localized: "Read their email first. Continuing ignores everything they sent until now.")
     }
 
     /// Everything known about it, in the order of the page. A date that isn't known is left out.
@@ -75,12 +87,20 @@ private extension FollowUps.Item.Reason {
         case .stop: (String(localized: "They asked to stop. Paused"), .attention)
         case .unclear: (String(localized: "Read their email. Paused"), .attention)
         case .refused: (String(localized: "Your mailbox refused a reminder. Paused"), .attention)
-        case .finished: (String(localized: "All reminders sent"), .quiet)
+        case .finished: (String(localized: "Follow-up finished"), .quiet)
         }
     }
 }
 
 private extension FollowUps.Item.Problem {
+    var pausedWords: String {
+        switch self {
+        case .check_failed: String(localized: "Couldn’t finish the check. Paused")
+        case .send_failed: String(localized: "Couldn’t send. Paused")
+        case .unknown: String(localized: "Paused. Check your Sent folder")
+        }
+    }
+
     var words: String {
         switch self {
         case .check_failed: String(localized: "Couldn’t check for their emails. Trying again")

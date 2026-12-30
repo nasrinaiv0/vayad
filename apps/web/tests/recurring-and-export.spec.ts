@@ -38,7 +38,7 @@ test('private schedules can be created, paused and canceled, and personal record
     if (section === 'drafts') expect(url.searchParams.get('after')).toBe(legacy.id);
     const later: Record<string, object> = {
       recorded_payments: {id: 'fictional-payment', amount: '40.00', currency: 'PHP'},
-      account: {follow_ups_paused: true, plan: null},
+      account: {follow_ups_paused: true, plan: null, store_purchases: [{store: "apple", plan: "annual", state: "EXPIRED"}]},
     };
     const record = later[String(section)];
     return route.fulfill({json: {version: 2, section, next_after: null,
@@ -82,7 +82,8 @@ test('private schedules can be created, paused and canceled, and personal record
     if (path.pathname === '/rest/v1/rpc/export_personal_records') {
       if (oversized) return route.fulfill({status: 400, json: {code: '54000', message: 'Export limit exceeded'}});
       return route.fulfill({json: {version: 1, exported_at: '2026-12-07T00:00:00Z', drafts: [source],
-        clients: [], recurring_drafts: [], recurring_runs: [run], privacy_requests: [], business_profile: profile}});
+        clients: [], recurring_drafts: [], recurring_runs: [run], privacy_requests: [], business_profile: profile,
+        store_purchases: [{store: 'play', plan: 'monthly', state: 'CANCELED'}]}});
     }
     return route.fulfill({json: []});
   });
@@ -132,6 +133,7 @@ test('private schedules can be created, paused and canceled, and personal record
   const file = await download;
   expect(file.suggestedFilename()).toBe('vayad-personal-records.json');
   const json = JSON.parse(await readFile(await file.path(), 'utf8'));
+  expect(json.store_purchases).toEqual([{store: 'play', plan: 'monthly', state: 'CANCELED'}]);
   expect(json.drafts).toEqual([source]);
   expect(json.recurring_runs).toEqual([run]);
   expect(json.business_profile).toEqual(profile);
@@ -154,6 +156,7 @@ test('private schedules can be created, paused and canceled, and personal record
   expect(result.recorded_payments).toEqual([{id: 'fictional-payment', amount: '40.00', currency: 'PHP'}]);
   expect(result.mailboxes).toEqual([]);
   expect(result).toMatchObject({follow_ups_paused: true, plan: null});
+  expect(result.store_purchases).toEqual([{store: 'apple', plan: 'annual', state: 'EXPIRED'}]);
   expect(result).not.toHaveProperty('account');
 });
 

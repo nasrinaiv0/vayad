@@ -351,6 +351,15 @@
       "AppleLookup": {
         "additionalProperties": false,
         "properties": {
+          "mode": {
+            "default": "test",
+            "enum": [
+              "test",
+              "live"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
           "original_id": {
             "pattern": "^[1-9][0-9]{0,31}$",
             "title": "Original Id",
@@ -4827,6 +4836,138 @@
         "title": "ListedInvoice",
         "type": "object"
       },
+      "LiveAppleCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "annual": {
+            "title": "Annual",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "mode": {
+            "const": "live",
+            "default": "live",
+            "title": "Mode",
+            "type": "string"
+          },
+          "monthly": {
+            "title": "Monthly",
+            "type": "string"
+          },
+          "purchasable": {
+            "title": "Purchasable",
+            "type": "boolean"
+          },
+          "store": {
+            "const": "apple",
+            "default": "apple",
+            "title": "Store",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchasable",
+          "account",
+          "monthly",
+          "annual",
+          "group"
+        ],
+        "title": "LiveAppleCatalog",
+        "type": "object"
+      },
+      "LivePlayCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "annual": {
+            "title": "Annual",
+            "type": "string"
+          },
+          "mode": {
+            "const": "live",
+            "default": "live",
+            "title": "Mode",
+            "type": "string"
+          },
+          "monthly": {
+            "title": "Monthly",
+            "type": "string"
+          },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "purchasable": {
+            "title": "Purchasable",
+            "type": "boolean"
+          },
+          "store": {
+            "const": "play",
+            "default": "play",
+            "title": "Store",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchasable",
+          "account",
+          "monthly",
+          "annual",
+          "product"
+        ],
+        "title": "LivePlayCatalog",
+        "type": "object"
+      },
+      "LiveReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "mode": {
+            "const": "live",
+            "default": "live",
+            "title": "Mode",
+            "type": "string"
+          },
+          "plan": {
+            "enum": [
+              "monthly",
+              "annual"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "state",
+          "expires_at",
+          "active"
+        ],
+        "title": "LiveReceipt",
+        "type": "object"
+      },
       "LocaleChoice": {
         "additionalProperties": false,
         "properties": {
@@ -6861,6 +7002,15 @@
       "PlayLookup": {
         "additionalProperties": false,
         "properties": {
+          "mode": {
+            "default": "test",
+            "enum": [
+              "test",
+              "live"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
           "purchase_token": {
             "pattern": "^[A-Za-z0-9._~-]{1,4096}$",
             "title": "Purchase Token",
@@ -14015,6 +14165,12 @@
                     },
                     {
                       "$ref": "#/components/schemas/PlayCatalog"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LiveAppleCatalog"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LivePlayCatalog"
                     }
                   ],
                   "title": "Response Getstoretestcatalog"
@@ -14070,7 +14226,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TestReceipt"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TestReceipt"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LiveReceipt"
+                    }
+                  ],
+                  "title": "Response Verifystoretestpurchase"
                 }
               }
             },

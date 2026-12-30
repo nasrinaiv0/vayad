@@ -40,7 +40,7 @@ THREADS = 4
 RUN_BUDGET_S = 8.0  # no new follow-up is started after this. One that has started can take about 45 seconds.
 UNAVAILABLE = "Follow-up runner is unavailable"
 RECORDED = {Result.ACCEPTED: "sent", Result.UNKNOWN: "unknown", Result.REFUSED: "refused", Result.TOO_LARGE: "refused",
-            Result.UNAVAILABLE: "later", Result.RECONNECT: "reconnect"}
+            Result.BAD_RECIPIENT: "bad_recipient", Result.UNAVAILABLE: "later", Result.RECONNECT: "reconnect"}
 
 
 class Due(NamedTuple):
@@ -90,6 +90,7 @@ def runner_database(setup: FollowUpSetup) -> Iterator[psycopg.Connection[tuple[A
     """One short transaction as the job's own role, which can't read any table."""
     with psycopg.connect(setup.database_url, sslmode="verify-full", sslrootcert=DATABASE_CA, gssencmode="disable",
                          connect_timeout=5, prepare_threshold=None, application_name="vayad-follow-ups") as db:
+        db.execute("set transaction isolation level read committed")
         db.execute("set local statement_timeout = '8s'")
         db.execute("set local lock_timeout = '3s'")
         verify_worker_login(db, "vayad_follow_up_runner")
@@ -107,8 +108,11 @@ def _claimed(setup: FollowUpSetup, due: Due, outcome: str, invoice: SavedInvoice
     """Records what the check found. True only when the reminder may go out now."""
     with runner_database(setup) as db:
         if outcome == "send":
-            # The client check can take several seconds. Never claim a message
-            # built from an older invoice or an older payment balance.
+            # Share the account lock with record_payment and persist_complete_draft.
+            # Read in a separate statement so a payment that committed while we
+            # waited is visible. The lock ends at claim commit, before provider I/O.
+            db.execute("select pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(%s::text, 670124))",
+                       (due.owner_id,))
             current = _invoice(db, due)
             if isinstance(current, Settled):
                 outcome = "paid"

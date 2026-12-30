@@ -92,7 +92,7 @@ const REASON: Record<NonNullable<FollowUp['reason']>, {text: string; tone: Tone}
   stop: {text: 'They asked to stop. Paused', tone: 'attention'},
   unclear: {text: 'Read their email. Paused', tone: 'attention'},
   refused: {text: 'Your mailbox refused a reminder. Paused', tone: 'attention'},
-  finished: {text: 'All reminders sent', tone: 'quiet'},
+  finished: {text: 'Follow-up finished', tone: 'quiet'},
 };
 const PROBLEM: Record<NonNullable<FollowUp['problem']>, string> = {
   check_failed: 'Couldn’t check for their emails. Trying again',
@@ -100,12 +100,30 @@ const PROBLEM: Record<NonNullable<FollowUp['problem']>, string> = {
   unknown: 'A reminder may not have arrived. Check your Sent folder',
 };
 
+const HELD: Record<NonNullable<FollowUp['problem']>, string> = {
+  check_failed: 'Couldn’t finish the check. Paused',
+  send_failed: 'Couldn’t send. Paused',
+  unknown: 'Paused. Check your Sent folder',
+};
+
 /** One line for the list: the thing the person most needs to know. */
 export function summary(item: FollowUp): {text: string; tone: Tone} {
+  if (item.status === 'ended' && item.problem === 'unknown') return {text: 'Follow-up ended. Check your Sent folder', tone: 'attention'};
+  if (item.status === 'paused' && item.problem && (item.reason === 'unclear' || (item.reason === 'person' && item.problem === 'unknown'))) {
+    return {text: HELD[item.problem], tone: 'attention'};
+  }
   if (item.reason) return REASON[item.reason];
   if (item.problem) return {text: PROBLEM[item.problem], tone: 'attention'};
   const next = item.next_on ? formatDate(item.next_on, 'short') : null;
   if (item.pay_on) return {text: `Will pay ${formatDate(item.pay_on, 'short')}`, tone: 'good'};
   if (item.more_time_at) return {text: 'Asked for more time' + (next ? `. Next ${next}` : ''), tone: 'quiet'};
   return {text: next ? `Next reminder ${next}` : 'Waiting', tone: 'quiet'};
+}
+
+export function beforeContinuing(item: FollowUp): string | null {
+  if (item.status !== 'paused') return null;
+  if (item.reason === 'stop') return 'They don’t want reminders. Continue only if they told you they changed their mind.';
+  if (item.reason === 'refused') return 'Check the client’s address and your mailbox before continuing. Vayad will only check new replies.';
+  if (item.problem || item.reason === 'paid') return 'Check the invoice and any replies before continuing. Vayad will only check new replies.';
+  return item.reason === 'person' ? null : 'Read their email first. Continuing ignores everything they sent until now.';
 }

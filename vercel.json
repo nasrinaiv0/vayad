@@ -47,6 +47,10 @@
       "schedule": "7,22,37,52 * * * *"
     },
     {
+      "path": "/api/v1/store/internal/reconcile",
+      "schedule": "2-59/5 * * * *"
+    },
+    {
       "path": "/api/v1/automation/internal/messages",
       "schedule": "*/15 * * * *"
     }

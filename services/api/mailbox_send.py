@@ -130,6 +130,7 @@ class Result(Enum):
     REPEATED = 502, ("This email may already have been sent. Check your Sent folder, or ask your client, "
                      "before you send it again.")
     RECONNECT = 409, "Connect {address} again in Settings. Nothing was sent."
+    BAD_RECIPIENT = 422, "The mailbox couldn’t find the client’s address. Nothing was sent."
     REFUSED = 422, "Your mailbox didn't accept this message. Check the client's address. Nothing was sent."
     TOO_LARGE = 413, ("This invoice is too large to send from Outlook. Nothing was sent. Use a lighter background "
                       "or another mailbox.")
@@ -164,7 +165,8 @@ def _smtp_result(access: PasswordAccess, mail: OutgoingMail, digest: bytes) -> R
         return Result.RECONNECT
     except Unreachable:
         return Result.UNAVAILABLE
-    return {"accepted": Result.ACCEPTED, "refused": Result.REFUSED, "unknown": Result.UNKNOWN}[outcome]
+    return {"accepted": Result.ACCEPTED, "refused": Result.REFUSED, "unknown": Result.UNKNOWN,
+            "later": Result.UNAVAILABLE, "bad_recipient": Result.BAD_RECIPIENT}[outcome]
 
 
 def _renew(setup: MailboxSetup, box: MailboxBinding, access: OAuthAccess, now: datetime) -> OAuthAccess:

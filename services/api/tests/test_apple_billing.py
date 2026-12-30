@@ -22,7 +22,7 @@ OWNER = VerifiedPrincipal("00000000-0000-4000-8000-000000000001", "personal", Fa
 KEY = bytes(range(32))
 
 
-def chain(*, omit_purpose: int = -1) -> tuple[ec.EllipticCurvePrivateKey, list[str], bytes]:
+def chain(*, omit_purpose: int = -1, when: datetime = NOW) -> tuple[ec.EllipticCurvePrivateKey, list[str], bytes]:
     certs = []
     previous = ec.generate_private_key(ec.SECP256R1())
     issuer = x509.Name([])
@@ -32,8 +32,11 @@ def chain(*, omit_purpose: int = -1) -> tuple[ec.EllipticCurvePrivateKey, list[s
         name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, f"fixture-{i}")])
         builder = (x509.CertificateBuilder().subject_name(name).issuer_name(issuer if i else name)
                    .serial_number(i + 1).public_key(key.public_key())
-                   .not_valid_before(NOW - timedelta(days=1))
-                   .not_valid_after(NOW + timedelta(days=1))
+                   .not_valid_before(when - timedelta(days=1))
+                   .not_valid_after(when + timedelta(days=1))
+                   .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), False)
+                   .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(
+                       previous.public_key()), False)
                    .add_extension(x509.BasicConstraints(ca, None), critical=True)
                    .add_extension(x509.KeyUsage(not ca, False, False, False, False,
                                                  ca, ca, False, False), critical=True))

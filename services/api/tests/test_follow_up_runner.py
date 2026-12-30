@@ -317,7 +317,8 @@ def test_pause_pressed_while_reading_wins(job: Job) -> None:
 
 
 @pytest.mark.parametrize(("answer", "result"), [
-    ("accepted", "sent"), ("refused", "refused"), ("unknown", "unknown"), (Unreachable("x"), "later"), (SignInRefused("x"), "reconnect")])
+    ("accepted", "sent"), ("refused", "refused"), ("bad_recipient", "bad_recipient"), ("later", "later"),
+    ("unknown", "unknown"), (Unreachable("x"), "later"), (SignInRefused("x"), "reconnect")])
 def test_what_the_mailbox_answered_is_recorded(job: Job, answer: str | Exception, result: str) -> None:
     item = job.add()
     job.smtp_answer = answer

@@ -1626,6 +1626,12 @@ export interface components {
         };
         /** AppleLookup */
         AppleLookup: {
+            /**
+             * Mode
+             * @default test
+             * @enum {string}
+             */
+            mode: "test" | "live";
             /** Original Id */
             original_id: string;
             /**
@@ -3351,6 +3357,79 @@ export interface components {
             /** Total */
             total: string;
         };
+        /** LiveAppleCatalog */
+        LiveAppleCatalog: {
+            /** Account */
+            account: string;
+            /** Annual */
+            annual: string;
+            /** Group */
+            group: string;
+            /**
+             * Mode
+             * @default live
+             * @constant
+             */
+            mode: "live";
+            /** Monthly */
+            monthly: string;
+            /** Purchasable */
+            purchasable: boolean;
+            /**
+             * Store
+             * @default apple
+             * @constant
+             */
+            store: "apple";
+        };
+        /** LivePlayCatalog */
+        LivePlayCatalog: {
+            /** Account */
+            account: string;
+            /** Annual */
+            annual: string;
+            /**
+             * Mode
+             * @default live
+             * @constant
+             */
+            mode: "live";
+            /** Monthly */
+            monthly: string;
+            /** Product */
+            product: string;
+            /** Purchasable */
+            purchasable: boolean;
+            /**
+             * Store
+             * @default play
+             * @constant
+             */
+            store: "play";
+        };
+        /** LiveReceipt */
+        LiveReceipt: {
+            /** Active */
+            active: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Mode
+             * @default live
+             * @constant
+             */
+            mode: "live";
+            /**
+             * Plan
+             * @enum {string}
+             */
+            plan: "monthly" | "annual";
+            /** State */
+            state: string;
+        };
         /** LocaleChoice */
         LocaleChoice: {
             /** Code */
@@ -4136,6 +4215,12 @@ export interface components {
         };
         /** PlayLookup */
         PlayLookup: {
+            /**
+             * Mode
+             * @default test
+             * @enum {string}
+             */
+            mode: "test" | "live";
             /** Purchase Token */
             purchase_token: string;
             /**
@@ -10017,7 +10102,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StoreUnavailable"] | components["schemas"]["AppleCatalog"] | components["schemas"]["PlayCatalog"];
+                    "application/json": components["schemas"]["StoreUnavailable"] | components["schemas"]["AppleCatalog"] | components["schemas"]["PlayCatalog"] | components["schemas"]["LiveAppleCatalog"] | components["schemas"]["LivePlayCatalog"];
                 };
             };
             /** @description Validation Error */
@@ -10050,7 +10135,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TestReceipt"];
+                    "application/json": components["schemas"]["TestReceipt"] | components["schemas"]["LiveReceipt"];
                 };
             };
             /** @description Validation Error */
