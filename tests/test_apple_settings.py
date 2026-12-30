@@ -162,8 +162,8 @@ class AppleSettingsTests(unittest.TestCase):
         topics = re.search(r"TOPICS = \[(.*?)\]", (WEB.parent / "help/helpTopics.ts").read_text())[1].replace("'", '"')
         self.assertIn(f"static let topics = [{topics}]", library)
         help_center, ours = (WEB.parent / "help/HelpCenter.tsx").read_text(), (SWIFT / "Features/HelpCenter.swift").read_text()
-        for words in ("Didn’t find it? Write to us and a person answers. Leave out passwords, codes and bank details.",
-                      "Try one word, like “PDF” or “reminder”. Or write to us below.", "Ask a person", "Report a problem", "Search help"):
+        for words in ("Everyone can report a problem or ask about account access, billing or privacy. Leave out passwords, codes and bank details.",
+                      "Try one word, like “PDF” or “reminder”. Or write to us below.", "Contact us", "Report a problem", "Search help"):
             self.assertIn(words, help_center)
             self.assertIn(words, ours)
 

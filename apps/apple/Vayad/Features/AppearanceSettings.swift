@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Light or dark, and how much moves.
 struct AppearanceSettings: View {
+    @Environment(NativeAccount.self) private var account
     @AppStorage("vayad.theme") private var theme = "system"
     @AppStorage("vayad.reduceMotion") private var lessMotion = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -9,6 +10,7 @@ struct AppearanceSettings: View {
     var body: some View {
         SettingsForm {
             SettingsGroup("Theme", note: "System follows your device setting.") { ThemeChoice(theme: $theme) }
+            if account.grant != nil { WeatherSetting(weather: account.weather) }
             SettingsGroup("Motion", note: reduceMotion ? "Your device already reduces motion." : "Your device’s reduced motion setting also applies.") {
                 Toggle(isOn: $lessMotion) { Text("Reduce motion").vayadFont(.body, .medium) }.tint(.green)
             }
@@ -16,11 +18,51 @@ struct AppearanceSettings: View {
                 IntroReplay().buttonStyle(.vayadQuiet)
             }
             SettingsGroup(note: "Text size, bold text, contrast and transparency follow your device’s settings.") {
-                Button("Reset appearance") { (theme, lessMotion) = ("system", false) }
-                    .buttonStyle(.vayadQuiet).disabled(theme == "system" && !lessMotion)
+                Button("Reset appearance") {
+                    (theme, lessMotion) = ("system", false)
+                    account.weather.stop()
+                }
+                .buttonStyle(.vayadQuiet).disabled(theme == "system" && !lessMotion && account.weather.status == .off)
             }
         }
         .innerPage("Appearance", backTo: String(localized: "Settings"))
+    }
+}
+
+private struct WeatherSetting: View {
+    let weather: LocalWeather
+    private let disclosure: LocalizedStringKey = "For a weather background, Vayad shares your approximate location (rounded to 0.1°) and IP address with MET Norway. MET Norway logs both."
+
+    var body: some View {
+        SettingsGroup("Weather background", note: "Vayad keeps no location history. Switching accounts, signing out or restarting turns weather off.") {
+            SettingsText(disclosure)
+            Toggle(isOn: Binding(get: { weather.enabled }, set: { weather.setEnabled($0) })) {
+                Text("Local weather").vayadFont(.body, .medium)
+            }
+            .frame(minHeight: Look.control)
+            .tint(.green)
+            .accessibilityHint(Text(disclosure))
+            if let status {
+                Text(status).vayadFont(.callout, .medium).fixedSize(horizontal: false, vertical: true)
+            }
+            SettingsText("Vayad turns forecasts from [MET Norway](https://api.met.no/) into backgrounds. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · [Weather terms](https://api.met.no/doc/TermsOfService)")
+                .tint(Look.link)
+        }
+    }
+
+    private var status: LocalizedStringKey? {
+        switch weather.status {
+        case .off: nil
+        case .checking: "Checking local conditions…"
+        case .denied: "Location access is off. The default background is active. You can allow access in device settings."
+        case .unavailable: "Weather unavailable. The default background is active."
+        case .ready(.clear): "Sunny"
+        case .ready(.night): "Clear night"
+        case .ready(.cloud): "Cloudy"
+        case .ready(.rain): "Rain"
+        case .ready(.storm): "Stormy"
+        case .ready(.snow): "Snow"
+        }
     }
 }
 
@@ -95,5 +137,5 @@ private struct ThemeSwatch: View {
 }
 
 #if DEBUG
-#Preview("Appearance") { NavigationStack { AppearanceSettings() }.vayadLook() }
+#Preview("Appearance") { NavigationStack { AppearanceSettings() }.environment(NativeAccount()).vayadLook() }
 #endif

@@ -85,6 +85,7 @@ private struct AccountGate<Content: View>: View {
     @ViewBuilder private var gatedContent: some View {
         if let grant = account.grant, let draft = account.draft {
             content().environment(draft).id(grant.user.id)
+                .environment(\.weatherSky, account.weather.sky)
                 #if os(iOS)
                 .task(id: grant.login) { account.testFlight.start(account) }
                 #endif

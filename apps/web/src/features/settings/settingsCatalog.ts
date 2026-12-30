@@ -124,7 +124,7 @@ export const PANEL_TITLE: Record<PanelId, string> = {
   backup: 'Backup & restore', ai: 'Aries',
   region: 'Country or region', language: 'Language', layout: 'Display & layout', branding: 'Branding & logo', sessions: 'Signed-in devices',
   delete: 'Delete account', 'terms-of-service': 'Terms of Service', 'privacy-policy': 'Privacy Policy', retention: 'Data retention policy',
-  contact: 'Contact support', methods: 'Payment methods', template: 'Default invoice template', recurring: 'Recurring invoices',
+  contact: 'Contact us', methods: 'Payment methods', template: 'Default invoice template', recurring: 'Recurring invoices',
   mfa: 'Two-factor authentication', 'email-gmail': 'Gmail', 'email-outlook': 'Outlook',
   appearance: 'Appearance', 'language-region': 'Language & region', 'invoice-defaults': 'Invoice defaults', notifications: 'Notifications',
   data: 'Data & storage', 'help-about': 'Support & about', console: 'Owner console', help: 'Help Center', 'terms-policies': 'Terms & policies',

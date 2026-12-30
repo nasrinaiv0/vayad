@@ -56,6 +56,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SecureSessionPlugin.class);
         registerPlugin(PlayCheckoutPlugin.class);
         registerPlugin(InvoicePdfPlugin.class);
+        registerPlugin(WeatherPlugin.class);
         super.onCreate(savedInstanceState);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -98,6 +99,9 @@ public class MainActivity extends BridgeActivity {
         settings.setDisplayZoomControls(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
+        // Capacitor's generic WebView prompt requests fine location too. Only the
+        // dedicated, approximate-only forecast bridge can use location.
+        settings.setGeolocationEnabled(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         bridge.setWebViewClient(new BridgeWebViewClient(bridge) {
             @Override

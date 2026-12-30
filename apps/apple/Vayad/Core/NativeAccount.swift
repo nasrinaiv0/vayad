@@ -21,6 +21,7 @@ final class NativeAccount {
     private let vault: any SessionVault
     let owed: OwedStore
     let notices: NoticeStore
+    let weather: LocalWeather
     #if os(iOS)
     let testFlight = TestFlightSession()
     #endif
@@ -29,11 +30,14 @@ final class NativeAccount {
     private(set) var staysSignedIn: Bool
     /// Set by the scene. A sign-in renews by itself only while the person has Vayad open.
     var foreground = true {
-        didSet { if !foreground { checkedAt = nil } }
+        didSet {
+            if !foreground { checkedAt = nil }
+            weather.setForeground(foreground)
+        }
     }
 
     init(service: AccountService = AccountService(), vault: (any SessionVault)? = nil, slots: AccountSlots? = nil,
-         checks: SessionChecks = .live, owed: OwedStore? = nil, notices: NoticeStore? = nil) {
+         checks: SessionChecks = .live, owed: OwedStore? = nil, notices: NoticeStore? = nil, weather: LocalWeather? = nil) {
         self.service = service
         #if os(iOS)
         let kept = vault ?? KeychainVault()
@@ -45,6 +49,7 @@ final class NativeAccount {
         self.checks = checks
         self.owed = owed ?? OwedStore()
         self.notices = notices ?? NoticeStore()
+        self.weather = weather ?? LocalWeather(location: { AppleWeatherLocation() })
         staysSignedIn = kept.holdsSession
     }
 
@@ -55,33 +60,43 @@ final class NativeAccount {
     private var checkedAt: Date?
     private var checking = false
 
-    func recheckPlan() async {
+    func recheckPlan() async { _ = await checkPlan(force: false) }
+
+    /// Only the same open account can continue to a personalized email after a fresh check.
+    func personalizedSupport() async -> URL? {
+        guard foreground, premium, let login = grant?.login, await checkPlan(force: true),
+              !Task.isCancelled, foreground, grant?.login == login else { return nil }
+        return SupportMail.link(subject: String(localized: "Vayad personalized support"))
+    }
+
+    private func checkPlan(force: Bool) async -> Bool {
         expireIfNeeded()
         let attempt = generation
-        guard !checking, let current = grant, Date().timeIntervalSince(checkedAt ?? .distantPast) > 60 else { return }
+        guard !checking, let current = grant, force || Date().timeIntervalSince(checkedAt ?? .distantPast) > 60 else { return false }
         checking = true
         defer { checking = false }
         let paid: Bool
         do {
             paid = try await checks.subscribed(service, current)
         } catch {
-            guard !Task.isCancelled, generation == attempt else { return }
+            guard !Task.isCancelled, generation == attempt else { return false }
             if error as? APIError == .server(423) {
                 suspendForDeletion(current)
             } else if let reason = error as? APIError, reason == .server(401) || reason == .server(403) {
                 close(refused:current)
             }
             // A temporary failure must not end an open session or claim a Free slot.
-            return
+            return false
         }
-        guard !Task.isCancelled, generation == attempt, grant != nil else { return }
+        guard !Task.isCancelled, generation == attempt, grant != nil else { return false }
         checkedAt = Date()
         guard slots.reserve(current.user.id, paid: paid, restoring: true) else {
             endSignIn()
             message = String(localized: "Free allows one account on this device. Log out of the previous account to switch.")
-            return
+            return false
         }
         premium = paid
+        return paid
     }
 
     /// A cached plan never releases content. A refusal clears the cache so the screen follows it.
@@ -572,6 +587,7 @@ final class NativeAccount {
 
     /// Nothing of the account shows or leaves this device any more. The draft waits for the same person.
     private func lock() {
+        weather.stop()
         #if os(iOS)
         testFlight.reset()
         #endif

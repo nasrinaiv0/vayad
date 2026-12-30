@@ -27,7 +27,7 @@ struct MainPage<Action: View, Content: View>: View {
             .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
             .frame(maxWidth: 1100).frame(maxWidth: .infinity)
         }
-        .background(Look.canvas)
+        .background { WeatherBackground() }
         .navigationTitle(title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

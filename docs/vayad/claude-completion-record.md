@@ -1,5 +1,13 @@
 # Vayad implementation and verification record
 
+## 30 December 2026 — Optional coarse weather and plan-aware help
+
+Codex implemented and reviewed Apple, Android and web weather and personalized support access with separate client agents. New Apple clients use Core Location and Android uses its coarse-only bridge. All fall back to the regular background. The public guides and essential contact routes remain available. The weather and help checks used controlled locations and synthetic accounts. Real permission prompts, on-device backgrounding, MET Norway terms and the final store disclosures remain release checks. See [the evidence](master-remediation-progress.md#30-december-2026--optional-coarse-weather-and-plan-aware-help).
+
+## 30 December 2026 — Release follow-through from 29c43c2a
+
+Codex resumed the checked 29c43c2a release branch. Work separates store purchase identity and renewal processing from test checkout, checks overdue delivery against payments and opt-outs, and covers opt-in weather plus Free support limits across supported clients. Recheck release docs, legal disclosures, migration hashes, provider and device gates, CI, screenshots and handoff. Do not enable sales or public release from local test evidence.
+
 ## 29 December 2026 — Keep nested invoice screen helpers on the Apple main actor
 
 Codex reproduced the Xcode actor errors from the iPad run for 2b7b4758 using an extracted send helper. Added explicit main actor isolation to each local view function in an invoice capture callback. Type checking passed in Swift 5 and 6 modes. Apple source parsing and all 201 repository tests passed. Require successful iPhone and iPad tests, including the Free invoice captures and Add another account, before recording simulator acceptance. No production changes.

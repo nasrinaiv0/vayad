@@ -32,12 +32,12 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
               user: .init(id: id ?? person, email: nil, factors: factors), refresh_token: refresh)
     }
 
-    private func account(service: AccountService = AccountService(),
+    private func account(service: AccountService = AccountService(), weather: LocalWeather? = nil,
                          renew: @escaping @Sendable (String) async throws -> AccountService.Grant,
                          paid: @escaping @Sendable () async throws -> Bool = { true }) throws -> NativeAccount {
         let slots = AccountSlots(defaults: try XCTUnwrap(UserDefaults(suiteName: suite)))
         return NativeAccount(service: service, vault: vault, slots: slots, checks: .init(
-            renew: { _, token in try await renew(token) }, validate: { _, grant in grant }, subscribed: { _, _ in try await paid() }))
+            renew: { _, token in try await renew(token) }, validate: { _, grant in grant }, subscribed: { _, _ in try await paid() }), weather: weather)
     }
 
     private func keep(_ token: String = "saved") { vault.saved = SavedSession(refreshToken: token, person: person, appleIdentifier: "apple-id") }
@@ -401,6 +401,69 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1"), previous)
         cold.logout()
         XCTAssertEqual(defaults.stringArray(forKey: "vayad.accountSlots.v1"), previous)
+    }
+
+    func testLogoutSwitchAndSuspensionAllCancelWeather() async throws {
+        for action in ["logout", "switch", "suspend"] {
+            let source = TestWeatherLocation()
+            let weather = LocalWeather(location: { source }, load: { _, _ in
+                XCTFail("Weather should already have stopped")
+                throw CancellationError()
+            })
+            let app = try account(service: ServiceStub.service(Self.provider), weather: weather, renew: { _ in throw APIError.server(400) })
+            defer { app.logout() }
+            await signIn(app, as: person)
+            let grant = try XCTUnwrap(app.grant)
+            app.weather.setEnabled(true)
+            XCTAssertTrue(source.active)
+            app.foreground = false
+            XCTAssertFalse(source.active)
+            app.foreground = true
+            XCTAssertTrue(source.active)
+            switch action {
+            case "logout": app.logout()
+            case "switch": app.useAnotherAccount()
+            default: app.suspendForDeletion(grant)
+            }
+            XCTAssertTrue(source.stopped, action)
+            XCTAssertEqual(app.weather.status, .off)
+        }
+    }
+
+    func testPersonalizedSupportRechecksThePlanAndKeepsPublicContactOnDowngrade() async throws {
+        let checks = Counter()
+        let app = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(400) }, paid: {
+            await checks.add()
+            return await checks.count <= 2
+        })
+        defer { app.logout() }
+        let signedOut = await app.personalizedSupport()
+        XCTAssertNil(signedOut)
+        await signIn(app, as: person)
+        let allowed = await app.personalizedSupport()
+        XCTAssertEqual(allowed?.absoluteString, "mailto:support@nasrinai.com?subject=Vayad%20personalized%20support")
+        let afterExpiry = await app.personalizedSupport()
+        XCTAssertNil(afterExpiry)
+        XCTAssertFalse(app.premium)
+        let free = await app.personalizedSupport()
+        XCTAssertNil(free)
+        XCTAssertEqual(SupportMail.contact()?.path, "support@nasrinai.com")
+        XCTAssertNotNil(app.grant)
+    }
+
+    func testPersonalizedSupportDoesNotUseAStalePlanWhenOffline() async throws {
+        let checks = Counter()
+        let app = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(400) }, paid: {
+            await checks.add()
+            guard await checks.count == 1 else { throw URLError(.notConnectedToInternet) }
+            return true
+        })
+        defer { app.logout() }
+        await signIn(app, as: person)
+        XCTAssertTrue(app.premium)
+        let offline = await app.personalizedSupport()
+        XCTAssertNil(offline)
+        XCTAssertNotNil(SupportMail.contact())
     }
 
     func testDowngradeKeepsTheOpenInvoiceInTheOnlyFreeSpot() async throws {

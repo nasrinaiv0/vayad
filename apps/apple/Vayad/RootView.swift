@@ -51,6 +51,7 @@ struct RootView: View {
     /// How wide the window is. The greeting takes what the tools leave.
     @State private var windowWidth: CGFloat = 390
     @Environment(\.scenePhase) private var phase
+    @Environment(\.weatherSky) private var weatherSky
     /// One sheet at a time. Changing it closes the open one and shows the next.
     private enum Sheet: String, Identifiable {
         case setup, chat, search, client, settings, account, editor
@@ -84,6 +85,7 @@ struct RootView: View {
             ForEach(AppTab.allCases) { item in
                 NavigationStack {
                     screen(for: item)
+                        .environment(\.weatherSky, item == tab ? weatherSky : nil)
                         .workNotice(item == tab ? $told : .constant(nil))
                         .watchesScroll(after: item.titleLeavesAfter) { isPast in title(of: item, isInBar: isPast) }
                         .toolbar { header(for: item) }

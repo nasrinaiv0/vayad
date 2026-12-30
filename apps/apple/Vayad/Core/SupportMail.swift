@@ -13,7 +13,7 @@ enum SupportMail {
         return parts.url
     }
 
-    static func question() -> URL? { link(subject: String(localized: "Vayad question")) }
+    static func contact() -> URL? { link(subject: String(localized: "Vayad account, billing or privacy")) }
 
     static func report(_ details: String) -> URL? {
         link(subject: String(localized: "Vayad problem report"), body: String(localized: "What happened:") + "\n\n\n" + details)

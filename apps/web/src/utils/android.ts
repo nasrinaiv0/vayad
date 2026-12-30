@@ -27,8 +27,13 @@ type Picker = {
 };
 /** Part of Capacitor itself. DARK means light icons, for a dark page. */
 type Bars = {setStyle(input: {style: 'DARK' | 'LIGHT'}): Promise<void>};
+type Weather = {
+  forecast(input:{initial:boolean}): Promise<{state:'ready';forecasts:{time:string;symbol:string}[];refreshAfter:number}|{state:'denied'|'unavailable'}>;
+  cancel(): Promise<void>;
+};
 const shell = typeof window === 'undefined' ? undefined :
-  (window as Window & {Capacitor?: {getPlatform?: () => string; Plugins?: {VayadSecureSession?: Vault; VayadPlayCheckout?: PlayBilling; VayadPDF?: Picker; SystemBars?: Bars}}}).Capacitor;
+  (window as Window & {Capacitor?: {getPlatform?: () => string; Plugins?: {VayadSecureSession?: Vault; VayadPlayCheckout?: PlayBilling; VayadWeather?: Weather; VayadPDF?: Picker; SystemBars?: Bars}}}).Capacitor;
+export const androidWeather = shell?.getPlatform?.()==='android' ? shell.Plugins?.VayadWeather : undefined;
 export const android = typeof document !== 'undefined' &&
   (document.querySelector('meta[name="vayad-android"]') !== null || shell?.getPlatform?.() === 'android');
 if (android) document.documentElement.dataset.android = 'true';

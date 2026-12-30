@@ -67,9 +67,9 @@ struct TemplatesView: View {
     @ViewBuilder private var content: some View {
         if case .failed(let message) = draft.profile {
             ScrollView { ErrorState(message: message) { await draft.loadProfile() }.card().padding(16) }
-                .background(Look.canvas).navigationTitle("Templates")
+                .background { WeatherBackground() }.navigationTitle("Templates")
         } else if case .loading = draft.profile {
-            ScrollView { LoadingRows(label: "Loading templates").padding(16) }.background(Look.canvas).navigationTitle("Templates")
+            ScrollView { LoadingRows(label: "Loading templates").padding(16) }.background { WeatherBackground() }.navigationTitle("Templates")
         } else {
             TemplateGallery(collection: draft.designs, mine: [current.design, first?.design], used: place(of: current.design), content: sample,
                             background: current.background, premium: account.premium, isBusy: isSaving, shown: $shown) { choice in
@@ -163,7 +163,7 @@ private struct TemplateGallery<Own: View>: View {
             }
             .padding(.vertical, 8)
         }
-        .background(Look.canvas)
+        .background { WeatherBackground() }
         .navigationTitle("Templates")
         // The whole height, so the pages keep their size while the title folds away.
         .onGeometryChange(for: CGSize.self) { space in

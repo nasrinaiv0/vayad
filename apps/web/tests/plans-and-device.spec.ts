@@ -553,7 +553,7 @@ test('Free accounts can read help, report a problem and see the service status',
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#settings/contact');
-  await expect(page.getByRole('heading', {name:'Contact support', exact:true})).toBeFocused();
+  await expect(page.getByRole('heading', {name:'Contact us', exact:true})).toBeFocused();
   await expect(page.getByRole('link', {name:'support@nasrinai.com'})).toHaveAttribute('href', 'mailto:support@nasrinai.com');
   await expect(page.getByRole('link', {name:'Email this report'})).toHaveAttribute('href', /^mailto:support@nasrinai\.com\?subject=/);
   await expect(page.getByRole('region', {name:'Service status'})).toContainText('Working');

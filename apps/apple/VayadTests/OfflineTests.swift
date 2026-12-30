@@ -7,8 +7,8 @@ final class OfflineTests: XCTestCase {
         let pages = try XCTUnwrap(ReaderPage.bundled)
         // Policies are individually versioned, including when only the billing terms change.
         let versions = [
-            "privacy-policy": "2026-12-29.1", "terms-of-service": "2026-12-29.1",
-            "retention": "2026-12-28.1", "delete-account": "2026-12-29.1"
+            "privacy-policy": "2026-12-30.1", "terms-of-service": "2026-12-29.1",
+            "retention": "2026-12-28.1", "delete-account": "2026-12-30.1"
         ]
         for key in Array(versions.keys) + ["support"] {
             let page = try XCTUnwrap(pages[key])

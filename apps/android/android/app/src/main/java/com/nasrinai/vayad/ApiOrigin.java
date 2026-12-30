@@ -11,6 +11,17 @@ final class ApiOrigin {
 
     private ApiOrigin() {}
 
+    // Public documents and external pages must not invoke location or checkout.
+    static boolean appPage(String url) {
+        if (url == null || !url.startsWith("https://" + HOST + "/")) return false;
+        try {
+            String path = URI.create(url).getRawPath();
+            return "/".equals(path) || "/index.html".equals(path);
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
+    }
+
     // Capacitor normally resolves extensionless routes to the SPA. Use only
     // these fixed asset names, never user-provided file paths, for the reader.
     private static final Pattern DOCUMENT = Pattern.compile("/(terms|privacy|retention|support|delete-account)/?");

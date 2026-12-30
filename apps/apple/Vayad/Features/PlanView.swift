@@ -24,7 +24,7 @@ struct PlanView: View {
             }
             SettingsGroup("Help with your account") {
                 Button { URL(string: "mailto:support@nasrinai.com").map { openURL($0) } } label: {
-                    VayadRow("Email support", detail: "A person reads every message.", icon: .mail)
+                    VayadRow("Account, billing or privacy", detail: "Contact us on either plan.", icon: .mail)
                 }
                 .buttonStyle(.plain).accessibilityHint("Opens your email app.")
             }
@@ -98,7 +98,8 @@ private struct PlanComparison: View {
         Feature(name: "Aries AI", free: "Not included", premium: "Included", isFree: false),
         Feature(name: "Business profile", free: "Not included", premium: "Included", isFree: false),
         Feature(name: "Invoice archive", free: "Not included", premium: "Included", isFree: false),
-        Feature(name: "Help", free: "Guides & email", premium: "Guides & email")
+        Feature(name: "Help Center", free: "Guides", premium: "Guides"),
+        Feature(name: "Personalized support", free: "Not included", premium: "Email support", isFree: false)
     ]
 
     var body: some View {

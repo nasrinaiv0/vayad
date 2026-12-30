@@ -322,6 +322,19 @@ import XCTest
         try await picture("notices-failed", work.screen(NoticesView(notices: failing, retry: {}) { _ in }))
     }
 
+    func testWeatherOnHome() async throws {
+        let paid = try await account(paid: true)
+        defer { paid.logout() }
+        try await picture("weather-rain", check: { XCTAssertTrue(self.placesAreBelow($0)) },
+                          app(paid).environment(\.weatherSky, .rain))
+        try await picture("weather-snow-dark", dark: true, app(paid).environment(\.weatherSky, .snow))
+        let suite = "vayad-weather." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "vayad.reduceMotion")
+        try await picture("weather-still", app(paid).environment(\.weatherSky, .storm).defaultAppStorage(defaults))
+    }
+
     func testTheTabs() async throws {
         XCTAssertEqual(AppTab.allCases.map(\.icon), [.home, .invoices, .templates, .automation, .clients])
         let paid = try await account(paid: true)

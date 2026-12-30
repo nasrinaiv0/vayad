@@ -1,4 +1,4 @@
-import {WeatherSetting} from '../weather/Weather';
+import {useWeather, WeatherSetting} from '../weather/Weather';
 import {Monitor, Moon, Sun, Check, RotateCcw} from 'lucide-react';
 import {Glide} from '../../components/ui/Glide';
 import {Icon, moveRadio, Toggle, type IconType} from '../../components/ui/primitives';
@@ -42,8 +42,12 @@ export function AppearancePanel() {
   const [prefs, setPref] = usePreferences();
   const squircle = typeof CSS !== 'undefined' && CSS.supports('corner-shape', 'squircle');
   const restore = <K extends typeof APPEARANCE_KEYS[number]>(key: K) => setPref(key, PREFERENCE_DEFAULTS[key]);
-  const resetAppearance = () => APPEARANCE_KEYS.forEach(restore);
-  const changed = APPEARANCE_KEYS.some(key => prefs[key] !== PREFERENCE_DEFAULTS[key]);
+  const weather = useWeather();
+  const resetAppearance = () => {
+    weather.change(false);
+    APPEARANCE_KEYS.forEach(restore);
+  };
+  const changed = weather.active || APPEARANCE_KEYS.some(key => prefs[key] !== PREFERENCE_DEFAULTS[key]);
   return <div className="panel-stack">
     <ScopeNote scope="device"/>
     <LivePreview/>

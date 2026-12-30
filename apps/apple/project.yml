@@ -68,6 +68,9 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true   # loopback API during development only
         NSFaceIDUsageDescription: Use Face ID to open your saved sign-in and to unlock Vayad when App Lock is on.
+        NSLocationDefaultAccuracyReduced: true
+        NSLocationWhenInUseUsageDescription: Share your approximate location with MET Norway to match Vayad’s page colors to the weather while you use the app.
+        NSLocationUsageDescription: Share your approximate location with MET Norway to match Vayad’s page colors to the weather while you use the app.
         NSCameraUsageDescription: Use the camera to read the QR code you show your clients. The photo stays on this device.
         ITSAppUsesNonExemptEncryption: false
         # Keep Apple's system glass (Liquid Glass, iOS 26 and later): the native TabView tab bar and its
@@ -79,6 +82,7 @@ targets:
         com.apple.developer.applesignin: [Default]
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
+        com.apple.security.personal-information.location: true
         com.apple.security.files.user-selected.read-write: true
     settings:
       base:

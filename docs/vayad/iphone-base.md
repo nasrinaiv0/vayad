@@ -105,11 +105,12 @@ Words of the app go in as plain text, so they can be translated. Words of a pers
 
 `AutomationRule` with `AutomationForecast` reads the plan of a business workspace, and `PlanDraft` changes one. No screen shows them now. `tools/verify_apple_reminders.py` compares them with the service.
 
+An optional [local weather background](apple-weather.md) follows the forecast while the app is open. It leaves the light, dark or device theme and the exported invoice unchanged.
+
 ## What the web has and this app doesn't
 
 Say these are missing when someone asks, and never promise them in a store text.
 
-- A theme that follows the local weather. Here the theme follows the device, or is light or dark.
 - A choice for how dates look. Here dates follow the device's region.
 - *Analyze with NasrinAI* and the blank CSV file when items are imported. Here a sheet gives items only, not the client, the dates or the notes.
 - A switch for the startup animation. This app has none, only the introduction film.

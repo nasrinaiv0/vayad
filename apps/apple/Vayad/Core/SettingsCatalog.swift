@@ -77,7 +77,7 @@ extension SettingsPage {
         case .wording: String(localized: "Wording printed on your invoices")
         case .invoiceDefaults: String(localized: "Title, due date and sender")
         case .automation: String(localized: "Schedules, reminders and Aries")
-        case .appearance: String(localized: "Theme and motion")
+        case .appearance: String(localized: "Theme, local weather and motion")
         case .region: String(localized: "Country and currency")
         case .notifications: String(localized: "Alerts inside Vayad")
         case .widgets: String(localized: "Your Home Screen and Siri")
@@ -105,7 +105,7 @@ extension SettingsPage {
         case .wording: String(localized: "terms conditions policy late payment changes refunds delivery deposit ownership wording ready-made legal text")
         case .invoiceDefaults: String(localized: "title heading tax invoice billing statement numbering tax discounts payment terms due net days vat rounding")
         case .automation: String(localized: "ai assistant aries openrouter provider consent permission reminder schedule recurring follow up automation chat")
-        case .appearance: String(localized: "theme dark light night mode motion animation reduce accessibility introduction film video")
+        case .appearance: String(localized: "theme dark light night mode local weather location background motion animation reduce accessibility introduction film video")
         case .region: String(localized: "country currency money date format number locale formatting translate english")
         case .notifications: String(localized: "alerts follow-ups push email in-app bell overdue due soon remind")
         case .widgets: String(localized: "widget home screen lock screen shortcuts siri voice amounts owed")
@@ -130,12 +130,12 @@ extension SettingsPage {
         case .business: [String(localized: "Branding & logo"), String(localized: "Contact details"), String(localized: "Bank details")]
         case .invoiceDefaults: [String(localized: "Title"), String(localized: "Payment terms"), String(localized: "Tax & discounts"), String(localized: "Invoice numbering")]
         case .automation: [String(localized: "AI answers"), String(localized: "Automated reminders")]
-        case .appearance: [String(localized: "Theme"), String(localized: "Reduce motion"), String(localized: "Introduction film")]
+        case .appearance: [String(localized: "Theme"), String(localized: "Local weather"), String(localized: "Reduce motion"), String(localized: "Introduction film")]
         case .region: [String(localized: "Country or region"), String(localized: "Home currency")]
         case .notifications: [String(localized: "In-app notifications"), String(localized: "Overdue"), String(localized: "Due soon")]
         case .widgets: [String(localized: "Show amounts"), String(localized: "Ask Siri")]
         case .data: [String(localized: "Export a copy"), String(localized: "Cloud sync"), String(localized: "Storage on this device"), String(localized: "Clear records")]
-        case .support: [String(localized: "Contact support"), String(localized: "Report a problem"), String(localized: "Service status"), String(localized: "Licenses & acknowledgments")]
+        case .support: [String(localized: "Contact us"), String(localized: "Report a problem"), String(localized: "Service status"), String(localized: "Licenses & acknowledgments")]
         default: []
         }
     }

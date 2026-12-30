@@ -76,6 +76,10 @@ def test_review_policies_disclose_actual_draft_and_provider_boundaries() -> None
     privacy = sections("privacy-policy")
     terms = sections("terms-of-service")
     retention = sections("retention")
+    weather = privacy["Optional weather background"]
+    assert "web feature" not in weather
+    for fact in ("off by default", "one tenth of a degree", "MET Norway", "IP address", "logs", "signing out"):
+        assert fact in weather
     ai = privacy["Assistant and AI providers"]
     # What a chat sends, where it goes, what stays out and how to stop: a reader must find all four.
     for fact in ("off until you allow them", "up to 12 messages", "today’s date", "OpenRouter", "What you type yourself",
@@ -117,6 +121,17 @@ def test_help_says_what_a_payment_stops_and_what_goes_on() -> None:
     assert "remove a follow-up when you are paid" in answers["How do automatic follow-ups work?"]
 
 
+def test_public_help_preserves_contact_and_explains_support_limits() -> None:
+    published = json.loads((CONTRACTS / "policies/documents.json").read_text("utf-8"))
+    answers = {row["heading"]: row["body"] for row in published["support"]["sections"]}
+    assert "personalized email support" in answers["What do Free and Premium include?"]
+    contact = answers["How do I contact support?"]
+    for fact in ("without signing in", "billing", "privacy", "support@nasrinai.com"):
+        assert fact in contact
+    deletion = {row["heading"]: row["body"] for row in published["delete-account"]["sections"]}
+    assert "MET Norway" in deletion["Which data is affected"]
+
+
 # What each published version said. Add a line for a new version and never change one: people agreed to these words, and
 # someone may ask which text was in force on a certain day.
 PUBLISHED = {
@@ -133,6 +148,7 @@ PUBLISHED = {
         "2026-12-26.3": "0be69c16e823f93f1519b512d4076bc502ffccaf860e5f0a44ef057fb72a2133",
         "2026-12-28.1": "2e9314a3952bcf751a785152482b81e60b03092afdb3cf2b3dd621eb662ffc76",
         "2026-12-29.1": "88b9512a23ddc026bd3dac0ed8bc8d2a26cefc75ba950e1536b9229a102e800e",
+        "2026-12-30.1": "9a820b87d84a1f1b206d25ff8c41badacbcb5bdf5b2043589c9d5fb68f7e127b",
     },
     "retention": {
         "2026-12-26.1": "17a87ac4af914657d4474b2b24eccb4de166a72d998c7a89a04afb46788ac1f5",
@@ -146,6 +162,7 @@ PUBLISHED = {
         "2026-12-26.3": "086ab2772bb43cfa084e2dc86fcc07bf7e91b56faf38a6b05f6e9c73bc9b980c",
         "2026-12-28.1": "11ef926cc4dba346f1e464947be05b65f0637658b5d8032ad7f93c69ca5c7dd9",
         "2026-12-29.1": "0bb91825b00b689b7ff567827a34d3f7a9ab72a2a4becdcf0a3fe7611d1dc25b",
+        "2026-12-30.1": "f96991edc6aeb60482843f17023721455c60fc3b72683ffbc64c0124b378907a",
     },
 }
 

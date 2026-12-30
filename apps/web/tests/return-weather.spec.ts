@@ -166,3 +166,61 @@ test('revoking location cancels the weather scene and any refresh',async({page,c
   await page.clock.fastForward(3601000);
   expect(forecasts).toBe(1);
 });
+
+test('weather changes hourly from memory, waits for MET expiry and cancels further updates',async({page,context})=>{
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({latitude:-33.87653,longitude:151.224});
+  await page.clock.install({time:new Date('2026-12-30T12:00:00Z')});
+  let forecasts=0;
+  await page.route('https://api.met.no/**',async route=>{
+    forecasts++;
+    const timeseries=['fair_day','cloudy','clearsky_night','snow','rain'].map((symbol_code,index)=>({
+      time:'2026-12-30T'+(12+index)+':00:00Z',data:{next_1_hours:{summary:{symbol_code}}}
+    }));
+    await route.fulfill({headers:{Expires:'Wed, 30 Dec 2026 16:00:00 GMT'},json:{properties:{timeseries}}});
+  });
+  await page.goto('/#settings/theme');
+  const toggle=page.getByRole('switch',{name:'Local weather'});
+  await toggle.click();
+  const scene=page.locator('.weather-scene');
+  for(const sky of ['clear','cloud','night','snow','rain']){
+    if(sky!=='clear') await page.clock.fastForward(3600000);
+    await expect(scene).toHaveAttribute('data-sky',sky);
+    expect(await scene.evaluate(el=>getComputedStyle(el,'::after').animationName)).not.toBe('none');
+    if(sky!=='rain') expect(forecasts).toBe(1);
+  }
+  await page.clock.fastForward(301000);
+  await expect.poll(()=>forecasts).toBe(2);
+  await page.getByRole('button',{name:'Reset appearance'}).click();
+  await expect(scene).toHaveCount(0);
+  await expect(toggle).not.toBeChecked();
+  await page.clock.fastForward(18000000);
+  expect(forecasts).toBe(2);
+});
+
+test('weather rejects invalid coordinates before trying the provider',async({page,context})=>{
+  await context.grantPermissions(['geolocation']);
+  let count=0;
+  await page.route('https://api.met.no/**',route=>{count++; return route.abort();});
+  await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{
+    getCurrentPosition:(done:(value:object)=>void)=>done({coords:{latitude:91,longitude:Infinity}})
+  }}));
+  await page.goto('/#settings/theme');
+  await page.getByRole('switch',{name:'Local weather'}).click();
+  await expect(page.getByText(/Weather unavailable/)).toBeVisible();
+  expect(count).toBe(0);
+});
+
+test('weather stops if the provider redirects the location to another host',async({page,context})=>{
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({latitude:13.3,longitude:120.5});
+  const redirected:string[]=[];
+  page.on('request',req=>{if(req.url().includes('/unexpected'))redirected.push(req.url());});
+  await page.route('https://api.met.no/**',route=>route.fulfill({status:302,headers:{
+    'Access-Control-Allow-Origin':'*',Location:'http://127.0.0.1:4173/unexpected?lat=13.3&lon=120.5'
+  }}));
+  await page.goto('/#settings/theme');
+  await page.getByRole('switch',{name:'Local weather'}).click();
+  await expect(page.getByText(/Weather unavailable/)).toBeVisible();
+  expect(redirected).toEqual([]);
+});

@@ -317,7 +317,7 @@ class NativeReleaseTests(unittest.TestCase):
         self.assertEqual(len(types), len(names))
         self.assertEqual(names, {"NSPrivacyCollectedDataType" + name for name in (
             "UserID", "EmailAddress", "Name", "PhoneNumber", "PhysicalAddress", "OtherUserContactInfo", "PaymentInfo", "OtherFinancialInfo", "PurchaseHistory",
-            "PhotosorVideos", "OtherUserContent", "CustomerSupport", "OtherDiagnosticData", "OtherDataTypes",
+            "PhotosorVideos", "OtherUserContent", "CustomerSupport", "OtherDiagnosticData", "OtherDataTypes", "CoarseLocation",
         )})
         # The answers typed into App Store Connect come from this table, so both have to name the same types.
         answers = (APPS.parent / "store/README.md").read_text().split("### Apple: App Privacy")[1].split("Answer **No**")[0]
@@ -326,8 +326,10 @@ class NativeReleaseTests(unittest.TestCase):
         for item in types:
             self.assertIs(item["NSPrivacyCollectedDataTypeTracking"], False)
             self.assertIs(item["NSPrivacyCollectedDataTypeLinked"], True)
-            self.assertEqual(item["NSPrivacyCollectedDataTypePurposes"],
-                             ["NSPrivacyCollectedDataTypePurposeAppFunctionality"])
+            purposes = ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+            if item["NSPrivacyCollectedDataType"] == "NSPrivacyCollectedDataTypeCoarseLocation":
+                purposes.append("NSPrivacyCollectedDataTypePurposeProductPersonalization")
+            self.assertCountEqual(item["NSPrivacyCollectedDataTypePurposes"], purposes)
         sign_in = (root / "Features/SignInView.swift").read_text()
         self.assertIn("requestedScopes = [.email]", sign_in)
         plans = (root / "Features/PlanView.swift").read_text()

@@ -57,10 +57,11 @@ Apple counts data as collected when it leaves the device and we, or a company we
 - **Do you or your partners collect data?** Yes.
 - **Is any of it used for tracking?** No. There is no advertising or analytics code in `apps/apple/project.yml`, and `NSPrivacyTracking` is false.
 - **Purchase history** covers the purchase token and plan status sent for server verification and restoration. Review the billing SDK disclosure before enabling checkout.
-- **What is every type below used for?** App Functionality, and nothing else.
+- **What is every type below used for?** App Functionality for all types. For Coarse Location also select Product Personalization because the optional background adapts to the forecast.
 
 | Data type | Linked to the person | What it is | Where it comes from |
 | --- | --- | --- | --- |
+| Coarse Location | Yes, conservatively | After opt-in, MET Norway logs an IP address alongside coordinates rounded to 0.1°. No account details are sent to MET Norway. Verify provider retention and linkage before filing | [Local weather](../docs/vayad/apple-weather.md), [MET’s terms](https://api.met.no/doc/TermsOfService) |
 | Email Address | Yes | The address used to sign in, the business's own and those of clients. Sign in with Apple asks for the email only. Google gives the account service the email, the name and the picture of the Google Account | `Features/SignInView.swift`, `Core/BusinessProfile.swift`, `Core/Clients.swift` |
 | User ID | Yes | The account number that Supabase gives each account | `Core/AccountService.swift` |
 | Name | Yes | The names of the person, the business and clients | `Core/AccountProfile.swift`, `Core/BusinessProfile.swift`, `Core/Clients.swift` |
@@ -76,7 +77,7 @@ Apple counts data as collected when it leaves the device and we, or a company we
 | Other Diagnostic Data | Yes, to be careful | Request number, operation, result and time taken. Our own log line holds no account. The host's log can hold an IP address | `services/api/main.py` |
 | Other Data Types | Yes | The business's tax number, when the person types one | `Core/BusinessProfile.swift` |
 
-Answer **No** to the rest. The iPhone app asks for no location, contacts, photos library, microphone or advertising identifier. It asks for the camera only to read a payment QR code, and that picture stays on the device. Face ID stays with the system.
+Answer **No** to the rest. The iPhone app requests approximate location only when someone turns on Local weather. It has no background location access and asks for no contacts, photos library, microphone or advertising identifier. It asks for the camera only to read a payment QR code, and that picture stays on the device. Face ID stays with the system.
 
 Change the answers before you upload a build that does one of these:
 
@@ -99,6 +100,7 @@ The Android app is the web app in a shell, so it saves far more than the iPhone 
 | --- | --- | --- | --- |
 | Email address | Required | Sign-in, and clients' addresses | Supabase sign-in, `202612060002_personal_clients.sql` |
 | User IDs | Required | The account number | Every table with an owner |
+| Approximate location | Optional | Foreground location for the weather background, rounded on device to 0.1° | MET Norway receives the approximate area and connection IP. Confirm the provider's retention and sharing classification before submission. |
 | Name | Optional | Display name, business name | `202612070009_business_profiles.sql` |
 | Address, Phone number | Optional | Business and client details | `202612070009_business_profiles.sql`, `202612060002_personal_clients.sql` |
 | Other info (personal) | Optional | Tax identification number | `202612070009_business_profiles.sql` |
@@ -111,7 +113,7 @@ The Android app is the web app in a shell, so it saves far more than the iPhone 
 | Other user-generated content | Optional | Item descriptions, notes, terms, reminder wording | `202612060001_personal_drafts.sql`, `20261225120000_message_reminders.sql` |
 | Diagnostics | Required | Request number, operation, result and time taken | `services/api/main.py` |
 
-Answer **No** to location, web browsing, installed apps, calendar, audio, health and device IDs. `AndroidManifest.xml` asks for the internet and nothing else.
+The Android app requests internet and approximate foreground location. The location permission is optional and applies only to the weather background. Declare personalization and app functionality for approximate location. Review MET Norway’s [logging and terms](https://api.met.no/doc/TermsOfService) for sharing and device identifier disclosures. The app does not request background or precise location, contacts, calendar, microphone or health permissions.
 
 ## Review rules
 

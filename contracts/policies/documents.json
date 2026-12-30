@@ -96,7 +96,7 @@
     },
     "privacy-policy": {
         "title": "Privacy Policy",
-        "version": "2026-12-29.1",
+        "version": "2026-12-30.1",
         "status": "published",
         "sections": [
             {
@@ -133,7 +133,7 @@
             },
             {
                 "heading": "Optional weather background",
-                "body": "Local weather is a web feature and is off until you turn it on. If you grant location permission, your browser rounds your coordinates to one tenth of a degree before requesting a forecast straight from MET Norway, a public weather service. That provider also receives your IP address. Vayad does not receive or store your location.\n\nIf permission remains available, the forecast can refresh hourly while the app is open. Turn off weather in Appearance or reload the page to stop it. You can also revoke location access in your device settings. No location is needed to make an invoice."
+                "body": "Local weather is off by default. If you turn it on in Settings under Appearance and allow location access, your app or browser gets your location once. It rounds your coordinates to one tenth of a degree before asking MET Norway for a forecast. MET Norway keeps your IP address and those rounded coordinates in its logs in Oslo, Norway. Vayad’s servers do not receive your location. We send no account or invoice details with the request.\n\nWhile you use Vayad, the background can refresh about once an hour using the rounded location in memory. You can turn it off in Appearance or revoke location access in your device settings. Switching accounts, signing out, restarting the app or reloading the page also turns it off. You can make invoices without sharing your location."
             },
             {
                 "heading": "Scheduled work and providers",
@@ -213,7 +213,7 @@
             },
             {
                 "heading": "Changes to this policy",
-                "body": "This version applies from 29 December 2026. If we change how we use your data in a way that matters, we will tell you in the app or by email before it applies, and ask for your permission where the law requires it.\n\nEmail dpo@nasrinai.com for an earlier version."
+                "body": "This version applies from 30 December 2026. If we change how we use your data in a way that matters, we will tell you in the app or by email before it applies, and ask for your permission where the law requires it.\n\nEmail dpo@nasrinai.com for an earlier version."
             }
         ]
     },
@@ -282,7 +282,7 @@
     },
     "delete-account": {
         "title": "Delete your Vayad account",
-        "version": "2026-12-29.1",
+        "version": "2026-12-30.1",
         "status": "published",
         "sections": [
             {
@@ -295,7 +295,7 @@
             },
             {
                 "heading": "Which data is affected",
-                "body": "The request covers the account and associated personal data, including personal invoices, contacts, recorded payments, business details, payment methods, connected mailboxes and follow-ups. Some shared business records, security evidence and legally required records may have to be retained. We have not yet set record-specific periods or backup expiry. A request is not confirmation that information has been erased."
+                "body": "The request covers the account and associated personal data, including personal invoices, contacts, recorded payments, business details, payment methods, connected mailboxes and follow-ups. Some shared business records, security evidence and legally required records may have to be retained. We have not yet set record-specific periods or backup expiry. A request is not confirmation that information has been erased.\n\nIf you used Local weather, MET Norway logged your IP address and approximate location separately. Deleting your Vayad account does not erase those logs."
             },
             {
                 "heading": "Delete only some data",
@@ -335,7 +335,7 @@
             {
                 "topic": "Start",
                 "heading": "What do Free and Premium include?",
-                "body": "Free covers one account on a device, invoices with the Standard design and PDF downloads. Your invoices and contacts stay on that device.\n\nPremium adds the other designs, payment methods with QR codes, your own colors and background, records saved in your account, automation and Aries AI. Premium is not on sale yet."
+                "body": "Free covers one account on a device, invoices with the Standard design and PDF downloads. Your invoices and contacts stay on that device. Everyone can use the Help Center.\n\nPremium adds the other designs, payment methods with QR codes, your own colors and background, records saved in your account, automation, Aries AI and personalized email support. Premium is not on sale yet."
             },
             {
                 "topic": "Start",
@@ -445,7 +445,7 @@
             {
                 "topic": "Account & privacy",
                 "heading": "How do I contact support?",
-                "body": "Email NasrinAI at support@nasrinai.com with the device, app version and steps that led to the problem. Omit passwords, codes, bank details, invoices and client information."
+                "body": "Even without signing in, you can report a problem or ask about account access, billing, deletion or privacy. Email NasrinAI at support@nasrinai.com. For privacy requests, you can also email dpo@nasrinai.com. Premium includes personalized help with using Vayad.\n\nIf something went wrong, tell us your device, app version and what happened. Omit passwords, codes, bank details, invoices and client information."
             }
         ]
     }
