@@ -340,3 +340,25 @@ test('a live pending order can resume without another buy and never unlocks on t
   expect(shop.receipts).toEqual([{store:'play',mode:'live',purchase_token:order.token}]);
   expect(shop.restores).toEqual([live,live]);
 });
+
+for (const selling of [true,false]) {
+  test('an expired restore with sales '+(selling?'open':'paused')+' never repeats the Play lookup', {tag:'@packaged'}, async({page})=>{
+    const paused={...live,purchasable:false};
+    const after=selling?live:paused;
+    const shop=await open(page,{plans:paused,paid:true});
+    await expect(button(page,'Restore purchases')).toBeEnabled();
+    shop.history(order);
+    shop.verify({active:false,state:'EXPIRED'});
+    shop.change(after);
+    shop.setPaid(false);
+    await button(page,'Restore purchases').click();
+    await expect(page.getByRole('status').filter({hasText:/no longer active/i})).toBeVisible();
+    await expect(button(page,'Restore purchases')).toBeEnabled();
+    if(selling) await expect(button(page,'Subscribe annually')).toBeEnabled();
+    else await expect(button(page,'Subscribe annually')).toHaveCount(0);
+    expect(shop.restores).toEqual([paused,after]);
+    expect(shop.receipts).toEqual([{store:'play',mode:'live',purchase_token:order.token}]);
+    expect(shop.buys).toEqual([]);
+    expect(shop.offers).toEqual(selling?[live]:[]);
+  });
+}

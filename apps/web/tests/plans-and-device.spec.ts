@@ -534,7 +534,7 @@ test('an unverified plan response grants neither the paid workspace nor a device
   expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
 });
 
-test('the old support shortcut opens sign-in, and the help shortcut protects templates', async ({page}) => {
+test('the old support shortcut opens sign-in, and the help shortcut protects templates', {tag:'@packaged'}, async ({page}) => {
   const {requests} = await prepare(page);
   await page.goto('/#local/settings/contact');
   await expect(page.getByLabel('Email address')).toBeEditable();
@@ -613,7 +613,7 @@ test('a signed-in local clearing link cannot erase account records or expose loc
   await expect(page).toHaveURL(/#home$/);
 });
 
-test('a signed-in reader opening the public templates link stays in their own workspace',async({page})=>{
+test('a signed-in reader opening the public templates link stays in their own workspace', {tag:'@packaged'},async({page})=>{
   const {login}=await prepare(page);
   await login();
   await page.getByText('Skip for now').click();
@@ -740,7 +740,7 @@ test('Free plan links have one icon and omit the trailing arrow',async({page})=>
   await expect(page.getByRole('heading',{name:'Compare plans'})).toBeVisible();
 });
 
-test('the paper plane clears the fox across an entire lap on hero and compact sheets', async ({page})=>{
+test('the paper plane clears the fox across an entire lap on hero and compact sheets', {tag:'@packaged'}, async ({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'});
   await prepare(page);
   const stage=page.locator('.fox-chase');

@@ -187,7 +187,7 @@ test('the new login completes its own MFA before it can replace the active sessi
   expect(await slots(page)).not.toBe(original);
 });
 
-test('Android Back cancels a pending Apple return and a later Google attempt can succeed',async({page})=>{
+test('Android Back cancels a pending Apple return and a later Google attempt can succeed', {tag:'@packaged'}, async({page})=>{
   await page.addInitScript(()=>{
     let value:string|null=null,reply:object={};
     const VayadSecureSession={read:async()=>({value}),write:async(input:{value:string})=>{value=input.value;},

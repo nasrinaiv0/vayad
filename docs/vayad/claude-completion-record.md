@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 30 December 2026 — Expiry recovery and packaged mobile checks
+
+The minified Android and web CSS dropped the plane’s centering when the transform and translate shared a rule. The static pose and animated path now have independent positions. Running the release bundle also exposed a preview routing difference for the generated help page. The preview server now reads that file from the build. Six packaged Chromium checks passed, including 201 positions at five sizes, signed-in and signed-out help links, Android Back and both expiry paths. Run them with VAYAD_TEST_BUILD=1 npm run test:browser -- --grep @packaged. The isolated build lives under build/packaged-tests. Store transactions still require signed verification.
+
 ## 30 December 2026 — Tie store purchases to the active login and keep restore available
 
 Codex committed the native clients against the store API in 53aebef1. The Play restore regression occurs when DeviceGate rechecks a changed plan. Keep its listener outside the remounted private profile and retain the assertion for one verification. Both clients support restore while sales are paused. Keep publication on hold. The [checklist](publishing-checklist.md) and [store rollout guide](store-lifecycle.md) identify remaining device, provider, backup and approval work. Android packaging used synthetic configuration and produced no signed release. The repository suite passed all 201 checks. Check the exact GitHub revision and hosted macOS jobs before citing Apple simulator results.

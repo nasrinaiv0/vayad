@@ -12,7 +12,7 @@ type Display = {
   mode:PlayCatalog['mode']; revision:number; restoreOnly:boolean; paid:boolean;
   prices?:PlayPrices; message:string; blocked:boolean;
 };
-type Action = {kind:'buy';plan:PlayTerm;price:string;revision:number} | {kind:'restore'|'resume'};
+type Action = {kind:'buy';plan:PlayTerm;price:string;revision:number} | {kind:'restore'|'resume'|'prices'};
 export interface PlayPanel extends Display {
   busy:boolean;
   buy:(term:PlayTerm,price:string)=>void;
@@ -56,7 +56,7 @@ export function usePlayCheckout(owner:string|null):PlayPanel|null {
   useLayoutEffect(()=>{
     const prior=membership.current;
     membership.current={owner,paid};
-    if(prior.owner===owner && prior.paid && !paid)run.current?.({kind:'resume'});
+    if(prior.owner===owner && prior.paid && !paid)run.current?.({kind:'prices'});
   },[owner,paid]);
   const [view,setView]=useState<(Display & {owner:string;busy:boolean})|null>(null);
   useLayoutEffect(()=>{
@@ -67,6 +67,8 @@ export function usePlayCheckout(owner:string|null):PlayPanel|null {
     const controller=new AbortController();
     const {signal}=controller;
     let working=false,revision=0;
+    let pricesDue=false,unresolved=false;
+    let inactiveMessage='';
     let previous:PlayCatalog|undefined;
     let state:Display|null=null;
     function update(next:Display|null) {
@@ -74,6 +76,12 @@ export function usePlayCheckout(owner:string|null):PlayPanel|null {
       if(!signal.aborted)setView(next && {...next,owner:account,busy:working});
     }
     async function perform(action:Action) {
+      // A revoked plan may become Free while its verification call is still resolving.
+      // Requote only after that result. Replaying the order would verify the same receipt twice.
+      if(action.kind==='prices'){
+        if(working){pricesDue=true;return;}
+        if(unresolved || membership.current.paid || previous?.mode!=='live')return;
+      }
       if(working || signal.aborted || (action.kind==='buy' && (!state?.prices || state.blocked ||
         state.restoreOnly || action.revision!==revision || state.prices[action.plan]!==action.price)))return;
       working=true;
@@ -83,7 +91,7 @@ export function usePlayCheckout(owner:string|null):PlayPanel|null {
         const plans=await personalRequest(account,'/api/v1/store/catalog','POST',catalog,signal,{store:'play'});
         if (plans.mode==='off'){previous=undefined;update(null);return;}
         const changed=!previous || !same(previous,plans);
-        if(changed)revision++;
+        if(changed || action.kind==='prices')revision++;
         previous=plans;
         const paid=membership.current.paid;
         const restoreOnly=plans.mode==='live' && (paid || !plans.purchasable);
@@ -98,6 +106,12 @@ export function usePlayCheckout(owner:string|null):PlayPanel|null {
           }
           return result;
         };
+        if(action.kind==='prices'){
+          if(plans.mode!=='live'){update(null);return;}
+          update(restoreOnly ? {...base,message:inactiveMessage,blocked:true}
+            : {...base,prices:await prices(),message:inactiveMessage,blocked:false});
+          return;
+        }
         if(action.kind==='buy' && (changed || restoreOnly)){
           // Even an identical price cannot carry consent across catalogs or accounts.
           update(restoreOnly ? {...base,message:'',blocked:true} :
@@ -109,6 +123,8 @@ export function usePlayCheckout(owner:string|null):PlayPanel|null {
           : await bridge.restore(plans);
         await active();
         let message='',blocked=restoreOnly;
+        inactiveMessage='';
+        unresolved=order.status==='purchased' || order.status==='pending' || order.status==='wrongAccount';
         switch(order.status){
           case 'purchased': {
             checking='receipt';
@@ -129,8 +145,10 @@ export function usePlayCheckout(owner:string|null):PlayPanel|null {
                 if(verified.active || !(error instanceof ApiError && error.status===403))throw error;
               }
               await active();
-              message=verified.active?'Google Play purchase verified.':'This Google Play subscription is no longer active.';
+              if(!verified.active)inactiveMessage='This Google Play subscription is no longer active.';
+              message=verified.active?'Google Play purchase verified.':inactiveMessage;
             }
+            unresolved=false;
             break;
           }
           case 'empty':
@@ -162,6 +180,10 @@ export function usePlayCheckout(owner:string|null):PlayPanel|null {
       } finally {
         working=false;
         update(state);
+        if(pricesDue){
+          pricesDue=false;
+          void perform({kind:'prices'});
+        }
       }
     }
     const resume=()=>{if(!document.hidden)void perform({kind:'resume'});};

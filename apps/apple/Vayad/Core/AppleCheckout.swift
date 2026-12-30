@@ -156,6 +156,36 @@ enum AppleOrderResult { case purchased(AppleOrder), pending, cancelled }
         await perform(shop) { await verify(order, from: shop) }
     }
 
+    /// Expiry on another device can leave a restore-only catalog open. Do not
+    /// disturb pending orders, a failed verification or an outstanding purchase.
+    func refreshAvailablePlans() async {
+        guard let shop = client, mode == .live, !shop.premium,
+              pendingProduct == nil, offers.isEmpty else { return }
+        switch status {
+        case .ready, .empty, .verified, .inactive, .unavailable:
+            await perform(shop) {
+                if status != .inactive { status = .ready }
+                await refreshPrices(shop)
+            }
+        default: break
+        }
+    }
+
+    /// A catalog loaded while Premium was active can be restore-only. Ask for current
+    /// prices after an expired receipt without another StoreKit sync or verification.
+    private func refreshPrices(_ shop: any AppleCheckoutClient) async {
+        offers = []
+        do {
+            guard let latest = try await recheck(shop), !restoreOnly else { return }
+            let prices = try await shop.offers(latest)
+            guard current(shop), !restoreOnly else { return }
+            offers = prices
+            if prices.isEmpty { status = .unavailable }
+        } catch {
+            if current(shop) { status = .unavailable }
+        }
+    }
+
     private func verify(_ order: AppleOrder, from shop: any AppleCheckoutClient) async {
         guard current(shop), let plans else { return }
         guard order.account == plans.account else { status = .wrongAccount; return }
@@ -169,11 +199,15 @@ enum AppleOrderResult { case purchased(AppleOrder), pending, cancelled }
                 guard current(shop) else { return }
                 // An inactive Apple subscription can coexist with a separate grant.
                 guard !receipt.active || paid else { status = .retry; return }
+                if paid { offers = [] }
             }
             if completed.insert(order.transaction).inserted { await order.finish() }
             guard current(shop) else { return }
             if pendingProduct == order.product { pendingProduct = nil }
             status = receipt.active ? .verified(term) : .inactive
+            if !receipt.active, plans.mode == .live, !shop.premium {
+                await refreshPrices(shop)
+            }
         } catch {
             // Leave it unfinished. StoreKit replays it after a restart or a restore.
             if current(shop) { status = .retry }

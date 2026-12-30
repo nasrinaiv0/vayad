@@ -34,6 +34,12 @@ struct PlanView: View {
         #if os(iOS)
         .task(id: account.grant?.login) {
             if account.appleStore.checkout.status == .hidden { account.appleStore.start(account, retry: true) }
+            else { await account.appleStore.checkout.refreshAvailablePlans() }
+        }
+        .onChange(of: account.premium) {
+            if !account.premium {
+                Task { await account.appleStore.checkout.refreshAvailablePlans() }
+            }
         }
         #endif
     }

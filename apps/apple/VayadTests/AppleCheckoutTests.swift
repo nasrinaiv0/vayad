@@ -257,6 +257,50 @@ final class TestShop: AppleCheckoutClient {
         }
     }
 
+    func testReturningAfterExpiryOnAnotherDeviceReloadsPricesOnly() async {
+        let checkout = AppleCheckout(), client = TestShop()
+        client.production()
+        client.premium = true
+        client.purchasable = false
+        await checkout.load(client)
+        await checkout.refreshAvailablePlans()
+        XCTAssertTrue(checkout.offers.isEmpty)
+        client.premium = false
+        await checkout.refreshAvailablePlans()
+        XCTAssertFalse(checkout.canBuy)
+        client.purchasable = true
+        await checkout.refreshAvailablePlans()
+        XCTAssertTrue(checkout.canBuy)
+        XCTAssertEqual(client.priceRequests, 1)
+        XCTAssertEqual(client.syncs, 0)
+        XCTAssertEqual(client.lookups, 0)
+        XCTAssertEqual(client.attempts, 0)
+    }
+
+    func testAnExpiredRestoreReloadsAvailablePlansWithoutRepeatingThePurchase() async {
+        for selling in [true, false] {
+            let checkout = AppleCheckout(), client = TestShop()
+            client.production()
+            client.premium = true
+            client.purchasable = false
+            await checkout.load(client)
+            XCTAssertTrue(checkout.offers.isEmpty)
+            client.history = [client.order(sandbox: false)]
+            client.refreshed = false
+            client.receipt = AppleReceipt(mode: .live, plan: .monthly, state: "EXPIRED", active: false)
+            client.purchasable = selling
+            client.price = "₱62.00"
+            await checkout.restore(selectionID: checkout.selectionID)
+            XCTAssertEqual(client.events, ["verify", "refresh", "finish"])
+            XCTAssertEqual(client.syncs, 1)
+            XCTAssertEqual(client.attempts, 0)
+            XCTAssertEqual(checkout.status, .inactive)
+            XCTAssertEqual(checkout.canBuy, selling)
+            XCTAssertEqual(client.priceRequests, selling ? 1 : 0)
+            XCTAssertEqual(checkout.offers.first?.price, selling ? "₱62.00" : nil)
+        }
+    }
+
     func testDisablingSalesDuringConsentKeepsRestoreWithoutOpeningTheSheet() async {
         let checkout = AppleCheckout(), client = TestShop()
         client.production()

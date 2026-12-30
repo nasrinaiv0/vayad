@@ -131,6 +131,17 @@ export function publicPages():Plugin {
         res.end(req.method==='HEAD'?undefined:page);
       });
     },
+    configurePreviewServer(server) {
+      // Match the deployed directory URLs. Let Vite read the actual bundled
+      // file, so a missing build artifact cannot be hidden by a fresh render.
+      server.middlewares.use((req,_res,next)=>{
+        const path=req.url?.split('?')[0]?.replace(/\/$/,'');
+        if(path && html.has(path) && (req.method==='GET' || req.method==='HEAD')){
+          req.url=path+'/index.html';
+        }
+        next();
+      });
+    },
     generateBundle() {
       this.emitFile({type:'asset',fileName:'reader-nunito.woff2',source:font});
       this.emitFile({type:'asset',fileName:'reading.css',source:styles});
