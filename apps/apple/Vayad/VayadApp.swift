@@ -87,7 +87,7 @@ private struct AccountGate<Content: View>: View {
             content().environment(draft).id(grant.user.id)
                 .environment(\.weatherSky, account.weather.sky)
                 #if os(iOS)
-                .task(id: grant.login) { account.testFlight.start(account) }
+                .task(id: grant.login) { account.appleStore.start(account) }
                 #endif
                 .task(id:phase) {
                     guard phase == .active else { return }

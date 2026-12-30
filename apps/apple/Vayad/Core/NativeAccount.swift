@@ -23,7 +23,7 @@ final class NativeAccount {
     let notices: NoticeStore
     let weather: LocalWeather
     #if os(iOS)
-    let testFlight = TestFlightSession()
+    let appleStore = AppleStoreSession()
     #endif
     private let checks: SessionChecks
     /// True while the device holds this sign-in behind Face ID or the passcode.
@@ -58,42 +58,51 @@ final class NativeAccount {
         staysSignedIn && grant == nil && pending == nil && awaitingPlan == nil && codeEmail == nil && !deletionOnly
     }
     private var checkedAt: Date?
-    private var checking = false
+    private var checking: UUID?
 
     func recheckPlan() async { _ = await checkPlan(force: false) }
 
     /// Only the same open account can continue to a personalized email after a fresh check.
     func personalizedSupport() async -> URL? {
-        guard foreground, premium, let login = grant?.login, await checkPlan(force: true),
+        guard foreground, premium, let login = grant?.login, await checkPlan(force: true) == true,
               !Task.isCancelled, foreground, grant?.login == login else { return nil }
         return SupportMail.link(subject: String(localized: "Vayad personalized support"))
     }
 
-    private func checkPlan(force: Bool) async -> Bool {
+    /// Returning nil distinguishes an unavailable check from a verified Free account.
+    func refreshStorePlan(for login: UUID) async -> Bool? {
+        guard grant?.login == login else { return nil }
+        return await checkPlan(force: true)
+    }
+
+    private func checkPlan(force: Bool) async -> Bool? {
         expireIfNeeded()
         let attempt = generation
-        guard !checking, let current = grant, force || Date().timeIntervalSince(checkedAt ?? .distantPast) > 60 else { return false }
-        checking = true
-        defer { checking = false }
+        guard let current = grant, force || (checking == nil && Date().timeIntervalSince(checkedAt ?? .distantPast) > 60)
+        else { return nil }
+        // A pre-purchase read must never overwrite the delivery check that started after it.
+        let request = UUID()
+        checking = request
+        defer { if checking == request { checking = nil } }
         let paid: Bool
         do {
             paid = try await checks.subscribed(service, current)
         } catch {
-            guard !Task.isCancelled, generation == attempt else { return false }
+            guard !Task.isCancelled, checking == request, generation == attempt else { return nil }
             if error as? APIError == .server(423) {
                 suspendForDeletion(current)
             } else if let reason = error as? APIError, reason == .server(401) || reason == .server(403) {
                 close(refused:current)
             }
             // A temporary failure must not end an open session or claim a Free slot.
-            return false
+            return nil
         }
-        guard !Task.isCancelled, generation == attempt, grant != nil else { return false }
+        guard !Task.isCancelled, checking == request, generation == attempt, grant != nil else { return nil }
         checkedAt = Date()
         guard slots.reserve(current.user.id, paid: paid, restoring: true) else {
             endSignIn()
             message = String(localized: "Free allows one account on this device. Log out of the previous account to switch.")
-            return false
+            return nil
         }
         premium = paid
         return paid
@@ -589,7 +598,7 @@ final class NativeAccount {
     private func lock() {
         weather.stop()
         #if os(iOS)
-        testFlight.reset()
+        appleStore.reset()
         #endif
         generation = UUID()
         appleLogin = AppleSignInAttempt()
@@ -614,6 +623,7 @@ final class NativeAccount {
         codeEmail = nil
         premium = false
         checkedAt = nil
+        checking = nil
         busy = false
         message = ""
         expiry?.cancel()

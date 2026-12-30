@@ -49,16 +49,22 @@ final class PlayCatalog {
             byte[] data = response.peekBody(LIMIT + 1).bytes();
             if (data.length > LIMIT) return false;
             var values = new HashMap<String, String>();
+            Boolean purchasable = null;
             try (var json = new JsonReader(new StringReader(new String(data, StandardCharsets.UTF_8)))) {
                 json.beginObject();
                 while (json.hasNext()) {
                     String name = json.nextName();
+                    if ("purchasable".equals(name)) {
+                        if (purchasable != null || json.peek() != JsonToken.BOOLEAN) return false;
+                        purchasable = json.nextBoolean();
+                        continue;
+                    }
                     if (json.peek() != JsonToken.STRING || values.put(name, json.nextString()) != null) return false;
                 }
                 json.endObject();
                 if (json.peek() != JsonToken.END_DOCUMENT || values.size() != 6) return false;
             }
-            return checkout.matches(values.get("mode"), values.get("store"), values.get("product"),
+            return checkout.matches(values.get("mode"), purchasable, values.get("store"), values.get("product"),
                 values.get("monthly"), values.get("annual"), values.get("account"));
         }
     }

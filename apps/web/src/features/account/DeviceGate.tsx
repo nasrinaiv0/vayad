@@ -1,3 +1,4 @@
+import {PlayCheckoutContext, usePlayCheckout} from '../premium/usePlayCheckout';
 import {deviceAccess, DeviceRecordContext, openDeviceRecords, versionKey} from '../../lib/deviceRecords';
 import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {Fox} from '../../components/ui/Fox';
@@ -52,10 +53,15 @@ export function DeviceGate({owner,children,hasCurrentSession}:{owner:string;chil
   const access = useMemo(() => check?.status === 'ready'
     ? deviceAccess(check.owner, check.version, hasCurrentSession, version => setCheck(active => active === check ? {...check, version} : active))
     : null, [check,hasCurrentSession]);
+  // Plan changes recheck the device slot and remount the private workspace.
+  // Keep the existing Play transaction with this verified login through that check.
+  const checkout = usePlayCheckout(ready && planKnown && check?.owner === owner && check.status === 'ready' ? owner : null);
   if (fixtureWorkspace) return children;
   const settled = check?.owner === owner && check.paid === paid ? check.status : undefined;
   if (ready && planKnown && settled === 'ready' && access) {
-    return <DeviceRecordContext.Provider value={access}>{children}</DeviceRecordContext.Provider>;
+    return <DeviceRecordContext.Provider value={access}>
+      <PlayCheckoutContext.Provider value={checkout}>{children}</PlayCheckoutContext.Provider>
+    </DeviceRecordContext.Provider>;
   }
   if (!ready || (planKnown && !settled)) return <Boot/>;
   if (planKnown && settled === 'quota') return <StorageFull owner={owner} retry={retry}/>;

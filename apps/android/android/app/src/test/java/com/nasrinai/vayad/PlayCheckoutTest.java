@@ -20,7 +20,7 @@ public class PlayCheckoutTest {
         "month-1", "month-offer", "P1M", INFINITE_RECURRING, 4990000, PRICE);
     private static final PlayCheckout.Offer YEAR = new PlayCheckout.Offer(
         "year-1", "year-offer", "P1Y", INFINITE_RECURRING, 49990000, "49,99\u00a0€");
-    private final PlayCheckout checkout = new PlayCheckout(PRODUCT, "month-1", "year-1", ACCOUNT);
+    private final PlayCheckout checkout = new PlayCheckout("test", null, PRODUCT, "month-1", "year-1", ACCOUNT);
 
     @Test public void onlyTheReleaseAppFromPlayAndTheBundledPageCanStartCheckout() {
         assertTrue(PlayCheckout.allowed(APP, PLAY, HOME));
@@ -38,26 +38,55 @@ public class PlayCheckoutTest {
 
     @Test public void rejectsInvalidOrAmbiguousCatalogInput() {
         for (String product : new String[]{null, "", "a".repeat(41), "Product", "../other", "product\n"}) {
-            assertThrows(IllegalArgumentException.class, () -> new PlayCheckout(product, "m", "a", ACCOUNT));
+            assertThrows(IllegalArgumentException.class, () -> new PlayCheckout("test", null, product, "m", "a", ACCOUNT));
         }
         for (String plan : new String[]{null, "", "M", "1".repeat(64), "-monthly", "m_1", "m.a", "m\n"}) {
-            assertThrows(IllegalArgumentException.class, () -> new PlayCheckout(PRODUCT, plan, "a", ACCOUNT));
-            assertThrows(IllegalArgumentException.class, () -> new PlayCheckout(PRODUCT, "m", plan, ACCOUNT));
+            assertThrows(IllegalArgumentException.class, () -> new PlayCheckout("test", null, PRODUCT, plan, "a", ACCOUNT));
+            assertThrows(IllegalArgumentException.class, () -> new PlayCheckout("test", null, PRODUCT, "m", plan, ACCOUNT));
         }
-        assertThrows(IllegalArgumentException.class, () -> new PlayCheckout(PRODUCT, "m", "m", ACCOUNT));
+        assertThrows(IllegalArgumentException.class, () -> new PlayCheckout("test", null, PRODUCT, "m", "m", ACCOUNT));
         for (String account : new String[]{null, "", ACCOUNT + "1", ACCOUNT.substring(1), "g".repeat(64), "A".repeat(64)}) {
-            assertThrows(IllegalArgumentException.class, () -> new PlayCheckout(PRODUCT, "m", "a", account));
+            assertThrows(IllegalArgumentException.class, () -> new PlayCheckout("test", null, PRODUCT, "m", "a", account));
         }
     }
 
     @Test public void serverMustEnableTheExactCatalogForThisAccount() {
-        assertTrue(checkout.matches("test", "play", PRODUCT, "month-1", "year-1", ACCOUNT));
-        assertFalse(checkout.matches("off", "play", PRODUCT, "month-1", "year-1", ACCOUNT));
-        assertFalse(checkout.matches("test", "apple", PRODUCT, "month-1", "year-1", ACCOUNT));
-        assertFalse(checkout.matches("test", "play", PRODUCT + "_2", "month-1", "year-1", ACCOUNT));
-        assertFalse(checkout.matches("test", "play", PRODUCT, "monthly", "year-1", ACCOUNT));
-        assertFalse(checkout.matches("test", "play", PRODUCT, "month-1", "annual", ACCOUNT));
-        assertFalse(checkout.matches("test", "play", PRODUCT, "month-1", "year-1", "b".repeat(64)));
+        assertTrue(checkout.matches("test", null, "play", PRODUCT, "month-1", "year-1", ACCOUNT));
+        assertFalse(checkout.matches("off", null, "play", PRODUCT, "month-1", "year-1", ACCOUNT));
+        assertFalse(checkout.matches("test", null, "apple", PRODUCT, "month-1", "year-1", ACCOUNT));
+        assertFalse(checkout.matches("test", null, "play", PRODUCT + "_2", "month-1", "year-1", ACCOUNT));
+        assertFalse(checkout.matches("test", null, "play", PRODUCT, "monthly", "year-1", ACCOUNT));
+        assertFalse(checkout.matches("test", null, "play", PRODUCT, "month-1", "annual", ACCOUNT));
+        assertFalse(checkout.matches("test", null, "play", PRODUCT, "month-1", "year-1", "b".repeat(64)));
+    }
+
+    @Test public void theServerAndTheBridgeMustAgreeOnTheTrackAndPermissionToBuy() {
+        var live = new PlayCheckout("live", true, PRODUCT, "month-1", "year-1", ACCOUNT);
+        assertTrue(live.matches("live", true, "play", PRODUCT, "month-1", "year-1", ACCOUNT));
+        assertFalse(live.matches("live", false, "play", PRODUCT, "month-1", "year-1", ACCOUNT));
+        assertFalse(live.matches("live", null, "play", PRODUCT, "month-1", "year-1", ACCOUNT));
+        assertFalse(live.matches("test", null, "play", PRODUCT, "month-1", "year-1", ACCOUNT));
+        assertFalse(checkout.matches("live", true, "play", PRODUCT, "month-1", "year-1", ACCOUNT));
+        for (String mode : new String[]{null, "", "off", "LIVE", "real"}) {
+            assertThrows(IllegalArgumentException.class,
+                () -> new PlayCheckout(mode, true, PRODUCT, "month-1", "year-1", ACCOUNT));
+        }
+        for (Object flag : new Object[]{null, 1, "true", "false", "1"}) {
+            assertThrows(IllegalArgumentException.class,
+                () -> new PlayCheckout("live", flag, PRODUCT, "month-1", "year-1", ACCOUNT));
+        }
+        assertThrows(IllegalArgumentException.class,
+            () -> new PlayCheckout("test", true, PRODUCT, "month-1", "year-1", ACCOUNT));
+    }
+
+    @Test public void aRestoreOnlyCatalogCannotOfferPricesOrOpenThePlaySheet() {
+        var restore = new PlayCheckout("live", false, PRODUCT, "month-1", "year-1", ACCOUNT);
+        assertTrue(restore.matches("live", false, "play", PRODUCT, "month-1", "year-1", ACCOUNT));
+        assertFalse(restore.matches("live", true, "play", PRODUCT, "month-1", "year-1", ACCOUNT));
+        assertThrows(IllegalArgumentException.class, () -> restore.prices(List.of(YEAR, MONTH)));
+        assertEquals("purchased", restore.purchase(APP, List.of(ITEM), ACCOUNT, PURCHASED, "old").status);
+        var enabled = new PlayCheckout("live", true, PRODUCT, "month-1", "year-1", ACCOUNT);
+        assertEquals("month-offer", enabled.prices(List.of(YEAR, MONTH)).token("monthly", PRICE));
     }
 
     @Test public void exactLocalizedPriceAndPlanAreRequiredToLaunchTheSheet() {

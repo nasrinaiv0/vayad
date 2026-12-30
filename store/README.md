@@ -70,7 +70,7 @@ Apple counts data as collected when it leaves the device and we, or a company we
 | Other User Contact Info | Yes | A client's Messenger, Instagram and Telegram names, and the business's website | `Core/ClientCard.swift`, `Core/BusinessProfile.swift` |
 | Payment Info | Yes | The bank name, account name and number, and what a payment QR code says | `Core/BusinessProfile.swift`, `Core/PaymentMethods.swift` |
 | Other Financial Info | Yes | Amounts on invoices and the payments the person records | `Core/DraftCloud.swift`, `Core/ClientPages.swift` |
-| Purchase History | Yes | Store transaction identifiers and plan status used to verify and restore sandbox purchases | `Core/TestFlightStore.swift`, `services/api/store_checkout.py` |
+| Purchase History | Yes | Store transaction identifiers and plan status for verification, restoration and renewal. Live purchases use a separate account binding and server ledger. Test purchases do not grant live access | `Core/AppleStore.swift`, `services/api/store_checkout.py`, `services/api/store_delivery.py` |
 | Photos or Videos | Yes | The logo and a page background. A picture of a QR code is read on the device and never sent | `Core/BusinessProfile.swift`, `Core/InvoiceLogo.swift` |
 | Other User Content | Yes | Items, notes, terms, reminder wording and messages to Aries AI | `Core/DraftCloud.swift`, `Core/MessagePlans.swift`, `Core/AriesRequest.swift` |
 | Customer Support | Yes | Requests for a copy, a correction or deletion, reports of an AI answer, and emails to support | `Features/PrivacyCenter.swift`, `Features/ReportSheet.swift` |
@@ -105,6 +105,7 @@ The Android app is the web app in a shell, so it saves far more than the iPhone 
 | Address, Phone number | Optional | Business and client details | `202612070009_business_profiles.sql`, `202612060002_personal_clients.sql` |
 | Other info (personal) | Optional | Tax identification number | `202612070009_business_profiles.sql` |
 | User payment info | Optional | Bank name, account name and number, and what a payment QR code says | `202612070009_business_profiles.sql` |
+| Purchase history | Optional | Subscription status and dates, an account binding and encrypted Play token for verification, restoration and renewal | `20261230030000_store_subscriptions.sql` |
 | Other financial info | Optional | Amounts on invoices, payments the person records | `202612060001_personal_drafts.sql`, `20261223230000_client_profiles.sql` |
 | Contacts | Optional | Clients the person types in, with their messaging names. The app never reads the phone's contacts | `202612060002_personal_clients.sql`, `20261225120000_message_reminders.sql` |
 | Photos | Optional | A logo and a page background. The picture of a QR code is read on the device and never sent | `202612070009_business_profiles.sql` |
@@ -126,11 +127,11 @@ What a reviewer is likely to check, and where Vayad stands. **Missing** means do
 | 1.2 | AI apps filter bad content, let people report it and show how to reach us | Descriptions are checked before a picture is made. Every AI answer and design has *Report* in its menu, on iPhone too, and support is in the app |
 | 1.5 | An easy way to contact us, in the app and at the support link | `/support` works without an account or a script. *Support & about* in Settings |
 | 2.1(a) | Finished app, working links, demo account | **Blocked**. The owner will provide an ordinary dedicated account with complimentary Premium. Confirm full independent access on the signed build before submission. |
-| 2.3.1, 2.3.2 | Show only what the app offers, and say what needs a purchase | The texts and pictures show what every account gets (owner decision, 27 December 2026). **Open**: the app still has the *Compare plans* page, which describes Premium with the note *Purchases are unavailable here*, and picture 2 for iPhone and iPad shows the link to it. A reviewer can ask about it |
+| 2.3.1, 2.3.2 | Show only what the app offers, and say what needs a purchase | The public gallery covers the Free features. Confirm that each signed screenshot still matches the current design. Where Premium is shown, label it as a subscription and verify the localized product sheet. |
 | 2.3.6 | Honest age rating | Our terms say 18 and over. Answer the questions about AI and web access from the build |
 | 2.3.10 | Name no other mobile platform, in the app and in the texts and pictures of the store | The policies and the help leave those parts out in this app (`PlatformWords`), and the website keeps the full text. `tests/test_apple_base.py` checks it |
-| 3.1.1 | Unlock features only with in-app purchase | Nothing is sold anywhere yet. The app has no link to buy elsewhere. Tell the reviewer that QR codes on an invoice are how a client pays the business. They unlock nothing in Vayad |
-| 3.1.2 | Say what a subscription gives, its price and its length before asking | TestFlight can show localized prices, term, renewal, terms, privacy and Restore Purchases for approved test accounts. Verify on a signed build. Public purchases remain blocked. Apple manages cancellations and refunds. |
+| 3.1.1 | Unlock features only with in-app purchase | Commercial checkout defaults to off. Where enabled, use only StoreKit for in-app sales on Apple devices. Tell the reviewer that QR codes on an invoice are how a client pays the business. They unlock nothing in Vayad |
+| 3.1.2 | Say what a subscription gives, its price and its length before asking | The signed app and server must agree on the store environment. Check localized monthly and annual prices, renewal, terms, privacy, confirmation, restore, expiry and refund on the authorized build. TestFlight purchases cannot unlock production access. Public sales stay off pending approval. |
 | 4.2 | More than a website in a frame | A native SwiftUI app with widgets, Siri and on-device reading |
 | 4.8 | Another private way to sign in next to a social login | Sign in with Apple stands first, above "Continue with Google" and the email code |
 | 5.1.1(i) | Privacy policy in the app and in App Store Connect. It says what is collected, how long it is kept, and that companies we use protect it equally | Check every saved Privacy Policy URL against `https://vayad.nasrinai.com/privacy`. **Missing**: the equal protection sentence. It can go in once the provider agreements are accepted |

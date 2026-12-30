@@ -1,7 +1,7 @@
 import {useSyncExternalStore} from 'react';
 import type {components} from '../schema';
 
-export type PlayCatalog = components['schemas']['PlayCatalog'];
+export type PlayCatalog = components['schemas']['PlayCatalog'] | components['schemas']['LivePlayCatalog'];
 export type PlayTerm = 'annual' | 'monthly';
 export type PlayPrices = Record<PlayTerm,string>;
 type PlayResult = {status:'purchased';token:string} | {status:'empty'|'cancelled'|'pending'|'changed'|'wrongAccount'};

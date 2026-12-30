@@ -466,6 +466,38 @@ private final class MemoryVault: SessionVault, @unchecked Sendable {
         XCTAssertNotNil(SupportMail.contact())
     }
 
+    func testStoreRefreshBypassesThePlanCacheAndNeverCrossesLogins() async throws {
+        let checks = Counter()
+        let app = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(400) }, paid: {
+            await checks.add()
+            switch await checks.count {
+            case 1, 3, 5: return false
+            case 2: return true
+            default: throw URLError(.notConnectedToInternet)
+            }
+        })
+        defer { app.logout() }
+        await signIn(app, as: person)
+        let login = try XCTUnwrap(app.grant?.login)
+        XCTAssertFalse(app.premium)
+        let purchase = await app.refreshStorePlan(for: login)
+        XCTAssertEqual(purchase, true)
+        XCTAssertTrue(app.premium)
+        let revoke = await app.refreshStorePlan(for: login)
+        XCTAssertEqual(revoke, false)
+        XCTAssertFalse(app.premium)
+        let outage = await app.refreshStorePlan(for: login)
+        XCTAssertNil(outage)
+        app.logout()
+        await signIn(app, as: person)
+        XCTAssertNotEqual(app.grant?.login, login)
+        let late = await app.refreshStorePlan(for: login)
+        XCTAssertNil(late)
+        let received = await checks.count
+        XCTAssertEqual(received, 5)
+        XCTAssertFalse(app.premium)
+    }
+
     func testDowngradeKeepsTheOpenInvoiceInTheOnlyFreeSpot() async throws {
         let checks = Counter()
         let app = try account(service: ServiceStub.service(Self.provider), renew: { _ in throw APIError.server(400) }, paid: {

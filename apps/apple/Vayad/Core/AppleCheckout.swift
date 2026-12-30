@@ -1,48 +1,23 @@
 import Foundation
 import Observation
 
-enum AppleTerm: String, Codable, Sendable { case monthly, annual }
-
-struct ApplePlans: Equatable, Sendable {
-    let account: UUID
-    let group, monthly, annual: String
-
-    func term(for product: String) -> AppleTerm? {
-        if product == monthly { return .monthly }
-        if product == annual { return .annual }
-        return nil
-    }
-}
-
 struct AppleOffer: Equatable, Sendable {
     let term: AppleTerm
-    let product, price: String
-}
-
-struct AppleOrder {
-    let account: UUID?
-    let product, original, transaction: String
-    let sandbox: Bool
-    let finish: @MainActor () async -> Void
+    let product, price, currency: String
 }
 
 enum AppleOrderResult { case purchased(AppleOrder), pending, cancelled }
 
-struct AppleTestReceipt: Decodable {
-    let mode: String
-    let plan: AppleTerm
-    let state: String
-    let active: Bool
-}
-
-/// One client per verified login. The native store owns the sheet. Only the server confirms an order.
+/// One client per verified login. StoreKit owns the payment sheet. Only the server confirms access.
 @MainActor protocol AppleCheckoutClient: AnyObject {
     var valid: Bool { get }
+    var premium: Bool { get }
     func catalog() async throws -> ApplePlans?
     func offers(_ plans: ApplePlans) async throws -> [AppleOffer]
     func buy(_ offer: AppleOffer, account: UUID) async throws -> AppleOrderResult
     func purchases(sync: Bool) async throws -> [AppleOrder]
-    func verify(_ order: AppleOrder) async throws -> AppleTestReceipt
+    func verify(_ order: AppleOrder) async throws -> AppleReceipt
+    func refreshPlan() async throws -> Bool
 }
 
 @Observable @MainActor final class AppleCheckout {
@@ -50,28 +25,35 @@ struct AppleTestReceipt: Decodable {
         case hidden, loading, ready, changed, unavailable, purchasing, restoring, pending
         case cancelled, verified(AppleTerm), inactive, empty, retry, wrongAccount
     }
+    private(set) var selectionID = UUID()
     private(set) var status: Status = .hidden
     private(set) var offers: [AppleOffer] = []
+    private(set) var busy = false
     private var plans: ApplePlans?
+    private var pendingProduct: String?
     @ObservationIgnored private var client: (any AppleCheckoutClient)?
-    @ObservationIgnored private var checking = Set<String>()
+    @ObservationIgnored private var updates: [AppleOrder] = []
     @ObservationIgnored private var completed = Set<String>()
 
-    var busy: Bool { status == .purchasing || status == .restoring || status == .loading }
+    var mode: AppleStoreMode? { plans?.mode }
+    var restoreOnly: Bool { plans?.purchasable != true || client?.premium != false }
     var canBuy: Bool {
-        guard !busy, !offers.isEmpty else { return false }
+        guard !busy, !restoreOnly, client?.valid == true, pendingProduct == nil, !offers.isEmpty else { return false }
         switch status {
-        case .verified, .pending, .retry, .wrongAccount, .hidden, .unavailable: return false
-        default: return true
+        case .ready, .changed, .cancelled, .inactive, .empty: return true
+        default: return false
         }
     }
 
     func reset() {
+        selectionID = UUID()
         status = .hidden
         offers = []
         plans = nil
+        pendingProduct = nil
+        busy = false
         client = nil
-        checking.removeAll()
+        updates.removeAll()
         completed.removeAll()
     }
 
@@ -79,34 +61,62 @@ struct AppleTestReceipt: Decodable {
         client === shop && shop.valid && !Task.isCancelled
     }
 
+    /// StoreKit can publish the result while the sheet is still open. Drain those changes last,
+    /// including revocations for an already finished transaction, without carrying them to another login.
+    private func perform(_ shop: any AppleCheckoutClient, _ action: () async throws -> Void) async {
+        guard !busy, current(shop) else { return }
+        busy = true
+        defer { if client === shop { busy = false } }
+        do { try await action() }
+        catch { if current(shop) { status = .retry } }
+        while current(shop), !updates.isEmpty {
+            await verify(updates.removeFirst(), from: shop)
+        }
+    }
+
     func load(_ shop: any AppleCheckoutClient) async {
         reset()
         client = shop
-        do {
-            guard let catalog = try await shop.catalog(), current(shop) else { return }
+        await perform(shop) {
+            guard let catalog = try? await shop.catalog(), current(shop) else { return }
             plans = catalog
             status = .loading
-            let choices = try await shop.offers(catalog)
-            guard current(shop) else { return }
-            offers = choices
-        } catch {
-            guard current(shop), plans != nil else { return }
+            if !restoreOnly {
+                let choices = try? await shop.offers(catalog)
+                guard current(shop) else { return }
+                offers = choices ?? []
+            }
+            try await recover(shop, sync: false)
+            if current(shop), status == .loading {
+                status = !restoreOnly && offers.isEmpty ? .unavailable : .ready
+            }
         }
-        await recover(shop, sync: false)
-        if current(shop), status == .loading { status = offers.isEmpty ? .unavailable : .ready }
     }
 
-    func buy(_ term: AppleTerm) async {
-        guard canBuy, let shop = client, current(shop), let plans,
-              let selected = offers.first(where: { $0.term == term }) else { return }
-        status = .purchasing
-        do {
-            // Check the switch, account and displayed price again just before opening the sheet.
-            let latest = try await shop.catalog()
-            guard current(shop) else { return }
-            guard latest == plans else { reset(); return }
+    /// Sales may close without blocking a restore. A different account, product or environment
+    /// invalidates everything on the sheet, including the earlier consent.
+    private func recheck(_ shop: any AppleCheckoutClient) async throws -> ApplePlans? {
+        let latest = try await shop.catalog()
+        guard current(shop) else { return nil }
+        guard let latest, let plans, latest.account == plans.account, latest.mode == plans.mode,
+              latest.group == plans.group, latest.monthly == plans.monthly, latest.annual == plans.annual else {
+            reset()
+            return nil
+        }
+        self.plans = latest
+        if restoreOnly { offers = [] }
+        return latest
+    }
+
+    func buy(_ selected: AppleOffer, selectionID: UUID) async {
+        guard selectionID == self.selectionID, canBuy, let shop = client, offers.contains(selected) else { return }
+        await perform(shop) {
+            status = .purchasing
+            guard let plans = try await recheck(shop) else { return }
+            guard !restoreOnly else { status = .ready; return }
             let choices = try await shop.offers(plans)
             guard current(shop) else { return }
+            guard !restoreOnly else { offers = []; status = .ready; return }
             offers = choices
             guard choices.contains(selected) else {
                 status = choices.isEmpty ? .unavailable : .changed
@@ -116,55 +126,53 @@ struct AppleTestReceipt: Decodable {
             guard current(shop) else { return }
             switch result {
             case .cancelled: status = .cancelled
-            case .pending: status = .pending
-            case .purchased(let order): await updated(order, from: shop)
+            case .pending:
+                pendingProduct = selected.product
+                status = .pending
+            case .purchased(let order): await verify(order, from: shop)
             }
-        } catch {
-            if current(shop) { status = .retry }
         }
     }
 
-    func restore() async {
-        guard !busy, let shop = client, current(shop), let plans else { return }
-        let pending = status == .pending
-        status = .restoring
-        do {
-            let latest = try await shop.catalog()
-            guard current(shop) else { return }
-            guard latest == plans else { reset(); return }
-            await recover(shop, sync: true)
-            if pending, current(shop), status == .empty { status = .pending }
-        } catch {
-            if current(shop) { status = .retry }
+    func restore(selectionID: UUID) async {
+        guard selectionID == self.selectionID, let shop = client, plans != nil else { return }
+        await perform(shop) {
+            status = .restoring
+            guard try await recheck(shop) != nil else { return }
+            try await recover(shop, sync: true)
         }
     }
 
-    private func recover(_ shop: any AppleCheckoutClient, sync: Bool) async {
-        do {
-            let orders = try await shop.purchases(sync: sync)
-            guard current(shop) else { return }
-            if orders.isEmpty && sync { status = .empty }
-            for order in orders where current(shop) { await updated(order, from: shop) }
-        } catch {
-            if current(shop) { status = .retry }
-        }
+    private func recover(_ shop: any AppleCheckoutClient, sync: Bool) async throws {
+        let orders = try await shop.purchases(sync: sync)
+        guard current(shop) else { return }
+        if orders.isEmpty && sync { status = pendingProduct == nil ? .empty : .pending }
+        for order in orders where current(shop) { await verify(order, from: shop) }
     }
 
     func updated(_ order: AppleOrder, from shop: any AppleCheckoutClient) async {
+        guard current(shop), plans != nil else { return }
+        if busy { updates.append(order); return }
+        await perform(shop) { await verify(order, from: shop) }
+    }
+
+    private func verify(_ order: AppleOrder, from shop: any AppleCheckoutClient) async {
         guard current(shop), let plans else { return }
-        guard order.sandbox, let term = plans.term(for: order.product) else {
-            if busy { status = .retry }
-            return
-        }
         guard order.account == plans.account else { status = .wrongAccount; return }
-        guard checking.insert(order.transaction).inserted else { return }
-        defer { if client === shop { checking.remove(order.transaction) } }
+        guard plans.lookup(order) != nil, let term = plans.term(for: order.product) else { status = .retry; return }
         do {
             let receipt = try await shop.verify(order)
             guard current(shop) else { return }
-            guard receipt.mode == "test", receipt.plan == term else { status = .retry; return }
+            guard receipt.mode == plans.mode, receipt.plan == term, receipt.consistent else { status = .retry; return }
+            if plans.mode == .live {
+                let paid = try await shop.refreshPlan()
+                guard current(shop) else { return }
+                // An inactive Apple subscription can coexist with a separate grant.
+                guard !receipt.active || paid else { status = .retry; return }
+            }
             if completed.insert(order.transaction).inserted { await order.finish() }
             guard current(shop) else { return }
+            if pendingProduct == order.product { pendingProduct = nil }
             status = receipt.active ? .verified(term) : .inactive
         } catch {
             // Leave it unfinished. StoreKit replays it after a restart or a restore.

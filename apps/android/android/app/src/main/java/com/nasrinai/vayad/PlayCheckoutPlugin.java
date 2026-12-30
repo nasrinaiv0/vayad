@@ -32,11 +32,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import org.json.JSONException;
 
-/** Play license tests only. The server verifies and acknowledges the order. No local entitlement. */
+/** Both tracks use the private catalog. Only the server may verify, acknowledge and grant access. */
 @Keep
 @CapacitorPlugin(name = "VayadPlayCheckout")
 public final class PlayCheckoutPlugin extends Plugin {
-    private static final String ERROR_MESSAGE = "Google Play test checkout is unavailable.";
+    private static final String ERROR_MESSAGE = "Google Play checkout is unavailable.";
     private static final int REQUEST_LIMIT = 25_000;
     private static final int SHEET_LIMIT = 180_000;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -107,12 +107,12 @@ public final class PlayCheckoutPlugin extends Plugin {
             this.call = call;
             this.action = action;
             var data = call.getData();
-            int count = action == Action.BUY ? 6 : 4;
-            if (data.has("mode") && "test".equals(call.getString("mode"))) count++;
-            if (data.has("store") && "play".equals(call.getString("store"))) count++;
-            if (data.length() != count) throw new IllegalArgumentException();
-            checkout = new PlayCheckout(call.getString("product"), call.getString("monthly"),
-                call.getString("annual"), call.getString("account"));
+            int count = action == Action.BUY ? 8 : 6;
+            if (data.has("purchasable")) count++;
+            if (!"play".equals(call.getString("store")) || data.length() != count) throw new IllegalArgumentException();
+            checkout = new PlayCheckout(call.getString("mode"), data.opt("purchasable"), call.getString("product"),
+                call.getString("monthly"), call.getString("annual"), call.getString("account"));
+            if (action != Action.RESTORE && !checkout.canBuy()) throw new IllegalArgumentException();
             if (action == Action.BUY) PlayCheckout.checkSelection(call.getString("plan"), call.getString("price"));
             source = installer();
             vault = (SecureSessionPlugin) bridge.getPlugin("VayadSecureSession").getInstance();

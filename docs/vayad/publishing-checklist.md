@@ -1,6 +1,6 @@
 # Vayad publishing checklist
 
-**29 December 2026 · Codex · Release on hold**
+**30 December 2026 · Codex · Release on hold**
 
 **Hold the entire release until paid features and store billing are verified.** [Draft PR #73](https://github.com/nasrinaiv0/vayad/pull/73) combines eight workstreams on main 7faf1e19. Checked items indicate implementation or a specific test. Production activation, signing and store submission still require approval.
 
@@ -39,11 +39,15 @@
 - [x] Add authenticated [test catalog and verification routes](store-test-builds.md). Check Apple transaction identity, Play license-test status, acknowledgment and restore with synthetic data. No live grant.
 - [x] Add the StoreKit 2 sandbox client and Google Play Billing bridge with account checks. Verify the core purchase state machines against synthetic test data. Signed builds remain untested.
 - [x] Show localized Play prices for approved test accounts in the installed app. Require license tester confirmation. Test cancellation, changed prices, pending orders, recovery, verification failure, wrong account and restore against a simulated Play bridge. Web and unapproved accounts keep the preview.
-- [ ] Configure monthly and annual products, localized prices and terms. Verify checkout, restore, server verification, Apple completion and Play acknowledgment in signed store builds. Implement live entitlement delivery, verified renewal notifications and durable reconciliation. Reflect cancellations at the store-confirmed end of access and process verified revocations. Apple and Google handle store refunds and cancellations. Test Free limits, one versus three accounts, upgrades, expiry, offline access and cross-device recovery. Use TestFlight and the Play internal track for checkout tests. Keep public sales off until the [store test matrix](play-billing-sandbox.md#release-acceptance-record--29-december-2026) passes.
+- [x] Add the [commercial verification path](store-lifecycle.md) behind independent switches. Exercise account binding, signed notices, fresh provider status, duplicate and late events, linked purchases, retry after an acknowledgment failure, cancellation, grace, expiry and revocation with synthetic records. Keep new sales off by default.
+- [x] Verify private store records and account data exports on PostgreSQL. Rehearse both fresh and restored installations, account erasure, protected grants, replacement purchases and competing claims under a restricted login.
+- [x] Wire native subscription confirmation to the signed-in account and a fresh server check. Test that pausing new sales leaves restore available. Check the initial Play lookup and a single verification per user restore across a Free to Premium change.
+- [ ] Configure monthly and annual products, localized prices and terms. Verify checkout, restore, server verification, Apple completion and Play acknowledgment in signed store builds. Verify deployed renewal notifications, acknowledgment and reconciliation after an outage. Check cancellation through the paid period and immediate revocation where required. Apple and Google handle store refunds and cancellations. Test Free limits, one versus three accounts, upgrades, expiry, offline access and cross-device recovery. Use TestFlight and the Play internal track for checkout tests. Keep public sales off until the [store test matrix](play-billing-sandbox.md#release-acceptance-record--29-december-2026) passes.
 
 ## 5. Invoice automation and AI
 
 - [x] Recheck the saved invoice and outstanding balance before claiming a reminder. Keep missing or stale records from sending. Exercise mock mail, duplicate send prevention, payment holds, consent and a simulated AI answer.
+- [x] Rehearse [reminder delivery](delivery-acceptance.md) with two database connections and simulated providers. Check concurrent payment recording and removal, partial balances, off-thread STOP, held recipients, date changes, credential replacement, retry limits and lost delivery responses.
 - [ ] Test payment changes during delivery, retries, bounces, consent withdrawal and real provider responses in an authorized environment. Verify Android AI with the live service. Confirm group and recurring schedules, time zones, cancellation and history. Keep external messaging off pending acceptance.
 
 ## 6. Payments
@@ -72,11 +76,15 @@ The candidate now separates the production owner and invoice app modules. Local 
 
 Public health, support, terms, privacy and account deletion responded with HTTP 200 on the live deployment at 7faf1e19. Both /owner and /owner/ returned 404. Public service reports showed AI configuration, preview automation and inactive live messaging and payments. No AI response, real delivery or payment was tested.
 
-The hosted migration list ended at `follow_up_invoice`. Apply `20261228030000_account_recovery.sql` before `20261229101500_owner_releases.sql` only after approval. The Vercel variable inventory showed scheduler and mail key names, with deletion enablement, worker connection and Apple revocation keys absent. Names alone do not verify values. See [worker requirements](account-recovery-handoff.md).
+The hosted migration list ended at `follow_up_invoice`. The candidate requires [four forward migrations](store-lifecycle.md#before-any-change) after a verified backup and approval. Apply account recovery, owner releases, store subscriptions and follow-up delivery in order. The Vercel variable inventory showed scheduler and mail key names, with deletion enablement, worker connection and Apple revocation keys absent. Names alone do not verify values. See [worker requirements](account-recovery-handoff.md).
 
 ## Evidence and handoff
 
-The API suite passed 1,946 tests with three warnings. Static checks passed across 180 typed files including the deletion rehearsal. A new PostgreSQL database passed the owner, release, subscription, recovery and due-deletion suites. The upgraded fixture also passed the grant and worker rehearsals. Check the current commit’s [hosted results](https://github.com/nasrinaiv0/vayad/pull/73/checks) separately.
+On 30 December the integrated local candidate passed 2,029 API tests, Ruff, strict Python checks across 187 files, TypeScript and regeneration of the public API, client types and design tokens. The store asset checker passed. The repository suite passed all 201 checks. Both the clean 69-migration database and a restored earlier database passed on PostgreSQL 17.12. The signed-store rows in the [matrix](play-billing-sandbox.md#release-acceptance-record--29-december-2026) remain open.
+
+The browser tests passed 18 Google Play scenarios with a simulated native bridge and 13 reminder scenarios. An additional run covered data exports, recurring schedules, navigation and weather. The local Android build used synthetic authentication, passed 32 JVM tests and produced a debug APK and an unsigned release bundle. The Android package audit returned zero advisories after updating tar and minimatch. The Python audit retained the approved Pillow exception. Swift parsed for both targets and a portable harness passed 42 cases with test doubles. These results do not cover a signed install, the App Store or the Play internal track.
+
+The earlier baseline API suite passed 1,946 tests with three warnings. Static checks passed across 180 typed files including the deletion rehearsal. A new PostgreSQL database passed the owner, release, subscription, recovery and due-deletion suites. The upgraded fixture also passed the grant and worker rehearsals. Check the current commit’s [hosted results](https://github.com/nasrinaiv0/vayad/pull/73/checks) separately.
 
 The initial integration passed the production web build, Android unsigned package build (137 Gradle tasks, 14 native tests), iOS and macOS Swift parsing, 15 focused browser checks, 189 repository checks with one skip, migration inventory, and isolated PostgreSQL owner, subscription and recovery suites. The combined candidate passed 80 Chromium cases for access, device limits and sharing. All 24 console cases passed after adding two billing-source regressions. The automation branch passed 130 focused mail and runner tests plus the disposable mailbox integration. The Android build used synthetic configuration. Apple parsing is not an Xcode build. No production migration, live email, customer payment or store submission was performed.
 

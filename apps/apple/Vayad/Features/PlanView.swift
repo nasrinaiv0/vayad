@@ -8,10 +8,11 @@ struct PlanView: View {
     var body: some View {
         SettingsForm {
             Section { top.frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
-            #if os(iOS)
-            TestFlightPlans(checkout: account.testFlight.checkout)
-            #endif
             SettingsGroup("Terms and privacy") { SubscriptionLinks() }
+            #if os(iOS)
+            AppleStorePlans(checkout: account.appleStore.checkout)
+                .id(account.appleStore.checkout.selectionID)
+            #endif
             SettingsGroup("Compare plans") { PlanComparison() }
             SettingsGroup("Inside Premium", note: purchaseNote) {
                 VayadRow("Your brand on every page", detail: "Pick a design, then change its colors, headings and artwork.", icon: .palette)
@@ -32,14 +33,14 @@ struct PlanView: View {
         .innerPage("Plans")
         #if os(iOS)
         .task(id: account.grant?.login) {
-            if account.testFlight.checkout.status == .hidden { account.testFlight.start(account, retry: true) }
+            if account.appleStore.checkout.status == .hidden { account.appleStore.start(account, retry: true) }
         }
         #endif
     }
 
     private var purchaseNote: LocalizedStringKey? {
         #if os(iOS)
-        if account.testFlight.checkout.status != .hidden { return nil }
+        if account.appleStore.checkout.status != .hidden { return nil }
         #endif
         return "Purchases are unavailable here."
     }

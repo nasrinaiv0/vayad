@@ -74,5 +74,6 @@
 .play-actions { display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; gap:10px; width:min(100%,450px); }
 .play-actions .premium-fine { margin:0; line-height:1.45; }
 .play-actions [role=status] { font-weight:var(--weight-action); font-size:var(--label-size); }
-.play-tester { display:flex; align-items:center; gap:12px; min-height:48px; background:var(--surface-2); border-radius:16px; padding:12px; }
-.play-tester input { flex:none; width:22px; height:22px; margin:0; }
+.play-consent { display:flex; align-items:center; gap:12px; min-height:48px; background:var(--surface-2); border-radius:16px; padding:12px; }
+.play-consent input { flex:none; width:22px; height:22px; margin:0; }
+:root[data-android] .play-actions .button { min-height:48px; }

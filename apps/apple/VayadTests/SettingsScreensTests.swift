@@ -139,6 +139,25 @@ import XCTest
         try await picture("plans-large", shown(PlanView(), paid).environment(\.dynamicTypeSize, .accessibility2))
     }
 
+    func testTheStoreOptions() async throws {
+        let free = try await account(paid: false)
+        defer { free.logout() }
+        let checkout = AppleCheckout()
+        let store = TestShop()
+        store.production()
+        await checkout.load(store)
+        let panel = shown(SettingsForm { AppleStorePlans(checkout: checkout) }, free)
+        try await picture("store-prices", panel)
+        try await picture("store-large", dark: true, on: .narrow, panel.environment(\.dynamicTypeSize, .accessibility2))
+        store.purchasable = false
+        await checkout.load(store)
+        try await picture("store-restore", panel)
+        await checkout.load(TestShop())
+        try await picture("store-test", dark: true, panel)
+        XCTAssertEqual(store.attempts, 0)
+        XCTAssertEqual(store.syncs, 0)
+    }
+
     func testTheBusinessAndItsTerms() async throws {
         let paid = try await account(paid: true)
         defer { paid.logout() }

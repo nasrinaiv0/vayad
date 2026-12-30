@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 30 December 2026 — Tie store purchases to the active login and keep restore available
+
+Codex committed the native clients against the store API in 53aebef1. The Play restore regression occurs when DeviceGate rechecks a changed plan. Keep its listener outside the remounted private profile and retain the assertion for one verification. Both clients support restore while sales are paused. Keep publication on hold. The [checklist](publishing-checklist.md) and [store rollout guide](store-lifecycle.md) identify remaining device, provider, backup and approval work. Android packaging used synthetic configuration and produced no signed release. The repository suite passed all 201 checks. Check the exact GitHub revision and hosted macOS jobs before citing Apple simulator results.
+
 ## 30 December 2026 — Protect subscription access and reminder delivery
 
 The API, SQL, native and web contracts now include store mode, purchase permission, restore, delivery protection and account export. Read [store-lifecycle.md](store-lifecycle.md), [delivery-acceptance.md](delivery-acceptance.md) and [publishing-checklist.md](publishing-checklist.md) before enabling any switch. The previous checkout-only handoff predates the production verification path. The release remains held. Codex verified 2,029 API cases, Python checks on 187 files, isolated clean and restored databases, account erasure and competing receipt claims. Production remains at 7faf1e19. Confirm backup recovery and obtain approval for all four migration files before the merge. Signed store acceptance, public metadata checks, provider permissions and an ordinary dedicated reviewer account are still outstanding. Never use store fixtures or a complimentary plan as proof of a commercial purchase.

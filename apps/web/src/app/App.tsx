@@ -1,4 +1,3 @@
-import {usePlayCheckout} from '../features/premium/usePlayCheckout';
 import {usePremiumDesigns, useSubscription} from '../lib/entitlement';
 import {DeviceWorkspace,PlanRequired} from '../features/device/DeviceWorkspace';
 import {Activity, lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
@@ -181,7 +180,6 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
   const {draft, dirty, replace, remember, reset, draftSender, draftLogo, invoiceTitle} = useDraft();
   const {state: profileState} = useProfile();
   const premium = usePremiumDesigns();
-  const checkout = usePlayCheckout(demoActive ? null : user?.id ?? null);
   const toast = useToast();
   const [prefs] = usePreferences();
   const [allowHelp, setAllowHelp] = useAiConsent(user?.id ?? null);
@@ -358,7 +356,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     case 'help': view = <Help onOpen={open}/>; break;
     case 'welcome': view = <FilmGate active={newcomer}>{!paid ? <DeviceSetup onClose={()=>goBack(beforeWelcome.current)}
       onStart={startInvoicing}/> : <Onboarding user={user} onDone={() => goBack(beforeWelcome.current)} onStart={startInvoicing}/>}</FilmGate>; break;
-    case 'premium': view = <Premium checkout={checkout} onClose={() => goBack(beforePremium.current)} onOpen={open}/>; break;
+    case 'premium': view = <Premium onClose={() => goBack(beforePremium.current)} onOpen={open}/>; break;
   }
 
   return <>

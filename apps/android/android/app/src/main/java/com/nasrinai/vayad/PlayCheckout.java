@@ -2,31 +2,31 @@ package com.nasrinai.vayad;
 
 import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
-import java.net.URI;
 import java.util.List;
+import java.util.Objects;
 
-/** One request for the two base plans in the signed-in user's private test catalog. */
+/** One request for the two base plans in the signed-in user’s private catalog. */
 final class PlayCheckout {
     static final String APP = "com.nasrinai.vayad";
     static final String ORIGIN = "https://vayad.nasrinai.com";
     private static final String PLAN = "[a-z0-9][a-z0-9-]{0,62}";
+    private final String mode;
+    private final Boolean purchasable;
     final String product;
     final String account;
     private final String monthly;
     private final String annual;
 
     static boolean allowed(String app, String installer, String page) {
-        if (!APP.equals(app) || !"com.android.vending".equals(installer)
-                || page == null || !page.startsWith(ORIGIN + "/")) return false;
-        try {
-            String path = URI.create(page).getRawPath();
-            return "/".equals(path) || "/index.html".equals(path);
-        } catch (IllegalArgumentException error) {
-            return false;
-        }
+        return APP.equals(app) && "com.android.vending".equals(installer) && ApiOrigin.appPage(page);
     }
 
-    PlayCheckout(String product, String monthly, String annual, String account) {
+    PlayCheckout(String mode, Object purchasable, String product, String monthly, String annual, String account) {
+        // Only the original test contract omits the sales switch. Live always has an explicit boolean.
+        if (("test".equals(mode) && purchasable == null) || ("live".equals(mode) && purchasable instanceof Boolean)) {
+            this.mode = mode;
+            this.purchasable = (Boolean) purchasable;
+        } else throw new IllegalArgumentException();
         if (product == null || !product.matches("[a-z0-9][a-z0-9._]{0,39}")
                 || monthly == null || !monthly.matches(PLAN) || monthly.equals(annual)
                 || annual == null || !annual.matches(PLAN)
@@ -37,9 +37,14 @@ final class PlayCheckout {
         this.account = account;
     }
 
-    boolean matches(Object mode, Object store, Object product, Object monthly, Object annual, Object account) {
-        return "test".equals(mode) && "play".equals(store) && this.product.equals(product)
+    boolean matches(Object mode, Boolean purchasable, Object store, Object product, Object monthly, Object annual, Object account) {
+        return this.mode.equals(mode) && Objects.equals(this.purchasable, purchasable)
+            && "play".equals(store) && this.product.equals(product)
             && this.monthly.equals(monthly) && this.annual.equals(annual) && this.account.equals(account);
+    }
+
+    boolean canBuy() {
+        return !Boolean.FALSE.equals(purchasable);
     }
 
     private static boolean validPrice(String price) {
@@ -64,6 +69,7 @@ final class PlayCheckout {
     }
 
     Prices prices(List<Offer> offers) {
+        if (!canBuy()) throw new IllegalArgumentException();
         Offer month = null;
         Offer year = null;
         for (Offer offer : offers) {

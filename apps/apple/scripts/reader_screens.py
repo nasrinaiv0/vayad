@@ -73,6 +73,8 @@ SCREENS = {
         "settings-recovery-verify", "settings-recovery-processing", "settings-recovery-offline"),
     "SettingsScreensTests/testAfterSchedulingDeletion": ("settings-recovery-scheduled",),
     "SettingsScreensTests/testABusinessOnThisDeviceOnly": ("settings-business-free",),
+    "SettingsScreensTests/testTheStoreOptions": (
+        "settings-store-prices", "settings-store-large", "settings-store-restore", "settings-store-test"),
     "SettingsScreensTests/testThePagesOfSettings": (
         "settings-appearance-dark", "settings-appearance-small", "settings-appearance", "settings-defaults",
         "settings-automation", "settings-region", "settings-lock", "settings-devices",

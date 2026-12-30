@@ -117,11 +117,12 @@ class AppStoreConnect(unittest.TestCase):
 
 
 class StoreKitIntegration(unittest.TestCase):
-    def test_sandbox_is_required_at_app_and_transaction_level(self):
+    def test_apple_installation_and_transaction_must_match_the_selected_track(self):
         root = store_check.STORE.parent / "apps/apple/Vayad"
-        store = (root / "Core/TestFlightStore.swift").read_text()
+        store = (root / "Core/AppleStore.swift").read_text()
         self.assertIn("AppTransaction.shared", store)
         self.assertGreaterEqual(store.count(".environment == .sandbox"), 2)
+        self.assertGreaterEqual(store.count(".environment == .production"), 2)
         self.assertIn("subscriptionGroupID", store)
         self.assertIn("subscriptionPeriod", store)
         self.assertIn("appAccountToken(", store)
@@ -133,8 +134,8 @@ class StoreKitIntegration(unittest.TestCase):
         self.assertNotIn("UserDefaults", store)
         self.assertNotIn("print(", store)
         plans = (root / "Features/PlanView.swift").read_text()
-        self.assertIn("TestFlightPlans(", plans)
-        panel = (root / "Features/TestFlightPlans.swift").read_text()
+        self.assertIn("AppleStorePlans(", plans)
+        panel = (root / "Features/AppleStorePlans.swift").read_text()
         for text in ["Vayad Premium", "Restore Purchases", "per month", "per year", "renew", "TestFlight"]:
             self.assertIn(text, panel)
 
