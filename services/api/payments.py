@@ -25,6 +25,7 @@ import segno
 
 from .automation import missed_run
 from .invoicing import payment_status
+from .provider_json import provider_object
 from .store import Assignment, Certainty, Invoice, State, Store
 
 PORTAL_TTL = timedelta(days=60)
@@ -153,11 +154,9 @@ class PaymentProvider(Protocol):
 
 def _parse_event(provider: str, body: bytes) -> ProviderEvent:
     try:
-        data = json.loads(body)
-    except (ValueError, RecursionError) as exc:
-        raise SignatureError("Malformed event") from exc
-    if not isinstance(data, dict):
-        raise SignatureError("Malformed event")
+        data = provider_object(body)
+    except ValueError:
+        raise SignatureError("Malformed event") from None
     allowed = {"payment.pending", "payment.paid", "payment.failed", "payment.refunded",
                "payment.disputed", "payment.dispute_closed"}
     kind = data.get("type")
@@ -201,9 +200,14 @@ class HmacSignedProvider:
     def verify(self, headers: dict[str, str], body: bytes, now: datetime) -> ProviderEvent:
         if len(body) > MAX_EVENT_BYTES:
             raise SignatureError("Event too large")
-        raw = {k.lower(): v for k, v in headers.items()}.get(self._header, "")
-        parts = dict(p.split("=", 1) for p in raw.split(",") if "=" in p)
-        t, sig = parts.get("t", ""), parts.get("v1", "")
+        values = [v for k, v in headers.items() if k.lower() == self._header]
+        if len(values) != 1 or len(values[0]) > 256:
+            raise SignatureError("Invalid signature header")
+        parts = [part.strip().partition("=") for part in values[0].split(",")]
+        if len(parts) != 2 or {name for name, _, _ in parts} != {"t", "v1"}:
+            raise SignatureError("Invalid signature fields")
+        fields = {name: value for name, _, value in parts}
+        t, sig = fields["t"], fields["v1"]
         # Malformed input is a signature failure (401), never an unhandled error (500).
         if not TIMESTAMP.fullmatch(t) or not SIGNATURE.fullmatch(sig):
             raise SignatureError("Missing signature")
@@ -256,17 +260,41 @@ def _cancel_collection(s: State, invoice_id: str, reason: str) -> int:
     return count
 
 
+def _fingerprint(*facts: object) -> str:
+    return hashlib.sha256(json.dumps(facts, separators=(",", ":")).encode()).hexdigest()
+
+
+def _event_replay(store: Store, s: State, previous: dict[str, Any], event_key: str,
+                  fingerprint: str, now: datetime) -> Outcome:
+    if previous.get("fingerprint") == fingerprint:
+        return _refund_replay(s, previous)
+    # Tie a conflict only to the original trusted workspace. Keep its evidence immutable.
+    if workspace := previous.get("workspace_id"):
+        detail = {"event_key": event_key, "fingerprint": fingerprint}
+        if not any(a["action"] == "payment.replay_conflict" and a["detail"] == detail
+                   and a["workspace_id"] == workspace for a in s.audit):
+            store.audit(s, workspace_id=workspace, actor="provider", action="payment.replay_conflict",
+                        at=now, detail=detail)
+    return "review"
+
+
 def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
               now: datetime) -> Outcome:
     """Apply one verified event atomically. ``merchants`` maps workspace -> merchant id."""
     with store.transaction() as s:
         key = (event.provider, event.merchant_id, event.event_id)
+        # Inquiries can have a newer updated-at time on retry. Compare the financial
+        # facts, independent of JSON formatting, delivery time or signature rotation.
+        fingerprint = _fingerprint(event.type, event.payment_id, event.portal_reference,
+                                   event.amount_minor, event.currency, event.checkout_id,
+                                   event.checkout_reference, event.refund_id)
         if previous := s.payment_events.get(key):
-            return _refund_replay(s, previous)
+            return _event_replay(store, s, previous, _fingerprint(*key), fingerprint, now)
         pid = payment_key(event.provider, event.merchant_id, event.payment_id)
         link = s.portal_links.get(event.portal_reference)
         inv = s.invoices.get(link["invoice_id"]) if link else None
         entry: dict[str, Any] = {"type": event.type, "received_at": now, "outcome": "rejected"}
+        entry["fingerprint"] = fingerprint
         s.payment_events[key] = entry
         if link is None or inv is None:
             return "rejected"
@@ -278,6 +306,7 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
                         at=now, detail={"event_id": event.event_id})
             return "rejected"
 
+        entry["workspace_id"] = ws_id
         payment = s.payments.get(pid)
         if payment is not None and payment["invoice_id"] != inv.id:
             store.audit(s, workspace_id=ws_id, actor="provider", action="payment.invoice_mismatch",
@@ -316,23 +345,42 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
             note("payment.review", f"Payment in {event.currency} needs review", "provider_reported")
             return "review"
 
+        if event.type in ("payment.pending", "payment.failed") and payment and (
+            event.type == "payment.pending" or payment["status"] != "pending"
+        ):
+            # A stale attempt notification must not reopen a hold or mislead the timeline.
+            entry["outcome"] = "duplicate"
+            return "duplicate"
         if event.type == "payment.pending":
-            if payment is None:
-                s.payments[pid] = {"invoice_id": inv.id, "status": "pending",
-                                   "amount_minor": event.amount_minor}
+            s.payments[pid] = {"invoice_id": inv.id, "status": "pending",
+                               "amount_minor": event.amount_minor}
             entry["outcome"] = "recorded"
             note("payment.pending", "Payment pending provider confirmation", "provider_reported")
             return "recorded"
         if event.type == "payment.failed":
-            if payment and payment["status"] == "pending":
-                payment["status"] = "failed"
+            s.payments[pid] = {"invoice_id": inv.id, "status": "failed",
+                               "amount_minor": event.amount_minor}
             entry["outcome"] = "recorded"
             note("payment.failed", "Payment attempt failed", "provider_reported")
             return "recorded"
         if event.type == "payment.paid":
+            checkout = payment_key(event.provider, event.merchant_id, event.checkout_id) \
+                if event.checkout_id is not None else None
             if payment and payment["status"] in ("paid", "refunded"):
+                if (payment["amount_minor"] != event.amount_minor
+                        or payment.get("checkout") != checkout
+                        or payment.get("checkout_reference") != event.checkout_reference):
+                    entry["outcome"] = "review"
+                    note("payment.review", "Payment details changed after settlement",
+                         "provider_reported")
+                    return "review"
                 entry["outcome"] = "duplicate"  # same payment, different event id
                 return "duplicate"
+            if checkout and any(p.get("checkout") == checkout for p in s.payments.values()):
+                entry["outcome"] = "review"
+                note("payment.review", "Another charge was reported for a settled checkout",
+                     "provider_reported")
+                return "review"
             if event.amount_minor <= 0:
                 entry["outcome"] = "review"
                 return "review"
@@ -345,7 +393,8 @@ def reconcile(store: Store, event: ProviderEvent, *, merchants: dict[str, str],
             applied = min(event.amount_minor, max(outstanding, 0))
             excess = event.amount_minor - applied
             s.payments[pid] = {"invoice_id": inv.id, "status": "paid",
-                               "amount_minor": event.amount_minor}
+                               "amount_minor": event.amount_minor, "checkout": checkout,
+                               "checkout_reference": event.checkout_reference}
             if applied:
                 s.allocations.append({"invoice_id": inv.id, "payment_id": pid,
                                       "amount_minor": applied, "kind": "payment", "at": now})

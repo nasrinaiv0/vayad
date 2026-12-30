@@ -129,3 +129,7 @@ Local verification includes a production web build, TypeScript, reproducible gen
 ## 30 December 2026 · Expiry recovery and packaged mobile checks
 
 An expired Premium receipt left a restore-only catalog on iPhone and could start a second Play restore on Android. The signed-in checkout now reloads the catalog and localized offers on downgrade without repeating the purchase or restoring again. Pending purchases, account changes and paused sales retain their safeguards. Both expiry regressions failed before the fix. All 44 portable Swift cases and 75 Apple repository checks passed. The Android bridge passed 20 Play cases with simulated receipts.
+
+## 30 December 2026 · One settled charge per checkout
+
+A new payment identifier on an already settled checkout changed balances in the isolated PostgreSQL rehearsal. The private function now records the first charge atomically and sends a second charge to review without another credit, cancellation or allocation. Replaying changed event facts cannot replace the original evidence. The reference ledger rejects ambiguous JSON, records conflicts without raw identifiers and prevents old pending and failed reports from reopening a hold. No process here issues refunds or takes money.

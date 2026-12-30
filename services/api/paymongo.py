@@ -11,7 +11,6 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
-    ValidationError,
     field_validator,
 )
 
@@ -24,6 +23,7 @@ from .payments import (
     ProviderEvent,
     SignatureError,
 )
+from .provider_json import provider_object
 
 EventId = Annotated[str, StringConstraints(pattern=r"^evt_[A-Za-z0-9]{1,100}$")]
 SessionId = Annotated[str, StringConstraints(pattern=r"^cs_[A-Za-z0-9]{1,100}$")]
@@ -142,8 +142,8 @@ class PayMongoSandbox:
                    for key in self._secrets):
             raise SignatureError("Invalid PayMongo test signature")
         try:
-            event = Envelope.model_validate_json(body).data
-        except ValidationError:
+            event = Envelope.model_validate(provider_object(body)).data
+        except ValueError:
             raise SignatureError("Unsupported PayMongo checkout event") from None
 
         checkout = event.attributes.data

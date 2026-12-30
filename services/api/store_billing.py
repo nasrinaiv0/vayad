@@ -1,6 +1,5 @@
 """Common test-purchase boundaries. No database access or production grants."""
 import hmac
-import json
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
@@ -9,6 +8,7 @@ from uuid import UUID
 from .auth import UUID as SUBJECT_PATTERN
 from .auth import VerifiedPrincipal
 from .provider_http import store_sandbox_available
+from .provider_json import provider_object
 
 
 class VerificationError(ValueError):
@@ -24,24 +24,11 @@ class TestPurchaseStatus:
     needs_acknowledgement: bool = False
 
 
-def _unique(items: list[tuple[str, object]]) -> dict[str, object]:
-    result: dict[str, object] = {}
-    for key, value in items:
-        if key in result:
-            raise VerificationError("Duplicate response field")
-        result[key] = value
-    return result
-
-
-def _reject_constant(_: str) -> None:
-    raise VerificationError("Invalid JSON constant")
-
-
 def store_object(raw: bytes) -> dict[str, Any]:
-    result = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique, parse_constant=_reject_constant)
-    if not isinstance(result, dict):
-        raise VerificationError("Invalid store response")
-    return result
+    try:
+        return provider_object(raw)
+    except ValueError:
+        raise VerificationError("Invalid store response") from None
 
 
 @dataclass(frozen=True, slots=True, repr=False)

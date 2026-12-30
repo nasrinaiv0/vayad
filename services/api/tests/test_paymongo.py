@@ -75,3 +75,27 @@ def test_webhook_signature_uses_exact_bytes_and_rejects_stale_or_ambiguous_heade
     ):
         with pytest.raises(SignatureError):
             provider.verify(headers, raw, AT)
+
+
+def test_a_second_payment_for_one_registered_checkout_needs_review() -> None:
+    world = build(total_minor=2 * AMOUNT)
+    provider = PayMongoSandbox(merchant_id=MERCHANTS["ws_horizon"], webhook_secrets=(SECRET,),
+                               checkouts={"cs_fixture": RegisteredCheckout(
+                                   "ORDER-fixture", token_hash(world.token), AMOUNT,
+                               )})
+    for event_id, payment_id, result in (("evt_1", "pay_A", "applied"), ("evt_2", "pay_B", "review"),
+                                         ("evt_3", "pay_A", "duplicate")):
+        body = paid_fixture(event_id=event_id, paid_id=payment_id)
+        verified = provider.verify({"Paymongo-Signature": signed(body)}, body, AT)
+        assert reconcile(world.store, verified, merchants=MERCHANTS, now=AT) == result
+    assert len(world.store.state.allocations) == 1
+    assert world.store.state.assignments[world.assignment].status == "active"
+
+
+def test_a_valid_signature_does_not_make_ambiguous_checkout_json_safe() -> None:
+    provider = PayMongoSandbox(merchant_id="merchant", webhook_secrets=(SECRET,),
+                               checkouts={"cs_fixture": RegisteredCheckout("ORDER-fixture", "a" * 64, AMOUNT)})
+    for body in (paid_fixture().replace(b'"livemode":', b'"livemode": true, "livemode":'),
+                 b'{"extra":Infinity,' + paid_fixture()[1:]):
+        with pytest.raises(SignatureError):
+            provider.verify({"Paymongo-Signature": signed(body)}, body, AT)

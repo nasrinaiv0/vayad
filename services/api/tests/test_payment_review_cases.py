@@ -317,3 +317,84 @@ def test_a_malformed_refund_id_is_refused(value: object) -> None:
                        "refund_id": value}).encode()
     with pytest.raises(SignatureError):
         w.payments.verify({"Vayad-Signature": w.payments.sign(body, AT)}, body, AT)
+
+
+@pytest.mark.parametrize(("kind", "amount", "changes"), [
+    ("payment.paid", 500_001, {}),
+    ("payment.paid", 500_000, {"currency": "USD"}),
+    ("payment.paid", 500_000, {"payment_id": "other_payment"}),
+    ("payment.refunded", 500_000, {"refund_id": "other_refund"}),
+    ("payment.disputed", 500_000, {}),
+])
+def test_changed_event_is_flagged_once_without_overwriting_the_original(
+    kind: str, amount: int, changes: dict[str, str],
+) -> None:
+    w = build()
+    assert pay(w, "evt_original", 500_000, AT) == "applied"
+    for _ in range(2):
+        assert pay(w, "evt_original", amount, AT, kind=kind, **changes) == "review"
+    assert pay(w, "evt_original", 500_000, AT) == "duplicate"
+    assert paid_minor(w.store.state, "inv_48") == 500_000
+    assert len(w.store.state.allocations) == 1
+    assert not w.store.state.invoices["inv_48"].disputed
+    conflicts = [a for a in w.store.state.audit if a["action"] == "payment.replay_conflict"]
+    assert len(conflicts) == 1 and conflicts[0]["workspace_id"] == "ws_horizon"
+    assert all(value not in str(conflicts) for value in ("evt_original", "other_payment", w.token))
+
+
+def test_changed_refund_event_id_cannot_reverse_twice_or_hide_a_conflict() -> None:
+    w = build()
+    assert pay(w, "original", 500_000, AT) == "applied"
+    assert refund(w, "event", 100_000, "refund_a") == "review"
+    assert refund(w, "event", 100_000, "refund_b") == "review"
+    assert refund(w, "event", 100_000, "refund_a") == "duplicate"
+    assert paid_minor(w.store.state, "inv_48") == 400_000
+
+
+def test_second_paid_amount_for_the_same_payment_is_not_an_exact_duplicate() -> None:
+    w = build()
+    assert pay(w, "first", 500_000, AT) == "applied"
+    assert pay(w, "second", 500_001, AT) == "review"
+    assert paid_minor(w.store.state, "inv_48") == 500_000
+    assert w.store.state.activity[-1].kind == "payment.review"
+
+
+@pytest.mark.parametrize("late", ["payment.pending", "payment.failed"])
+def test_late_attempt_updates_do_not_report_a_paid_invoice_as_failed_or_pending(late: str) -> None:
+    w = build()
+    assert pay(w, "original", 500_000, AT) == "applied"
+    activity = list(w.store.state.activity)
+    assert pay(w, "late", 500_000, AT, kind=late) == "duplicate"
+    assert w.store.state.activity == activity
+    assert paid_minor(w.store.state, "inv_48") == 500_000
+
+
+def test_pending_after_failure_cannot_reopen_a_hold_but_payment_can_still_be_verified() -> None:
+    w = build()
+    assert pay(w, "failure", 500_000, AT, kind="payment.failed") == "recorded"
+    assert pay(w, "late", 500_000, AT, kind="payment.pending") == "duplicate"
+    pending = proof(w)
+    reject_proof(w.store, pending, actor=OWNER, now=AT)
+    assert workflow(w).status == "active"
+    assert pay(w, "paid", 500_000, AT) == "applied"
+    assert paid_minor(w.store.state, "inv_48") == 500_000
+
+
+def test_ambiguous_signed_event_is_refused_before_it_can_change_the_ledger() -> None:
+    w = build()
+    valid = event_body(w, "evt", "payment.paid", 500_000, at=AT)
+    for prefix in (b'{"amount_minor":1,', b'{"metadata":{"id":1,"id":2},', b'{"x":NaN,'):
+        body = prefix + valid[1:]
+        with pytest.raises(SignatureError):
+            w.payments.verify({"Vayad-Signature": w.payments.sign(body, AT)}, body, AT)
+
+
+def test_duplicate_signature_fields_are_refused_even_if_the_final_signature_is_valid() -> None:
+    w = build()
+    body = event_body(w, "evt", "payment.paid", 500_000, at=AT)
+    signature = w.payments.sign(body, AT)
+    for headers in ({"Vayad-Signature": "t=1," + signature},
+                    {"Vayad-Signature": "v1=invalid," + signature},
+                    {"vayad-signature": "bad", "Vayad-Signature": signature}):
+        with pytest.raises(SignatureError):
+            w.payments.verify(headers, body, AT)

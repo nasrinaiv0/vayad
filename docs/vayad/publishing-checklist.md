@@ -54,6 +54,7 @@
 ## 6. Payments
 
 - [x] Add a read-only sandbox balance link and payment checks. No live payment processing.
+- [x] Validate signed synthetic events and independent inquiries. Keep a second charge on one checkout out of the balance, preserve earlier refunds and ignore stale payment attempts. Verify concurrency, held credit and reminder stops in an [isolated rehearsal](group-invoice-collection.md#isolated-settlement).
 - [ ] Verify signed provider events, replay protection, ledger reconciliation, link expiry and revocation, disputes, refunds and failure recovery before enabling real collections.
 
 ## 7. Mobile layout and release

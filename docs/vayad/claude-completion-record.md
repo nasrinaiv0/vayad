@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 30 December 2026 — One settled charge per checkout
+
+Reproduced a second allocation with signed synthetic PayMongo evidence. PostgreSQL 17.12 then passed the isolated two-connection settlement and arithmetic checks, including the independent Maya inquiry and held excess. Another 121 targeted API tests passed. Strict typing passed across 189 files, including the settlement rehearsal. This remains an isolated proposal, outside the four candidate migrations. Real merchant reconciliation, reversals, disputes and delivery still require separate approval and verification.
+
 ## 30 December 2026 — Expiry recovery and packaged mobile checks
 
 The minified Android and web CSS dropped the plane’s centering when the transform and translate shared a rule. The static pose and animated path now have independent positions. Running the release bundle also exposed a preview routing difference for the generated help page. The preview server now reads that file from the build. Six packaged Chromium checks passed, including 201 positions at five sizes, signed-in and signed-out help links, Android Back and both expiry paths. Run them with VAYAD_TEST_BUILD=1 npm run test:browser -- --grep @packaged. The isolated build lives under build/packaged-tests. Store transactions still require signed verification.
