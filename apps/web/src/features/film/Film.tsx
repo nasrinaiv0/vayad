@@ -29,11 +29,13 @@ export default function Film({leaving, onEnd}: {leaving: boolean; onEnd: () => v
     data-moves={moves || undefined} data-leaving={leaving || undefined} inert={leaving} {...press}>
     <div className="film-house" aria-hidden="true"/>
     <div className="film-top">
-      <ol className="film-progress" data-clock aria-label={`Scene ${index + 1} of ${SCENES.length}`}>
-        {SCENES.map((one, at) => <li key={one.id} data-seen={at < index || undefined}>
+      <div className="film-progress" data-clock role="progressbar"
+        aria-valuemin={1} aria-valuemax={SCENES.length} aria-valuenow={index + 1}
+        aria-label={`Vayad introduction, scene ${index + 1} of ${SCENES.length}`}>
+        {SCENES.map((one, at) => <span key={one.id} data-seen={at < index || undefined}>
           <i style={{'--at': `${one.start}s`, '--take': `${endOf(one) - one.start}s`} as CSSProperties}/>
-        </li>)}
-      </ol>
+        </span>)}
+      </div>
     </div>
     <div className="film-view"><FilmStage/></div>
     <div className="film-copy">

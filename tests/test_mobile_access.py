@@ -82,10 +82,14 @@ class MobileAccessTests(unittest.TestCase):
                     self.assertEqual(result.stdout.strip(), "90 140")
 
             intro = node("Introduction to Vayad", False) + node("Scene 1 of 5", False)
+            progress = node("Vayad introduction, scene 2 of 5", False)
             for valid, content in [
+                (False, node("Vayad introduction, scene 6 of 5", False)),
+                (False, progress + node("Sign in")), (False, progress + node("Play with sound")),
+                (True, progress), (True, node("Vayad introduction, scene 4 of 5, 80%", False)),
                 (False, node("Skip") + node("Play with sound")), (False, intro + node("Without sound")),
                 (False, intro + node("Skip")), (False, node("Scene 1 of 5", False)), (False, intro + node("Create an invoice")),
-                (True, intro), (True, node("Introduction to Vayad", False) + node("Scene 3 of 5", False)),
+                (False, intro), (True, node("Vayad introduction, scene 5 of 5", False)),
             ]:
                 window.write_text("<hierarchy>" + content + "</hierarchy>")
                 result = self.run_check(CONTROLS, str(window), "film")

@@ -26,7 +26,11 @@ type Picker = {
   save(input: {ticket: string; content: string}): Promise<void>;
 };
 /** Part of Capacitor itself. DARK means light icons, for a dark page. */
-type Bars = {setStyle(input: {style: 'DARK' | 'LIGHT'}): Promise<void>};
+type Bars = {
+  setStyle(input: {style: 'DARK' | 'LIGHT'}): Promise<void>;
+  hide?: () => Promise<void>;
+  show?: () => Promise<void>;
+};
 type Weather = {
   forecast(input:{initial:boolean}): Promise<{state:'ready';forecasts:{time:string;symbol:string}[];refreshAfter:number}|{state:'denied'|'unavailable'}>;
   cancel(): Promise<void>;
@@ -40,6 +44,12 @@ if (android) document.documentElement.dataset.android = 'true';
 /** Keeps the clock, the battery and the navigation bar readable over a dark or a light page. */
 export function darkBars(dark: boolean): void {
   void shell?.Plugins?.SystemBars?.setStyle({style: dark ? 'DARK' : 'LIGHT'}).catch(() => undefined);
+}
+// Android can draw the phone's pale system background around the black film.
+// Only go full-screen on shells that can also restore both bars when the film ends.
+export function filmFullScreen(active: boolean): void {
+  const bars = android && shell?.Plugins?.SystemBars;
+  if (bars && bars.hide && bars.show) void (active ? bars.hide() : bars.show()).catch(() => undefined);
 }
 export const playBilling = shell?.getPlatform?.()==='android' ? shell.Plugins?.VayadPlayCheckout : undefined;
 export const androidSessionKey = 'vayad-android-session-v1';

@@ -1,8 +1,9 @@
 import {useEffect, useRef, useState} from 'react';
 import {createSoundtrack, type Soundtrack} from './soundtrack';
 
-// Decode during the opening iris. A stalled connection must never hold up sign-in.
-const START_BUDGET_MS = 1200;
+// Give a cold decoder time to deliver the first sentence during the opening.
+// As soon as both files settle, or at the deadline, play with whatever is ready.
+const START_BUDGET_MS = 2700;
 
 export function useSoundtrack(active: boolean, now: () => number, seek: number) {
   const sound = useRef<Soundtrack | null>(null);
@@ -21,7 +22,7 @@ export function useSoundtrack(active: boolean, now: () => number, seek: number) 
     queueMicrotask(() => {
       if (cancelled) return;
       try {
-        sound.current ??= createSoundtrack();
+        sound.current ??= createSoundtrack(setBlocked);
         sound.current.resume();
         void sound.current.ready.then(start, start);
       } catch {
@@ -33,7 +34,7 @@ export function useSoundtrack(active: boolean, now: () => number, seek: number) 
 
   useEffect(() => {
     if (!active || !ready || muted) return;
-    return sound.current?.play(now, setBlocked);
+    return sound.current?.play(now);
   }, [active, ready, muted, now, seek]);
 
   // Some browsers require resume() in a trusted gesture. If the device remains

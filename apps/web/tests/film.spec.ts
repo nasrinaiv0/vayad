@@ -56,7 +56,25 @@ async function freeze(page: Page, seconds: number) {
 const clock = (page: Page) => film(page).evaluate(el => Number(el.querySelector('.film-world')?.getAnimations()[0]?.currentTime) / 1000);
 
 test('a first visit plays straight through to the welcome page without controls and never comes back', async ({page}) => {
-  test.setTimeout(60_000);
+  test.setTimeout(70_000);
+  // Sample the running animation. Seeking to a frame can hide rounding errors in the
+  // browser's completed keyframes, leaving an old caption visible under the next one.
+  await page.addInitScript(() => {
+    const collisions = new Set<string>(), scenes = new Set<string>();
+    Object.assign(window, {captions: () => ({collisions: [...collisions], scenes: [...scenes]})});
+    const watch = setInterval(() => {
+      const reel = document.querySelector<HTMLElement>('.film');
+      if (!reel) { if (scenes.size > 0) clearInterval(watch); return; }
+      const visible = new Map<string, string>();
+      for (const line of reel.querySelectorAll('.film-spoken p')) {
+        if (!line.querySelector('span > span')?.checkVisibility({opacityProperty: true, visibilityProperty: true})) continue;
+        scenes.add(reel.dataset.scene!);
+        const previous = visible.get(line.className);
+        if (previous) collisions.add(previous + ' / ' + line.textContent);
+        visible.set(line.className, line.textContent!);
+      }
+    }, 100);
+  });
   await page.goto(PUBLIC);
   await expect(film(page)).toBeVisible({timeout: 15_000});
   await mode(page, 'playing');
@@ -64,6 +82,9 @@ test('a first visit plays straight through to the welcome page without controls 
   for (const scene of SCENES) await expect(title(page, scene.title)).toBeVisible({timeout: 21_000});
   await expect(welcome(page)).toBeVisible({timeout: 15_000});
   await expect(film(page)).toHaveCount(0);
+  expect(await page.evaluate(() => Reflect.get(window, 'captions')())).toEqual({
+    scenes: SCENES.map(scene => scene.id), collisions: [],
+  });
   await page.reload();
   await expect(welcome(page)).toBeVisible();
   await expect(film(page)).toHaveCount(0);
@@ -372,10 +393,22 @@ test('a sign-in link, a switched-off startup animation or a failed download neve
 });
 
 test('the Android Back gesture closes the introduction before leaving the app', {tag: '@packaged'}, async ({page}) => {
+  await page.addInitScript(() => {
+    const SystemBars = {
+      setStyle: async () => {},
+      hide: async () => { Reflect.set(window, 'bars', 'hidden'); },
+      show: async () => { Reflect.set(window, 'bars', 'visible'); },
+    };
+    Object.assign(window, {Capacitor: {getPlatform: () => 'android', Plugins: {SystemBars}}});
+  });
+  const bars = () => page.evaluate(() => Reflect.get(window, 'bars'));
   await begin(page);
+  await expect(film(page).getByRole('progressbar', {name: 'Vayad introduction, scene 1 of 5'})).toBeVisible();
+  await expect.poll(bars).toBe('hidden');
   expect(await page.evaluate(() => window.vayadBack?.())).toBe(true);
   await expect(welcome(page)).toBeVisible();
   await expect(film(page)).toHaveCount(0);
+  await expect.poll(bars).toBe('visible');
   expect(await page.evaluate(() => window.vayadBack?.())).toBe(false);
 });
 
@@ -474,7 +507,7 @@ test('a pause while a caption appears or leaves keeps every visible word legible
   await page.keyboard.press('Space');
   await mode(page, 'held');
   // A visible gray word needs opacity >= .63 over black to keep contrast above 4.5:1.
-  for (const at of [.84, 1.285, 2.13, 4.68]) {
+  for (const at of [.84, 1.285, 2.13, 4.65]) {
     await freeze(page, at);
     const visible = await page.locator('.film-spoken p > span > span').evaluateAll(words => words.map(word =>
       Number(getComputedStyle(word).opacity) * Number(getComputedStyle(word.closest('p')!).opacity)

@@ -50,12 +50,16 @@ def main() -> None:
     if labels & (EDITOR | {"Guest", "Continue as guest", "Tester", "Browse templates"}):
         raise SystemExit("Unexpected editor control on a public screen.")
     if screen == "film":
-        # The introduction starts by itself. Only Android Back may dismiss it here.
-        scene = any(re.fullmatch(r"Scene [1-5] of 5", label) for label in labels)
-        if not scene or "Introduction to Vayad" not in labels or labels & {
-            "Skip", "Play with sound", "Without sound", "Next", "Get started", "Pause", "Sign in",
-        }:
-            raise SystemExit("Expected the button-free introduction.")
+        # Android WebView can flatten a named section and list. A single progress
+        # indicator names the film and its scene together, sometimes with a percentage.
+        progress = any(re.search(r"\bVayad introduction, scene [1-5] of 5\b", label) for label in labels)
+        old_controls = bool(labels & {"Skip", "Play with sound", "Without sound", "Next", "Get started", "Pause", "Sign in"})
+        if not progress or old_controls:
+            # Never print the contents of a UI dump.
+            print("Introduction flags:", "progress=", progress, "unexpected=", old_controls,
+                  "region=", any("Introduction to Vayad" in label for label in labels),
+                  "hint=", any("Swipe up to skip" in label for label in labels), file=sys.stderr)
+            raise SystemExit(1)
         print("playing")
     elif screen == "welcome" and "Sign in" in actions and "Browse templates" not in labels:
         print(*actions["Sign in"])

@@ -16,9 +16,9 @@ html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving
 
 /* A picture on the move stays behind the captions. */
 .film-top, .film-copy, .film-hint { position: relative; z-index: 1; }
-.film-progress { display: flex; gap: 5px; width: 100%; margin: 0; padding: 0; list-style: none; }
-.film-progress li { flex: 1; height: 3px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / .24); }
-.film-progress li[data-seen], .film-progress i { background: var(--lit); }
+.film-progress { display: flex; gap: 5px; width: 100%; }
+.film-progress > span { flex: 1; height: 3px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / .24); }
+.film-progress > span[data-seen], .film-progress i { background: var(--lit); }
 .film-progress i { display: block; height: 100%; border-radius: inherit; transform-origin: 0 50%; }
 /* Every sentence keeps its room, so the picture has the same size from the first word to the last. */
 .film-copy { display: grid; justify-self: center; justify-items: center; text-align: center; width: 100%; max-width: 30rem; }
@@ -109,7 +109,9 @@ html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving
 /* ---- The clock ------------------------------------------------------------------------------------------- */
 .film-progress i { animation: film-time var(--take) linear var(--at) both; }
 .film-spoken span > span { animation: word-in 420ms cubic-bezier(.2, .8, .3, 1) backwards; }
-.film-spoken p { animation: film-out 240ms ease var(--out) forwards; }
+/* The next caption starts 200ms after this one begins to leave. Use the base
+   opacity once it finishes, without relying on a step at exactly 100%. */
+.film-spoken p { opacity: 0; animation: film-out 180ms ease var(--out) backwards; }
 .film-spoken .film-tag { animation: word-in 300ms ease var(--in) backwards; }
 
 .film-set {
@@ -174,12 +176,8 @@ html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving
 @keyframes iris-out { from { clip-path: circle(125% at 50% 42%); } to { clip-path: circle(0% at 50% 42%); } }
 @keyframes film-time { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes film-in { from { opacity: 0; } }
-/* A pause can hold any frame. Keep even a partially lit word above AA contrast
-   on black. Only the very last frame hides the whole line. */
-@keyframes film-out {
-  99% { opacity: .82; animation-timing-function: step-end; }
-  to { opacity: 0; }
-}
+/* Keep words readable if the viewer pauses during a transition. */
+@keyframes film-out { from { opacity: 1; } to { opacity: .82; } }
 @keyframes film-hide { to { opacity: 0; } }
 @keyframes film-show { to { opacity: 1; } }
 @keyframes film-rise { from { opacity: 0; transform: translateY(1.4em); } }

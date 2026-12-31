@@ -17,14 +17,14 @@ const MUSIC = 46, VOICE = 45;
 
 interface Heard {what: 'start' | 'stop'; file: number; place: number; after: number; film: number}
 /** Serves the film's two sound files and writes down what is heard, and where the picture is at that moment. */
-async function studio(page: Page, answer: {missing?: boolean; hold?: boolean} = {}) {
+async function studio(page: Page, answer: {missing?: boolean; hold?: boolean | 'voice' | 'score'} = {}) {
   const asked: string[] = [];
   let release!: () => void;
   const delivery = new Promise<void>(done => { release = done; });
   await page.route('**/film/*.m4a', async route => {
     const name = new URL(route.request().url()).pathname;
     asked.push(name);
-    if (answer.hold) await delivery;
+    if (answer.hold === true || (answer.hold && name.endsWith('/' + answer.hold + '.m4a'))) await delivery;
     if (answer.missing) await route.fulfill({status: 404, body: ''});
     else await route.fulfill({body: silence(name.endsWith('voice.m4a') ? VOICE : MUSIC), contentType: 'audio/wav'});
   });
@@ -156,7 +156,7 @@ test('reduced motion narrates automatically across stills and joins the right pl
 });
 
 test('a slow connection never holds the film up, and the sound joins when it is there', async ({page}) => {
-  const {started, starts, release} = await studio(page, {hold: true});
+  const {starts, release} = await studio(page, {hold: true});
   await openFilm(page);
   await mode(page, 'playing');
   // Release the files only after the picture has moved. This also catches a player
@@ -164,10 +164,51 @@ test('a slow connection never holds the film up, and the sound joins when it is 
   await expect.poll(() => clock(page), {timeout: 3500}).toBeGreaterThan(.5);
   expect(await starts()).toEqual([]);
   release();
-  const joined = await started(1);
-  expect(joined.place).toBeGreaterThan(.5);
-  expect(Math.abs(joined.place - joined.film)).toBeLessThan(.12);
+  // The two files can finish decoding on different frames. Each must be in sync
+  // with its own frame when it joins a film that is already playing.
+  await expect.poll(async () => (await starts()).length).toBe(2);
+  const joined = await starts();
+  expect(new Set(joined.map(one => one.file))).toEqual(new Set([MUSIC, VOICE]));
+  for (const one of joined) {
+    expect(one.place).toBeGreaterThan(.5);
+    expect(Math.abs(one.place - one.film)).toBeLessThan(.12);
+  }
 });
+
+test('a cold audio decoder gets time to play the first sentence from the beginning', async ({page}) => {
+  const {started} = await studio(page);
+  await page.addInitScript(() => {
+    const decode = AudioContext.prototype.decodeAudioData;
+    AudioContext.prototype.decodeAudioData = async function (buffer) {
+      const track = await decode.call(this, buffer);
+      await new Promise(done => setTimeout(done, 1850));
+      return track;
+    };
+  });
+  await openFilm(page);
+  const first = await started(1);
+  expect(first.place).toBeLessThan(.25);
+  expect(Math.abs(first.place - first.film)).toBeLessThan(.12);
+});
+
+for (const late of ['score', 'voice'] as const) {
+  test('a stalled ' + late + ' track does not silence the other one or restart it on arrival', async ({page}) => {
+    const {starts, release} = await studio(page, {hold: late});
+    await openFilm(page);
+    try {
+      await expect.poll(() => clock(page)).toBeGreaterThan(.6);
+      await expect.poll(async () => (await starts()).map(entry => entry.file)).toEqual([late === 'score' ? VOICE : MUSIC]);
+      expect((await starts())[0]!.place).toBeLessThan(.25);
+    } finally {
+      release();
+    }
+    await expect.poll(async () => (await starts()).length).toBe(2);
+    const joined = (await starts())[1]!;
+    expect(joined.file).toBe(late === 'score' ? MUSIC : VOICE);
+    expect(joined.place).toBeGreaterThan(.5);
+    expect(Math.abs(joined.place - joined.film)).toBeLessThan(.12);
+  });
+}
 
 test('without its files the film goes on silently', async ({page}) => {
   const {asked, starts} = await studio(page, {missing: true});
@@ -223,6 +264,32 @@ for (const denied of ['reject', 'pending'] as const) {
     await expect(film(page)).not.toContainText('for sound');
   });
 }
+
+test('a tap to allow sound while the tracks load does not pause the opening', async ({page}) => {
+  const {starts, release} = await studio(page, {hold: true});
+  await page.addInitScript(() => {
+    let allowed = false, gesture = false;
+    window.addEventListener('pointerup', event => { gesture = event.isTrusted; }, {capture: true});
+    Object.defineProperty(AudioContext.prototype, 'state', {get: () => allowed ? 'running' : 'suspended'});
+    AudioContext.prototype.resume = async function () {
+      if (!gesture) throw new DOMException('Gesture required');
+      allowed = true;
+      this.dispatchEvent(new Event('statechange'));
+    };
+  });
+  await openFilm(page);
+  // Check the first prompt while the playhead is still at the opening.
+  const hint = film(page).locator('.film-hint');
+  try {
+    await expect(hint).toContainText('for sound', {timeout: 900});
+    await page.mouse.click(220, 230);
+    await mode(page, 'playing');
+  } finally {
+    release();
+  }
+  await expect.poll(async () => (await starts()).length).toBe(2);
+  await expect(hint).toContainText('to pause');
+});
 
 test('a browser that stays silent still allows pause, resume and exit', async ({page}) => {
   const {starts} = await studio(page);

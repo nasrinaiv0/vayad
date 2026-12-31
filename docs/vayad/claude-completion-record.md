@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 31 December 2026 — Keep the introduction legible and audible through a cold start
+
+Codex (GPT-6) updated the web and Android film, Android emulator screen detection, regression suites and [HANDOFF.md](../../HANDOFF.md) after b4ad35f3. Test the opening on a cold start and play through the end without pausing the clock. A previous caption could remain after the fade. Music and narration now arrive independently, with a bounded wait for decoding and an early permission cue. Nine targeted audio checks passed, including the cold decoder, either file arriving late, early taps and denied autoplay. The prior Android screenshot showed the right screen while its label check failed. Verify the new [mobile workflow](https://github.com/nasrinaiv0/vayad/pull/73/checks) and Android Back. Both unchanged Apple targets passed on b4ad35f3. Keep release and live changes on hold. No independent review.
+
 ## 31 December 2026 — Play the introduction automatically with sound and remove the player buttons
 
 Codex (GPT-6) owns this implementation on PR #73 after 8b73799d. The first launch and Settings replay now use the same button-free introduction. Tap to pause and resume, swipe up to skip, swipe sideways for scenes or use the keyboard. On Android Back closes the film first. On browsers that require a gesture the first tap starts audio at the current frame. Reduced motion keeps captions and narration over stills. Apple respects Silent Mode and supports custom accessibility actions. Keep sign-in and the guided setup separate.

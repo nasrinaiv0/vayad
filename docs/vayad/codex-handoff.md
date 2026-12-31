@@ -6,6 +6,8 @@
 
 Automatic playback with narration and music replaces the older play, silent and skip buttons described below. The first visit and replay share the same player. Tap to pause or resume, swipe up to skip and swipe sideways for scenes. Android Back, Escape, arrow keys and Space work. On browsers that block sound, the first tap enables it without restarting. Apple respects Silent Mode. Reduce Motion uses narrated stills. Apple assistive controls let the viewer step through at their own pace. Check the [current handoff](../../HANDOFF.md) and [matching CI results](https://github.com/nasrinaiv0/vayad/pull/73/checks) for device evidence. Do not restore the old start screen.
 
+For playback regressions, run the whole film without freezing the clock. Check that a new caption clears the last one and that the first sentence plays in full on a cold start. Test each audio file arriving late on its own. On Android confirm the progress indicator announces the scene, the film fills the screen and the system bars return on exit. Keep the previous emulator failure at `b4ad35f3` distinct from the matching Apple simulator passes.
+
 ## 29 December 2026 · Publishing candidate
 
 Codex owns [draft PR #73](https://github.com/nasrinaiv0/vayad/pull/73) on `codex/publishing-candidate`. Work from that branch. The older individual branches below do not include all the fixes. The [publishing checklist](publishing-checklist.md) distinguishes implemented work from deployment, device and store evidence.
