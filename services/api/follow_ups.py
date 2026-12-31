@@ -6,7 +6,6 @@ Nothing is sent here: follow_up_runner.py does that, on a schedule. Off until ev
 import base64
 import hmac
 import os
-import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from hashlib import sha256
@@ -46,7 +45,6 @@ from .mailbox_vault import MailboxProvider, PasswordAccess
 VERSION = "2026-12-23"  # the page a person accepts. Change it with the page, and everyone is asked again.
 PATH = "/api/v1/follow-ups"
 OFF = "Automatic follow-ups aren't available yet."
-LOGIN = re.compile(r"postgres(?:ql)?://vayad_follow_up_login(?:\.[a-z0-9]+)?[:@]")
 DAYS_BEFORE, DAYS_AFTER = timedelta(days=3), timedelta(days=7)
 
 First = Literal["before", "due", "after"]
@@ -66,10 +64,10 @@ class FollowUpSetup:
 def follow_up_setup() -> FollowUpSetup | None:
     """None, and so off, until every setting is present and valid. Reading Gmail has a switch of its own."""
     mailboxes, url = mailbox_setup(), os.getenv("VAYAD_FOLLOW_UP_DATABASE_URL", "").strip()
-    if mailboxes is None or os.getenv("VAYAD_FOLLOW_UPS_ENABLED") != "1" or not LOGIN.match(url):
+    if mailboxes is None or os.getenv("VAYAD_FOLLOW_UPS_ENABLED") != "1":
         return None
     try:
-        validate_database_url(url)
+        validate_database_url(url, expected_user="vayad_follow_up_login")
     except ValueError:
         return None
     google: tuple[MailboxProvider, ...] = ("gmail",) if "gmail" in mailboxes.clients and os.getenv("VAYAD_GMAIL_READING_ENABLED") == "1" else ()

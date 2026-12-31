@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 31 December 2026 — Verify service access before enabling mail, deletion and billing
+
+Resume on draft PR #73. The prior app revision 5db425c2 passed all five hosted workflows. The new change isolates personal mailbox access and validates credential configuration. Read [service access](release-access.md) before provisioning. Recurring access is scoped. Personal mailbox and reminder logins are missing. Deletion and store roles await approved migrations. The report checks flags and membership only. Rehearsed with disposable PostgreSQL and synthetic providers. Local results were 2,060 API tests with three warnings, 205 repository checks, static analysis and store checks. Require hosted checks for the new head, a verified recovery point and owner approval before live work.
+
 ## 30 December 2026 — Subscription descriptions for store review
 
 All 2,044 API tests, 204 repository checks, 79 minified browser checks and the store validator passed locally. The subscription files are proposed text for owner review. App Store Connect, Play Console and the live listing were not edited. Verify each product, actual signed build and purchase screenshot before release. Recheck all saved Apple locales with the authenticated read-only check. The public metadata URLs passed separately.

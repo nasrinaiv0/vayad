@@ -213,3 +213,33 @@ def test_reject_ambiguous_identity_claims() -> None:
     assert connected_mailbox(
         GMAIL, id_token(aud=["fixture-client"], azp="fixture-client"), now=NOW,
     ) == "owner@example.test"
+
+
+@pytest.mark.parametrize(("entries", "active"), [
+    ("1:{k},01:{k}", "1"),
+    ("1:{k},2:short", "1"),
+    ("1:{k},65536:{k}", "1"),
+    ("1:{k},0:{k}", "1"),
+    ("1:!!!!{k}", "1"),
+    ("²:{k}", "1"),
+    ("1:{k}", "²"),
+    pytest.param("1:{k}", "1" * 5000, id="oversized-version"),
+])
+def test_invalid_mail_key_configuration_disables_connection_without_raising(
+    monkeypatch: pytest.MonkeyPatch, entries: str, active: str,
+) -> None:
+    configure(monkeypatch)
+    monkeypatch.setenv("VAYAD_MAIL_CREDENTIAL_KEYS", entries.format(k=key()))
+    monkeypatch.setenv("VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY", active)
+    assert mail_connections.mail_setup() is None
+
+
+def test_mail_key_rotation_keeps_previous_versions_readable(monkeypatch: pytest.MonkeyPatch) -> None:
+    configure(monkeypatch)
+    newer = base64.urlsafe_b64encode(b"\xff" * 32).decode()
+    monkeypatch.setenv("VAYAD_MAIL_CREDENTIAL_KEYS", f"1:{key()}, 65535:{newer}")
+    monkeypatch.setenv("VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY", "65535")
+    setup = mail_connections.mail_setup()
+    assert setup is not None
+    assert setup.keys.active == 65535
+    assert setup.keys.keys == {1: bytes(range(32)), 65535: b"\xff" * 32}

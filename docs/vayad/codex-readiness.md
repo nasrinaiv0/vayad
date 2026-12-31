@@ -1,5 +1,7 @@
 # Vayad Codex release record
 
+> **Historical baseline.** For PR #73, check the [publishing checklist](publishing-checklist.md), [current service access](release-access.md) and [migration order](store-lifecycle.md#before-any-change). Recheck the deployed revision and migration history before acting.
+
 Vercel serves the approved draft-only web build `5adca788d4a31ba6bebc1a5c5832b9fc9a49bc2a` from PR #15 as deployment `dpl_8cY2wLEevnuoi9o7oXiJwCPfJQNf`. The production scheduler is inactive. This candidate starts from draft PR #17 at `b87882314927a976cd49d7386a4be8b86c33f225`, which includes PR #16 and adds private invoice issuance persistence. Draft PR #18 contains a separate Auth rate-limit operator command. The owner authorized merges for completed PRs. Hosted migrations, deployment, provider activation, charges and native distribution require separate approval.
 
 ## Candidate behavior

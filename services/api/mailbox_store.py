@@ -1,6 +1,5 @@
 """A person's own mailboxes in the database. The database checks the live session on every call."""
 import os
-import re
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -15,7 +14,7 @@ from psycopg.errors import InsufficientPrivilege, ProgramLimitExceeded
 from pydantic import AwareDatetime, Field, TypeAdapter
 
 from .auth import Identity
-from .database import DATABASE_CA, validate_database_url
+from .database import DATABASE_CA, set_worker_role, validate_database_url, verify_worker_login
 from .domain import StrictModel
 from .mail import OAuthProviderConfig, Provider
 from .mail_connections import ORIGIN, credential_keys, decode_key, oauth_clients
@@ -25,7 +24,6 @@ from .mailbox_vault import Access, MailboxBinding, MailboxProvider, seal, unseal
 log = getLogger("vayad.mailboxes")
 
 LOGIN = "vayad_mailbox_login"
-POOLED_LOGIN = re.compile(rf"postgres(?:ql)?://{LOGIN}(?:\.[a-z0-9]+)?[:@]")
 OFF = "Connecting a mailbox isn't available yet."
 
 
@@ -40,10 +38,8 @@ class MailboxSetup:
 def mailbox_url(env: Mapping[str, str]) -> str | None:
     """The database login that may only use the mailbox functions. Nothing is emailed without it."""
     url = env.get("VAYAD_MAILBOX_DATABASE_URL", "").strip()
-    if not POOLED_LOGIN.match(url):
-        return None
     try:
-        validate_database_url(url)
+        validate_database_url(url, expected_user=LOGIN)
     except ValueError:
         return None
     return url
@@ -210,7 +206,11 @@ def _transaction(database_url: str) -> Iterator[psycopg.Connection[tuple[object,
                 raise psycopg.DatabaseError("Dedicated mailbox login required")
             db.execute("set local statement_timeout = '5s'")
             db.execute("set local lock_timeout = '2s'")
-            db.execute("set local role vayad_mailbox_api")
+            try:
+                verify_worker_login(db, "vayad_mailbox_api")
+            except ValueError:
+                raise psycopg.DatabaseError("Dedicated mailbox permissions required") from None
+            set_worker_role(db, "vayad_mailbox_api")
             yield db
     except InsufficientPrivilege:
         raise HTTPException(403, "Sign in again to use your mailboxes.") from None

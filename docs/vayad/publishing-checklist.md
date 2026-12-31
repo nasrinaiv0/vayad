@@ -1,6 +1,6 @@
 # Vayad publishing checklist
 
-**30 December 2026 · Codex · Release on hold**
+**31 December 2026 · Codex · Release on hold**
 
 **Hold the entire release until paid features and store billing are verified.** [Draft PR #73](https://github.com/nasrinaiv0/vayad/pull/73) combines eight workstreams on main 7faf1e19. Checked items indicate implementation or a specific test. Production activation, signing and store submission still require approval.
 
@@ -30,6 +30,7 @@
 - [x] Dump and restore a synthetic baseline on PostgreSQL 17.12. Replay the upgrade, verify tenant isolation, simulate mailbox delivery and run manual erasure with provider failures and a retry.
 - [x] Schedule the authenticated cleanup poll every 15 minutes in the candidate. Default it off. Rehearse the deadline, outage, backoff, retry, erasure and duplicate poll on a restored synthetic database.
 - [x] Offer Apple authorization when scheduling deletion and on the restricted return screen. Only a confirmed deletion request can use the short-lived authorization. Skipping or failing this step does not block deletion.
+- [x] Add a read-only [service access report and setup guide](release-access.md). Test scoped login setup, invalid configuration, incorrect memberships and a second provisioning attempt on disposable PostgreSQL.
 - [ ] Verify a current hosted backup and an approved recovery plan before the live upgrade. Apply account recovery before owner releases. Configure worker credentials, verify the deployed schedule, heartbeat and alerts. Verify provider revocation, data deletion, holds, shared records and backup retention end to end before enabling requests.
 
 ## 4. Subscriptions and paid features
@@ -63,7 +64,8 @@
 - [x] Integrate the sign-in, MFA and recovery changes. Pass the local build, synthetic browser and database checks below.
 - [x] Scope each invoice screenshot account to one session. Close only that synthetic owner’s files before starting Free. Keep the cross-account device lock active.
 - [x] Add opt-in approximate weather on Apple, Android and web. Test fallback, account changes and reduced motion. Restrict personalized support to Premium and keep account, billing, privacy and problem reporting open.
-- [ ] Pass hosted checks on the combined commit. Test on physical iPhone Duo, iPhone, iPad, Mac, Android phone and foldable devices. Fold and rotate with an invoice, keyboard, sheet, and unsent message open. Check safe areas, large text, TalkBack, VoiceOver, offline behavior, low memory and installation over an existing app.
+- [x] Pass the combined [invoice and browser](https://github.com/nasrinaiv0/vayad/actions/runs/52836420553) and [mobile](https://github.com/nasrinaiv0/vayad/actions/runs/52836420571) suites at `5db425c2`, plus isolated migration, branding and Apple reminder checks. Recheck each new head before release.
+- [ ] Test on physical iPhone Duo, iPhone, iPad, Mac, Android phone and foldable devices. Fold and rotate with an invoice, keyboard, sheet, and unsent message open. Check safe areas, large text, TalkBack, VoiceOver, offline behavior, low memory and installation over an existing app.
 - [x] Include the standard Apple EULA, privacy policy and service terms in the local description and Plans. Check [all five public documents](apple-review.md) by title and status.
 - [x] Prepare [Premium submission copy](../../store/paid-review/README.md) and validate the English descriptions, Apple license, product labels and Play benefit lengths separately from the existing Free listing.
 - [ ] Verify every saved product description, support URL and Privacy Policy URL against the exact App Store Connect version. Repeat on a signed device.
@@ -80,6 +82,8 @@ The candidate now separates the production owner and invoice app modules. Local 
 Public health, support, terms, privacy and account deletion responded with HTTP 200 on the live deployment at 7faf1e19. Both /owner and /owner/ returned 404. Public service reports showed AI configuration, preview automation and inactive live messaging and payments. No AI response, real delivery or payment was tested.
 
 The hosted migration list ended at `follow_up_invoice`. The candidate requires [four forward migrations](store-lifecycle.md#before-any-change) after a verified backup and approval. Apply account recovery, owner releases, store subscriptions and follow-up delivery in order. The Vercel variable inventory showed scheduler and mail key names, with deletion enablement, worker connection and Apple revocation keys absent. Names alone do not verify values. See [worker requirements](account-recovery-handoff.md).
+
+On 31 December the [service access report](release-access.md) found the recurring login scoped. Personal mail and follow-ups still need dedicated logins. Deletion and subscription runtime roles depend on the uninstalled migrations. The production environment inventory lacked the dedicated personal mailbox, follow-up, deletion and store settings. No hosted credentials, roles or switches changed.
 
 ## Evidence and handoff
 

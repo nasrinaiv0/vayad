@@ -198,10 +198,6 @@ def main_check() -> None:
         return "unknown"
 
     key = base64.urlsafe_b64encode(os.urandom(32)).decode()
-    with connect(DATABASE) as db:
-        row = db.execute("select session_user::text").fetchone()
-        assert row is not None
-        login = row[0]
     env = {"VAYAD_MAILBOXES_ENABLED": "1", "VAYAD_PUBLIC_ORIGIN": "https://vayad.example", "VAYAD_MAIL_STATE_KEY": key,
            "VAYAD_MAIL_CREDENTIAL_KEYS": f"1:{key}", "VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY": "1",
            "VAYAD_MAILBOX_DATABASE_URL": "postgresql://vayad_mailbox_login@db.fixture.example/fixtures",
@@ -222,7 +218,7 @@ def main_check() -> None:
         return call("/api/v1/draft/email", {"draft": invoice(BUILT_IN["emerald"]), "mailbox_id": mailbox, "to": "client@example.test",
                                             "send_id": "93000000-0000-4000-8000-000000000001"}, expected)
 
-    with (patch.dict(os.environ, env), patch.object(mailbox_store, "LOGIN", login), patch.object(mailboxes, "check", lambda access: None),
+    with (patch.dict(os.environ, env), patch.object(mailboxes, "check", lambda access: None),
           patch.object(psycopg, "connect", route),
           patch.object(mailboxes, "transport", Google()), patch.object(mailbox_send, "token_transport", Google()),
           patch.object(mailbox_send, "post", gmail), patch.object(mailbox_send, "deliver", smtp)):

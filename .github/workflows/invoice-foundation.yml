@@ -237,14 +237,16 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/account-deletion.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/daily-recurring-worker.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/personal-mailboxes-fixture.sql
-          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -c "grant vayad_mailbox_api to \"$(id -un)\""
-          # The scheduled job signs in as itself, with nothing but its own role.
+          # Mailbox and scheduled delivery each use an isolated login with one scoped role.
           password=$(openssl rand -hex 16)
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal \
+            -c "create role vayad_mailbox_login login noinherit password '$password'" \
+            -c "grant vayad_mailbox_api to vayad_mailbox_login with admin false, inherit false, set true" \
             -c "create role follow_up_job login noinherit password '$password'" \
             -c "grant vayad_follow_up_runner to follow_up_job with inherit false, set true" \
             -c "create role follow_up_clock login superuser password '$password'"
-          uv run --locked python -m tools.verify_personal_mailboxes "dbname=vayad_snapshot_rehearsal" \
+          uv run --locked python -m tools.verify_personal_mailboxes \
+            "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=vayad_mailbox_login password=$password" \
             "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_job password=$password" \
             "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_clock password=$password"
           # Reminders in apps, from connecting a bot to the client's STOP. Telegram is a stand-in.

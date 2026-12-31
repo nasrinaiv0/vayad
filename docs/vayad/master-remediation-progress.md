@@ -137,3 +137,9 @@ A new payment identifier on an already settled checkout changed balances in the 
 ## 30 December 2026 · Subscription descriptions for store review
 
 Prepared separate English App Store and Play descriptions, subscription product fields and a submission guide under store/paid-review. The default public gallery and Free listing stay unchanged. Both descriptions identify the optional subscription, monthly and annual periods, renewal, cancellation and provider refunds. The Apple description includes the full standard license URL. Missing disclosures, pricing claims and invalid field lengths fail the new tests.
+
+## 31 December 2026 · Verify service access before enabling mail, deletion and billing
+
+Codex implemented and reviewed the server and operator changes. Personal mailbox requests verify the session and role before any private call. Mailbox and follow-up connections require the intended user and a supported direct or pooler address. Invalid or duplicate mail credential versions and malformed Apple revocation keys leave the feature unavailable. The server template now lists separate settings and defaults activation switches to off. The [service access guide](release-access.md) documents the catalog report and the one-service provisioning script.
+
+Two access regressions and nine key configuration regressions failed before the fixes. All 2,060 API tests passed with three warnings, as did 205 repository checks, Ruff, type checks across 191 files, store checks and the migration manifest. Disposable PostgreSQL runs exercised scoped and excessive permissions, refusal of unknown or repeated services, credential mismatch, mailbox connection and renewal, one delivery, uncertain results, follow-up and disconnect. The read-only hosted report found only recurring access scoped among the five selected services. No hosted changes, provider calls or signed releases were made.

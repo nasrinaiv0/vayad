@@ -78,7 +78,7 @@ def redirect_uri(origin: str, provider: Provider) -> str:
 
 def decode_key(value: str) -> bytes:
     try:
-        return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+        return base64.b64decode(value + "=" * (-len(value) % 4), altchars=b"-_", validate=True)
     except (binascii.Error, ValueError):
         return b""
 
@@ -100,15 +100,17 @@ def credential_keys() -> MailCredentialKeys | None:
     keys: dict[int, bytes] = {}
     for item in os.getenv("VAYAD_MAIL_CREDENTIAL_KEYS", "").split(","):
         key_id, _, encoded = item.strip().partition(":")
-        if not key_id.isdigit():
+        if not re.fullmatch(r"[0-9]{1,5}", key_id) or int(key_id) in keys:
             return None
         keys[int(key_id)] = decode_key(encoded)
     active = os.getenv("VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY", "")
-    if not active.isdigit():
+    if not re.fullmatch(r"[0-9]{1,5}", active) or int(active) not in keys:
         return None
     candidate = MailCredentialKeys(int(active), keys)
     try:
-        candidate.require_active()
+        # Earlier versions still protect connected mailboxes after a rotation.
+        for version in keys:
+            candidate.cipher(version)
     except MailCredentialUnavailable:
         return None
     return candidate

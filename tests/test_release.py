@@ -11,6 +11,24 @@ PREVIEW = "vayad-123abc456-nasrinai-inc.vercel.app"
 
 
 class ReleaseChecks(unittest.TestCase):
+    def test_example_config_keeps_service_credentials_private_and_actions_off(self):
+        example = (Path(__file__).resolve().parents[1] / ".env.example").read_text()
+        entries = [line.split("=", 1) for line in example.splitlines() if line and not line.startswith("#")]
+        settings = dict(entries)
+        self.assertEqual(len(entries), len(settings), "Duplicate setting in environment template")
+        self.assertEqual({name for name in settings if name.startswith(("VITE_", "NEXT_PUBLIC_"))},
+                         {"NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"})
+        for service in ("DELETION", "MAILBOXES", "FOLLOW_UPS", "GMAIL_READING", "INVOICE_EMAIL"):
+            self.assertEqual(settings.get(f"VAYAD_{service}_ENABLED"), "0", service)
+        for key in (
+            "PUBLIC_ORIGIN", "MAIL_STATE_KEY", "MAIL_CREDENTIAL_KEYS", "MAIL_CREDENTIAL_ACTIVE_KEY",
+            "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "OUTLOOK_CLIENT_ID", "OUTLOOK_CLIENT_SECRET",
+            "MAIL_DATABASE_URL", "MAILBOX_DATABASE_URL", "FOLLOW_UP_DATABASE_URL", "DELETION_DATABASE_URL",
+            "STORE_DATABASE_URL", "INVOICE_EMAIL_FROM", "RESEND_API_KEY", "APPLE_TEAM_ID", "APPLE_KEY_ID",
+            "APPLE_PRIVATE_KEY", "APPLE_GRANT_KEY",
+        ):
+            self.assertEqual(settings.get("VAYAD_" + key), "", key)
+
     def setUp(self):
         self.caps = {
             "mode": "draft-only", "verified_identity": True, "ai_assistant": True,

@@ -229,3 +229,8 @@ def test_suspended_person_can_only_complete_apple_disconnect(
     assert client.get(PATH, headers=headers | {"X-Vayad-Workspace": WORKSPACE_ID}).status_code == 503
     lookup.return_value = (200, ["deleting", 0])
     assert client.get(PATH, headers=headers).status_code == 503
+
+
+def test_invalid_characters_in_apple_grant_key_disable_setup(configured: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VAYAD_APPLE_GRANT_KEY", "!!!!" + base64.urlsafe_b64encode(b"k" * 32).decode())
+    assert apple_deletion_setup() is None

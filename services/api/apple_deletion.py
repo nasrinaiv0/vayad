@@ -93,7 +93,7 @@ def apple_deletion_setup() -> AppleDeletionSetup | None:
     )
     encoded = os.getenv("VAYAD_APPLE_GRANT_KEY", "")
     try:
-        seal_key = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+        seal_key = base64.b64decode(encoded + "=" * (-len(encoded) % 4), altchars=b"-_", validate=True)
         key.client_secret(datetime.now(UTC))
     except (binascii.Error, ValueError, AppleRevocationError):
         return None
