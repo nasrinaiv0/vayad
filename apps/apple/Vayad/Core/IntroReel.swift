@@ -9,14 +9,16 @@ import Combine
     static var file: URL? { Bundle.main.url(forResource: "introduction", withExtension: "mp4") }
 
     let player: AVPlayer
-    private var speaking: Task<Void, Never>?
 
     init() {
         player = AVPlayer(playerItem: Self.file.map { AVPlayerItem(url: $0) })
         player.actionAtItemEnd = .pause
         player.allowsExternalPlayback = false
-        player.isMuted = true
-        listen(false)
+        player.isMuted = false
+        #if os(iOS)
+        // This film starts without a tap. Respect Silent Mode and music in other apps.
+        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+        #endif
     }
 
     var now: TimeInterval {
@@ -28,12 +30,10 @@ import Combine
     var over: Bool { now > IntroScene.length - 0.1 }
 
     func play() {
-        speaking?.cancel()
         player.play()
     }
 
     func hold() {
-        speaking?.cancel()
         player.pause()
     }
 
@@ -58,33 +58,15 @@ import Combine
         return !Task.isCancelled
     }
 
-    /// Reads one scene aloud while its still picture is on the screen.
-    func speak(_ scene: IntroScene) {
-        hold()
-        speaking = Task {
-            await jump(to: scene.start)
-            guard !Task.isCancelled else { return }
-            player.play()
-            do { try await Task.sleep(for: .seconds(scene.end - scene.start - 0.25)) } catch { return }
-            player.pause()
-        }
-    }
-
-    /// Someone who asked for the sound wants to hear it, also with the silent switch on. A silent film leaves the music
-    /// of other apps alone.
-    func listen(_ on: Bool) {
-        player.isMuted = !on
-        #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(on ? .playback : .ambient, mode: .default, options: on ? .duckOthers : [])
-        if on { try? session.setActive(true) }
-        #endif
+    /// A missing or undecodable file must never block the sign-in screen.
+    var unavailable: Bool {
+        player.currentItem == nil || player.currentItem?.status == .failed || player.status == .failed
     }
 
     func leave() {
         hold()
+        player.isMuted = true
         #if os(iOS)
-        guard !player.isMuted else { return }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         #endif
     }

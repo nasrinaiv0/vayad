@@ -112,7 +112,7 @@ The page keeps saying what is a preview.
 ### The film (film)
 
 The light travels to a circle, **stops**, the circle fills, a tick or icon settles in, then the light moves on. The scene shows a real Vayad reminder plan.
-A narrator reads the on-screen words after the viewer taps play or turns sound on. Never sound by itself.
+Owner update, 31 December 2026. The film plays automatically with music and narration and has no player buttons. Respect Silent Mode and autoplay restrictions. If the browser requires a gesture, a tap enables sound at the current frame. Keep captions, gesture and keyboard access, narrated stills for reduced motion and manual pacing with Apple assistive controls.
 
 ### Settings, help and legal (settings)
 

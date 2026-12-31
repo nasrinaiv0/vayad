@@ -62,13 +62,13 @@
 
 ## 7. Mobile layout and release
 
-- [x] Adapt Android to a separating hinge, remove dark dock shadows and page zoom, correct AI consent controls, fit automation add buttons and keep the composer visible in a short window. Adapt Apple navigation and insets for iPhone Duo.
+- [x] Adapt Android to a separating hinge, remove dark dock shadows and page zoom, correct AI consent controls, fit automation add buttons and keep the composer visible in a short window. Adapt Apple navigation and insets for iPhone Duo. Start the introduction with narration and music, remove the player buttons and keep gesture, keyboard and accessibility controls.
 - [x] Integrate the sign-in, MFA and recovery changes. Pass the local build, synthetic browser and database checks below.
 - [x] Scope each invoice screenshot account to one session. Close only that synthetic owner’s files before starting Free. Keep the cross-account device lock active.
 - [x] Add opt-in approximate weather on Apple, Android and web. Test fallback, account changes and reduced motion. Restrict personalized support to Premium and keep account, billing, privacy and problem reporting open.
 - [x] Pass the combined [invoice and browser](https://github.com/nasrinaiv0/vayad/actions/runs/52836420553) and [mobile](https://github.com/nasrinaiv0/vayad/actions/runs/52836420571) suites at `5db425c2`, plus isolated migration, branding and Apple reminder checks. Recheck each new head before release.
 - [x] Clear the web and Android build advisories reported on 42c8e428. Verify fresh installs, regenerated API types, branding and web packaging. Re-run dependency checks before signing.
-- [ ] Test on physical iPhone Duo, iPhone, iPad, Mac, Android phone and foldable devices. Fold and rotate with an invoice, keyboard, sheet, and unsent message open. Check safe areas, large text, TalkBack, VoiceOver, offline behavior, low memory and installation over an existing app.
+- [ ] Test on physical iPhone Duo, iPhone, iPad, Mac, Android phone and foldable devices. Fold and rotate with an invoice, keyboard, sheet, and unsent message open. Check safe areas, large text, TalkBack, VoiceOver, offline behavior, low memory and installation over an existing app. On first launch and replay, check both audio tracks, Silent Mode, blocked sound, interruptions, narrated stills, pause, skip and the return to sign-in.
 - [x] Include the standard Apple EULA, privacy policy and service terms in the local description and Plans. Check [all five public documents](apple-review.md) by title and status.
 - [x] Prepare [Premium submission copy](../../store/paid-review/README.md) and validate the English descriptions, Apple license, product labels and Play benefit lengths separately from the existing Free listing.
 - [ ] Verify every saved product description, support URL and Privacy Policy URL against the exact App Store Connect version. Repeat on a signed device.

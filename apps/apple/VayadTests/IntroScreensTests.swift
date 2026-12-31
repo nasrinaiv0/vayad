@@ -37,7 +37,7 @@ import XCTest
         UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
     }
 
-    /// The words and buttons are on the lower half of a phone, and at the left on a wide screen. The upper right part is
+    /// The words and gesture hint are on the lower half of a phone, and at the left on a wide screen. The upper right part is
     /// black until the picture is there.
     private func hasPicture(_ image: UIImage) -> Bool {
         guard let whole = image.cgImage else { return false }

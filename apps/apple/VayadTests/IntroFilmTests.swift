@@ -5,10 +5,8 @@ import XCTest
 final class IntroFilmTests: XCTestCase {
     func testTheFilmPlaysThroughEveryScene() {
         var shot = IntroShot()
-        shot.go(to: .write)
-        XCTAssertEqual(shot.mode, .waiting, "Nothing moves before someone starts it")
         XCTAssertEqual(shot.scene, .open)
-        shot.start()
+        XCTAssertTrue(shot.runs, "The film should start without a tap")
         XCTAssertEqual(shot.mode, .playing)
         for scene in IntroScene.allCases {
             shot.reach(scene.start + 0.01)
@@ -21,7 +19,6 @@ final class IntroFilmTests: XCTestCase {
 
     func testNextAndBackWindThePlayingFilm() {
         var shot = IntroShot()
-        shot.start()
         shot.go(to: .write)
         XCTAssertEqual(shot.mode, .winding)
         shot.reach(20)
@@ -37,7 +34,6 @@ final class IntroFilmTests: XCTestCase {
 
     func testAPausedFilmStepsFromPictureToPicture() {
         var shot = IntroShot()
-        shot.start()
         shot.pause()
         shot.play()
         XCTAssertEqual(shot.mode, .playing, "It carries on from the same moment")
@@ -49,21 +45,30 @@ final class IntroFilmTests: XCTestCase {
         XCTAssertEqual(shot.scene, .write)
     }
 
-    func testWithoutMotionTheFilmNeverMovesByItself() {
+    func testReducedMotionAutoplaysStillPicturesAndKeepsAnExplicitPause() {
         var shot = IntroShot()
         shot.allow(motion: false)
+        XCTAssertFalse(shot.moves)
+        XCTAssertEqual(shot.mode, .playing)
+        shot.reach(IntroScene.write.start)
+        XCTAssertEqual(shot.scene, .write)
+        shot.pause()
+        shot.go(to: .style)
+        XCTAssertEqual(shot.mode, .still)
+        shot.allow(motion: true)
         XCTAssertEqual(shot.mode, .still)
         shot.play()
-        shot.start()
-        shot.go(to: .write)
-        XCTAssertEqual(shot.mode, .still)
-        XCTAssertEqual(shot.scene, .write)
-        var other = IntroShot()
-        other.start()
-        other.allow(motion: false)
-        XCTAssertEqual(other.mode, .still, "A screen reader that is turned on stops the film")
-        other.allow(motion: true)
-        XCTAssertEqual(other.mode, .still, "It doesn't start again by itself")
+        shot.arrive()
+        XCTAssertTrue(shot.runs)
+    }
+
+    @MainActor func testBundledReelStartsAudibleAndGoesQuietOnExit() {
+        let reel = IntroReel()
+        XCTAssertFalse(reel.unavailable)
+        XCTAssertFalse(reel.player.isMuted)
+        reel.leave()
+        XCTAssertTrue(reel.player.isMuted)
+        XCTAssertTrue(reel.stopped)
     }
 
     func testScenesFollowEachOther() {
@@ -86,7 +91,8 @@ final class IntroFilmTests: XCTestCase {
             for line in scene.said {
                 let begins = try XCTUnwrap(IntroCaption.shown(line.kind, at: line.at))
                 XCTAssertEqual(begins.words.map(\.text).joined(separator: " "), line.text)
-                XCTAssertGreaterThan(begins.words[0].opacity, 0)
+                // Pausing on a word's first frame must not freeze a nearly invisible caption.
+                XCTAssertGreaterThanOrEqual(begins.words[0].opacity, 0.78)
                 if begins.words.count > 2 { XCTAssertEqual(begins.words[begins.words.count - 1].opacity, 0) }
                 XCTAssertNil(IntroCaption.shown(line.kind, at: line.at - 0.11).flatMap { $0.words.map(\.text).joined(separator: " ") == line.text ? $0 : nil })
             }

@@ -10,12 +10,9 @@ struct IntroWords: View {
 
     var body: some View {
         ZStack(alignment: leading ? .leading : .center) {
-            switch shot.mode {
-            case .waiting:
-                paragraph("Welcome to Vayad", "A 45-second film about your work, and being paid for it.")
-            case .still:
+            if !shot.moves || shot.mode == .still {
                 paragraph(shot.scene.title, shot.scene.text, premium: shot.scene.premium).id(shot.scene).transition(.opacity)
-            case .playing, .held, .winding:
+            } else {
                 TimelineView(.animation(paused: !shot.runs)) { _ in spoken(at: clock()) }
                     .opacity(shot.mode == .winding ? 0 : 1)
                     .accessibilityElement(children: .ignore)
@@ -25,7 +22,7 @@ struct IntroWords: View {
         .frame(maxWidth: leading ? 420 : 480, alignment: leading ? .leading : .center)
         .multilineTextAlignment(leading ? .leading : .center)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .animation(.easeOut(duration: 0.18), value: shot)
+        .animation(shot.moves ? .easeOut(duration: 0.18) : nil, value: shot)
     }
 
     private func paragraph(_ title: String, _ text: String, premium: Bool = false) -> some View {

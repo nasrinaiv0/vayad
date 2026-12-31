@@ -6,37 +6,26 @@ const RISE = .25;
 const FILES = ['/film/score.m4a', '/film/voice.m4a'] as const;
 
 export interface Soundtrack {
-  /** Whether the browser lets the sound be heard. It says no until someone has tapped or pressed a key. */
-  allowed: () => Promise<boolean>;
-  /** Done once both files are ready to play. A file that can't be fetched or read stays silent. */
   ready: Promise<unknown>;
-  /** Plays from where the film is, until `end` if there is one. Returns the way to stop it. */
-  play: (now: () => number, end?: number) => () => void;
+  resume: () => void;
+  play: (now: () => number, permission: (blocked: boolean) => void) => () => void;
   close: () => void;
 }
 
 let fetched: Promise<Array<ArrayBuffer | null>> | null = null;
 /** Gets each file once, also when the film is watched again. */
-function fetchSound(): Promise<Array<ArrayBuffer | null>> {
-  return fetched ??= Promise.all(FILES.map(file => fetch(file).then(answer => answer.ok ? answer.arrayBuffer() : null, () => null)))
+export function preloadSound(): Promise<Array<ArrayBuffer | null>> {
+  return fetched ??= Promise.all(FILES.map(file => fetch(file).then(answer => answer.ok ? answer.arrayBuffer() : null).catch(() => null)))
     .then(files => { if (files.includes(null)) fetched = null; return files; });
 }
 
-/** An iPhone's silent switch silences web audio, also the sound somebody just asked for, unless the page says what it plays. */
-function playAs(type: 'playback' | 'auto') {
-  if (!('audioSession' in navigator)) return;
-  const session = navigator.audioSession;
-  if (typeof session === 'object' && session !== null && 'type' in session) session.type = type;
-}
-
-/** Make it inside a tap. */
+/** Use the device's normal audio policy. Never force playback through a silent switch. */
 export function createSoundtrack(): Soundtrack {
-  playAs('playback');
   const context = new AudioContext();
   // Reading a file uses it up, so each soundtrack reads its own copy.
-  const ready = fetchSound().then(files => Promise.all(files.map(file => file ? context.decodeAudioData(file.slice(0)).catch(() => null) : null)));
+  const ready = preloadSound().then(files => Promise.all(files.map(file => file ? context.decodeAudioData(file.slice(0)).catch(() => null) : null)));
 
-  function begin(tracks: ReadonlyArray<AudioBuffer | null>, from: number, end: number | undefined): () => void {
+  function begin(tracks: ReadonlyArray<AudioBuffer | null>, from: number): () => void {
     const volume = context.createGain(), at = context.currentTime;
     volume.gain.setValueAtTime(from > 0 ? 0 : 1, at);
     volume.gain.linearRampToValueAtTime(1, at + RISE);
@@ -55,22 +44,37 @@ export function createSoundtrack(): Soundtrack {
       volume.gain.linearRampToValueAtTime(0, when + length);
       for (const source of sources) source.stop(when + length);
     };
-    if (end !== undefined) fade(at + end - from, RISE);
     return () => fade(context.currentTime, FADE);
   }
 
+  const resume = () => {
+    if (context.state === 'suspended') void context.resume().catch(() => undefined);
+  };
+
   return {
-    ready,
-    allowed: () => Promise.race([context.resume(), new Promise(done => window.setTimeout(done, 300))])
-      .then(() => context.state === 'running', () => false),
-    play(now, end) {
-      let wanted = true, stop: () => void = () => undefined;
-      void Promise.all([ready, context.resume()]).then(([tracks]) => {
-        // What is heard now left the program a moment ago, more so on wireless headphones.
-        if (wanted) stop = begin(tracks, now() + (context.outputLatency || 0), end);
-      }, () => undefined);
-      return () => { wanted = false; stop(); };
+    ready, resume,
+    play(now, permission) {
+      // A suspended context may leave resume() pending indefinitely. Watch the actual
+      // state instead and join at the current frame, even after a late permission.
+      let active = true, stop: (() => void) | undefined;
+      let tracks: ReadonlyArray<AudioBuffer | null> | undefined;
+      const sync = () => {
+        if (!active) return;
+        const running = context.state === 'running';
+        permission(!running && context.state === 'suspended');
+        if (!running) { stop?.(); stop = undefined; }
+        else if (tracks && !stop) stop = begin(tracks, now() + (context.outputLatency || 0));
+      };
+      context.addEventListener('statechange', sync);
+      resume();
+      sync();
+      void ready.then(files => { tracks = files; sync(); });
+      return () => {
+        active = false;
+        context.removeEventListener('statechange', sync);
+        stop?.();
+      };
     },
-    close: () => { playAs('auto'); void context.close(); },
+    close: () => { void context.close().catch(() => undefined); },
   };
 }

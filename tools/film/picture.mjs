@@ -1,4 +1,4 @@
-// Draws the introduction's picture for the iPhone app, which plays it behind its own words and controls:
+// Draws the introduction's picture for the iPhone app, which plays it behind its own captions:
 //   npm run dev -- --port 4180        (the website without demo data)
 //   PW_CHROMIUM_PATH=… node tools/film/picture.mjs http://localhost:4180/ SOUND.wav OUT.mp4 [workers]
 // When only the sound changes, put it beside the finished picture with ffmpeg's `-c:v copy` instead.
@@ -17,7 +17,7 @@ const name = at => `${String(at).padStart(5, '0')}.jpg`;
 /** Only the stage, at a size where one unit is `UNIT` pixels, and without the lights that go down when the film opens. */
 const STAGE = `
   .film { display: block !important; padding: 0 !important; background: #000 !important; } .film::before, .film-house { content: none !important; animation: none !important; }
-  .film :is(.film-top, .film-copy, .film-controls) { visibility: hidden !important; position: absolute !important; }
+  .film :is(.film-top, .film-copy, .film-hint) { visibility: hidden !important; position: absolute !important; }
   .film-view { position: absolute !important; inset: 0 !important; margin: 0 !important; } .film-set { font-size: ${UNIT}px !important; }`;
 
 async function draw(site, folder, from, to) {
@@ -25,6 +25,9 @@ async function draw(site, folder, from, to) {
   const page = await browser.newPage({viewport: {width: WIDE * UNIT, height: HIGH * UNIT}, deviceScaleFactor: 1});
   await page.goto(site);
   await page.locator('.film').waitFor();
+  // Freeze the master clock as well as the stage so the film cannot end between frames.
+  await page.keyboard.press('Space');
+  await page.locator('.film[data-mode="held"]').waitFor();
   await page.addStyleTag({content: STAGE});
   await page.evaluate(async () => {
     await document.fonts.ready;

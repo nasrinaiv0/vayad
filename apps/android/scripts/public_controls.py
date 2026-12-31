@@ -49,8 +49,14 @@ def main() -> None:
 
     if labels & (EDITOR | {"Guest", "Continue as guest", "Tester", "Browse templates"}):
         raise SystemExit("Unexpected editor control on a public screen.")
-    if screen == "film" and "Skip" in actions and "Play with sound" in actions:
-        print(*actions["Skip"])
+    if screen == "film":
+        # The introduction starts by itself. Only Android Back may dismiss it here.
+        scene = any(re.fullmatch(r"Scene [1-5] of 5", label) for label in labels)
+        if not scene or "Introduction to Vayad" not in labels or labels & {
+            "Skip", "Play with sound", "Without sound", "Next", "Get started", "Pause", "Sign in",
+        }:
+            raise SystemExit("Expected the button-free introduction.")
+        print("playing")
     elif screen == "welcome" and "Sign in" in actions and "Browse templates" not in labels:
         print(*actions["Sign in"])
     elif screen == "signin" and "Sign in to Vayad" in labels and PASSWORD not in labels and {EMAIL, *PROVIDERS} <= actions.keys():

@@ -2,6 +2,10 @@
 
 > **Current handoff · 31 December 2026.** Read and update [HANDOFF.md](../../HANDOFF.md) for each checkpoint. It records the active PR, four pending migrations, verification and the next owner decision. The material below preserves earlier requirements and decisions. Check the [publishing checklist](publishing-checklist.md) before acting.
 
+## 31 December 2026 · Introduction
+
+Automatic playback with narration and music replaces the older play, silent and skip buttons described below. The first visit and replay share the same player. Tap to pause or resume, swipe up to skip and swipe sideways for scenes. Android Back, Escape, arrow keys and Space work. On browsers that block sound, the first tap enables it without restarting. Apple respects Silent Mode. Reduce Motion uses narrated stills. Apple assistive controls let the viewer step through at their own pace. Check the [current handoff](../../HANDOFF.md) and [matching CI results](https://github.com/nasrinaiv0/vayad/pull/73/checks) for device evidence. Do not restore the old start screen.
+
 ## 29 December 2026 · Publishing candidate
 
 Codex owns [draft PR #73](https://github.com/nasrinaiv0/vayad/pull/73) on `codex/publishing-candidate`. Work from that branch. The older individual branches below do not include all the fixes. The [publishing checklist](publishing-checklist.md) distinguishes implemented work from deployment, device and store evidence.
