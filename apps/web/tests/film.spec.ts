@@ -393,22 +393,27 @@ test('a sign-in link, a switched-off startup animation or a failed download neve
 });
 
 test('the Android Back gesture closes the introduction before leaving the app', {tag: '@packaged'}, async ({page}) => {
+  await page.emulateMedia({colorScheme: 'light'});
   await page.addInitScript(() => {
+    const VayadBars = {setDark: async ({dark}: {dark: boolean}) => { Reflect.set(window, 'darkSurface', dark); }};
     const SystemBars = {
       setStyle: async () => {},
-      hide: async () => { Reflect.set(window, 'bars', 'hidden'); },
-      show: async () => { Reflect.set(window, 'bars', 'visible'); },
+      hide: async () => { Reflect.set(window, 'immersive', true); },
+      show: async () => {},
     };
-    Object.assign(window, {Capacitor: {getPlatform: () => 'android', Plugins: {SystemBars}}});
+    Object.assign(window, {Capacitor: {getPlatform: () => 'android', Plugins: {SystemBars, VayadBars}}});
   });
-  const bars = () => page.evaluate(() => Reflect.get(window, 'bars'));
+  const dark = () => page.evaluate(() => Reflect.get(window, 'darkSurface'));
   await begin(page);
   await expect(film(page).getByRole('progressbar', {name: 'Vayad introduction, scene 1 of 5'})).toBeVisible();
-  await expect.poll(bars).toBe('hidden');
+  await expect.poll(dark).toBe(true);
+  // Android puts a "Viewing full screen" confirmation over the first immersive
+  // screen. Keep system navigation available all the way through playback.
+  expect(await page.evaluate(() => Reflect.get(window, 'immersive'))).toBeUndefined();
   expect(await page.evaluate(() => window.vayadBack?.())).toBe(true);
   await expect(welcome(page)).toBeVisible();
   await expect(film(page)).toHaveCount(0);
-  await expect.poll(bars).toBe('visible');
+  await expect.poll(dark).toBe(false);
   expect(await page.evaluate(() => window.vayadBack?.())).toBe(false);
 });
 

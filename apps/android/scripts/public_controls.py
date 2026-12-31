@@ -27,6 +27,8 @@ def main() -> None:
     actions = {}
     for node in hierarchy.iter("node"):
         if node.get("package") != PACKAGE:
+            if screen == "film" and node.get("package") in {"android", "com.android.systemui"} and "Viewing full screen" in names(node):
+                raise SystemExit("Android is covering the introduction with its immersive mode prompt.")
             continue
         target = names(node)
         labels.update(target)

@@ -83,7 +83,9 @@ class MobileAccessTests(unittest.TestCase):
 
             intro = node("Introduction to Vayad", False) + node("Scene 1 of 5", False)
             progress = node("Vayad introduction, scene 2 of 5", False)
+            immersive_prompt = node("Viewing full screen", False).replace("com.nasrinai.vayad.debug", "com.android.systemui")
             for valid, content in [
+                (False, progress + immersive_prompt),
                 (False, node("Vayad introduction, scene 6 of 5", False)),
                 (False, progress + node("Sign in")), (False, progress + node("Play with sound")),
                 (True, progress), (True, node("Vayad introduction, scene 4 of 5, 80%", False)),

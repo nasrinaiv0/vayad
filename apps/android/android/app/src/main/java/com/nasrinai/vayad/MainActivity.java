@@ -57,6 +57,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PlayCheckoutPlugin.class);
         registerPlugin(InvoicePdfPlugin.class);
         registerPlugin(WeatherPlugin.class);
+        registerPlugin(BarStylePlugin.class);
         super.onCreate(savedInstanceState);
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override

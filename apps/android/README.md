@@ -70,6 +70,12 @@ A real session requires a separate test on an authorized device.
 
 ## Native integration
 
+The introduction never requests Android immersive mode. On a new device that
+would display a system confirmation over the film. The VayadBars bridge accepts
+only the dark or light choice and matches the native background and icon contrast
+to the page. System navigation stays available. Check the clock, Back and the
+return to the chosen theme on a fresh install and after rotating the phone.
+
 The packaged web bundle keeps its browser content security policy. Relative
 `/api/v1/` requests use WebView TLS only at the approved Vayad API origin.
 The app disables cleartext traffic, file access and backup. It registers a

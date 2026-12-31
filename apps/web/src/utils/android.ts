@@ -26,30 +26,26 @@ type Picker = {
   save(input: {ticket: string; content: string}): Promise<void>;
 };
 /** Part of Capacitor itself. DARK means light icons, for a dark page. */
-type Bars = {
-  setStyle(input: {style: 'DARK' | 'LIGHT'}): Promise<void>;
-  hide?: () => Promise<void>;
-  show?: () => Promise<void>;
-};
+type Bars = {setStyle(input: {style: 'DARK' | 'LIGHT'}): Promise<void>};
+type VayadBars = {setDark(input: {dark: boolean}): Promise<void>};
 type Weather = {
   forecast(input:{initial:boolean}): Promise<{state:'ready';forecasts:{time:string;symbol:string}[];refreshAfter:number}|{state:'denied'|'unavailable'}>;
   cancel(): Promise<void>;
 };
 const shell = typeof window === 'undefined' ? undefined :
-  (window as Window & {Capacitor?: {getPlatform?: () => string; Plugins?: {VayadSecureSession?: Vault; VayadPlayCheckout?: PlayBilling; VayadWeather?: Weather; VayadPDF?: Picker; SystemBars?: Bars}}}).Capacitor;
+  (window as Window & {Capacitor?: {getPlatform?: () => string; Plugins?: {VayadSecureSession?: Vault; VayadPlayCheckout?: PlayBilling; VayadWeather?: Weather; VayadPDF?: Picker; SystemBars?: Bars; VayadBars?: VayadBars}}}).Capacitor;
 export const androidWeather = shell?.getPlatform?.()==='android' ? shell.Plugins?.VayadWeather : undefined;
 export const android = typeof document !== 'undefined' &&
   (document.querySelector('meta[name="vayad-android"]') !== null || shell?.getPlatform?.() === 'android');
 if (android) document.documentElement.dataset.android = 'true';
 /** Keeps the clock, the battery and the navigation bar readable over a dark or a light page. */
 export function darkBars(dark: boolean): void {
-  void shell?.Plugins?.SystemBars?.setStyle({style: dark ? 'DARK' : 'LIGHT'}).catch(() => undefined);
-}
-// Android can draw the phone's pale system background around the black film.
-// Only go full-screen on shells that can also restore both bars when the film ends.
-export function filmFullScreen(active: boolean): void {
-  const bars = android && shell?.Plugins?.SystemBars;
-  if (bars && bars.hide && bars.show) void (active ? bars.hide() : bars.show()).catch(() => undefined);
+  const plugins = shell?.Plugins;
+  // The packaged viewport leaves native insets around the page. Change their
+  // background with the icons. Hiding navigation triggers Android's first-use prompt.
+  const standard = () => plugins?.SystemBars?.setStyle({style: dark ? 'DARK' : 'LIGHT'}).catch(() => undefined);
+  if (plugins?.VayadBars) void plugins.VayadBars.setDark({dark}).catch(standard);
+  else void standard();
 }
 export const playBilling = shell?.getPlatform?.()==='android' ? shell.Plugins?.VayadPlayCheckout : undefined;
 export const androidSessionKey = 'vayad-android-session-v1';
