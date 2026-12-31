@@ -28,13 +28,14 @@ export function createTimeline(reel: HTMLElement): Timeline {
     return target !== null && target.closest(DRIVEN) !== null && target.closest(FREE) === null;
   });
   // The first paint can trail the document clock during a cold start. Follow the actual
-  // camera for audio and captions. A still picture has no moving camera, so time it separately.
+  // camera for moving scenes. For stills, measure elapsed time with the monotonic clock.
+  // The document timeline can stop advancing when the browser has nothing to repaint.
   const camera = reel.querySelector('.film-world')?.getAnimations()[0];
   let at = 0, since: number | null = null, frame = 0, moving = false;
   const now = () => {
     if (since === null) return at;
     if (moving && camera?.currentTime != null) return Number(camera.currentTime) / 1000;
-    return at + (Number(document.timeline.currentTime) - since) / 1000;
+    return at + (performance.now() - since) / 1000;
   };
   const set = (time: number, picture = time) => { at = time; for (const motion of motions) motion.currentTime = picture * 1000; };
   // Playing at no speed instead of pausing: a movement that is over would start again when it is told to play.
@@ -54,7 +55,7 @@ export function createTimeline(reel: HTMLElement): Timeline {
       moving = still === undefined;
       set(at, still);
       if (moving) run(1);
-      since = Number(document.timeline.currentTime);
+      since = performance.now();
     },
     show: time => { hold(); set(time); },
     // The browser doesn't list a movement that stands outside its own time, so they go back to the start and run.

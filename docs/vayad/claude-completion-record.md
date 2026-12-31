@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 31 December 2026 — Keep reduced-motion playback on time between repaints
+
+Codex (GPT-6) implemented and reviewed the timing change in [timeline.ts](../../apps/web/src/features/film/timeline.ts). Firefox can pause the document clock between paints. A new [playback test](../../apps/web/tests/film-narration.spec.ts) reproduced a stuck first scene before the fix. The two reduced-motion tests and TypeScript passed. Passive runs in Firefox with a fixed view and with six resizes finished all five scenes, held the last one for 7.2 seconds and reached sign-in. No tap, continuous redraw or audio permission was needed. Check [the current PR results](https://github.com/nasrinaiv0/vayad/pull/73/checks) and verify physical audio, rotation and accessibility on signed devices. No independent review or release approval.
+
 ## 31 December 2026 — Keep Android navigation available during the introduction
 
 On draft PR #73, Codex (GPT-6) removed Android immersive mode after a fresh emulator at f066f013 displayed a system button over playback. The [native bridge](../../apps/android/android/app/src/main/java/com/nasrinai/vayad/BarStylePlugin.java) keeps system controls readable and the film unobstructed. The emulator rejects a full-screen confirmation even if it also sees the film. All eight packaged cases, three focused browser checks, 13 repository tests, TypeScript and 32 Android JVM tests passed locally. The debug APK and unsigned AAB both contained byte-identical copies of the score and narration. Both packages contained the native and web parts of the bar bridge and the scene label. Gradle 9.9.4 completed 137 tasks with a future Gradle 10 deprecation warning. Verify [current checks](https://github.com/nasrinaiv0/vayad/pull/73/checks) and use [HANDOFF.md](../../HANDOFF.md) before any production work. Apple inputs and media are unchanged. No signing or publishing approval.

@@ -155,6 +155,18 @@ test('reduced motion narrates automatically across stills and joins the right pl
   await expect(film(page).getByRole('heading', {name: SCENES[2].title})).toBeVisible();
 });
 
+test('reduced motion advances in time with narration when the browser stops repainting', async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  // Firefox can stop advancing the document timeline while all the pictures are still.
+  await page.addInitScript(() => { Object.defineProperty(document.timeline, 'currentTime', {value: 184}); });
+  const {started, starts} = await studio(page);
+  await openFilm(page);
+  await started(1);
+  await expect(film(page)).toHaveAttribute('data-scene', 'write', {timeout: 12_000});
+  expect(await clock(page)).toBeCloseTo(SCENES[1].still);
+  expect(await starts()).toHaveLength(2);
+});
+
 test('a slow connection never holds the film up, and the sound joins when it is there', async ({page}) => {
   const {starts, release} = await studio(page, {hold: true});
   await openFilm(page);
