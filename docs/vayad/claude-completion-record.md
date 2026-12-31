@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 31 December 2026 — Keep the handoff current and surface blocked deletion polls
+
+Start at [HANDOFF.md](../../HANDOFF.md) on draft PR #73. Its starting application revision a13cc917 passed all five workflows, including 2,060 API and 205 repository checks. Both multi-account and damaged-map cases passed three times serially after earlier timeouts. Three session-refresh cases require the development server and passed there. For the new worker change, consult the current PR results. The [operator preflight](release-access.md#check-account-deletion-separately) observed one blocking backup schema and the pending scheduler on production. The worker refused a false healthy heartbeat on both empty and due queues in isolation. A previous heartbeat can be visible for up to two hours. No hosted schema was removed. Keep live release and erasure on hold. Always update the root handoff with material evidence, unresolved work and the next step.
+
 ## 31 December 2026 — Update API and Android build dependencies after new advisories
 
 GitHub's review of 42c8e428 found GHSA-2xrw-5p2q-h55j in the web build tools and two moderate findings in Android tooling. Codex changed only the affected npm dependency trees and records. Clean installs and low-threshold audits passed. The API schema regenerated without a diff. Vite, TypeScript and branding checks passed. Retain the separate signed-device and deployment gates.

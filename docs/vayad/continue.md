@@ -1,5 +1,7 @@
 # Continue Vayad development
 
+> **Current handoff · 31 December 2026.** Read and update [HANDOFF.md](../../HANDOFF.md) for each checkpoint. It records the active PR, four pending migrations, verification and the next owner decision. The material below preserves earlier requirements and decisions. Check the [publishing checklist](publishing-checklist.md) before acting.
+
 **29 December 2026 · Codex** — Continue on [draft PR #73](https://github.com/nasrinaiv0/vayad/pull/73). Start with the [publishing checklist](publishing-checklist.md) and the [current queue](codex-handoff.md). Verify the current branch and check results before relying on any snapshot below. The public release is on hold.
 
 **Earlier handoff · 22 December 2026**

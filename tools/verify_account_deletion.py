@@ -10,6 +10,7 @@ import json
 import os
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import patch
 from uuid import UUID
 
@@ -74,11 +75,38 @@ def prepare(db: psycopg.Connection[tuple[object, ...]], *, manual: bool = True) 
     db.execute("update public.privacy_requests set status = 'in_review' where id = %s", (REQUEST,))
 
 
+def verify_copy_hold(admin: delete_account.Database, providers: Providers) -> None:
+    """A global hold must stop a heartbeat with either an empty queue or a due account."""
+    preflight = (Path(__file__).resolve().parents[1] / "supabase/operations/deletion-preflight.sql").read_text()
+    heartbeat = "select last_run_at from vayad_private.deletion_worker_state"
+    previous = admin.execute(heartbeat).fetchone()
+    assert admin.execute(preflight).fetchone() == (0, True, True)
+    # Model a retained copy without touching a deployed schema or a real account.
+    # Use the same session so our transactional DDL stays private and rolls back.
+    with admin.transaction(force_rollback=True):
+        admin.execute("create schema vayadxbackup_unrelated")
+        assert admin.execute(preflight).fetchone() == (0, True, True)
+        admin.execute("create schema vayad_backup_worker_fixture")
+        assert admin.execute(preflight).fetchone() == (1, True, True)
+        admin.execute("set local session authorization synthetic_scheduled_worker")
+        try:
+            deletion_runner.process(admin)
+        except ValueError as error:
+            assert str(error) == deletion_runner.UNAVAILABLE
+        else:
+            raise AssertionError("A retained copy let the worker report a healthy poll")
+        admin.execute("set local session authorization default")
+        assert admin.execute(heartbeat).fetchone() == previous
+        assert providers.asked == []
+    assert admin.execute(preflight).fetchone() == (0, True, True)
+
+
 def scheduled(admin: delete_account.Database, providers: Providers) -> None:
     """Run the real worker under a restricted session in the restored CI database only."""
     providers.asked.clear()
     admin.execute("create role synthetic_scheduled_worker login noinherit")
     admin.execute("grant vayad_deletion_runner to synthetic_scheduled_worker with admin false, inherit false, set true")
+    verify_copy_hold(admin, providers)
     with psycopg.connect(ADMIN, autocommit=True) as worker:
         worker.execute("set session authorization synthetic_scheduled_worker")
         assert not deletion_runner.process(worker)
@@ -98,6 +126,7 @@ def scheduled(admin: delete_account.Database, providers: Providers) -> None:
                       (request, apple.seal(request, "web", "apple.key")))
         assert not deletion_runner.process(worker) and providers.asked == []
         admin.execute("update vayad_private.privacy_cases set delete_at=clock_timestamp() where request_id=%s", (request,))
+        verify_copy_hold(admin, providers)
         providers.status = 503
         try:
             deletion_runner.process(worker)

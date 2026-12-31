@@ -27,6 +27,21 @@ The [report](../../supabase/operations/release-access-check.sql) reads role meta
 - **missing login** — a new scoped login may be appropriate after explicit approval. Check the target again before writing.
 - **scoped** — the login and role flags and memberships meet the runtime checks. Audit object ownership, direct grants and provider configuration separately. Confirm the actual connection and service behavior in a controlled environment.
 
+## Check account deletion separately
+
+The [deletion preflight](../../supabase/operations/deletion-preflight.sql) reads catalog metadata only. It does not execute a deletion, inspect an account, list object names or certify a recovery point.
+
+```sh
+PGSERVICE=approved_profile psql -X -v ON_ERROR_STOP=1 -f supabase/operations/deletion-preflight.sql
+```
+
+On 31 December production returned `blocking_copies = 1`, `report_installed = true` and `scheduler_installed = false`. One schema with the prefix `vayad_backup` prevents erasure for every user. The scheduler function is part of the pending account recovery migration. The migration alone cannot resolve the retained copy.
+
+1. Leave the worker disabled. Obtain a verified, restorable provider backup separate from the live database. Review the retained copy with the responsible operator and check legal holds, retention requirements and recovery dependencies.
+2. Get explicit authorization for any retirement of the old copy separately from migration approval. Preserve required records through the approved process. Never rename a schema, exclude it from the guard or edit the catalog to bypass a hold.
+3. Re-run the query. Require zero blockers and both routines installed before testing deletion. Verify the restricted login, credentials and scheduler. A healthy poll can remain visible to the application for up to two hours. A later blocker stops new healthy polls. Respond to a 503 immediately and verify the deadline, retry and hold paths before resuming.
+4. A clear preflight is only a global prerequisite. The database rechecks each request for active holds, retained records, files and shared business responsibilities. Verify the actual outcome without recording personal information.
+
 ## Create one approved login
 
 Rehearse with `bash tools/verify_worker_roles.sh` on Linux using an isolated local PostgreSQL installation. This creates a disposable socket-only cluster. The CI fixtures and generated credentials must stay in test environments.

@@ -99,3 +99,20 @@ def test_lease_is_checked_again_after_remote_calls(monkeypatch: pytest.MonkeyPat
             runner.process(db)
         assert actions[-1] == "fail_due_deletion"
         assert ("finish_due_deletion" in actions) == (failure == "lease")
+
+
+@pytest.mark.parametrize(("row", "expected"), [(None, 503), ((None,), 200)])
+def test_blocked_claim_is_reported_separately_from_an_empty_queue(
+    monkeypatch: pytest.MonkeyPatch, row: tuple[None] | None, expected: int,
+) -> None:
+    db = Mock()
+    db.execute.return_value.fetchone.return_value = row
+    monkeypatch.setenv("CRON_SECRET", SECRET)
+    monkeypatch.setenv("VAYAD_DELETION_ENABLED", "1")
+    monkeypatch.setattr(runner, "transaction", lambda _: nullcontext(db))
+    monkeypatch.setattr(runner, "poll", lambda: runner.process(db))
+    client = TestClient(app, base_url="https://localhost")
+    response = client.get(PATH, headers={"Authorization": "Bearer " + SECRET})
+    assert response.status_code == expected
+    assert response.json() == ({"detail": runner.UNAVAILABLE} if row is None else {"completed": False})
+    db.execute.assert_called_once()

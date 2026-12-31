@@ -49,7 +49,14 @@ def snapshot(db: providers.Database, ticket: Ticket) -> Snapshot:
 
 def process(db: providers.Database) -> bool:
     with transaction(db):
-        row = db.execute("select vayad_private.claim_due_deletion()").fetchone()
+        # A retained database copy stops every erasure in deletion_report.
+        # Skip the claim (which also records readiness) even for an empty queue.
+        # A blocked poll returns no row. An idle healthy poll returns one NULL.
+        row = db.execute(
+            """select vayad_private.claim_due_deletion()
+               where not exists (select from pg_catalog.pg_namespace n
+                                 where pg_catalog.starts_with(n.nspname::text, 'vayad_backup'))"""
+        ).fetchone()
         if row is None:
             raise ValueError(UNAVAILABLE)
         if row[0] is None:

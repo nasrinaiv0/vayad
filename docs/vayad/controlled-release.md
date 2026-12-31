@@ -37,7 +37,7 @@ Each step changes the live system, so each waits for the owner's yes.
 1. Before the merge, apply every new file in `supabase/migrations/`, in the order of their numbers. The version that is live now keeps working with `20261225110000_privacy_cases.sql`. The new version needs that file: without it, people and the console can't read the requests.
 2. Run the [read-only check](../../supabase/operations/draft-release-check.sql). Every column must be true.
 3. Merge, then check the deployment as above.
-4. Remove the old copy `vayad_backup_20261222` from the database. It holds people's records, and a deletion stops while it is there.
+4. Run the [catalog-only deletion preflight](release-access.md#check-account-deletion-separately) before activating account removal. Any matching backup schema prevents deletion. Review retention obligations and verify a separate restorable backup first. Retiring a retained copy needs its own explicit approval. Never rename a copy to bypass the guard.
 5. Create the login for deletions and [rehearse one with a test account](production-runbook.md#delete-an-account). Do this before the first real request is due. A request is due 30 days after it arrives.
 6. Apply the [proposed updates](../../supabase/proposals/README.md) one at a time. That page says what each needs, how to check it and how to go back.
 

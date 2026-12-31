@@ -1,5 +1,7 @@
 # Vayad handover for the next coding agent
 
+> **Current handoff · 31 December 2026.** Read and update [HANDOFF.md](../../HANDOFF.md) for each checkpoint. It records the active PR, four pending migrations, verification and the next owner decision. The material below preserves earlier requirements and decisions. Check the [publishing checklist](publishing-checklist.md) before acting.
+
 **29 December 2026 · Codex** — [PR #73](https://github.com/nasrinaiv0/vayad/pull/73) combines #65–72 and their integration fixes on `codex/publishing-candidate`. Check its current commit, open review threads and [checks](https://github.com/nasrinaiv0/vayad/pull/73/checks) before editing. Follow the [current queue](codex-handoff.md) and [publishing checklist](publishing-checklist.md). Signed builds, hosted rollout and store approval are separate from this branch.
 
 **The 22 and 26 December records below are historical.**

@@ -31,6 +31,8 @@
 - [x] Schedule the authenticated cleanup poll every 15 minutes in the candidate. Default it off. Rehearse the deadline, outage, backoff, retry, erasure and duplicate poll on a restored synthetic database.
 - [x] Offer Apple authorization when scheduling deletion and on the restricted return screen. Only a confirmed deletion request can use the short-lived authorization. Skipping or failing this step does not block deletion.
 - [x] Add a read-only [service access report and setup guide](release-access.md). Test scoped login setup, invalid configuration, incorrect memberships and a second provisioning attempt on disposable PostgreSQL.
+- [x] Prevent the deletion worker from reporting a healthy poll while a retained database copy blocks every erasure. Test the [read-only preflight](release-access.md#check-account-deletion-separately), blocked and healthy polls, provider retry and replay in disposable PostgreSQL.
+- [ ] Resolve the one retained copy found by the hosted preflight. Review holds and verify an independent recovery point. Obtain specific authorization before retiring any copy. Confirm zero blockers and both routines installed before worker activation.
 - [ ] Verify a current hosted backup and an approved recovery plan before the live upgrade. Apply account recovery before owner releases. Configure worker credentials, verify the deployed schedule, heartbeat and alerts. Verify provider revocation, data deletion, holds, shared records and backup retention end to end before enabling requests.
 
 ## 4. Subscriptions and paid features
@@ -84,7 +86,7 @@ Public health, support, terms, privacy and account deletion responded with HTTP 
 
 The hosted migration list ended at `follow_up_invoice`. The candidate requires [four forward migrations](store-lifecycle.md#before-any-change) after a verified backup and approval. Apply account recovery, owner releases, store subscriptions and follow-up delivery in order. The Vercel variable inventory showed scheduler and mail key names, with deletion enablement, worker connection and Apple revocation keys absent. Names alone do not verify values. See [worker requirements](account-recovery-handoff.md).
 
-On 31 December the [service access report](release-access.md) found the recurring login scoped. Personal mail and follow-ups still need dedicated logins. Deletion and subscription runtime roles depend on the uninstalled migrations. The production environment inventory lacked the dedicated personal mailbox, follow-up, deletion and store settings. No hosted credentials, roles or switches changed.
+On 31 December the [service access report](release-access.md) found the recurring login scoped. Personal mail and follow-ups still need dedicated logins. Deletion and subscription runtime roles depend on the uninstalled migrations. The production environment inventory lacked the dedicated personal mailbox, follow-up, deletion and store settings. The metadata-only deletion check also found one retained copy. No hosted credentials, roles, records or switches changed.
 
 ## Evidence and handoff
 

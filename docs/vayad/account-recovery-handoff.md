@@ -1,5 +1,11 @@
 # Account deletion and recovery
 
+## 31 December · Production hold
+
+[HANDOFF.md](../../HANDOFF.md) tracks the current release. The [deletion preflight](release-access.md#check-account-deletion-separately) found one retained copy and no installed scheduling function on production. Keep processing disabled. Request separate approval for resolving the retained copy after verifying recovery and retention needs.
+
+The worker now returns a generic 503 before updating its readiness timestamp when a matching backup schema exists. A healthy empty queue still returns 200. A timestamp already recorded can remain current for up to two hours. Database checks still protect the individual request before provider access and erasure. The isolated PostgreSQL rehearsal tested a matching prefix and a similar unrelated name, unchanged readiness, no provider calls while blocked and successful processing after the test transaction rolled back.
+
 Codex owns this draft on the main baseline `7faf1e19`. Do not enable scheduling in production at this checkpoint.
 
 ## Implemented on 28 December 2026
