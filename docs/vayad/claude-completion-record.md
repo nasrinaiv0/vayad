@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 31 December 2026 — Update API and Android build dependencies after new advisories
+
+GitHub's review of 42c8e428 found GHSA-2xrw-5p2q-h55j in the web build tools and two moderate findings in Android tooling. Codex changed only the affected npm dependency trees and records. Clean installs and low-threshold audits passed. The API schema regenerated without a diff. Vite, TypeScript and branding checks passed. Retain the separate signed-device and deployment gates.
+
 ## 31 December 2026 — Verify service access before enabling mail, deletion and billing
 
 Resume on draft PR #73. The prior app revision 5db425c2 passed all five hosted workflows. The new change isolates personal mailbox access and validates credential configuration. Read [service access](release-access.md) before provisioning. Recurring access is scoped. Personal mailbox and reminder logins are missing. Deletion and store roles await approved migrations. The report checks flags and membership only. Rehearsed with disposable PostgreSQL and synthetic providers. Local results were 2,060 API tests with three warnings, 205 repository checks, static analysis and store checks. Require hosted checks for the new head, a verified recovery point and owner approval before live work.
