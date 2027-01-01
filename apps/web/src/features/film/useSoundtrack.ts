@@ -5,7 +5,7 @@ import {createSoundtrack, type Soundtrack} from './soundtrack';
 // As soon as both files settle, or at the deadline, play with whatever is ready.
 const START_BUDGET_MS = 2700;
 
-export function useSoundtrack(active: boolean, now: () => number, seek: number) {
+export function useSoundtrack(active: boolean, now: () => number, pace: (heard?: number) => void, seek: number) {
   const sound = useRef<Soundtrack | null>(null);
   const [ready, setReady] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -34,8 +34,8 @@ export function useSoundtrack(active: boolean, now: () => number, seek: number) 
 
   useEffect(() => {
     if (!active || !ready || muted) return;
-    return sound.current?.play(now);
-  }, [active, ready, muted, now, seek]);
+    return sound.current?.play(now, pace);
+  }, [active, ready, muted, now, pace, seek]);
 
   // Some browsers require resume() in a trusted gesture. If the device remains
   // silent after that first tap, further taps must still be able to pause the film.

@@ -1,5 +1,9 @@
 # Vayad implementation and verification record
 
+## 1 January 2027 — Keep the picture with the narrator on a busy device
+
+Codex (GPT-6) implemented and reviewed the web and Android timing change. The [soundtrack](../../apps/web/src/features/film/soundtrack.ts) starts late tracks on the same audio clock. The [timeline](../../apps/web/src/features/film/timeline.ts) follows delayed output without a rewind. Three [focused cases](../../apps/web/tests/film-narration.spec.ts) and TypeScript passed. The end gap in a virtual speaker run went from 1,229 ms to 32 ms. This measure covers one workload. Physical devices, sound routes and interruption behavior remain open. See [the current checks](https://github.com/nasrinaiv0/vayad/pull/73/checks). No independent review or release approval.
+
 ## 31 December 2026 — Keep reduced-motion playback on time between repaints
 
 Codex (GPT-6) implemented and reviewed the timing change in [timeline.ts](../../apps/web/src/features/film/timeline.ts). Firefox can pause the document clock between paints. A new [playback test](../../apps/web/tests/film-narration.spec.ts) reproduced a stuck first scene before the fix. The two reduced-motion tests and TypeScript passed. Passive runs in Firefox with a fixed view and with six resizes finished all five scenes, held the last one for 7.2 seconds and reached sign-in. No tap, continuous redraw or audio permission was needed. Check [the current PR results](https://github.com/nasrinaiv0/vayad/pull/73/checks) and verify physical audio, rotation and accessibility on signed devices. No independent review or release approval.

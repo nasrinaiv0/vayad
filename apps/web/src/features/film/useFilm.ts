@@ -16,10 +16,11 @@ export function useFilm(reel: RefObject<HTMLElement | null>, moves: boolean, lea
   const [seek, setSeek] = useState(0);
   const clock = useRef<Timeline | null>(null);
   const now = useCallback(() => Math.min(LENGTH, clock.current?.now() ?? 0), []);
+  const pace = useCallback((heard?: number) => clock.current?.pace(heard), []);
   const scene = sceneAt(index);
   const paused = mode === 'held' || mode === 'still';
   const active = mode === 'playing' && !hidden && !leaving;
-  const sound = useSoundtrack(active, now, seek);
+  const sound = useSoundtrack(active, now, pace, seek);
   const running = active && sound.ready;
 
   useLayoutEffect(() => {

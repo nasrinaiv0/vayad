@@ -8,7 +8,7 @@ const FILES = ['/film/voice.m4a', '/film/score.m4a'] as const;
 export interface Soundtrack {
   ready: Promise<unknown>;
   resume: () => void;
-  play: (now: () => number) => () => void;
+  play: (now: () => number, pace: (heard?: number) => void) => () => void;
   close: () => void;
 }
 
@@ -81,12 +81,16 @@ export function createSoundtrack(permission: (blocked: boolean) => void): Soundt
 
   return {
     ready, resume,
-    play(now) {
+    play(now, pace) {
       // A suspended context may leave resume() pending indefinitely. Watch the actual
       // state instead and join at the current frame, even after a late permission.
       let active = true;
       const playing = new Map<AudioBuffer, () => void>();
+      let origin: number | undefined, timer: number | undefined;
       const silence = () => {
+        window.clearInterval(timer);
+        origin = undefined;
+        pace();
         for (const stop of playing.values()) stop();
         playing.clear();
       };
@@ -95,10 +99,22 @@ export function createSoundtrack(permission: (blocked: boolean) => void): Soundt
         if (context.state !== 'running') { silence(); return; }
         // Start a pair together when possible. A late track joins the live
         // picture independently, without restarting the one already playing.
-        const at = context.currentTime, from = now() + (context.outputLatency || 0);
+        const at = context.currentTime;
+        const from = origin === undefined ? now() + (context.outputLatency || 0) : at - origin;
         for (const track of available) {
           if (!playing.has(track) && from < track.duration) playing.set(track, begin(track, at, from));
         }
+        if (!playing.size || origin !== undefined) return;
+        // Both sources share the device clock. Decoding the second source late
+        // must not create a second time base. Never wait for a stopped clock.
+        origin = at - from;
+        let last = at;
+        timer = window.setInterval(() => {
+          if (!active || origin === undefined) return;
+          const time = context.currentTime;
+          pace(time > last && context.state === 'running' ? time - origin - (context.outputLatency || 0) : undefined);
+          last = time;
+        }, 160);
       };
       context.addEventListener('statechange', sync);
       resume();

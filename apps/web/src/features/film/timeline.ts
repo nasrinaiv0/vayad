@@ -7,6 +7,8 @@ const ease = (part: number) => part < .5 ? 4 * part ** 3 : 1 - (2 - 2 * part) **
 /** One film, one clock. It can be held, played from any moment, or wound forwards and backwards. */
 export interface Timeline {
   now: () => number;
+  /** Ease the picture toward a delayed output without cutting or restarting the narration. */
+  pace: (heard?: number) => void;
   /** A fixed picture keeps the logical clock running without moving any graphics. */
   play: (still?: number) => void;
   hold: (still?: number) => void;
@@ -31,15 +33,15 @@ export function createTimeline(reel: HTMLElement): Timeline {
   // camera for moving scenes. For stills, measure elapsed time with the monotonic clock.
   // The document timeline can stop advancing when the browser has nothing to repaint.
   const camera = reel.querySelector('.film-world')?.getAnimations()[0];
-  let at = 0, since: number | null = null, frame = 0, moving = false;
+  let at = 0, since: number | null = null, frame = 0, moving = false, speed = 1;
   const now = () => {
     if (since === null) return at;
     if (moving && camera?.currentTime != null) return Number(camera.currentTime) / 1000;
-    return at + (performance.now() - since) / 1000;
+    return at + (performance.now() - since) * speed / 1000;
   };
   const set = (time: number, picture = time) => { at = time; for (const motion of motions) motion.currentTime = picture * 1000; };
   // Playing at no speed instead of pausing: a movement that is over would start again when it is told to play.
-  const run = (speed: 0 | 1) => { for (const motion of motions) motion.playbackRate = speed; };
+  const run = (rate: number) => { for (const motion of motions) motion.playbackRate = rate; };
   const hold = (still?: number) => {
     cancelAnimationFrame(frame);
     at = now();
@@ -50,8 +52,22 @@ export function createTimeline(reel: HTMLElement): Timeline {
   hold();
   return {
     now, hold,
+    pace(heard) {
+      if (since === null || (moving && camera?.playbackRate === 0)) return;
+      const frame = now();
+      const ahead = heard === undefined ? 0 : frame - heard;
+      // Ignore normal device jitter. Leave a little headroom before returning to
+      // full speed so a slow output doesn't keep switching the rate every tick.
+      const rate = ahead > .16 ? .65 : ahead > (speed === 1 ? .075 : .03) ? .85 : 1;
+      if (speed === rate) return;
+      at = frame;
+      since = performance.now();
+      speed = rate;
+      if (moving) run(speed);
+    },
     play: still => {
       hold();
+      speed = 1;
       moving = still === undefined;
       set(at, still);
       if (moving) run(1);

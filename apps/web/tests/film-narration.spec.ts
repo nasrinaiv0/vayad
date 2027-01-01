@@ -76,6 +76,63 @@ test('autoplay starts the music and narration in sync without asking for a tap',
   expect(await page.evaluate(() => Reflect.get(window, 'usedInput'))).toBeUndefined();
 });
 
+/** A busy output can fall behind the display even with the audio context running. */
+async function slowOutput(page: Page, rate: number) {
+  await page.addInitScript(speed => {
+    const origin = performance.now();
+    Object.defineProperty(AudioContext.prototype, 'currentTime', {
+      get: () => (performance.now() - origin) * speed / 1000,
+    });
+    Object.defineProperty(AudioContext.prototype, 'outputLatency', {get: () => 0});
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0) {
+      const clock = () => offset + this.context.currentTime - when;
+      if (!Reflect.has(window, 'audibleTime')) Reflect.set(window, 'audibleTime', clock);
+      start.call(this, when, offset);
+    };
+  }, rate);
+}
+
+test('a slow audio output keeps narration and a late track with the picture without restarting', async ({page}) => {
+  await slowOutput(page, .85);
+  const {starts, release} = await studio(page, {hold: 'score'});
+  await openFilm(page);
+  await expect.poll(async () => (await starts()).length).toBe(1);
+  await expect.poll(() => clock(page), {timeout: 8000}).toBeGreaterThan(3.2);
+  release();
+  await expect.poll(async () => (await starts()).length).toBe(2);
+  const [, second] = await starts();
+  const difference = await film(page).evaluate(el => {
+    const picture = Number(el.querySelector('.film-world')!.getAnimations()[0]!.currentTime) / 1000;
+    return picture - Reflect.get(window, 'audibleTime')();
+  });
+  expect(Math.abs(difference)).toBeLessThan(.2);
+  expect(Math.abs(second!.place - second!.film)).toBeLessThan(.2);
+  await page.keyboard.press('m');
+  await expect.poll(() => film(page).evaluate(el => el.querySelector('.film-world')!.getAnimations()[0]!.playbackRate)).toBe(1);
+  expect(await starts()).toHaveLength(2);
+});
+
+test('reduced motion does not leave a scene before a slow narrator finishes', async ({page}) => {
+  await slowOutput(page, .82);
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  const {started} = await studio(page);
+  await openFilm(page);
+  await started(1);
+  await expect(film(page)).toHaveAttribute('data-scene', 'write', {timeout: 12_000});
+  expect(await page.evaluate(() => Reflect.get(window, 'audibleTime')())).toBeGreaterThan(SCENES[1].start - .2);
+  expect(await clock(page)).toBeCloseTo(SCENES[1].still);
+});
+
+test('a stalled audio clock cannot trap the viewer on a still', async ({page}) => {
+  await slowOutput(page, 0);
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  const {started} = await studio(page);
+  await openFilm(page);
+  await started(1);
+  await expect(film(page)).toHaveAttribute('data-scene', 'write', {timeout: 11_000});
+});
+
 test('mute and unmute stay synchronized with the picture', async ({page}) => {
   const {started, starts, heard} = await studio(page);
   await openFilm(page);
