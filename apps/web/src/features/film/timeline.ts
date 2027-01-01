@@ -28,7 +28,7 @@ export function createTimeline(reel: HTMLElement): Timeline {
   const motions = reel.getAnimations({subtree: true}).filter(({effect}) => {
     const target = effect instanceof KeyframeEffect ? effect.target : null;
     return target !== null && target.closest(DRIVEN) !== null && target.closest(FREE) === null;
-  });
+  }).map(motion => ({motion, end: Number(motion.effect?.getComputedTiming().endTime ?? Infinity)}));
   // The first paint can trail the document clock during a cold start. Follow the actual
   // camera for moving scenes. For stills, measure elapsed time with the monotonic clock.
   // The document timeline can stop advancing when the browser has nothing to repaint.
@@ -39,9 +39,15 @@ export function createTimeline(reel: HTMLElement): Timeline {
     if (moving && camera?.currentTime != null) return Number(camera.currentTime) / 1000;
     return at + (performance.now() - since) * speed / 1000;
   };
-  const set = (time: number, picture = time) => { at = time; for (const motion of motions) motion.currentTime = picture * 1000; };
+  const set = (time: number, picture = time) => { at = time; for (const {motion} of motions) motion.currentTime = picture * 1000; };
   // Playing at no speed instead of pausing: a movement that is over would start again when it is told to play.
-  const run = (rate: number) => { for (const motion of motions) motion.playbackRate = rate; };
+  const run = (rate: number) => {
+    // At rate zero even completed effects can report "running". Starting
+    // them again can bring back old captions, so use their actual end times.
+    for (const {motion, end} of motions) {
+      if (rate === 0 || at * 1000 < end) motion.playbackRate = rate;
+    }
+  };
   const hold = (still?: number) => {
     cancelAnimationFrame(frame);
     at = now();
@@ -54,13 +60,13 @@ export function createTimeline(reel: HTMLElement): Timeline {
     now, hold,
     pace(heard) {
       if (since === null || (moving && camera?.playbackRate === 0)) return;
-      const frame = now();
-      const ahead = heard === undefined ? 0 : frame - heard;
+      const position = now();
+      const ahead = heard === undefined ? 0 : position - heard;
       // Ignore normal device jitter. Leave a little headroom before returning to
       // full speed so a slow output doesn't keep switching the rate every tick.
       const rate = ahead > .16 ? .65 : ahead > (speed === 1 ? .075 : .03) ? .85 : 1;
       if (speed === rate) return;
-      at = frame;
+      at = position;
       since = performance.now();
       speed = rate;
       if (moving) run(speed);
@@ -78,9 +84,14 @@ export function createTimeline(reel: HTMLElement): Timeline {
     release: () => { hold(); set(0); run(1); },
     wind: (to, arrived) => {
       hold();
-      const from = at, begin = performance.now();
+      const from = at;
+      // Start on the first painted frame. A busy display should not turn a
+      // swipe into a cut, even if it drops frames partway through the move.
+      let previous: number | undefined, elapsed = 0;
       const step = (time: number) => {
-        const part = Math.min(1, Math.max(0, time - begin) / SKIM_MS);
+        elapsed += Math.min(100, Math.max(0, time - (previous ?? time)));
+        previous = time;
+        const part = Math.min(1, elapsed / SKIM_MS);
         set(from + (to - from) * ease(part));
         if (part < 1) frame = requestAnimationFrame(step); else arrived();
       };

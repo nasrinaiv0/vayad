@@ -170,6 +170,29 @@ test('a jump winds the same film, without a cut, and plays on from there', async
   await expect(title(page, SCENES[0].title)).toBeVisible();
 });
 
+test('a late frame during a scene change still shows the transition', async ({page}) => {
+  await begin(page);
+  const samples = await film(page).evaluate(async el => {
+    // Simulate a busy display without blocking the page or sleeping in the test.
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = callback => raf(time => callback(time + 800));
+    const camera = el.querySelector('.film-world')!.getAnimations()[0]!;
+    const times: number[] = [];
+    try {
+      window.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight'}));
+      do {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        times.push(Number(camera.currentTime) / 1000);
+      } while (times.at(-1)! < 7.2 && times.length < 200);
+      return times;
+    } finally {
+      window.requestAnimationFrame = raf;
+    }
+  });
+  expect(samples.some(time => time > 1 && time < 6.5)).toBe(true);
+  expect(samples.at(-1)).toBeGreaterThanOrEqual(SCENES[1].start);
+});
+
 test('Pause holds the moment and Play carries on from it', async ({page}) => {
   await begin(page);
   await expect.poll(() => clock(page)).toBeGreaterThan(.8);

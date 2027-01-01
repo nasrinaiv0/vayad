@@ -113,6 +113,35 @@ test('a slow audio output keeps narration and a late track with the picture with
   expect(await starts()).toHaveLength(2);
 });
 
+test('adjusting the picture for a slow speaker never brings a finished caption back', async ({page}) => {
+  await slowOutput(page, .79);
+  const {started} = await studio(page);
+  await openFilm(page);
+  await started(1);
+  for (const scene of SCENES.slice(1, 4)) {
+    await page.keyboard.press('ArrowRight');
+    await expect(film(page)).toHaveAttribute('data-scene', scene.id);
+    await expect(film(page)).toHaveAttribute('data-mode', 'playing');
+  }
+
+  // None of the first three scenes should reappear as the picture changes speed.
+  const prior = SCENES.slice(0, 3).flatMap(scene => scene.said).length;
+  const stale = await film(page).evaluate(async (el, count) => {
+    const oldWords = [...el.querySelectorAll('.film-spoken p')].slice(0, count)
+      .map(line => line.querySelector('span > span')!);
+    const seen = new Set<string>();
+    const stop = performance.now() + 1900;
+    do {
+      for (const word of oldWords) {
+        if (word.checkVisibility({opacityProperty: true, visibilityProperty: true})) seen.add(word.textContent!);
+      }
+      await new Promise(resolve => setTimeout(resolve, 40));
+    } while (performance.now() < stop);
+    return [...seen];
+  }, prior);
+  expect(stale).toEqual([]);
+});
+
 test('reduced motion does not leave a scene before a slow narrator finishes', async ({page}) => {
   await slowOutput(page, .82);
   await page.emulateMedia({reducedMotion: 'reduce'});
