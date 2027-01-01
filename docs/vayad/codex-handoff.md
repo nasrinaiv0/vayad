@@ -12,6 +12,12 @@ The Apple exports at `53b0dadb` show the Standard carousel. Do not use them for 
 
 Verify the [separate paid candidate](../../store/paid-review/README.md) with signed builds. It requires review of actual store products, private review screenshots, legal details and access.
 
+## 1 January 2027 · Prepare foldable store captures
+
+Inspect all three Apple jobs on the new head. A run without the new display check can show Standard or an inactive Duo panel.
+
+Run the unsigned Apple camera on iPhone, iPad and iPhone Duo. Check the active display before using a Duo export. Use the exact Android viewport ratios. Keep signed builds, physical testing and upload approvals separate.
+
 ## 1 January 2027 · Playback across scene changes
 
 Keep the [audio correction](https://github.com/nasrinaiv0/vayad/commit/392780f9781932293d2197757659a732d8b481cc) and the follow-up in [timeline.ts](../../apps/web/src/features/film/timeline.ts) together. A browser can advance an old caption again when its playback rate changes, even when it has already ended. Use the effect end times, including any delay. Test three rapid scene changes with a slow speaker, then watch all five scenes without input. Confirm that a delayed first animation frame still shows a smooth move. Run the complete playback suite after changing the clock. The initial audio-only checks missed these issues.

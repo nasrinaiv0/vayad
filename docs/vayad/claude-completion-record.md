@@ -1,5 +1,11 @@
 # Vayad implementation and verification record
 
+## 1 January 2027 — Prepare foldable store captures
+
+The staged camera passed 36 local store and review checks, Ruff, mypy and shell checks. Confirm actual dimensions and view all exports before refreshing the receipt.
+
+Codex owns the camera, the tablet and foldable layouts and the review export. A prior [Xcode 27.2 run](https://github.com/nasrinaiv0/vayad/actions/runs/53092664414) reported iPhone Duo in the simulator list. Confirm the runtime, actual display and visible invoice or templates before using the shots. Record simulators and synthetic browser views separately from physical acceptance. Keep signing and release on hold.
+
 ## 1 January 2027 — Finish the Premium listing artwork
 
 Captured at `53b0dadb`, Apple’s default carousel hid the paid choices. Codex will change only the simulator photographer in `store/apple/StoreScreensTests.swift`, keep the original tab journey covered, and require eight bundled designs and Standard in the public grid. Check both screen sizes from the next run. Shipping code and subscription decisions stay unchanged.

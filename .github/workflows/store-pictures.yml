@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [iPhone, iPad]
+        device: [iPhone, iPad, iPhoneDuo]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -44,7 +44,6 @@ jobs:
           DEVICE: ${{ matrix.device }}
         run: bash store/apple/capture.sh "$DEVICE"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always()
         with:
           name: store-screens-${{ matrix.device }}
           path: store/build/${{ matrix.device }}/listing/*.png

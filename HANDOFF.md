@@ -20,6 +20,12 @@ The camera regression failed against the original carousel. All 24 store tests, 
 
 From `53b0dadb`, prepare one extra subscription-labeled design panel per size alongside the Free gallery. Keep public images separate from private purchase evidence. Refer to the [paid listing](store/paid-review/README.md).
 
+## Prepare foldable store captures
+
+Local verification at `f897fedb` plus the staged camera passed 36 store and Apple review tests, mypy, Ruff, shell syntax and the workflow’s three device targets and artifact paths. Tests cover both Duo display IDs, separate runtime selection and rejection of an image from the wrong panel. A camera failure stops that test and withholds the export. Reverting this checkpoint restores the single-display camera. The simulator results and visual review remain pending, as does the separate local work on the paid gallery.
+
+Apple lists Duo screenshots as required from April 2027 for apps built with iOS 27.1 or later. Google lists a square inner screen, a wide inner screen and an outer screen for the optional foldable gallery. Use [Apple screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) and [Google Play preview assets](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en) to verify the assets. No current screenshot establishes a physical fold transition.
+
 ## Resume safely
 
 1. Read [AGENTS.md](AGENTS.md), [MEMORY.md](MEMORY.md), the [UI guidance](CLAUDE.md) for frontend changes, and [the seven-phase checklist](docs/vayad/publishing-checklist.md). The checklist currently records **38 completed entries and 11 open**. A checked implementation may still need a separate hosted or device test.

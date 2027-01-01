@@ -190,10 +190,16 @@ import XCTest
             XCTAssertNil(presented, "\(name) is covered by a sheet or alert")
         }
         if let path { XCTAssertTrue(Replies.wasAsked(for: path), "\(name) shows another screen") }
-        try Data().write(to: folder.appending(path: name + ".ready"))
+        let bounds = try XCTUnwrap(window.windowScene).screen.nativeBounds
+        let size = "\(Int(bounds.width)) \(Int(bounds.height))"
+        try Data(size.utf8).write(to: folder.appending(path: name + ".ready"), options: .atomic)
+        let failed = folder.appending(path: name + ".failed")
         let taken = folder.appending(path: name + ".taken")
         // A busy Mac can need minutes for one picture. Going on without it would photograph the wrong screen.
-        for _ in 0..<1200 where !FileManager.default.fileExists(atPath: taken.path) { try await Task.sleep(for: .milliseconds(250)) }
+        for _ in 0..<1200 {
+            if FileManager.default.fileExists(atPath: taken.path) || FileManager.default.fileExists(atPath: failed.path) { break }
+            try await Task.sleep(for: .milliseconds(250))
+        }
         _ = try XCTUnwrap(try? Data(contentsOf: taken), "Nobody took the picture of \(name)")
     }
 
