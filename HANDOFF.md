@@ -6,6 +6,12 @@ Continue on [draft PR #73](https://github.com/nasrinaiv0/vayad/pull/73), branch 
 
 **Next decision for the owner** — confirm a verified hosted recovery point with its UTC time or reference, and approve the four production migrations. One retained database copy also blocks account erasure. Retiring that copy needs a separate decision after retention review. Migration approval does not permit a merge, signing, provider activation, charges, live email or publication. A merge to main puts the web app and API live, can sign and upload the Apple build to TestFlight and can generate a signed Android AAB. Hold public distribution until the paid features and store billing have been verified.
 
+## Capture the Premium gallery separately
+
+The `3efce5d6` branch passed five workflows, including 2,062 API tests, 205 repository checks, 1,287 Chromium cases, eight packaged cases and 66 each in WebKit and Firefox. No app code changed in the store preparation step. Ten Android capture cases on the packaged interface passed using fictional workspaces. These are browser views of the Android interface. A signed store install is still required.
+
+At `3efce5d6`, nine deliberately damaged PNGs passed the store checker and two truncations raised an exception. The revised checker validates chunk lengths and checksums, the compressed pixel stream, row sizes and the final chunk before accepting our non-interlaced RGB or RGBA exports. All 11 cases now fail safely. All 42 original files and 20 store tests passed. The repository suite ran 207 tests with one JDK skip. All 15 release tests then passed with the full local JDK and disposable signing fixtures. Ruff, mypy, camera shell syntax and the workflow's separate file paths passed. No signing keys, account data or billing behavior changed. Check the fresh Apple artifacts before rendering. A revert would restore header-only validation and remove the separate export.
+
 ## Resume safely
 
 1. Read [AGENTS.md](AGENTS.md), [MEMORY.md](MEMORY.md), the [UI guidance](CLAUDE.md) for frontend changes, and [the seven-phase checklist](docs/vayad/publishing-checklist.md). The checklist currently records **38 completed entries and 11 open**. A checked implementation may still need a separate hosted or device test.

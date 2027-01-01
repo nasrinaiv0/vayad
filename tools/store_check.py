@@ -9,6 +9,7 @@ import json
 import re
 import struct
 import sys
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -69,19 +70,63 @@ OTHER_STORE = {
 }
 
 
+def _pixels_intact(data: bytes, stride: int, height: int) -> bool:
+    """Check the non-interlaced 8-bit RGB(A) files our store renderer exports."""
+    offset = len(SIGNATURE)
+    image = bytearray()
+    finished = False
+    while offset + 12 <= len(data):
+        size, kind = struct.unpack_from(">I4s", data, offset)
+        end = offset + 8 + size
+        if end + 4 > len(data) or zlib.crc32(data[offset + 4:end]) != struct.unpack_from(">I", data, end)[0]:
+            return False
+        if kind == b"IHDR":
+            if offset != len(SIGNATURE):
+                return False
+        elif kind == b"IDAT":
+            if finished:
+                return False
+            image.extend(data[offset + 8:end])
+        elif kind == b"IEND":
+            if size or end + 4 != len(data):
+                return False
+            break
+        else:
+            if kind in {b"tRNS", b"acTL"} or (kind[0] < 97 and kind != b"PLTE"):
+                return False
+            if image:
+                finished = True
+        offset = end + 4
+    else:
+        return False
+
+    # Bound inflation by the requested dimensions, never by values from an unchecked file.
+    expected = stride * height
+    decoder = zlib.decompressobj()
+    try:
+        rows = decoder.decompress(image, expected + 1)
+    except zlib.error:
+        return False
+    return decoder.eof and not decoder.unused_data and len(rows) == expected and all(f <= 4 for f in rows[::stride])
+
+
 def picture_problem(file: Path, rule: Picture) -> str | None:
+    if file.stat().st_size > rule.limit:
+        return f"is larger than {rule.limit:,} bytes"
     data = file.read_bytes()
-    if data[:8] != SIGNATURE or data[12:16] != b"IHDR":
-        return "isn't a PNG"
-    width, height, _, colour = struct.unpack(">IIBB", data[16:26])
+    if len(data) < 33 or data[:16] != SIGNATURE + b"\0\0\0\rIHDR":
+        return "isn't a complete PNG"
+    width, height, depth, colour = struct.unpack_from(">IIBB", data, 16)
     if (width, height) != (rule.width, rule.height):
         return f"is {width} × {height}, not {rule.width} × {rule.height}"
     if rule.alpha and colour != 6:
         return "isn't a 32-bit PNG"
-    if not rule.alpha and (colour in SEE_THROUGH or b"tRNS" in data):
+    if not rule.alpha and colour in SEE_THROUGH:
         return "can be see-through, which the stores refuse"
-    if len(data) > rule.limit:
-        return f"is larger than {rule.limit:,} bytes"
+    if depth != 8 or colour not in (2, 6) or data[26:29] != bytes(3):
+        return "must use the gallery's 8-bit RGB or RGBA non-interlaced PNG format"
+    if not _pixels_intact(data, 1 + width * (4 if rule.alpha else 3), height):
+        return "has incomplete, corrupt or see-through PNG data"
     return None
 
 
@@ -127,7 +172,7 @@ def apple_links(text: str) -> list[str]:
 def apple_descriptions(store: Path = STORE) -> list[str]:
     """Check the primary description and every additional App Store language independently."""
     root = store / "listing/app-store"
-    problems = []
+    problems: list[str] = []
     for path in sorted({root / "description.txt", *root.rglob("description.txt")}):
         text = path.read_text(encoding="utf-8") if path.is_file() else ""
         label = path.relative_to(store)

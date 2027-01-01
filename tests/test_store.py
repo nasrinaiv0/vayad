@@ -8,11 +8,14 @@ from pathlib import Path
 from tools import store_check
 
 
-def png(width, height, colour=2, extra=b""):
+def png(width, height, colour=2, extra=b"", compressed=None):
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, colour, 0, 0, 0)) + extra + chunk(b"IEND", b"")
+    header = struct.pack(">IIBBBBB", width, height, 8, colour, 0, 0, 0)
+    if compressed is None:
+        compressed = zlib.compress(bytes((width * (4 if colour == 6 else 3) + 1) * height))
+    return store_check.SIGNATURE + chunk(b"IHDR", header) + extra + chunk(b"IDAT", compressed) + chunk(b"IEND", b"")
 
 
 class PictureTests(unittest.TestCase):
@@ -32,9 +35,34 @@ class PictureTests(unittest.TestCase):
         self.assertIn("see-through", self.problem(png(1320, 2868, extra=trns)))
 
     def test_the_icon_needs_four_channels_and_a_small_file(self):
-        self.assertIsNone(self.problem(png(1320, 2868, colour=6), alpha=True, limit=1000))
+        self.assertIsNone(self.problem(png(1320, 2868, colour=6), alpha=True, limit=16_000))
         self.assertIn("32-bit", self.problem(png(1320, 2868), alpha=True))
         self.assertIn("larger", self.problem(png(1320, 2868), limit=10))
+
+    def test_an_interrupted_download_is_rejected_without_aborting_the_gallery_check(self):
+        image = png(1320, 2868)
+        for data in [image[:16], image[:24], image[:-1], image[:-12], image + b"trailing"]:
+            with self.subTest(length=len(data)):
+                self.assertIn("PNG", self.problem(data) or "")
+
+    def test_png_needs_real_intact_pixel_rows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder, "a.png")
+            rule = store_check.Picture(2, 1)
+            good = png(2, 1)
+            bad = bytearray(good)
+            bad[30] ^= 1
+            for name, data in [
+                ("missing pixels", good[:33] + good[-12:]),
+                ("bad checksum", bytes(bad)),
+                ("broken stream", png(2, 1, compressed=b"wrong")),
+                ("short row", png(2, 1, compressed=zlib.compress(bytes(6)))),
+                ("long row", png(2, 1, compressed=zlib.compress(bytes(64_000)))),
+                ("bad filter", png(2, 1, compressed=zlib.compress(bytes([5]) + bytes(6)))),
+            ]:
+                with self.subTest(name=name):
+                    file.write_bytes(data)
+                    self.assertIn("PNG", store_check.picture_problem(file, rule) or "")
 
     def test_a_file_that_is_not_a_png_is_refused(self):
         self.assertIn("PNG", self.problem(b"GIF89a" + bytes(40)))

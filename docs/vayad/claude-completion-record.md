@@ -1,5 +1,11 @@
 # Vayad implementation and verification record
 
+## 1 January 2027 — Capture the Premium gallery separately
+
+Codex owns the remaining store graphics and validation on `codex/publishing-candidate`. The [camera workflow](../../.github/workflows/store-pictures.yml) already opens the Premium templates using synthetic data but only exports the Free pictures. Preserve the Free gallery, export only the design grid separately and guard [store validation](../../tools/store_check.py) against incomplete files. Inspect the raw captures and all five rendered panels before approving an offline set. Keep private subscription review screenshots and live billing verification pending.
+
+At `3efce5d6`, nine deliberately damaged PNGs passed the store checker and two truncations raised an exception. The revised checker validates chunk lengths and checksums, the compressed pixel stream, row sizes and the final chunk before accepting our non-interlaced RGB or RGBA exports. All 11 cases now fail safely. All 42 original files and 20 store tests passed. The repository suite ran 207 tests with one JDK skip. All 15 release tests then passed with the full local JDK and disposable signing fixtures. Ruff, mypy, camera shell syntax and the workflow's separate file paths passed. No signing keys, account data or billing behavior changed. Check the fresh Apple artifacts before rendering. A revert would restore header-only validation and remove the separate export.
+
 ## 1 January 2027 — Avoid overlapping captions and keep scene changes smooth
 
 Codex (GPT-6) implemented and reviewed the corrected timeline for web and Android. The [slow output](../../apps/web/tests/film-narration.spec.ts) and [delayed frame](../../apps/web/tests/film.spec.ts) regressions failed first. Both passed in the 54-case local suite, including complete playback and accessibility. The production build and TypeScript passed. See [PR #73](https://github.com/nasrinaiv0/vayad/pull/73) for results at the new commit. No Apple code or assets changed. Signed device testing remains open. No independent review or release approval.

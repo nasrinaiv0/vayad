@@ -50,3 +50,12 @@ jobs:
           path: store/build/${{ matrix.device }}/listing/*.png
           if-no-files-found: error
           retention-days: 7
+      # Only the templates grid is a public gallery candidate. Keep billing
+      # review captures, client details and the rest of the test run out.
+      - name: Keep the Premium designs screen separate from the Free listing
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: store-designs-${{ matrix.device }}
+          path: store/build/${{ matrix.device }}/designs.png
+          if-no-files-found: error
+          retention-days: 7

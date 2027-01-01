@@ -15,6 +15,12 @@
 - Check the price and billing period shown by Google Play in the intended country. Avoid price or trial claims in benefit labels. See [Google’s subscription setup](https://support.google.com/googleplay/android-developer/answer/140504).
 - Verify repeat access from a clean installation with an ordinary, dedicated [review account](../../docs/vayad/store-review-access.md). Use a separate login without a complimentary grant for checkout, restoration and expiry.
 
+## Screens for public listings
+
+The [Store pictures workflow](../../.github/workflows/store-pictures.yml) keeps the fictional Premium account's template gallery in `store-designs-iPhone` and `store-designs-iPad`. Use only the `designs.png` capture from each successful job. The separate `store-screens-*` artifacts still contain only Free images. The corresponding Android interface captures are `store/build/android/regression/phone-designs.png` and `tablet-designs.png`. Generate them with `VAYAD_TEST_BUILD=1 npx playwright test --config store/android/playwright.config.ts` on an isolated checkout with the locked dependencies. Review the layout against signed builds before submission.
+
+Keep screenshots of store prices and billing periods private to App Review. Never substitute the simulator design grid, a simulated receipt or the developer's complimentary subscription for a working store product.
+
 ## Evidence required for both
 
 Run `python3 tools/store_check.py` for the wording and asset checks. Before using these files, compare each claim with the installed build, verify screenshots at store sizes, confirm agreements, territories and localized prices, check privacy disclosures and test the cancellation and refund paths with the store provider. Record the build identifier and results in the private release record. Keep test receipts, login details and customer data out of Git.
