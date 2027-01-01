@@ -12,6 +12,14 @@ The `3efce5d6` branch passed five workflows, including 2,062 API tests, 205 repo
 
 At `3efce5d6`, nine deliberately damaged PNGs passed the store checker and two truncations raised an exception. The revised checker validates chunk lengths and checksums, the compressed pixel stream, row sizes and the final chunk before accepting our non-interlaced RGB or RGBA exports. All 11 cases now fail safely. All 42 original files and 20 store tests passed. The repository suite ran 207 tests with one JDK skip. All 15 release tests then passed with the full local JDK and disposable signing fixtures. Ruff, mypy, camera shell syntax and the workflow's separate file paths passed. No signing keys, account data or billing behavior changed. Check the fresh Apple artifacts before rendering. A revert would restore header-only validation and remove the separate export.
 
+## Finish the Premium listing artwork
+
+All six checks passed on [53b0dadb](https://github.com/nasrinaiv0/vayad/commit/53b0dadb5a8277aa81735a675ee564c74fec0bca). Codex verified the four checksums from [Store pictures](https://github.com/nasrinaiv0/vayad/actions/runs/53092664414) and inspected the iPhone and iPad pictures. Both opened on Standard. Keep testing that carousel privately and photograph Vayad’s native **See all** grid with the bundled designs for the public panel. Recheck on both simulators before rendering or renewing the picture review.
+
+The camera regression failed against the original carousel. All 24 store tests, Ruff and the capture shell syntax check then passed in an export of the staged files. Apple compilation and both simulator images are pending GitHub. The picture receipt must remain stale until visual review. The renderer, Android panels and paid-gallery tests are separate local work in progress. Reverting the camera change would restore the Standard-only first view.
+
+From `53b0dadb`, prepare one extra subscription-labeled design panel per size alongside the Free gallery. Keep public images separate from private purchase evidence. Refer to the [paid listing](store/paid-review/README.md).
+
 ## Resume safely
 
 1. Read [AGENTS.md](AGENTS.md), [MEMORY.md](MEMORY.md), the [UI guidance](CLAUDE.md) for frontend changes, and [the seven-phase checklist](docs/vayad/publishing-checklist.md). The checklist currently records **38 completed entries and 11 open**. A checked implementation may still need a separate hosted or device test.

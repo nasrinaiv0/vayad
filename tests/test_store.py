@@ -141,6 +141,15 @@ class ListingTests(unittest.TestCase):
         free = re.findall(r"capture\('([\w-]+)'\)|^\s+\['([\w-]+)', /", steps[steps.index("without a subscription"):], re.MULTILINE)
         self.assertEqual(sorted(play), sorted(first or second for first, second in free))
 
+    def test_apple_premium_export_uses_the_grid_instead_of_the_standard_carousel(self):
+        camera = (store_check.STORE / "apple/StoreScreensTests.swift").read_text()
+        grid = camera.split('photograph("designs",', 1)[1].split('photograph("automation"', 1)[0]
+        self.assertIn("DesignGrid(", grid)
+        self.assertIn("premium: account.premium", grid)
+        self.assertNotIn("select(tab:", grid)
+        self.assertIn("XCTAssertEqual(choices.count, 9", camera)
+        self.assertIn("DesignChoice.all(mine: [], collection: draft.designs)", camera)
+
     def test_the_folding_paper_is_the_invoice_on_the_screens(self):
         paper = (store_check.STORE / "art/paper.ts").read_text()
         steps = (store_check.STORE / "android/screens.spec.ts").read_text()

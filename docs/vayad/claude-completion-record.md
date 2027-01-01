@@ -1,5 +1,11 @@
 # Vayad implementation and verification record
 
+## 1 January 2027 — Finish the Premium listing artwork
+
+Captured at `53b0dadb`, Apple’s default carousel hid the paid choices. Codex will change only the simulator photographer in `store/apple/StoreScreensTests.swift`, keep the original tab journey covered, and require eight bundled designs and Standard in the public grid. Check both screen sizes from the next run. Shipping code and subscription decisions stay unchanged.
+
+Codex owns the five public panels and the offline review download in [paid-review](../../store/paid-review/README.md), plus the gallery tests. Inspect iPhone, iPad, phone and tablet captures and the final captions. Display subscription status in the artwork. The owner still needs to confirm final products and store records against signed builds.
+
 ## 1 January 2027 — Capture the Premium gallery separately
 
 Codex owns the remaining store graphics and validation on `codex/publishing-candidate`. The [camera workflow](../../.github/workflows/store-pictures.yml) already opens the Premium templates using synthetic data but only exports the Free pictures. Preserve the Free gallery, export only the design grid separately and guard [store validation](../../tools/store_check.py) against incomplete files. Inspect the raw captures and all five rendered panels before approving an offline set. Keep private subscription review screenshots and live billing verification pending.

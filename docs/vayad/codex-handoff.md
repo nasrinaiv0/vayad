@@ -6,6 +6,12 @@
 
 Continue the [Premium store preparation](../../store/paid-review/README.md) on PR #73. Retain the Free assets and compare the paid panels to signed products before upload. Review the owner gates in the [checklist](publishing-checklist.md).
 
+## 1 January 2027 · Finish the Premium listing artwork
+
+The Apple exports at `53b0dadb` show the Standard carousel. Do not use them for the Premium panel. Wait for the updated native grid captures and compare both with **See all**.
+
+Verify the [separate paid candidate](../../store/paid-review/README.md) with signed builds. It requires review of actual store products, private review screenshots, legal details and access.
+
 ## 1 January 2027 · Playback across scene changes
 
 Keep the [audio correction](https://github.com/nasrinaiv0/vayad/commit/392780f9781932293d2197757659a732d8b481cc) and the follow-up in [timeline.ts](../../apps/web/src/features/film/timeline.ts) together. A browser can advance an old caption again when its playback rate changes, even when it has already ended. Use the effect end times, including any delay. Test three rapid scene changes with a slow speaker, then watch all five scenes without input. Confirm that a delayed first animation frame still shows a smooth move. Run the complete playback suite after changing the clock. The initial audio-only checks missed these issues.

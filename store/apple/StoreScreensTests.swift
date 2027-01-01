@@ -85,7 +85,7 @@ import XCTest
         try await photograph("invoice-dark", dark: true, NavigationStack { EditorView() })
     }
 
-    // Exercise the existing Premium journeys too. Their pictures stay out of the store listing.
+    // Only the native design grid is exported, separately from the Free gallery.
     func testPremiumJourneys() async throws {
         try await signIn(premium: true)
         try await writeTheInvoice()
@@ -107,7 +107,22 @@ import XCTest
 
         try await photograph("home", app)
         try await photograph("home-dark", dark: true, app)
-        try await photograph("designs", app) { window in try Self.select(tab: 2, in: window) }
+        try await photograph("design-carousel", app) { window in try Self.select(tab: 2, in: window) }
+        // The tab opens on Standard. Use the same See all component as TemplatesView
+        // to show the paid choices, just as InvoiceScreensTests does for layout review.
+        let choices = DesignChoice.all(mine: [], collection: draft.designs)
+        XCTAssertEqual(choices.count, 9, "The store panel needs Standard and eight bundled designs")
+        let standard = try XCTUnwrap(choices.first)
+        XCTAssertNil(standard.design)
+        let page = PaperContent.sample(seller: draft.senderName)
+        try await photograph("designs", NavigationStack {
+            ScrollView {
+                DesignGrid(choices: choices, used: standard.id, content: page, background: "", premium: account.premium) { _ in }
+                    .padding(16)
+            }
+            .background { WeatherBackground() }
+            .navigationTitle("Templates")
+        })
         // Vayad reads the reminders again only while it is in front, and a window made by a test never says so.
         try await photograph("automation", app.environment(\.scenePhase, .active)) { window in try Self.select(tab: 3, in: window) }
         try await photograph("widget-settings", app.sheet(isPresented: .constant(true)) {
