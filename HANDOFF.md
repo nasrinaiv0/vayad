@@ -1,6 +1,6 @@
 # Vayad handoff
 
-**1 January 2027 UTC · Codex · Release on hold**
+**2 January 2027 UTC · Codex · Release on hold**
 
 Continue on [draft PR #73](https://github.com/nasrinaiv0/vayad/pull/73), branch `codex/publishing-candidate`. It integrates #65–72. The introduction work starts from [8b73799d](https://github.com/nasrinaiv0/vayad/commit/8b73799d6c69850eddc824b247be0ebe53b8a177). Keep the [player](https://github.com/nasrinaiv0/vayad/commit/b4ad35f3488355493cb5fe78af8bba1fda352aff), [caption and audio fixes](https://github.com/nasrinaiv0/vayad/commit/f066f0132d4c98a97f8099f478177f869776f354), [Android window correction](https://github.com/nasrinaiv0/vayad/commit/a9e0dbb820692675b51126fb7dcff5cd3ec17689), [reduced-motion timing](https://github.com/nasrinaiv0/vayad/commit/8d323b2c4161997d26fec2c40773b6e58382fa84) and [audio timing](https://github.com/nasrinaiv0/vayad/commit/392780f9781932293d2197757659a732d8b481cc) with the caption and transition correction below. Check the [current PR head and workflows](https://github.com/nasrinaiv0/vayad/pull/73/checks) before acting. Documentation can advance the head without changing the app.
 
@@ -25,6 +25,26 @@ From `53b0dadb`, prepare one extra subscription-labeled design panel per size al
 Local verification at `f897fedb` plus the staged camera passed 36 store and Apple review tests, mypy, Ruff, shell syntax and the workflow’s three device targets and artifact paths. Tests cover both Duo display IDs, separate runtime selection and rejection of an image from the wrong panel. A camera failure stops that test and withholds the export. Reverting this checkpoint restores the single-display camera. The simulator results and visual review remain pending, as does the separate local work on the paid gallery.
 
 Apple lists Duo screenshots as required from April 2027 for apps built with iOS 27.1 or later. Google lists a square inner screen, a wide inner screen and an outer screen for the optional foldable gallery. Use [Apple screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/) and [Google Play preview assets](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en) to verify the assets. No current screenshot establishes a physical fold transition.
+
+## Check paid descriptions and prepare an offline review packet
+
+A passing public page check cannot confirm App Store Connect. Use the specific iOS version and locale after saving the subscription copy. The offline packet is for review only. Native Apple app sources are unchanged since `3efce5d6`. The web and Android interface has a new invoice review layout.
+
+## Keep invoice totals clear of review controls
+
+Codex fixed a reproduced invoice total overlap on wide and square displays. [ReviewPage](apps/web/src/features/invoices/ReviewPage.tsx) places actions beside the invoice when the available pane is at least 700 CSS pixels wide. Short phones get a compact total. Printing hides the action area. The missing PDF bridge now gives an accurate message. Changes affect layout and guidance only. Calculation, permissions, dock and native Apple code are unchanged. Reverting the review styles alone could bring back the overlap.
+
+Three packaged Chromium regression tests passed for Free, Premium, print and the missing picker. All 13 Android capture cases passed with the new synthetic Capacitor bridge. TypeScript, the web build and offline Android verification passed on the `07a41ba5` working tree with these changes. Android build 7 used a test sign-in value and cached unit results. Debug APK SHA-256 `668ab55f210c6b2f5447025a8c168c418c0856211caeb005ab83e92e2982e708`, unsigned release AAB `ffdc268b7da23c419160d25831bdb11c543d5cf6c2e50b50458cea3ee75a0e87`. Neither file is for distribution. Device folds, real file saving and signed account journeys remain open.
+
+Android’s original screenshot harness used web layout. The new synthetic Android bridge exposed an overlap between the tablet download button and the total. Check actual invoice actions and the optional picker before exporting new screenshots. Recheck web and Android release evidence after the UI change.
+
+## Stabilize simulator capture and reconcile the nine PRs
+
+Codex gave the simulator photographer two attempts of up to 120 seconds inside the existing 300-second window. It publishes a file only after checking its PNG header and expected screen dimensions. The tests reproduce a partial write, recovery and a second timeout. The staged tree passed 38 store and Apple review tests, workflow validation, mypy and Ruff. A new [Store pictures run](https://github.com/nasrinaiv0/vayad/pull/73/checks) must produce six artifacts before preparing the Apple gallery. All eight original draft heads are ancestors of `07a41ba5`. Keep their histories intact.
+
+The separate gallery, listing checks and packet work remain local until all captures and tests pass. The release hold is unchanged.
+
+Five [checks on 07a41ba5](https://github.com/nasrinaiv0/vayad/commit/07a41ba508249e5aeeaba6e77947deea1208cbdf/checks) passed. [Store pictures](https://github.com/nasrinaiv0/vayad/actions/runs/53189241874) failed on the first post-unlock photo on iPad and iPhone Duo. Both produced the eight Free images afterward, including 1398 × 2034 on Duo. Only iPhone completed both tests. The photographer stopped after 40 seconds even though the test keeps the window open for five minutes. The corrected camera must still reject the wrong display. #65–72 are source snapshots. Continue integration on #73.
 
 ## Resume safely
 

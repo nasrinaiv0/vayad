@@ -18,6 +18,22 @@ Inspect all three Apple jobs on the new head. A run without the new display chec
 
 Run the unsigned Apple camera on iPhone, iPad and iPhone Duo. Check the active display before using a Duo export. Use the exact Android viewport ratios. Keep signed builds, physical testing and upload approvals separate.
 
+## 1 January 2027 · Check paid descriptions and prepare an offline review packet
+
+Check both description sets. Use the paid English comparison when the owner has saved a specific version and localized the remaining store fields. Keep the delivery archive free of sign-in details and private billing evidence.
+
+## 1 January 2027 · Keep invoice totals clear of review controls
+
+Codex fixed a reproduced invoice total overlap on wide and square displays. [ReviewPage](../../apps/web/src/features/invoices/ReviewPage.tsx) places actions beside the invoice when the available pane is at least 700 CSS pixels wide. Short phones get a compact total. Printing hides the action area. The missing PDF bridge now gives an accurate message. Changes affect layout and guidance only. Calculation, permissions, dock and native Apple code are unchanged. Reverting the review styles alone could bring back the overlap.
+
+Use the packaged phone and tablet checks and verify both account types. Printing must still omit the review UI. Any updated app code requires new Android artifacts and device verification.
+
+## 2 January 2027 · Stabilize simulator capture and reconcile the nine PRs
+
+Codex gave the simulator photographer two attempts of up to 120 seconds inside the existing 300-second window. It publishes a file only after checking its PNG header and expected screen dimensions. The tests reproduce a partial write, recovery and a second timeout. The staged tree passed 38 store and Apple review tests, workflow validation, mypy and Ruff. A new [Store pictures run](https://github.com/nasrinaiv0/vayad/pull/73/checks) must produce six artifacts before preparing the Apple gallery. All eight original draft heads are ancestors of `07a41ba5`. Keep their histories intact.
+
+All eight draft workstream tips were verified in the history of #73. Use the integration branch for the next code change. Verify all three simulator families before using the new screenshots.
+
 ## 1 January 2027 · Playback across scene changes
 
 Keep the [audio correction](https://github.com/nasrinaiv0/vayad/commit/392780f9781932293d2197757659a732d8b481cc) and the follow-up in [timeline.ts](../../apps/web/src/features/film/timeline.ts) together. A browser can advance an old caption again when its playback rate changes, even when it has already ended. Use the effect end times, including any delay. Test three rapid scene changes with a slow speaker, then watch all five scenes without input. Confirm that a delayed first animation frame still shows a smooth move. Run the complete playback suite after changing the clock. The initial audio-only checks missed these issues.

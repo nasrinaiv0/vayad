@@ -7,7 +7,12 @@
 .review-page .editor-preview { position: static; }
 .review-page .editor-preview > .pi { box-shadow: none; border-radius: var(--radius-sm); }
 .review-page .editor-preview > .paper { box-shadow: none; }
-.review-page > .fine-print { text-align: center; text-wrap: balance; }
+.review-controls { display: contents; }
+.review-amount { display: none; min-width: 0; color: var(--muted); font-size: var(--caption-size); }
+.review-amount strong {
+  font-size: 1.25rem; line-height: 1.2; color: var(--text); font-weight: 700; letter-spacing: -.02em;
+  overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
 .review-page > .panel-card:focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* On a phone the whole designed page fits between the title and the buttons (owner direction). */
 @media (max-width: 639px) and (min-height: 521px) {
@@ -25,6 +30,35 @@
 .small-menu.review-menu { inset-inline: auto 8px; transform-origin: top right; }
 /* The open menu lies over the note that says the phone is offline, not behind it. */
 :root #root:has(.review-menu) > :is(.offline, .toasts) { z-index: 1; }
+
+/* The paper stays in the normal scroll flow. Give actions their own column only when
+   this pane is wide enough, including when a folding screen is split by a hinge. */
+@media screen {
+  .review-page { container: invoice-review / inline-size; width: min(100%, 1040px); }
+  .review-page .editor-grid { display: block; }
+}
+@media screen and (min-height: 521px) and (max-height: 700px) {
+  .review-bar:has(> .button:only-of-type) .review-amount {
+    display: grid; flex: 1 1 7rem; padding-inline-start: 8px;
+  }
+  .editor-bar.review-bar > .button:only-of-type { flex-basis: 9rem; }
+  .review-amount .review-date { display: none; }
+}
+@container invoice-review (min-width: 700px) {
+  .review-page .editor-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(236px, 29%); gap: 20px; }
+  .review-controls {
+    position: sticky; top: var(--sticky-top, 8px); display: grid; gap: 12px; align-self: start;
+    min-width: 0; padding: 18px; border-radius: var(--radius-lg); background: var(--surface);
+  }
+  .review-controls .editor-bar.review-bar {
+    display: grid; grid-template-columns: minmax(0, 1fr); position: static; padding: 0; margin: 0;
+    box-shadow: none; background: none;
+  }
+  .review-controls .review-bar .review-amount { display: grid; gap: 4px; padding: 0 0 8px; }
+  .review-amount strong { font-size: 1.65rem; }
+  .review-amount .review-date { display: block; }
+  .review-controls .fine-print { margin: 0; text-align: start; text-wrap: pretty; }
+}
 
 @media print {
   .still-missing { display: none; }

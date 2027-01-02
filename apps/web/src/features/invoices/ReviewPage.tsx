@@ -9,6 +9,7 @@ import {useToast} from '../../components/ui/Toast';
 import {useDeviceRecords} from '../../lib/deviceRecords';
 import {useDraft} from '../../lib/draft';
 import {useSubscription} from '../../lib/entitlement';
+import {formatDate, formatDecimal} from '../../lib/format';
 import {isLegacyCurrency} from '../../lib/markets';
 import type {SnapshotFields} from '../../lib/snapshotFields';
 import {useWorkspaceData} from '../../lib/workspace';
@@ -105,7 +106,8 @@ export function ReviewPage({user, named, number, onName, onEdit, onFix, onDesign
     ...(user && draft.cloud && paid && capabilities?.draft_privacy_configured === true && !saving.conflict
       ? [{label: 'Delete invoice', icon: Trash, danger: true, act: () => setOpen('delete')}] : []),
   ];
-  const note = !paid ? 'Your invoice stays on this device. Download the PDF to keep a copy.'
+  const note = !paid ? (hasPdf ? 'Your invoice stays on this device. Download the PDF to keep a copy.'
+    : 'PDF download is unavailable here. Your invoice stays on this device until you log out.')
     : kind === 'prices' ? 'This workspace saves only currency, quantities and prices. Your other details stay on this device.'
     : user && !complete ? 'Vayad can’t save invoices to your account right now. Yours stays on this device, and Settings can make a backup.'
     : kind && designFor && !saving.saved ? `Saving also makes this design the default for ${designFor}.`
@@ -120,16 +122,23 @@ export function ReviewPage({user, named, number, onName, onEdit, onFix, onDesign
     <h2 className="visually-hidden">Invoice page</h2>
     <div className="editor-grid">
       <div className="editor-preview"><DraftPage {...page}/></div>
+      <div className="review-controls">
+        <div className="editor-bar review-bar">
+          {ready && (paid || hasPdf) && <div className="review-amount" aria-hidden="true">
+            <span>Total due</span>
+            <strong>{formatDecimal(draft.currency, totals.totals.total)}</strong>
+            {page.due && <span className="review-date">Due {formatDate(page.due)}</span>}
+          </div>}
+          <p role="status" className="review-status" data-saved={saving.saved || undefined}>{saving.busy || access.message || saving.message}</p>
+          {saving.conflict ? <button type="button" className="button secondary" disabled={saving.busy !== ''} onClick={() => void saving.openLatest()}>See the latest version</button>
+            : kind && <button type="button" className={'button secondary' + (saving.saved ? ' is-idle' : '')} disabled={saving.busy !== '' || !ready} aria-disabled={saving.saved} onClick={() => { if (!saving.saved) void saving.save(); }}>
+              <Icon as={saving.saved ? Check : CloudUpload} size={18}/>{saving.saved ? 'Saved' : 'Save'}</button>}
+          {paid ? <button type="button" className="button primary" disabled={!sendable || saving.busy !== ''} aria-disabled={access.checking} onClick={send}><Icon as={Send} size={18}/>Send</button>
+            : hasPdf && <button type="button" className="button primary" disabled={!sendable} onClick={download}><Icon as={Download} size={18}/>Download PDF</button>}
+        </div>
+        {note && <p className="fine-print">{note}</p>}
+      </div>
     </div>
-    <div className="editor-bar review-bar">
-      <p role="status" className="review-status" data-saved={saving.saved || undefined}>{saving.busy || access.message || saving.message}</p>
-      {saving.conflict ? <button type="button" className="button secondary" disabled={saving.busy !== ''} onClick={() => void saving.openLatest()}>See the latest version</button>
-        : kind && <button type="button" className={'button secondary' + (saving.saved ? ' is-idle' : '')} disabled={saving.busy !== '' || !ready} aria-disabled={saving.saved} onClick={() => { if (!saving.saved) void saving.save(); }}>
-          <Icon as={saving.saved ? Check : CloudUpload} size={18}/>{saving.saved ? 'Saved' : 'Save'}</button>}
-      {paid ? <button type="button" className="button primary" disabled={!sendable || saving.busy !== ''} aria-disabled={access.checking} onClick={send}><Icon as={Send} size={18}/>Send</button>
-        : hasPdf && <button type="button" className="button primary" disabled={!sendable} onClick={download}><Icon as={Download} size={18}/>Download PDF</button>}
-    </div>
-    {note && <p className="fine-print">{note}</p>}
 
     {pdf.state.at !== 'idle' && <PdfSheet state={pdf.state} assertDocument={assertDocument} onMake={() => void pdf.make()} onSave={file => void pdf.save(file)} onClose={pdf.cancel}/>}
     {open === 'send' && paid && <SendSheet draft={draft} fields={fields} number={number} assertDocument={assertDocument} onClose={() => setOpen(null)} onSent={() => { setOpen(null); number.next(); }}/>}

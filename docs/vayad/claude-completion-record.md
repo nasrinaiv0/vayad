@@ -1,5 +1,23 @@
 # Vayad implementation and verification record
 
+## 2 January 2027 — Stabilize simulator capture and reconcile the nine PRs
+
+Codex gave the simulator photographer two attempts of up to 120 seconds inside the existing 300-second window. It publishes a file only after checking its PNG header and expected screen dimensions. The tests reproduce a partial write, recovery and a second timeout. The staged tree passed 38 store and Apple review tests, workflow validation, mypy and Ruff. A new [Store pictures run](https://github.com/nasrinaiv0/vayad/pull/73/checks) must produce six artifacts before preparing the Apple gallery. All eight original draft heads are ancestors of `07a41ba5`. Keep their histories intact.
+
+Codex checked `07a41ba5` on the draft release branch. Keep the original Apple test journeys and verify their first photo under load. Update [the handoff](../../HANDOFF.md) and all nine draft PR descriptions after checking branch identity. Prepare screenshots and the review package separately. No signing, account changes or store submission.
+
+## 1 January 2027 — Keep invoice totals clear of review controls
+
+Codex fixed a reproduced invoice total overlap on wide and square displays. [ReviewPage](../../apps/web/src/features/invoices/ReviewPage.tsx) places actions beside the invoice when the available pane is at least 700 CSS pixels wide. Short phones get a compact total. Printing hides the action area. The missing PDF bridge now gives an accurate message. Changes affect layout and guidance only. Calculation, permissions, dock and native Apple code are unchanged. Reverting the review styles alone could bring back the overlap.
+
+Three packaged Chromium regression tests passed for Free, Premium, print and the missing picker. All 13 Android capture cases passed with the new synthetic Capacitor bridge. TypeScript, the web build and offline Android verification passed on the `07a41ba5` working tree with these changes. Android build 7 used a test sign-in value and cached unit results. Debug APK SHA-256 `668ab55f210c6b2f5447025a8c168c418c0856211caeb005ab83e92e2982e708`, unsigned release AAB `ffdc268b7da23c419160d25831bdb11c543d5cf6c2e50b50458cea3ee75a0e87`. Neither file is for distribution. Device folds, real file saving and signed account journeys remain open.
+
+Codex owns the Android and web invoice review page. Examine short, square, unfolded, tablet, narrow, large-text, keyboard and print behavior. Cover both plans and a missing file picker. Use only the existing synthetic account and isolated packaged application. Keep the latest screenshots tied to the fixed version.
+
+## 1 January 2027 — Check paid descriptions and prepare an offline review packet
+
+Codex owns the local validation and public-ready artwork. Confirm missing terms or stale English product wording cannot pass the respective Apple checks. Exercise the offline package twice, inspect all screens, check the archive inventory and keep signed evidence and logins elsewhere. The owner still controls agreement acceptance, reviewer access, each production operation and release.
+
 ## 1 January 2027 — Prepare foldable store captures
 
 The staged camera passed 36 local store and review checks, Ruff, mypy and shell checks. Confirm actual dimensions and view all exports before refreshing the receipt.

@@ -28,6 +28,46 @@ class AppleCamera(unittest.TestCase):
             with self.subTest(family=family, size=size), self.assertRaises(ValueError):
                 camera.display(family, size)
 
+    def test_a_slow_simulator_can_finish_without_accepting_a_stale_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "invoice-after-unlock.ready"
+            source.write_text("1398 2034")
+            attempts = []
+            image = png(1398, 2034)
+
+            def response(cmd, *, check, timeout):
+                self.assertTrue(check)
+                attempts.append((cmd[-1], timeout))
+                if len(attempts) == 1:
+                    Path(cmd[-1]).write_bytes(b"partial output")
+                    raise camera.subprocess.TimeoutExpired(cmd, timeout)
+                self.assertFalse(Path(cmd[-1]).exists())
+                Path(cmd[-1]).write_bytes(image)
+
+            with patch.object(camera.subprocess, "run", side_effect=response):
+                camera.capture("iPhoneDuo", "unit-test", source)
+            self.assertEqual(source.with_suffix(".png").read_bytes(), image)
+            self.assertEqual(len(attempts), 2)
+            self.assertGreater(attempts[0][1], 40)
+            self.assertLess(sum(timeout for _, timeout in attempts), 300)
+
+    def test_exhausted_camera_never_publishes_a_partial_photo(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "invoice.ready"
+            source.write_text("2064 2752")
+
+            def timeout(cmd, **kwargs):
+                Path(cmd[-1]).write_bytes(b"partial")
+                raise camera.subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+
+            with (
+                patch.object(camera.subprocess, "run", side_effect=timeout) as run,
+                self.assertRaises(camera.subprocess.TimeoutExpired),
+            ):
+                camera.capture("iPad", "unit-test", source)
+            self.assertEqual(run.call_count, 2)
+            self.assertEqual(list(Path(folder).iterdir()), [source])
+
     def test_wrong_display_capture_cannot_acknowledge_the_screen(self):
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "preview.ready"
