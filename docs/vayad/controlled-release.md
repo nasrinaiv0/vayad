@@ -14,6 +14,12 @@ Updated 25 December 2026. Codex implementation. Review is specific to each candi
 
 If the build fails, the previous version stays live. If the new version is faulty, use Vercel's rollback to the noted deployment, unless the release notes say that it can't read what the new one saved. Then correct forward. #59 is such a release once somebody has saved an invoice with a title of their own. Vercel stops giving new `main` deployments the live domain after a rollback, until someone promotes one.
 
+## Checking a reviewer build
+
+- Follow [store review access](store-review-access.md). Keep normal sign-in and provide a dedicated account through the private review fields. The owner grants complimentary Premium through the MFA console. Resolve repeatable access for each store, especially Google Play’s requirement for reusable login without one-time codes.
+- On a clean install verify the Standard PDF, Premium designs, sharing, logout and a second sign-in. Confirm Back cannot return to private data. Repeat on every supported device family. Keep the entire release on hold until paid features and store billing pass with separate purchase accounts.
+- Check both public capability reports. The release profile requires `message_apps` to be an empty list. Missing values, other types and enabled messaging channels stop the check. Any change to live delivery requires an approved release profile and separate verification.
+
 ## Releasing real invoices
 
 The release that calls an invoice an invoice has one database update of its own, `20261226010000_real_invoices.sql`. Apply `20261226011000_daily_run_for_everyone.sql` right after it, before the daily job runs at 17:00 UTC: without it one account's number can stop the repeating invoices of everyone. `20261226012000_paid_and_archived_invoices.sql` can go with them: older versions of the apps answer its refusal with "Check the details, the prices and the items, then save again." So can `20261226013000_reminders_wait_while_leaving.sql`, which makes "Reminders and recurring invoices pause now" true for the reminders a person sends themselves. Every step waits for the owner's yes.
@@ -31,7 +37,7 @@ Each step changes the live system, so each waits for the owner's yes.
 1. Before the merge, apply every new file in `supabase/migrations/`, in the order of their numbers. The version that is live now keeps working with `20261225110000_privacy_cases.sql`. The new version needs that file: without it, people and the console can't read the requests.
 2. Run the [read-only check](../../supabase/operations/draft-release-check.sql). Every column must be true.
 3. Merge, then check the deployment as above.
-4. Remove the old copy `vayad_backup_20261222` from the database. It holds people's records, and a deletion stops while it is there.
+4. Run the [catalog-only deletion preflight](release-access.md#check-account-deletion-separately) before activating account removal. Any matching backup schema prevents deletion. Review retention obligations and verify a separate restorable backup first. Retiring a retained copy needs its own explicit approval. Never rename a copy to bypass the guard.
 5. Create the login for deletions and [rehearse one with a test account](production-runbook.md#delete-an-account). Do this before the first real request is due. A request is due 30 days after it arrives.
 6. Apply the [proposed updates](../../supabase/proposals/README.md) one at a time. That page says what each needs, how to check it and how to go back.
 

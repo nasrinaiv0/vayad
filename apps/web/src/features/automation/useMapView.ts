@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {prefersReducedMotion} from '../../lib/motion';
 import {clampZoom, fitZoom, layoutWires, type Box, type Link, type Stub, type Wire} from './mapLayout';
+import {android} from '../../utils/android';
 import {usePinch} from './usePinch';
 
 const paddingOf = (view: HTMLElement) => parseFloat(getComputedStyle(view).paddingLeft) || 0;
@@ -75,7 +76,13 @@ export function useMapView({links, stubs, shape}: {links: readonly Link[]; stubs
     }
     setZoom(next);
   }, [view, zoom]);
-  usePinch(view, zoom, zoomTo);
+  // Refit after a posture change or edit, preserving an explicit map zoom between edits.
+  useLayoutEffect(() => {
+    if (!android || !measured.view || !measured.width) return;
+    setZoom(fitZoom(measured.width, measured.view));
+    if (view) view.scrollLeft = 0;
+  }, [view, measured.width, measured.view, shape]);
+  usePinch(android ? null : view, zoom, zoomTo);
   const large = measured.width > measured.view + 1;
   return {setView, setMap, wires: measured.wires, zoom, zoomTo, large,
     fit: () => zoomTo(fitZoom(measured.width, measured.view)), fitted: zoom === fitZoom(measured.width, measured.view),

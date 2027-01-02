@@ -96,6 +96,7 @@ import XCTest
         try await picture("notices", work.screen(NoticesView(notices: notices, retry: {}) { _ in }))
         XCTAssertEqual(notices.news, 0, "Opening the page clears the badge")
         try await picture("bell-seen-dark", dark: true, home())
+        work.close()
         let new = try await WorkWorld(new: true)
         defer { new.close() }
         XCTAssertTrue(new.account.notices.isClear)

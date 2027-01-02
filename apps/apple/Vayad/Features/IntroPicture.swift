@@ -2,9 +2,10 @@ import AVFoundation
 import SwiftUI
 
 /// The film's picture. The stage, 36 by 42 units, is as large as the space allows. What flies past leaves the stage, so
-/// the picture is 72 by 84 units with the stage in its middle, and reaches behind the words and the controls.
+/// the picture is 72 by 84 units with the stage in its middle, and reaches behind the words.
 struct IntroPicture: View {
     let player: AVPlayer
+    let moves: Bool
     /// Shown instead of the moving picture.
     let still: CGImage?
 
@@ -12,8 +13,8 @@ struct IntroPicture: View {
         GeometryReader { space in
             let unit = min(space.size.width / 36, space.size.height / 42)
             ZStack {
-                IntroScreen(player: player)
-                if let still { Image(decorative: still, scale: 1).resizable() }
+                if moves { IntroScreen(player: player) }
+                else if let still { Image(decorative: still, scale: 1).resizable() }
             }
             .frame(width: 72 * unit, height: 84 * unit)
             .position(x: space.size.width / 2, y: space.size.height / 2)

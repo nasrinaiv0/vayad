@@ -1,0 +1,31 @@
+-- Operator only, one explicitly approved service per invocation. PostgreSQL 16+.
+-- Rehearse first. Run psql -X with -v service=mailbox|follow-ups|deletion|store
+-- and -f this file, against the approved target. Never pass the secret as an argument.
+-- Only for a "missing login" from release-access-check.sql. Never rotates credentials.
+\set ON_ERROR_STOP on
+begin;
+set local search_path = pg_catalog;
+set local lock_timeout = '5s';
+set local password_encryption = 'scram-sha-256';
+
+-- \gset requires exactly one row. A typo, existing login, unavailable or
+-- overprivileged runtime role aborts the transaction before the password prompt.
+select login_name, runtime_role from (values
+  ('mailbox', 'vayad_mailbox_login', 'vayad_mailbox_api'),
+  ('follow-ups', 'vayad_follow_up_login', 'vayad_follow_up_runner'),
+  ('deletion', 'vayad_deletion_login', 'vayad_deletion_runner'),
+  ('store', 'vayad_store_login', 'vayad_store_runner')
+) as expected(service, login_name, runtime_role)
+join pg_roles r on r.rolname = runtime_role
+where service = :'service'
+  and not (r.rolcanlogin or r.rolsuper or r.rolcreatedb or r.rolcreaterole
+           or r.rolreplication or r.rolbypassrls)
+  and not exists (select from pg_auth_members m where m.member = r.oid)
+  and not exists (select from pg_roles u where u.rolname = login_name)
+\gset target_
+
+create role :"target_login_name" nologin noinherit nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+grant :"target_runtime_role" to :"target_login_name" with admin false, inherit false, set true;
+\password :target_login_name
+alter role :"target_login_name" login;
+commit;

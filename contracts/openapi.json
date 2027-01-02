@@ -262,6 +262,47 @@
         "title": "ApiErrorDetail",
         "type": "object"
       },
+      "AppleCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "annual": {
+            "title": "Annual",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "mode": {
+            "const": "test",
+            "default": "test",
+            "title": "Mode",
+            "type": "string"
+          },
+          "monthly": {
+            "title": "Monthly",
+            "type": "string"
+          },
+          "store": {
+            "const": "apple",
+            "default": "apple",
+            "title": "Store",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "monthly",
+          "annual",
+          "group"
+        ],
+        "title": "AppleCatalog",
+        "type": "object"
+      },
       "AppleConfirmation": {
         "additionalProperties": false,
         "properties": {
@@ -305,6 +346,42 @@
           }
         },
         "title": "AppleConfirmed",
+        "type": "object"
+      },
+      "AppleLookup": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "default": "test",
+            "enum": [
+              "test",
+              "live"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "original_id": {
+            "pattern": "^[1-9][0-9]{0,31}$",
+            "title": "Original Id",
+            "type": "string"
+          },
+          "store": {
+            "const": "apple",
+            "title": "Store",
+            "type": "string"
+          },
+          "transaction_id": {
+            "pattern": "^[1-9][0-9]{0,31}$",
+            "title": "Transaction Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store",
+          "original_id",
+          "transaction_id"
+        ],
+        "title": "AppleLookup",
         "type": "object"
       },
       "AppleStart": {
@@ -718,6 +795,24 @@
           "templates"
         ],
         "title": "Catalog",
+        "type": "object"
+      },
+      "CatalogRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "store": {
+            "enum": [
+              "apple",
+              "play"
+            ],
+            "title": "Store",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store"
+        ],
+        "title": "CatalogRequest",
         "type": "object"
       },
       "ChannelState": {
@@ -4741,6 +4836,138 @@
         "title": "ListedInvoice",
         "type": "object"
       },
+      "LiveAppleCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "annual": {
+            "title": "Annual",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "mode": {
+            "const": "live",
+            "default": "live",
+            "title": "Mode",
+            "type": "string"
+          },
+          "monthly": {
+            "title": "Monthly",
+            "type": "string"
+          },
+          "purchasable": {
+            "title": "Purchasable",
+            "type": "boolean"
+          },
+          "store": {
+            "const": "apple",
+            "default": "apple",
+            "title": "Store",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchasable",
+          "account",
+          "monthly",
+          "annual",
+          "group"
+        ],
+        "title": "LiveAppleCatalog",
+        "type": "object"
+      },
+      "LivePlayCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "annual": {
+            "title": "Annual",
+            "type": "string"
+          },
+          "mode": {
+            "const": "live",
+            "default": "live",
+            "title": "Mode",
+            "type": "string"
+          },
+          "monthly": {
+            "title": "Monthly",
+            "type": "string"
+          },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "purchasable": {
+            "title": "Purchasable",
+            "type": "boolean"
+          },
+          "store": {
+            "const": "play",
+            "default": "play",
+            "title": "Store",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purchasable",
+          "account",
+          "monthly",
+          "annual",
+          "product"
+        ],
+        "title": "LivePlayCatalog",
+        "type": "object"
+      },
+      "LiveReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "mode": {
+            "const": "live",
+            "default": "live",
+            "title": "Mode",
+            "type": "string"
+          },
+          "plan": {
+            "enum": [
+              "monthly",
+              "annual"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "state",
+          "expires_at",
+          "active"
+        ],
+        "title": "LiveReceipt",
+        "type": "object"
+      },
       "LocaleChoice": {
         "additionalProperties": false,
         "properties": {
@@ -6731,6 +6958,77 @@
         "title": "PlannedSend",
         "type": "object"
       },
+      "PlayCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "annual": {
+            "title": "Annual",
+            "type": "string"
+          },
+          "mode": {
+            "const": "test",
+            "default": "test",
+            "title": "Mode",
+            "type": "string"
+          },
+          "monthly": {
+            "title": "Monthly",
+            "type": "string"
+          },
+          "product": {
+            "title": "Product",
+            "type": "string"
+          },
+          "store": {
+            "const": "play",
+            "default": "play",
+            "title": "Store",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "monthly",
+          "annual",
+          "product"
+        ],
+        "title": "PlayCatalog",
+        "type": "object"
+      },
+      "PlayLookup": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "default": "test",
+            "enum": [
+              "test",
+              "live"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "purchase_token": {
+            "pattern": "^[A-Za-z0-9._~-]{1,4096}$",
+            "title": "Purchase Token",
+            "type": "string"
+          },
+          "store": {
+            "const": "play",
+            "title": "Store",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store",
+          "purchase_token"
+        ],
+        "title": "PlayLookup",
+        "type": "object"
+      },
       "Policy": {
         "additionalProperties": false,
         "properties": {
@@ -8389,6 +8687,19 @@
         "title": "Step",
         "type": "object"
       },
+      "StoreUnavailable": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "const": "off",
+            "default": "off",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "title": "StoreUnavailable",
+        "type": "object"
+      },
       "TemplateSpec": {
         "additionalProperties": false,
         "properties": {
@@ -8669,6 +8980,46 @@
           "text"
         ],
         "title": "TermsOption",
+        "type": "object"
+      },
+      "TestReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "mode": {
+            "const": "test",
+            "default": "test",
+            "title": "Mode",
+            "type": "string"
+          },
+          "plan": {
+            "enum": [
+              "monthly",
+              "annual"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "state",
+          "expires_at",
+          "active"
+        ],
+        "title": "TestReceipt",
         "type": "object"
       },
       "Turn": {
@@ -13785,6 +14136,122 @@
           }
         },
         "summary": "Settings Status"
+      }
+    },
+    "/api/v1/store/catalog": {
+      "post": {
+        "operationId": "getStoreTestCatalog",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/StoreUnavailable"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AppleCatalog"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PlayCatalog"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LiveAppleCatalog"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LivePlayCatalog"
+                    }
+                  ],
+                  "title": "Response Getstoretestcatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Store Catalog"
+      }
+    },
+    "/api/v1/store/verify": {
+      "post": {
+        "operationId": "verifyStoreTestPurchase",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "apple": "#/components/schemas/AppleLookup",
+                    "play": "#/components/schemas/PlayLookup"
+                  },
+                  "propertyName": "store"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AppleLookup"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PlayLookup"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TestReceipt"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LiveReceipt"
+                    }
+                  ],
+                  "title": "Response Verifystoretestpurchase"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Store Purchase"
       }
     },
     "/api/v1/templates": {

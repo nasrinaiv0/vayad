@@ -38,6 +38,7 @@ from .collection_decisions import (
     forecast,
     simulate_steps,
 )
+from .deletion_runner import router as deletion_runner_router
 from .demo import DemoWorkspace, demo_workspace
 from .design_backgrounds import ai_backgrounds_configured
 from .design_backgrounds import router as design_backgrounds_router
@@ -81,6 +82,9 @@ from .personal_invoices import router as personal_invoices_router
 from .receivables import router as receivables_router
 from .recurring_runtime import router as recurring_runtime_router
 from .settings_policy import router as settings_policy_router
+from .store_checkout import router as store_checkout_router
+from .store_delivery import APPLE_PUSH
+from .store_delivery import router as store_delivery_router
 from .templates import router
 
 
@@ -172,6 +176,7 @@ class BoundedRequests:
                  MAX_CLIENT_REQUEST_BYTES if path.startswith(f"{CLIENTS_PATH}/") else
                  MAX_PLAN_REQUEST_BYTES if path == MESSAGE_PLANS_PATH else
                  MAX_NOTICE_BYTES if notice else
+                 102400 if path == APPLE_PUSH else
                  MAX_SNAPSHOT_BYTES if path.startswith(f"{DRAFTS_PATH}/")
                  or DRAFT_PDF_PATH.fullmatch(path) else 16_384)
         # A full 100-line calculation can carry 200 Unicode characters per
@@ -208,6 +213,7 @@ class BoundedRequests:
 app = FastAPI(title="Vayad draft API", version="0.1.0", docs_url=None,
               redoc_url=None, openapi_url=None, redirect_slashes=False)
 app.include_router(recurring_runtime_router)
+app.include_router(deletion_runner_router)
 app.include_router(records_router)
 app.include_router(client_profiles_router)
 app.include_router(receivables_router)
@@ -244,9 +250,14 @@ async def verified_identity(request: Request, call_next):  # type: ignore[no-unt
         scheme, _, token = credentials[0].partition(" ")
         if scheme.lower() == "bearer" and token:
             try:
-                request.state.verified_principal = await run_in_threadpool(
+                principal = await run_in_threadpool(
                     auth.verify, token, workspaces[0], request.app.state.jwt_config,
                     request.app.state.membership_resolver)
+                if principal and principal.suspended and not (
+                    request.method in {"GET", "POST"} and request.url.path == "/api/v1/account/deletion/apple"
+                ):
+                    return JSONResponse({"detail": "Account scheduled for deletion"}, status_code=423)
+                request.state.verified_principal = principal
             except auth.MembershipUnavailable:
                 # Public catalogs remain readable without a principal. Session checks
                 # must signal an outage without converting it to a logout or Free plan.
@@ -471,6 +482,8 @@ app.include_router(invoice_email_router, dependencies=[Depends(auth.require_subs
 app.include_router(settings_policy_router)
 app.include_router(personal_drafts_router)
 app.include_router(apple_deletion_router)
+app.include_router(store_checkout_router)
+app.include_router(store_delivery_router)
 app.include_router(payment_portal_router)
 app.include_router(mail_connections_router)
 app.include_router(mailboxes_router)

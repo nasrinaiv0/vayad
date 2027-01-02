@@ -16,11 +16,11 @@ from pydantic import (
     ConfigDict,
     Field,
     StringConstraints,
-    ValidationError,
     field_validator,
 )
 
 from .payments import MAX_EVENT_BYTES, SIGNATURE, ProviderEvent
+from .provider_json import provider_object
 
 MAYA_SANDBOX_PAYMENTS = "https://pg-sandbox.paymaya.com/payments/v1/payments"
 
@@ -83,8 +83,10 @@ class MayaSandbox:
         if len(callback) > MAX_EVENT_BYTES:
             raise MayaNotConfirmed("Invalid Maya checkout notice")
         try:
+            # Reject duplicate keys before Pydantic's strict JSON UUID/date handling.
+            provider_object(callback)
             payment_id = MayaCallback.model_validate_json(callback).id
-        except ValidationError:
+        except ValueError:
             raise MayaNotConfirmed("Invalid Maya checkout notice") from None
         registration = self._checkouts.get(payment_id)
         if registration is None or not SIGNATURE.fullmatch(registration.portal_reference):
@@ -100,8 +102,9 @@ class MayaSandbox:
         if status != 200 or len(body) > MAX_EVENT_BYTES:
             raise MayaNotConfirmed("Maya payment inquiry did not confirm payment")
         try:
+            provider_object(body)
             verified = MayaPaidInquiry.model_validate_json(body)
-        except ValidationError:
+        except ValueError:
             raise MayaNotConfirmed("Maya payment inquiry did not confirm payment") from None
 
         minor = int(Decimal(verified.amount) * 100)

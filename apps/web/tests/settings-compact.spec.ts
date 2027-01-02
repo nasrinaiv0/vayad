@@ -109,7 +109,7 @@ test.describe('verified account settings',()=>{
     await page.goto('/#settings/help-about');
     await expect(page.locator('a[href="mailto:support@nasrinai.com"]')).toHaveCount(1);
     await page.goto('/#settings/help');
-    await expect(page.getByRole('link',{name:'Email support'})).toHaveAttribute('href',/^mailto:support@nasrinai\.com\?/);
+    await expect(page.getByRole('link',{name:'Account, billing or privacy'})).toHaveAttribute('href',/^mailto:support@nasrinai\.com\?/);
     await page.goto('/#settings');
     await page.getByRole('button',{name:/^Data retention policy/}).click();
     await expect(page).toHaveURL(/#settings\/retention$/);

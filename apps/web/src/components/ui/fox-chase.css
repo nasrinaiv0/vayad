@@ -15,8 +15,8 @@
 .fox-walk { display:none; }
 .fox-glider, .fox-trace {
   display:block; position:absolute; height:16%; height:min(16cqh,8.5cqw); width:auto;
-  left:50%; top:0; translate:-50% -50%;
-  transform:translate(20cqw,15cqh) rotate(1deg);
+  /* Keep centering independent of the animated transform in minified builds. */
+  left:70%; top:15%; translate:-50% -50%;
 }
 .fox-glider { filter:drop-shadow(0 3px 2px #00000022); }
 .fox-trace { display:none; }
@@ -34,7 +34,7 @@
     animation:watch-plane var(--lap) ease-in-out infinite;
   }
   :root:not([data-motion=reduce]) :is(.fox-glider,.fox-trace) {
-    animation:plane-circuit var(--lap) linear infinite;
+    left:50%; top:0; animation:plane-circuit var(--lap) linear infinite;
   }
   :root:not([data-motion=reduce]) .fox-trace {
     display:block; width:4px; height:4px; background:#ffc632; border-radius:50%; opacity:.7;

@@ -1,20 +1,246 @@
 # Vayad implementation and verification record
 
+## 2 January 2027 — Verify the combined TestFlight upload after merge
+
+At `d17d0457` Codex updated and read back the nine open PRs. All eight source heads are included. No review threads were unresolved. The new read-only Mobile verification step checks the heads again on #73. After an approved merge, missing Apple keys now fail the TestFlight workflow. The summary ties the signed IPA digest to the commit, version and build number. A separate job waits for Apple to report that exact iOS build as valid and unexpired. Rechecking processing never submits an IPA. See [the merge and retry procedure](app-builds.md#combined-release-after-pr-73).
+
+All 93 local release and mobile tests passed with disposable keys, fake responses and the JDK, including a lost upload response, rate limits, pending or invalid builds, prefix mismatches and a missing source revision. The new ancestry check passed on the real local commit graph with the eight retrieved SHA values. Both YAML files parsed, shell syntax passed, Ruff passed and three tools passed strict typing. This is Codex’s implementation check. No signing or upload used an Apple account. Reverting this change restores the silent skip for missing Apple keys and removes the processing check.
+
+The owner wants the integrated build sent to TestFlight once all nine PRs land. This is conditional on a separately approved merge. Use a single merge commit on #73 with all eight source revisions included. Merging the source branches separately can trigger existing delivery jobs before integration. Do not sign or upload from a draft branch. Keep public distribution, commercial checkout and live migrations on hold. Codex traced the request to `.github/workflows/iphone-testflight.yml`, `tools/app_release.py`, `apps/apple/scripts/testflight.sh` and the upload tests. Keep secrets on the protected main workflow. Verify the eight source revisions in the combined candidate, require Apple credentials, check the signed version and build after transport, and make a failed status check safe to repeat. Exercise missing credentials, wrong version or platform, pending, invalid, expired and successful responses using local fixtures. Keep TestFlight separate from public submission.
+
+## 2 January 2027 — Stabilize simulator capture and reconcile the nine PRs
+
+Codex gave the simulator photographer two attempts of up to 120 seconds inside the existing 300-second window. It publishes a file only after checking its PNG header and expected screen dimensions. The tests reproduce a partial write, recovery and a second timeout. The staged tree passed 38 store and Apple review tests, workflow validation, mypy and Ruff. A new [Store pictures run](https://github.com/nasrinaiv0/vayad/pull/73/checks) must produce six artifacts before preparing the Apple gallery. All eight original draft heads are ancestors of `07a41ba5`. Keep their histories intact.
+
+Codex checked `07a41ba5` on the draft release branch. Keep the original Apple test journeys and verify their first photo under load. Update [the handoff](../../HANDOFF.md) and all nine draft PR descriptions after checking branch identity. Prepare screenshots and the review package separately. No signing, account changes or store submission.
+
+## 1 January 2027 — Keep invoice totals clear of review controls
+
+Codex fixed a reproduced invoice total overlap on wide and square displays. [ReviewPage](../../apps/web/src/features/invoices/ReviewPage.tsx) places actions beside the invoice when the available pane is at least 700 CSS pixels wide. Short phones get a compact total. Printing hides the action area. The missing PDF bridge now gives an accurate message. Changes affect layout and guidance only. Calculation, permissions, dock and native Apple code are unchanged. Reverting the review styles alone could bring back the overlap.
+
+Three packaged Chromium regression tests passed for Free, Premium, print and the missing picker. All 13 Android capture cases passed with the new synthetic Capacitor bridge. TypeScript, the web build and offline Android verification passed on the `07a41ba5` working tree with these changes. Android build 7 used a test sign-in value and cached unit results. Debug APK SHA-256 `668ab55f210c6b2f5447025a8c168c418c0856211caeb005ab83e92e2982e708`, unsigned release AAB `ffdc268b7da23c419160d25831bdb11c543d5cf6c2e50b50458cea3ee75a0e87`. Neither file is for distribution. Device folds, real file saving and signed account journeys remain open.
+
+Codex owns the Android and web invoice review page. Examine short, square, unfolded, tablet, narrow, large-text, keyboard and print behavior. Cover both plans and a missing file picker. Use only the existing synthetic account and isolated packaged application. Keep the latest screenshots tied to the fixed version.
+
+## 1 January 2027 — Check paid descriptions and prepare an offline review packet
+
+Codex owns the local validation and public-ready artwork. Confirm missing terms or stale English product wording cannot pass the respective Apple checks. Exercise the offline package twice, inspect all screens, check the archive inventory and keep signed evidence and logins elsewhere. The owner still controls agreement acceptance, reviewer access, each production operation and release.
+
+## 1 January 2027 — Prepare foldable store captures
+
+The staged camera passed 36 local store and review checks, Ruff, mypy and shell checks. Confirm actual dimensions and view all exports before refreshing the receipt.
+
+Codex owns the camera, the tablet and foldable layouts and the review export. A prior [Xcode 27.2 run](https://github.com/nasrinaiv0/vayad/actions/runs/53092664414) reported iPhone Duo in the simulator list. Confirm the runtime, actual display and visible invoice or templates before using the shots. Record simulators and synthetic browser views separately from physical acceptance. Keep signing and release on hold.
+
+## 1 January 2027 — Finish the Premium listing artwork
+
+Captured at `53b0dadb`, Apple’s default carousel hid the paid choices. Codex will change only the simulator photographer in `store/apple/StoreScreensTests.swift`, keep the original tab journey covered, and require eight bundled designs and Standard in the public grid. Check both screen sizes from the next run. Shipping code and subscription decisions stay unchanged.
+
+Codex owns the five public panels and the offline review download in [paid-review](../../store/paid-review/README.md), plus the gallery tests. Inspect iPhone, iPad, phone and tablet captures and the final captions. Display subscription status in the artwork. The owner still needs to confirm final products and store records against signed builds.
+
+## 1 January 2027 — Capture the Premium gallery separately
+
+Codex owns the remaining store graphics and validation on `codex/publishing-candidate`. The [camera workflow](../../.github/workflows/store-pictures.yml) already opens the Premium templates using synthetic data but only exports the Free pictures. Preserve the Free gallery, export only the design grid separately and guard [store validation](../../tools/store_check.py) against incomplete files. Inspect the raw captures and all five rendered panels before approving an offline set. Keep private subscription review screenshots and live billing verification pending.
+
+At `3efce5d6`, nine deliberately damaged PNGs passed the store checker and two truncations raised an exception. The revised checker validates chunk lengths and checksums, the compressed pixel stream, row sizes and the final chunk before accepting our non-interlaced RGB or RGBA exports. All 11 cases now fail safely. All 42 original files and 20 store tests passed. The repository suite ran 207 tests with one JDK skip. All 15 release tests then passed with the full local JDK and disposable signing fixtures. Ruff, mypy, camera shell syntax and the workflow's separate file paths passed. No signing keys, account data or billing behavior changed. Check the fresh Apple artifacts before rendering. A revert would restore header-only validation and remove the separate export.
+
+## 1 January 2027 — Avoid overlapping captions and keep scene changes smooth
+
+Codex (GPT-6) implemented and reviewed the corrected timeline for web and Android. The [slow output](../../apps/web/tests/film-narration.spec.ts) and [delayed frame](../../apps/web/tests/film.spec.ts) regressions failed first. Both passed in the 54-case local suite, including complete playback and accessibility. The production build and TypeScript passed. See [PR #73](https://github.com/nasrinaiv0/vayad/pull/73) for results at the new commit. No Apple code or assets changed. Signed device testing remains open. No independent review or release approval.
+
+## 1 January 2027 — Keep the picture with the narrator on a busy device
+
+Codex (GPT-6) implemented and reviewed the web and Android timing change. The [soundtrack](../../apps/web/src/features/film/soundtrack.ts) starts late tracks on the same audio clock. The [timeline](../../apps/web/src/features/film/timeline.ts) follows delayed output without a rewind. Three [focused cases](../../apps/web/tests/film-narration.spec.ts) and TypeScript passed. The end gap in a virtual speaker run went from 1,229 ms to 32 ms. This measure covers one workload. Physical devices, sound routes and interruption behavior remain open. See [the current checks](https://github.com/nasrinaiv0/vayad/pull/73/checks). No independent review or release approval.
+
+## 31 December 2026 — Keep reduced-motion playback on time between repaints
+
+Codex (GPT-6) implemented and reviewed the timing change in [timeline.ts](../../apps/web/src/features/film/timeline.ts). Firefox can pause the document clock between paints. A new [playback test](../../apps/web/tests/film-narration.spec.ts) reproduced a stuck first scene before the fix. The two reduced-motion tests and TypeScript passed. Passive runs in Firefox with a fixed view and with six resizes finished all five scenes, held the last one for 7.2 seconds and reached sign-in. No tap, continuous redraw or audio permission was needed. Check [the current PR results](https://github.com/nasrinaiv0/vayad/pull/73/checks) and verify physical audio, rotation and accessibility on signed devices. No independent review or release approval.
+
+## 31 December 2026 — Keep Android navigation available during the introduction
+
+On draft PR #73, Codex (GPT-6) removed Android immersive mode after a fresh emulator at f066f013 displayed a system button over playback. The [native bridge](../../apps/android/android/app/src/main/java/com/nasrinai/vayad/BarStylePlugin.java) keeps system controls readable and the film unobstructed. The emulator rejects a full-screen confirmation even if it also sees the film. All eight packaged cases, three focused browser checks, 13 repository tests, TypeScript and 32 Android JVM tests passed locally. The debug APK and unsigned AAB both contained byte-identical copies of the score and narration. Both packages contained the native and web parts of the bar bridge and the scene label. Gradle 9.9.4 completed 137 tasks with a future Gradle 10 deprecation warning. Verify [current checks](https://github.com/nasrinaiv0/vayad/pull/73/checks) and use [HANDOFF.md](../../HANDOFF.md) before any production work. Apple inputs and media are unchanged. No signing or publishing approval.
+
+## 31 December 2026 — Keep the introduction legible and audible through a cold start
+
+Codex (GPT-6) updated the web and Android film, Android emulator screen detection, regression suites and [HANDOFF.md](../../HANDOFF.md) after b4ad35f3. Test the opening on a cold start and play through the end without pausing the clock. A previous caption could remain after the fade. Music and narration now arrive independently, with a bounded wait for decoding and an early permission cue. Nine targeted audio checks passed, including the cold decoder, either file arriving late, early taps and denied autoplay. The prior Android screenshot showed the right screen while its label check failed. Verify the new [mobile workflow](https://github.com/nasrinaiv0/vayad/pull/73/checks) and Android Back. Both unchanged Apple targets passed on b4ad35f3. Keep release and live changes on hold. No independent review.
+
+## 31 December 2026 — Play the introduction automatically with sound and remove the player buttons
+
+Codex (GPT-6) owns this implementation on PR #73 after 8b73799d. The first launch and Settings replay now use the same button-free introduction. Tap to pause and resume, swipe up to skip, swipe sideways for scenes or use the keyboard. On Android Back closes the film first. On browsers that require a gesture the first tap starts audio at the current frame. Reduced motion keeps captions and narration over stills. Apple respects Silent Mode and supports custom accessibility actions. Keep sign-in and the guided setup separate.
+
+The implementation and regressions are under apps/web/src/features/film, apps/web/tests/film*.spec.ts, apps/apple/Vayad, VayadTests, VayadPublicTests, apps/android/scripts, tests/test_mobile_access.py and tools/film/picture.mjs. The 44 Chromium film cases passed across runs, including both late-delivery tests repeated with controlled responses. Eight packaged checks, TypeScript, seven portable Swift tests and both Apple target syntax checks passed locally. All 205 repository tests passed across two runs, including the initially skipped Java test with the isolated JDK. Chromium played both tracks before any input when allowed. Restricted browsers showed a short cue and started sound on the first gesture. The virtual audio check used a passive observer so measuring it could not unlock audio. Check the new [GitHub build and simulator evidence](https://github.com/nasrinaiv0/vayad/pull/73/checks), then confirm the speaker, interruptions, TalkBack and VoiceOver on physical devices. [HANDOFF.md](../../HANDOFF.md) tracks the release hold. No independent review or release approval.
+
+## 31 December 2026 — Keep the handoff current and surface blocked deletion polls
+
+Start at [HANDOFF.md](../../HANDOFF.md) on draft PR #73. Its starting application revision a13cc917 passed all five workflows, including 2,060 API and 205 repository checks. Both multi-account and damaged-map cases passed three times serially after earlier timeouts. Three session-refresh cases require the development server and passed there. For the new worker change, consult the current PR results. The [operator preflight](release-access.md#check-account-deletion-separately) observed one blocking backup schema and the pending scheduler on production. The worker refused a false healthy heartbeat on both empty and due queues in isolation. A previous heartbeat can be visible for up to two hours. No hosted schema was removed. Keep live release and erasure on hold. Always update the root handoff with material evidence, unresolved work and the next step.
+
+## 31 December 2026 — Update API and Android build dependencies after new advisories
+
+GitHub's review of 42c8e428 found GHSA-2xrw-5p2q-h55j in the web build tools and two moderate findings in Android tooling. Codex changed only the affected npm dependency trees and records. Clean installs and low-threshold audits passed. The API schema regenerated without a diff. Vite, TypeScript and branding checks passed. Retain the separate signed-device and deployment gates.
+
+## 31 December 2026 — Verify service access before enabling mail, deletion and billing
+
+Resume on draft PR #73. The prior app revision 5db425c2 passed all five hosted workflows. The new change isolates personal mailbox access and validates credential configuration. Read [service access](release-access.md) before provisioning. Recurring access is scoped. Personal mailbox and reminder logins are missing. Deletion and store roles await approved migrations. The report checks flags and membership only. Rehearsed with disposable PostgreSQL and synthetic providers. Local results were 2,060 API tests with three warnings, 205 repository checks, static analysis and store checks. Require hosted checks for the new head, a verified recovery point and owner approval before live work.
+
+## 30 December 2026 — Subscription descriptions for store review
+
+All 2,044 API tests, 204 repository checks, 79 minified browser checks and the store validator passed locally. The subscription files are proposed text for owner review. App Store Connect, Play Console and the live listing were not edited. Verify each product, actual signed build and purchase screenshot before release. Recheck all saved Apple locales with the authenticated read-only check. The public metadata URLs passed separately.
+
+## 30 December 2026 — One settled charge per checkout
+
+Reproduced a second allocation with signed synthetic PayMongo evidence. PostgreSQL 17.12 then passed the isolated two-connection settlement and arithmetic checks, including the independent Maya inquiry and held excess. Another 121 targeted API tests passed. Strict typing passed across 189 files, including the settlement rehearsal. This remains an isolated proposal, outside the four candidate migrations. Real merchant reconciliation, reversals, disputes and delivery still require separate approval and verification.
+
+## 30 December 2026 — Expiry recovery and packaged mobile checks
+
+The minified Android and web CSS dropped the plane’s centering when the transform and translate shared a rule. The static pose and animated path now have independent positions. Running the release bundle also exposed a preview routing difference for the generated help page. The preview server now reads that file from the build. Six packaged Chromium checks passed, including 201 positions at five sizes, signed-in and signed-out help links, Android Back and both expiry paths. Run them with VAYAD_TEST_BUILD=1 npm run test:browser -- --grep @packaged. The isolated build lives under build/packaged-tests. Store transactions still require signed verification.
+
+## 30 December 2026 — Tie store purchases to the active login and keep restore available
+
+Codex committed the native clients against the store API in 53aebef1. The Play restore regression occurs when DeviceGate rechecks a changed plan. Keep its listener outside the remounted private profile and retain the assertion for one verification. Both clients support restore while sales are paused. Keep publication on hold. The [checklist](publishing-checklist.md) and [store rollout guide](store-lifecycle.md) identify remaining device, provider, backup and approval work. Android packaging used synthetic configuration and produced no signed release. The repository suite passed all 201 checks. Check the exact GitHub revision and hosted macOS jobs before citing Apple simulator results.
+
+## 30 December 2026 — Protect subscription access and reminder delivery
+
+The API, SQL, native and web contracts now include store mode, purchase permission, restore, delivery protection and account export. Read [store-lifecycle.md](store-lifecycle.md), [delivery-acceptance.md](delivery-acceptance.md) and [publishing-checklist.md](publishing-checklist.md) before enabling any switch. The previous checkout-only handoff predates the production verification path. The release remains held. Codex verified 2,029 API cases, Python checks on 187 files, isolated clean and restored databases, account erasure and competing receipt claims. Production remains at 7faf1e19. Confirm backup recovery and obtain approval for all four migration files before the merge. Signed store acceptance, public metadata checks, provider permissions and an ordinary dedicated reviewer account are still outstanding. Never use store fixtures or a complimentary plan as proof of a commercial purchase.
+
+## 30 December 2026 — Optional coarse weather and plan-aware help
+
+Codex implemented and reviewed Apple, Android and web weather and personalized support access with separate client agents. New Apple clients use Core Location and Android uses its coarse-only bridge. All fall back to the regular background. The public guides and essential contact routes remain available. The weather and help checks used controlled locations and synthetic accounts. Real permission prompts, on-device backgrounding, MET Norway terms and the final store disclosures remain release checks. See [the evidence](master-remediation-progress.md#30-december-2026--optional-coarse-weather-and-plan-aware-help).
+
+## 30 December 2026 — Release follow-through from 29c43c2a
+
+Codex resumed the checked 29c43c2a release branch. Work separates store purchase identity and renewal processing from test checkout, checks overdue delivery against payments and opt-outs, and covers opt-in weather plus Free support limits across supported clients. Recheck release docs, legal disclosures, migration hashes, provider and device gates, CI, screenshots and handoff. Do not enable sales or public release from local test evidence.
+
+## 29 December 2026 — Keep nested invoice screen helpers on the Apple main actor
+
+Codex reproduced the Xcode actor errors from the iPad run for 2b7b4758 using an extracted send helper. Added explicit main actor isolation to each local view function in an invoice capture callback. Type checking passed in Swift 5 and 6 modes. Apple source parsing and all 201 repository tests passed. Require successful iPhone and iPad tests, including the Free invoice captures and Add another account, before recording simulator acceptance. No production changes.
+
+## 29 December 2026 — Isolate Premium and Free invoice screenshots
+
+The [bf8cd053 iPhone job](https://github.com/nasrinaiv0/vayad/actions/runs/52580851448/job/162697217919) captured the Free account sheet and the new sign-in screen in light, dark and large text. Account tests passed. Paid invoice fixture files prevented three Free invoice screenshots. Codex isolated the fixture lifetime and added a test that writes a paid draft and opens a different Free login with no previous content. Both Swift targets parse and the 46 expected invoice screens are preserved. A Linux harness with framework test doubles passed all 49 isolated tests. The test service’s Linux URL protocol cannot reliably separate delayed requests from several tests in one process. Check Xcode evidence on the latest [PR #73](https://github.com/nasrinaiv0/vayad/pull/73/checks). Do not relax protection of another account’s files.
+
+## 29 December 2026 — Returning accounts keep the avatar reachable
+
+Codex fixed account access after signing in to an existing workspace on the web and Android. The browser failure in [the previous verification run](https://github.com/nasrinaiv0/vayad/actions/runs/52580851541) reproduced with the skip link intercepting the profile button. The new test checks initial focus and real avatar clicks. The Premium test verifies which account regained the screen. The fix leaves keyboard access intact. Nine focused Chromium checks passed, including two concurrent workers and coverage of the original failure. Four repeats under load passed all 12 checks. Chromium, Firefox and WebKit passed all 15 sign-in, cancellation and account limit checks. The web build and 201 repository tests passed. Recheck [PR #73](https://github.com/nasrinaiv0/vayad/pull/73/checks) on its latest commit before merging. Keep store release on hold.
+
+## 29 December 2026 — Make the native account action visible at first open
+
+SettingsScreensTests and reader_screens.py cover the Free account sheet and three sign-in views without a real login. A missing capture failed the local contract before implementation. All 20 Apple Settings checks passed afterward. Both Swift targets parsed and the repository ran 201 checks with one skip. Inspect the new hosted iPhone and iPad captures, including large text, before treating those layouts as verified. Prior b72c78d8 Firefox passed all 20 local account, recovery and Play cases. No approval, store action, live account or deployment.
+
+## 29 December 2026 — Abandoned sign-ins, Apple deletion and Play test checkout
+
+Codex tested the late-login regression before and after the fix in accountAddition.ts and NativeAccount.swift. The portable harness passed 27 session, checkout and deletion tests. Swift parsed for both targets. Chromium passed 18 targeted cases, including the Play bridge and Android logout. WebKit passed 13 account and recovery cases. The repository suite ran 200 tests with one skip. Verify the new WorkWorld cleanup in hosted Xcode, inspect the screenshots and repeat on signed devices. Tests use simulated stores, synthetic sessions and disposable local records. No production or App Store Connect changes.
+
+## 29 December 2026 — Add another account without losing the current sign-in
+
+Tested the account sheet, secure handoff, failed and canceled sign-ins, browser PKCE, MFA and a late Android provider callback with synthetic identities. All seven new browser tests and 18 related cases passed. The portable Swift harness passed 13 session and eight checkout tests. Both Swift targets parsed and TypeScript passed. Repeat on physical devices, including provider cancellation, swipe dismissal and a vault failure. No live identities, deployment or purchase.
+
+## 29 December 2026 — Native store test clients and disclosures
+
+The portable Swift harness passed 18 session and checkout tests with synthetic stores, and Android passed 25 JVM tests plus release Java compilation. The repository suite ran 200 tests with one skip. Check the hosted Xcode run and signed device matrix before treating a native build as verified. Public sales, uploads and production entitlements remain on hold.
+
+## 29 December 2026 — Protect work across sign-in changes
+
+Checked Android provider return, device reservations, Premium boundaries, vault failures, logout and locked work in Chromium. The Android checks use a simulated bridge. Sign-in on a physical device remains open. The next change should open the sign-in screen before leaving the current account.
+
+## 29 December 2026 — Apple product page and protected account recovery
+
+An independent iOS audit found that an expired login or downgrade could block the owner of a locked invoice. Ten session tests in the isolated Swift harness now cover the owner marker, file ownership, paid to Free transitions, older files, blocked secondary logins and logout before unlock. Five test checkout state cases also passed using simulated transactions. The toolchain used local vault, draft and chat fixtures. Run Xcode for the full app. Store metadata instructions and open requirements are in [Apple review](apple-review.md). App Store Connect was not edited. A passing local check does not verify what a reviewer will see.
+
+## 29 December 2026 — Logout and switching on Apple, Android and web
+
+On Apple see AccountSlots.swift, NativeAccount.swift, AccountViews.swift, WelcomeView.swift and SessionTests.swift. On Android and web see DeviceGate, deviceAccounts, leftRecords and the account sheets. A Supabase SIGNED_OUT during an intentional departure clears the local data once, even if the remote revoke response arrives later. A session timeout alone never does. A paid switch stores only a salted association. Repeat on a device upgraded from the rejected Free sign-in screen. Check the next login can only see its own work. Keep ordinary provider or email-code sign-in, with no password or guest access. The earlier revision df3e5c84 passed all five GitHub workflows including iPhone and iPad.
+
+## 29 December 2026 — Authenticated test checkout server
+
+Codex added two personal-session endpoints and generated the OpenAPI and web types. Exact Vayad user UUIDs and per-store switches restrict the real app identifier to approved testers. TestFlight uses a sandbox server token and the current signed transaction. Play uses an Android Publisher token, a license-test marker and a fresh lookup after acknowledgment. Earlier local paths retain their separate debug restrictions. See [build instructions](store-test-builds.md) before enabling either switch. Live subscription records remain untouched. Signed-device testing, native clients, catalog provisioning and live reconciliation are outstanding. The synthetic API suite passed 1,946 tests with three warnings.
+
+## 29 December 2026 — Simulator regressions
+
+Codex traced [two iPad failures](https://github.com/nasrinaiv0/vayad/actions/runs/52459162848/job/162284260709) to outdated expectations. A locked sign-in uses OTP and verify before user and capabilities. The unchanged retention document retains revision 2026-12-28.1 while three policies use 2026-12-29.1. Pin all four revisions in the offline test. No sign-in behavior or legal text changed. Swift parsing and a comparison with the source JSON passed locally. Recheck hosted Xcode jobs.
+
+## 29 December 2026 — Owner startup and release verification
+
+Codex reproduced a failed DOM removal when loading the built owner page. Vite had put shared code in the invoice entry, which ran alongside the owner console. The build now isolates both roots, rejects cross-imports and emits the full commit for the anonymous release smoke check. Both CSP cases passed in Chromium. The packaged sign-in page worked in Chromium, WebKit and Firefox at /owner and /owner/. This tests startup only. The production alias still returned 404. MFA and production access require a separate check.
+
+The forward migration workflow now fails on missing recovery or owner release prerequisites. All nine owner checks passed on fresh and upgraded PostgreSQL fixtures. The recovery-only fixture reproduced the gap. Hosted metadata still showed neither upgrade. No production change. The owner clarified that purchase testing awaits a checkout-enabled build. Treat earlier reported passes as unlinked to this candidate. Continue with sandbox checkout while keeping public distribution on hold.
+
+## 29 December 2026 — Paid release hold and recovery verification
+
+Codex continued [PR #73](https://github.com/nasrinaiv0/vayad/pull/73) from 58a8ee76. The owner will create an ordinary account for store review. The console can grant complimentary access after MFA. Keep sign-in mandatory. Do not publish a Free-only substitute. The [review steps](store-review-access.md) and [purchase test matrix](play-billing-sandbox.md#release-acceptance-record--29-december-2026) distinguish complimentary review from actual checkout. Confirm Google Play's reusable access requirement before submission.
+
+Two new browser cases reproduced an editable plan when the source was missing or contradicted the stored expiry. The console now keeps those plans read-only and checks again before sending an edit. A synthetic SQL session gained and lost Premium through the separate MFA owner while always denied access to the console. Store plans rejected all three edit operations.
+
+The authenticated deletion timer defaults to disabled. The upgraded synthetic database exercised both the operator command and the scheduled worker with a provider outage, retry and replay. No real grants, deletion, deployment, purchase or signing action. See the [current checklist](publishing-checklist.md) and [worker handoff](account-recovery-handoff.md).
+
+## 29 December 2026 — Store support and sign-in checks
+
+Codex continued [PR #73](https://github.com/nasrinaiv0/vayad/pull/73) from f669b055. Apple plan and deletion screens link to Apple only. Web and Android offer Apple and Google Play under Cancellation & refunds, including during recovery. Store actions are external, require the store account, and do not grant access. The public help link goes through the protected template route. Updated policy versions keep prior text digests. The mobile audits tightened Google callbacks on Apple and removed unused provider credentials before Android vault writes. The iPad recovery test now authenticates by OTP.
+
+Codex reviewed the 320 px synthetic plan captures and checked the official destinations and touch targets. Local tests covered account suspension, Android restart and logout, expired sessions, and responsive plan comparison. The web suite uses local identity fixtures. No production approvals, signed builds or store interactions. See [publishing status](publishing-checklist.md) and [the remediation log](master-remediation-progress.md#29-december--integrated-candidate).
+
+## 27 December 2026 — Publication checks
+
+Codex reproduced a release check failure on `3460d6e2`. Both public capability reports include `message_apps` now. The older checker rejected even an empty list. Four tests failed with the current response shape before the correction. The checker now requires the empty list on both routes in preview and production. A contract test compares the fixture's keys to OpenAPI. Missing, enabled and malformed lists still stop the check. No service flag, app behavior or deployment setting changed.
+
+The 12 release checks, 180 repository tests, 56 relevant API tests, Ruff and whitespace checks passed locally. Codex read the three public responses through Vercel and checked the status codes, no-store headers, media types, revision and response data with the updated validator. This was a check of the live replies against the new code, separate from a deployment of that code.
+
+The [main Apple job](https://github.com/nasrinaiv0/vayad/actions/runs/52078634677/job/161029898107) validated and uploaded build 108.1. It predates [password sign-in](https://github.com/nasrinaiv0/vayad/pull/64). Verify the actual review build and its processing status before submitting. No store action is part of this code change.
+
+## 28 December 2026 — BILL1 sandbox restore
+
+Codex implemented [Apple and Play test restores](play-billing-sandbox.md#restore-a-test-purchase) in [#71](https://github.com/nasrinaiv0/vayad/pull/71). Server reads check the signed-in owner's opaque binding on every attempt. Apple verifies signed transaction and renewal data. All 88 synthetic billing tests, strict mypy, Ruff and the OpenAPI comparison passed. The [progress record](master-remediation-progress.md#28-december--bill1-sandbox-reconciliation) tracks the checks and handoff. Codex still needs approved store configuration and sandbox evidence, native checkout, Play acknowledgement, certificate revocation checks and durable provider reconciliation. No customer access or production permissions changed.
+
 ## 27 December 2026 — Invoice models
 
 Codex · Independent of the in-progress native work. On main `c908385`, the template generator shared its model setting with chat. A dedicated template setting selects a single approved JSON route. The [model guide](invoice-models.md) lists four layout models and seven image models. The backend checks the response, retains the invoice schema and applies the same ownership, plan, quota and privacy controls. The free route requests zero input, output and request prices. No automatic switch to a paid model is permitted on failure.
 
 The initial configuration tests failed on the old implementation. The updated server passed 1,390 API tests with three warnings, Ruff, strict mypy on 145 files and generated contract checks. Provider replies were simulated. The artifact test covers saving the vector design with an inline picture, loading it again and printing the resulting PDF. Vercel confirmed `VAYAD_OPENROUTER_TEMPLATE_MODEL=z-ai/glm-5.3:free` in Production and Preview. No account access, generation quality or actual charge was tested with OpenRouter. The next authorized server release must include this change to use it.
 
+## 27 December 2026 — Password sign-in on web and Android
+
+On 28 December, Codex reproduced the two yellow underlines while typing. Both the icon container and the nested input rendered a focus shadow. The shared sign-in styles now use a single neutral fill, icon and label emphasis, with a system outline in forced colors. The six new sign-in focus checks failed before the change and passed after it on Chromium, Firefox and WebKit for web and simulated Android. Reviewed both dark surfaces with synthetic long text. TypeScript and the production build passed. See the current PR for hosted checks and the Android capture.
+
+Codex added **Use a password** to the shared sign-in form for existing accounts. Email codes stay first. The new path uses the installed Supabase client and the same user, MFA, plan and device checks. It cannot register an account. The form clears passwords on submit, method change, leaving the screen and backgrounding. It never stores a password in React state. Deletion keeps its existing verification.
+
+The tests reproduced a missing control, focus staying on the switch, clipped links on short phones and a disabled provider looking like a mistyped password. The Android check also used to accept a screen without the second method. It now requires both enabled buttons in the isolated WebView. In the expired sign-in tests, skipping setup traverses history. The test now follows **New invoice** from Home so a pending Back cannot replace a forced URL.
+
+On 28 December, Codex reproduced the clipped legal links at 390 × 664 with larger text. A hosted retry still clipped the first link. Below 720 pixels the plane and heading now share a row. The plane keeps its 44-pixel Home target. A screenshot revealed an extra 44 pixels above the password heading, which failed a new WebKit check before the final style change. The two methods now align.
+
+The local run passed 219 password, arrival, session, device record and entry cases plus 18 temporary screenshot checks across Chromium, Firefox and WebKit. After the alignment fix, all 54 arrival and password cases and all 18 screenshot checks passed again. The browser tests now wait for Home when skipping setup before following another route. This keeps an outstanding Back transition from replacing the test's next action.
+
+Local checks include 178 repository tests, all eight mobile access checks, Ruff on the changed Python files and a production bundle with TypeScript. See the pull request for browser results, hosted mobile verification and the commit. Before release, check autofill, keyboard dismissal, backgrounding, sign-out and Back on a clean Android install. No migration, entitlement, secret, native Apple change or new dependency.
+
 ## 22 December 2026 — Android build dependency
 
 Codex · PR #43. The [foundation failure](https://github.com/nasrinaiv0/vayad/actions/runs/50929232095/job/157217064165) at `96a77a7` reproduced on both lockfiles. Keep Capacitor 9.2.0. The scoped Android override selects MIT-licensed `plist` 5.0.1. A clean install, strict npm audit with zero findings, dependency tree, CycloneDX SBOM, CLI version, type check, web build and Capacitor sync passed. The separate `review_mobile_vayad` session verified the lock, SBOM and direct, wrapper and default-import XML checks on Node 24.22.3. The local Gradle run could not recognize the installed SDK 37.2 platform. Use the latest hosted build and emulator receipts before accepting packaging. No product, signing or release configuration changed. The updated [handover](next-agent.md) also records the 176 passing combined Chromium checks in the [verification guide](verification-2026-12-21.md).
+
+## 28 December 2026 — Check sign-in emails before delivery
+
+Codex reproduced Go's HTML context error with a synthetic email ending inside a tag. A complete template now has a single code and an escaped sign-in link. [Recovery instructions](email-templates/README.md) distinguish new and returning accounts. The offline check executes the template. The optional project check is read-only unless an authorized operator explicitly selects the repair flag. Tests use synthetic credentials and an in-memory transport, including partial bodies, incompatible code lengths, redirect rejection, readback differences and output privacy.
+
+The brand header uses the public 128-pixel PNG, shown at 40 pixels. Codex checked that the file served by Vayad matches the official asset, tested the layout with images blocked and kept an independent text label. Checks use Go 1.27.5, go test and go vet. Browser previews used synthetic values in light and dark mode at 320, 390 and 800 pixels. No app change, dependency, migration, delivery or hosted modification is part of the check. A real inbox and a clean device still need a separately approved delivery test.
 
 ## 27 December 2026 — TestFlight package verification
 
 Codex traced the [last main upload](https://github.com/nasrinaiv0/vayad/actions/runs/51985727306) at `c908385` through archive success to a cloud signing refusal on the app and widget. The store key and profiles remain an owner action. No upload or review was completed. See [app builds](app-builds.md#testflight-audit-on-27-december-2026).
 
 On `codex/testflight-preflight` the Apple scripts check both targets, build, app identity, privacy file, capabilities, signature and profile before delivery. Only the verified IPA goes to Apple's validation and upload commands. Existing RSA distribution keys can be reused. Profile replacement is limited to the correct App ID, type and name. The new local tests simulate Apple. They reproduced missing widgets, stale profiles, mismatched builds and unchecked re-export. Check the PR for the current commit, macOS and CI results. A merge also deploys main and starts the real Apple workflow. The owner must approve both. No database or Android build change.
+
+## 28 December 2026 — Passwordless console and sign-in boundary
+
+Codex · [PR #68](https://github.com/nasrinaiv0/vayad/pull/68). Owner correction after `5ff9b008`. The [developer console](developer-console.md) offers email codes for existing accounts only, then checks a fresh authenticator code and the server owner role. Removed guest invoices, tester invitations and reviewer controls across all clients, the API, generated contracts, workflows and database files. No migration is introduced by this PR. The public route test and console login test each failed before the change.
+
+The production web build, type check, route lint and migration checksums passed locally. Synthetic browser checks exercised the email form, rejected codes and fresh MFA. The first suite still expected the withdrawn reviewer control and ran during the removal. Use the clean rerun and [current PR checks](https://github.com/nasrinaiv0/vayad/pull/68/checks) for acceptance. The iPad job was cancelled on the previous head. No real account, live service, signing or production data was involved.
+
+Codex ran 261 repository and API checks, all passing with one Starlette deprecation warning. The layout check at `c111189e` still looked for the removed switch in Overview. Verify the Overview grid itself and check the grouped account label under Accounts. Recheck both sizes on Chromium, WebKit and Firefox. The local suite also encountered 30-second timeouts during simultaneous builds, so use the latest CI run for complete browser acceptance.
+
+## 28 December 2026 — Apple device unlock
+
+Codex started from `7faf1e19`. The owner selected a device passcode in Apple's prompt. [Choices](../superpowers/specs/2026-12-28-device-unlock-and-console.md) · [Implementation plan](../superpowers/plans/2026-12-28-device-unlock-and-console.md).
+
+On iPhone and iPad, App Lock and the returning-account screen now offer a device passcode separately from Face ID or Touch ID. The explicit passcode button asks LocalAuthentication to evaluate a device-passcode access control. Only the system receives input. A fresh authenticated context can go once to the existing Keychain check. The foreground cover stays in place until success. Tests cover a stale reply after backgrounding, rejection, cancellation, double taps, cold-start privacy and handing off the accepted context.
+
+The missing choice failed a repository test before implementation. The 61 focused Apple repository checks and Swift 6.2.3 source parsing passed. Check simulator results and inspect both screen sizes on the proposed commit. Real passcode, biometric enrollment, cancellation and Keychain behavior require a physical device. No signing, deployment or store submission is part of these tests.
 
 ## 21 December 2026 — signed-in workspace and automation
 
@@ -26,11 +252,35 @@ Both layouts failed the original overlap test. The independent `review_mobile_va
 
 Codex integrated #42 into the signed-in candidate and verified #43 at `a96e526` and the Apple preview changes on #44. The [handoff](continue.md) identifies the next actions and the [change map](change-map.md) records implementation decisions. Keep [per-revision test results and review findings](verification-2026-12-21.md) separate from deployment, provider and physical-device acceptance.
 
+## 28 December 2026 — AutoFill, Paste and sign-in codes
+
+Codex · [PR #69](https://github.com/nasrinaiv0/vayad/pull/69), starting at `e24691930da1c753aef42ceff1bd8ad75fae4306` on `7faf1e19f7245a97e7151cc32aea807b4fe1bcfa`. The owner's decision to remove account passwords supersedes the #64 sign-in instructions. First guard Apple, Google and email code access. Remove the password controls and grant from SignInView and NativeAccount, retire their captures and exercise session renewal, MFA, deletion, invoice editing and export with synthetic code sign-in. Keep device unlock and server authorization intact. Run isolated Swift and repository checks, then inspect unsigned simulator checks. Reviewer access must work independently before submission. No hosting, credential or distribution changes.
+
+Owner follow-up · Require sign-in for the app, including templates. Keep only introduction, help, legal documents and sign-in or deletion entry public. No guest or tester accounts. Update the store checklist for the unresolved Apple review requirement. Codex will also audit iPhone Duo using Apple's guidance, test fold geometry and resize continuity in isolation, and keep actual pose and camera checks open.
+
+Codex · The optional notice from #68 uses the authenticated `release_notice(p_platform, p_version)` call once when the signed-in workspace opens. Test iOS, iPadOS and macOS with synthetic replies, including an absent function, null, expired identity and refusal. Plain text and dismissal only. The notice must never affect sign-in, authorization or app availability.
+
+Implementation · Codex removed account password input, the dedicated grant, password screenshots and public template access. Apple, Google, email codes, MFA, app lock and deletion remain. The signed-in Home view can dismiss an optional text notice. No request runs at the sign-in gate. iPhone Duo now uses native account and navigation labels on vertical bars and keeps single-column forms, template selection and the composer clear of active folds. Read the [Duo audit and device checks](../../apps/apple/README.md#iphone-duo-checks).
+
+Evidence · The two sign-in regressions failed before the change. Swift 6.2.3 on Linux ran 13 isolated tests with service stubs and temporary platform adapters five times after a test began waiting for asynchronous logout. The sign-in checkpoint ran 184 repository tests with one skip. The expanded changes passed 61 Apple checks, 19 native release checks, store file validation and Swift parsing for iOS Simulator and macOS. The added window resize, invoice edit and PDF tests require Xcode. Check the published revision and captures on #69. Actual Duo poses, delivery and device acceptance remain open. App Review access under 2.1(a) is blocked. No merge, deployment, real account, signing or submission.
+
+Codex traced both simulator export failures in run 52239787142 to the prefix shared by four code images. The exporter now recognizes dark, large and authenticator variants before the default. The extraction test checks all four names. Rerun the native jobs at this revision.
+
+Codex added the native Apple Paste control to the existing one-time-code field in `Features/SignInCode.swift`. The keyboard, VoiceOver and paste have one input. Six visual places react to focus and entry. Both Reduce Motion settings disable their animation. An email code and an authenticator code still use their own verification path. No app clipboard polling, persistence, new dependency or logging. The resend countdown uses its deadline when returning from Mail.
+
+The old reader took the first six digits even from longer input. `Core/VerificationDigits.swift` rejects ambiguous, mixed and oversized entries, preserves leading zeros and rejects duplicate submissions. The initial two source tests failed. All four portable XCTests passed with Swift 6.2.3. Swift syntax and 183 repository tests passed. The simulator capture suite includes code entry in light, dark, narrow large type and authenticator mode. Codex should check the run on the PR and test a real Mail suggestion and native paste on a device. Delivery is a separate hosted Auth setting.
+
 ## 27 December 2026 — store capture and account refresh
 
 Codex checked the [iPhone and iPad captures](https://github.com/nasrinaiv0/vayad/actions/runs/52036746981) from `aab867ed`. A replacement prompt covered the invoice, client and notices. The store test now asks to open the existing three-line invoice, checks that its contents remain and refuses an alert or covered pages. The customer confirmation when starting a new invoice is unchanged.
 
 The greeting test now waits for the background plan check before closing the browser. A local 300 ms delay reproduced the disposed response [seen in CI](https://github.com/nasrinaiv0/vayad/actions/runs/52037737060/job/160899034999). Four delayed repetitions passed with the change. TypeScript and the 13 store checks passed. The separate artwork freshness check still needs the new captures and visual inspection. See the PR for the exact revision and run results. No production code, migration, deployment or signing change in this checkpoint.
+
+## 28 December 2026 — recoverable deletion
+
+Codex added CI for the recovery upgrade, concurrency and least-privilege worker tests plus eight recovery screenshot fixtures. A fresh install, restored upgrade and proposal-first upgrade passed PostgreSQL 17.12 including 16 preflight checks. The worker itself and web flow remain pending.
+
+Codex implemented the PostgreSQL schedule, reactivation and erasure contracts plus Apple settings, pending-account gating and export cancellation. [Recovery handoff](account-recovery-handoff.md) records the isolated tests, remaining clients, worker and release safeguards. This checkpoint is incomplete and has no live effect.
 
 ## 20 December 2026 — source and database verification
 
@@ -784,6 +1034,14 @@ Codex · [Firefox failure on the new head](https://github.com/nasrinaiv0/vayad/a
 
 In the rehearsal of `689be920` with `e787bf06`, both branches had added records in the first paragraph of the verification log. Move the PR’s notes to the end to allow Git to keep the main branch’s invoice models and TestFlight checks. No history rewrite. Review the combined source in isolation and rerun hosted checks before considering a release.
 
+## Codex · PR #66 · Signed-in mobile release candidate
+
+Supersedes earlier password, guest and public template instructions. The welcome and deep links now require sign-in for templates and work. Web and Android use email codes, Google and Apple. Android uses the system browser with single-use PKCE and protected storage. Added fold handling, app zoom lock, flat navigation, equal AI consent controls and fitting automation buttons. A 720 × 360 posture change originally put Send off screen. The focused composer now stays above the tabs. Signed-out legal, support, deletion and clear-local-data routes stay available.
+
+See [Android provider and device checks](android-provider-sign-in.md). The offline synthetic bundle built with 137 Gradle tasks and 14 native tests. Type checking passed. The repository run had one obsolete terms check, corrected with 15 settings and eight mobile checks passing. The 54-case browser run had a timeout restoring the invoice while under load. The focused rerun passed the two-tab logout, fold continuity, consent and automation checks. Repeat the signed device, real service and end-to-end checks after integration with #68 and #69. No production rollout or store upload.
+
+Codex reconciled this record with main at 7faf1e19. The following Apple password notes are historical. PR #69 removes that method from native clients.
+
 ## 27 December 2026 — Codex · App Review access on Apple
 
 Base `3460d6e279b0a3d063a01f44480c334902533172` includes #60. Google sign-in and updated store art are on #63 at `384bc63a`. Codex owns implementation, verification and review. Keep this branch separate, rehearse it with #63 and preserve Apple, OTP, deletion-only verification, MFA, device limits and server plan checks. No credentials, privileged app keys, reviewer flags, entitlement exceptions or alternate data path.
@@ -795,3 +1053,41 @@ First test a visible password choice in the existing Apple sign-in screen. Reuse
 Codex added the existing-account choice to the Apple sign-in page and a password grant to `NativeAccount`. The ordinary identity, factor, plan, device and vault rules apply. No user flag or entitlement is taken from the client. The password field clears on submit, method change, background and leaving the form. Tests cover failure, 429, identity swaps, plan refusal, MFA, OTP and deletion states, renewal, logout, two invoice revisions, and a PDF request. Only blank password screens can be exported by the new screenshot entries.
 
 The four session tests first failed to compile without the method and then passed with Swift 6.2.3 on Linux, using temporary adapters for unavailable Apple frameworks and test-only service responses. Swift parsing passed for the simulator target. The repository test run found 178 tests, with one local skip and no failures. The isolated Supabase Auth 2.200.0, PostgreSQL 17 and PostgREST 14.18 rehearsal issued a real ES256 password session after 65 migrations. Review provisioning, actual RLS and invoice checks and the Xcode simulator jobs are still pending. No production account or live grant was created.
+
+## Codex · PR #68 · Cross-platform owner controls
+
+After 7601dfe2, added subscription details, explicit external billing protection, active and expiring counts, reviewed version notices, authenticated readers and audit entries. Owner MFA and an active session are required to edit. No guest or reviewer provisions. [Operations guide](developer-console.md) covers prerequisites, timing and limits.
+
+The web build and 21 Chromium owner tests passed. The first notice check exposed the separate Free home screen. Both Free and Premium now pass on web and the simulated Android bridge. A clean local PostgreSQL install passed owner-console, owner-releases and subscription-access using disposable users. Run the reviewed migration only after separate authorization. Integrate with #66 and #69, test MFA with authorized devices and confirm store-managed subscriptions remain outside manual grants. No production owner, setting, message or subscription was changed.
+
+### Follow-up safeguards, 28 December 2026
+
+Codex implemented and checked the [runner and provider safeguards](autopilot-progress.md#delivery-and-payment-checks-from-7faf1e19)
+in services/api. The 224 synthetic tests passed. Codex still needs to
+rehearse transaction races and actual provider callbacks in an approved
+sandbox. Delivery evidence and production activation remain open.
+
+### Read-only balance page, 28 December 2026
+
+Codex added the sandbox web client page and checked it with synthetic
+records in Chromium. See [scope and remaining checks](autopilot-progress.md#sandbox-balance-page-28-december-2026).
+The API remains disabled in production. Live checkout is still open.
+
+### Codex · PR #72 · Scheduled delivery rehearsal
+
+GitHub job 161999602316 failed on a synthetic invoice that had never been saved and listed a different customer email. Reproduced the failure on a disposable PostgreSQL instance. The mailbox fixture now persists its validated invoice with the recipient used for the simulated delivery. No change to the payment check or missing-invoice behavior. The integration rehearsal passed with isolated database roles and simulated providers. All 130 focused mailbox, client mail and runner cases passed. Verify the new head in hosted CI, including the iPad check cancelled on the previous head. External delivery and payment acceptance remain off.
+
+### PR #70 · suspended personal API access
+
+Codex extended the verified identity middleware from 141d7641. Only a validated personal session with the exact suspended response receives 423, with GET and POST on the Apple disconnect path still subject to owner checks. The new test reproduced 503 before the fix. All 139 focused API tests, Ruff and strict mypy passed after it. Continue the [recovery handoff](account-recovery-handoff.md) with web and Android gating and the isolated worker. No live operation or release approval.
+
+### PR #70 · recovery and worker verification
+
+Codex continued from 4746a7dc. The shared client gates account access and JSON exports, and handles scheduling, reactivation and the deadline. The scheduler handler is disabled and has no cron entry. The policy catalog and version hashes distinguish scheduled and manual cases. Nineteen synthetic Chromium recovery and privacy checks passed including a 320 × 640 light recovery capture inspected locally. The export guard and policy updates followed this browser run. The 145 targeted API checks passed with one deprecation warning, including synthetic provider, retry and duplicate poll cases. Ruff and strict mypy passed. Full regression, linked PostgreSQL worker rehearsal, native testing, policy acceptance and owner approvals remain open in the [recovery handoff](account-recovery-handoff.md). No live action.
+
+## Codex · Combined release verification · 29 December 2026
+
+The publishing candidate integrates PRs #65–72 in a separate branch. Sign-in checks the MFA grant and then the deletion state before permitting access. Pending deletion closes the owner console too. Resolved Apple access without restoring account passwords, and kept the Android PKCE return path. Recovery precedes owner controls in the migration inventory and upgrade rehearsal. The local web build, 15 combined browser checks, unsigned Android build and local database checks passed. See the publishing checklist for outstanding release gates. No production changes.
+Codex · #68 migration verification. The inventory check caught a missing entry after the first push. Appended the owner release migration checksum and included the same forward step in the restored-database rehearsal. Inventory checks pass with both the standalone and combined chains. No existing SQL was rewritten.
+
+Codex · [Publishing checklist](publishing-checklist.md) records the integrated heads, local evidence and remaining approvals. Start here for this candidate.

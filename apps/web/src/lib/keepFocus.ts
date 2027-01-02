@@ -30,6 +30,9 @@ function nearest({held, above, before}: Place): HTMLElement | null {
     const inside = controls(home).filter(usable);
     const next = inside.find(one => one.hasAttribute('data-autofocus'))
       ?? inside.find(one => !last || (last.compareDocumentPosition(one) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0) ?? inside.at(-1);
+    // A new workspace replaces the sign-in form. Restoring focus to its first link
+    // would uncover "Skip to content" over the avatar. Go to the link's destination.
+    if (next?.matches('a.skip[href="#content"]')) return home.querySelector<HTMLElement>('main#content[tabindex]');
     if (next) return next;
   }
   return null;

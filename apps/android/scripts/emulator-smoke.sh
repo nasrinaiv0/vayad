@@ -34,21 +34,15 @@ adb shell am start -W -n com.nasrinai.vayad.debug/com.nasrinai.vayad.MainActivit
 # Exercise the offline public path without ever sending an authentication request.
 source apps/android/scripts/screens.sh
 
-# The first start opens the introduction, which waits for a tap. Whatever is on screen is kept, also when a check fails.
+# The film autoplays. Hardware Back should dismiss only the film and leave the welcome page in place.
 trap 'adb exec-out screencap -p > artifacts/android/android-last.png || true; kill "$pid" 2>/dev/null || true' EXIT
-skip=$(wait_for_screen film)
+wait_for_screen film >/dev/null
 adb exec-out screencap -p > artifacts/android/android-introduction.png
 test -s artifacts/android/android-introduction.png
-read -r x y <<<"$skip"
-adb shell input tap "$x" "$y"
-browse=$(wait_for_screen welcome)
+adb shell input keyevent KEYCODE_BACK
+signin=$(wait_for_screen welcome)
 adb exec-out screencap -p > artifacts/android/android-welcome.png
 test -s artifacts/android/android-welcome.png
-read -r x y <<<"$browse"
-adb shell input tap "$x" "$y"
-signin=$(wait_for_screen templates)
-adb exec-out screencap -p > artifacts/android/android-templates.png
-test -s artifacts/android/android-templates.png
 read -r x y <<<"$signin"
 adb shell input tap "$x" "$y"
 # This disposable offline install never receives account data or key input.
@@ -64,4 +58,4 @@ wait_for_screen welcome >/dev/null
 adb shell input keyevent KEYCODE_BACK
 timeout 30s bash -c 'until adb shell dumpsys activity activities | grep -F topResumedActivity= | grep -qvF com.nasrinai.vayad; do sleep 1; done'
 adb shell pidof com.nasrinai.vayad.debug >/dev/null
-echo "$ANDROID_EMULATOR_PACKAGE emulator, offline welcome to read-only templates to sign-in and Back passed" >> artifacts/android/toolchain.txt
+echo "$ANDROID_EMULATOR_PACKAGE emulator, offline welcome to sign-in and Back passed" >> artifacts/android/toolchain.txt

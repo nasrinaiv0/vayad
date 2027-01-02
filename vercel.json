@@ -5,8 +5,20 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/pay",
+      "destination": "/index.html"
+    },
+    {
       "source": "/api/v1/:path*",
       "destination": "/api/index"
+    },
+    {
+      "source": "/owner",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/owner/",
+      "destination": "/index.html"
     }
   ],
   "functions": {
@@ -29,6 +41,14 @@
     {
       "path": "/api/v1/automation/internal/follow-ups",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/v1/automation/internal/account-deletion",
+      "schedule": "7,22,37,52 * * * *"
+    },
+    {
+      "path": "/api/v1/store/internal/reconcile",
+      "schedule": "2-59/5 * * * *"
     },
     {
       "path": "/api/v1/automation/internal/messages",
@@ -70,6 +90,19 @@
         {
           "key": "Permissions-Policy",
           "value": "camera=(), microphone=(), geolocation=(self), payment=()"
+        }
+      ]
+    },
+    {
+      "source": "/owner/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
         }
       ]
     },

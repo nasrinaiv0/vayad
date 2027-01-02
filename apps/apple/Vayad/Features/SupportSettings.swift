@@ -12,9 +12,8 @@ struct SupportSettings: View {
 
     var body: some View {
         SettingsForm {
-            SettingsGroup("Contact support") {
-                SettingsText("A person reads every message. Leave out passwords, codes, client details and bank information.")
-                EmailSupportButton()
+            SettingsGroup("Contact us") {
+                ContactOptions()
                 Text(verbatim: SupportMail.support).vayadFont(.subheadline).foregroundStyle(Look.muted).textSelection(.enabled)
             }
             ProblemReport()
@@ -30,14 +29,6 @@ struct SupportSettings: View {
             }
         }
         .innerPage("Support & about", backTo: back)
-    }
-}
-
-struct EmailSupportButton: View {
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        Button { SupportMail.question().map { openURL($0) } } label: { Label("Email support", icon: .mail) }.buttonStyle(.vayadQuiet)
     }
 }
 

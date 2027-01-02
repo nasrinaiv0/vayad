@@ -1,5 +1,5 @@
 import {checkSessionResponse} from '../../lib/api';
-import {createClient, type Session} from '@supabase/supabase-js';
+import {AuthClient, createClient, type Session} from '@supabase/supabase-js';
 import {android, androidSessionKey, androidSessionPresent, androidStorage} from '../android';
 import {createBrowserClient, isChunkLike, parseCookieHeader} from '@supabase/ssr';
 
@@ -77,3 +77,34 @@ export const workspace = project &&
 // Explicitly isolated Playwright server. Private workspaces always require a verified session.
 export const fixtureWorkspace = import.meta.env.DEV && import.meta.env.MODE === 'fixtures' &&
   url === 'https://vayad-fixture.supabase.co';
+
+/** A separate SDK instance for one pending login. No session writes to cookies, the
+ * native vault or browser storage until the person explicitly switches accounts. */
+export function temporarySignIn() {
+  if (!workspace) throw new Error('Sign-in unavailable');
+  const memory = new Map<string,string>();
+  const storageKey = 'vayad-add-' + crypto.randomUUID();
+  const auth = new AuthClient({
+    url: url + '/auth/v1', headers: {apikey:publishable, Authorization:'Bearer '+publishable},
+    flowType:'pkce', detectSessionInUrl:false, autoRefreshToken:false, fetch:boundedFetch,
+    storageKey, storage:{
+      getItem: key => memory.get(key) ?? null,
+      setItem: (key,value) => { memory.set(key,value); },
+      removeItem: key => { memory.delete(key); },
+    },
+  });
+  const verifierKey = storageKey+'-code-verifier';
+  return {
+    auth,
+    verifier: () => JSON.parse(memory.get(verifierKey) ?? 'null') as unknown,
+    exchange: (code:string, verifier:string) => {
+      memory.set(verifierKey,JSON.stringify(verifier));
+      return auth.exchangeCodeForSession(code);
+    },
+    async close(revoke:boolean) {
+      try {
+        if (revoke && memory.has(storageKey)) await auth.signOut({scope:'local'});
+      } finally { memory.clear(); await auth.dispose(); }
+    },
+  };
+}

@@ -1,37 +1,45 @@
 import {useEffect, useRef, useState} from 'react';
-import {endOf, type Scene} from './scenes';
 import {createSoundtrack, type Soundtrack} from './soundtrack';
-import type {Mode} from './useFilm';
 
-/** On a slow connection the film starts without the sound, which joins in when it is there. */
-const PATIENCE_MS = 1500;
+// Give a cold decoder time to deliver the first sentence during the opening.
+// As soon as both files settle, or at the deadline, play with whatever is ready.
+const START_BUDGET_MS = 2700;
 
-/**
- * The music, the sounds and the narrator, silent until someone asks for them. Their 920 KB are downloaded then and not
- * before. They follow the film's own clock, so whoever turns the sound on in the middle hears what belongs to the picture.
- */
-export function useSoundtrack({mode, scene, quiet, now}: {mode: Mode; scene: Scene; quiet: boolean; now: () => number}) {
-  const [on, setOn] = useState(false);
+export function useSoundtrack(active: boolean, now: () => number, pace: (heard?: number) => void, seek: number) {
   const sound = useRef<Soundtrack | null>(null);
+  const [ready, setReady] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const [requested, setRequested] = useState(false);
 
   useEffect(() => () => { sound.current?.close(); sound.current = null; }, []);
-
-  // A still picture speaks its own scene and then stops. A moving film plays through.
-  const still = mode === 'still' ? scene : null;
-  const runs = on && !quiet && (mode === 'playing' || mode === 'still');
   useEffect(() => {
-    if (!runs || !sound.current) return undefined;
-    return still ? sound.current.play(() => still.start, endOf(still)) : sound.current.play(now);
-  }, [runs, still, now]);
+    if (!active || ready || muted) return;
+    let cancelled = false;
+    const start = () => { if (!cancelled) setReady(true); };
+    const timer = window.setTimeout(start, START_BUDGET_MS);
+    // Strict Mode mounts twice in development. Only open a context for the live film.
+    queueMicrotask(() => {
+      if (cancelled) return;
+      try {
+        sound.current ??= createSoundtrack(setBlocked);
+        sound.current.resume();
+        void sound.current.ready.then(start, start);
+      } catch {
+        start(); // No Web Audio. The captions and gestures work independently.
+      }
+    });
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [active, ready, muted]);
 
-  /** Call it inside a tap. Resolves when the film can start with its sound. */
-  async function turn(wanted: boolean): Promise<void> {
-    if (wanted) {
-      try { sound.current ??= createSoundtrack(); } catch { return; }
-      const track = sound.current;
-      await Promise.race([Promise.all([track.ready, track.allowed()]), new Promise(done => window.setTimeout(done, PATIENCE_MS))]);
-    }
-    setOn(wanted);
-  }
-  return {on, turn} as const;
+  useEffect(() => {
+    if (!active || !ready || muted) return;
+    return sound.current?.play(now, pace);
+  }, [active, ready, muted, now, pace, seek]);
+
+  // Some browsers require resume() in a trusted gesture. If the device remains
+  // silent after that first tap, further taps must still be able to pause the film.
+  const enable = () => { sound.current?.resume(); setRequested(true); setMuted(false); };
+  const toggle = () => { if (muted || blocked) enable(); else setMuted(true); };
+  return {enable, toggle, ready: ready || muted, needsTap: !muted && blocked && !requested, quiet: muted || blocked, muted};
 }

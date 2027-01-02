@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Photograph the real iPhone or iPad app with a made-up business. Needs a Mac with Xcode.
-# Usage: store/apple/capture.sh iPhone|iPad
+# Photograph the Apple app with a made-up business. Needs a Mac with Xcode.
+# Usage: store/apple/capture.sh iPhone|iPad|iPhoneDuo
 set -euo pipefail
-family=${1:?Say iPhone or iPad}
+family=${1:?Say iPhone, iPad or iPhoneDuo}
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 case "$family" in
-  iPhone) model='^iPhone 17 Pro Max$' size='1320 2868' ;;
-  iPad) model='^iPad Pro 13-inch \(M4\)$' size='2064 2752' ;;
-  *) echo "Say iPhone or iPad" >&2; exit 2 ;;
+  iPhone) model='^iPhone 17 Pro Max$' ;;
+  iPad) model='^iPad Pro 13-inch \(M4\)$' ;;
+  iPhoneDuo) model='^iPhone Duo$' ;;
+  *) echo "Say iPhone, iPad or iPhoneDuo" >&2; exit 2 ;;
 esac
 out="$root/store/build/$family"
 rm -rf "$out" && mkdir -p "$out"
@@ -32,8 +33,12 @@ photographer() {
     for ready in "$out"/*.ready; do
       [[ -e "$ready" ]] || continue
       name=$(basename "$ready" .ready)
-      [[ -e "$out/$name.taken" ]] && continue
-      xcrun simctl io "$udid" screenshot --type=png "$out/$name.png" && touch "$out/$name.taken"
+      [[ -e "$out/$name.taken" || -e "$out/$name.failed" ]] && continue
+      if python3 "$root/store/apple/camera.py" "$family" "$udid" "$ready"; then
+        touch "$out/$name.taken"
+      else
+        touch "$out/$name.failed"
+      fi
     done
   done
 }
@@ -50,6 +55,7 @@ xcrun simctl shutdown "$udid"
 [[ $tested -eq 0 ]] || exit "$tested"
 for picture in "$out"/*.png; do
   read -r width height < <(sips -g pixelWidth -g pixelHeight "$picture" | awk '/pixel/{print $2}' | xargs)
+  size=$(cat "${picture%.png}.ready")
   [[ "$width $height" == "$size" ]] || { echo "$picture is $width x $height, not $size" >&2; exit 1; }
 done
 # The Premium regression tests also visit screens. Only these free captures belong in the listing.

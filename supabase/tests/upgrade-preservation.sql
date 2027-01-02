@@ -31,3 +31,30 @@ do $$ begin
   end if;
 end $$;
 rollback;
+
+-- The two old requests retain their status, hold and grant. Exercise the
+-- actual worker and then remove just this fixture before later queue tests.
+begin;
+do $$
+declare
+  pending constant uuid := 'abdb0000-0000-4000-8000-000000000001';
+  reviewed constant uuid := 'abdb0000-0000-4000-8000-000000000002';
+begin
+  if exists (select from vayad_private.privacy_cases where delete_at is not null or lease is not null or retry_at is not null)
+    or exists (select from vayad_private.deletion_worker_state where last_run_at is not null)
+    or not exists (select from public.privacy_requests r join vayad_private.privacy_cases c on c.request_id = r.id
+      where r.id = pending and r.status = 'received' and r.requester_id = '91000000-0000-4000-8000-000000000001')
+    or not exists (select from public.privacy_requests r join vayad_private.privacy_cases c on c.request_id = r.id
+      where r.id = reviewed and r.status = 'in_review' and r.requester_id = '91000000-0000-4000-8000-000000000002'
+        and c.hold_reason = 'legal_duty')
+    or vayad_private.read_apple_deletion_grant(reviewed) is distinct from decode(repeat('ab',64),'hex') then
+    raise exception 'Recovery migration changed a manual request or started a schedule';
+  end if;
+end $$;
+set local role vayad_deletion_runner;
+do $$ begin
+  if vayad_private.claim_due_deletion() is not null then raise exception 'An old manual request became due'; end if;
+end $$;
+rollback;
+delete from public.privacy_requests where id in
+  ('abdb0000-0000-4000-8000-000000000001','abdb0000-0000-4000-8000-000000000002');

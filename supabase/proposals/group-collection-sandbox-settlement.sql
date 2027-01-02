@@ -33,6 +33,8 @@ create table vayad_private.group_sandbox_checkouts (
   amount_minor bigint not null check (amount_minor > 0),
   currency text not null check (currency = 'PHP'),
   admitted_at timestamptz not null default clock_timestamp(),
+  -- A checkout has one settled charge. Other reported charges need review.
+  settled_payment_key text unique check (settled_payment_key ~ '^sandbox_[0-9a-f]{64}$'),
   primary key (workspace_id,provider,checkout_id),
   foreign key (workspace_id,provider) references vayad_private.group_sandbox_merchants(workspace_id,provider),
   foreign key (provider,merchant_id) references vayad_private.group_sandbox_merchants(provider,merchant_id)
@@ -123,6 +125,7 @@ declare
   ws uuid;
   invoice public.invoices;
   prior public.payments;
+  checkout_payment text;
   previous_fingerprint text;
   expected_fingerprint text;
   event_key text;
@@ -154,10 +157,12 @@ begin
     join public.invoices i on (i.workspace_id,i.id) = (l.workspace_id,l.invoice_id)
     where l.token_sha256 = p_link and l.workspace_id = ws and l.request_id is not null
     for no key update of i;
-  if not found or not exists (select from vayad_private.group_sandbox_checkouts c
+  if not found then return 'rejected'; end if;
+  select c.settled_payment_key into checkout_payment from vayad_private.group_sandbox_checkouts c
     where (c.workspace_id,c.provider,c.merchant_id,c.checkout_id,c.checkout_reference,c.link_digest,c.amount_minor,c.currency)
       = (ws,p_provider,p_merchant,p_checkout,p_reference,p_link,p_amount,p_currency)
-      and p_occurred_at >= c.admitted_at-interval '5 minutes') then return 'rejected'; end if;
+      and p_occurred_at >= c.admitted_at-interval '5 minutes' for update;
+  if not found then return 'rejected'; end if;
 
   event_key := encode(sha256(convert_to(jsonb_build_array(p_merchant,p_event)::text,'UTF8')),'hex');
   expected_fingerprint := encode(sha256(convert_to(
@@ -193,16 +198,19 @@ begin
     jsonb_build_array(p_provider,p_merchant,p_payment)::text,'UTF8')),'hex');
   select p.* into prior from public.payments p where p.provider_payment_id = payment_id;
   if found then
-    result_state := case when prior.status = 'paid' and
+    result_state := case when checkout_payment = payment_id and prior.status = 'paid' and
       (prior.workspace_id,prior.invoice_id,prior.amount_minor,invoice.currency) =
       (ws,invoice.id,p_amount,p_currency) then 'duplicate' else 'review' end;
-  elsif invoice.currency = p_currency and invoice.lifecycle = 'issued' and not invoice.disputed
+  elsif checkout_payment is null and invoice.currency = p_currency
+    and invoice.lifecycle = 'issued' and not invoice.disputed
     and not exists (select from vayad_private.invoice_corrections x
       where (x.workspace_id,x.invoice_id) = (ws,invoice.id)) then
     select * into strict balance from vayad_private.invoice_receivable(ws,invoice.id);
     if balance.net_minor > 0 and balance.paid_minor >= 0 and balance.paid_minor <= balance.net_minor then
       applied := least(p_amount,balance.net_minor-balance.paid_minor);
       excess := p_amount-applied;
+      update vayad_private.group_sandbox_checkouts c set settled_payment_key = payment_id
+        where (c.workspace_id,c.provider,c.checkout_id) = (ws,p_provider,p_checkout);
       insert into public.payments(provider_payment_id,workspace_id,invoice_id,status,amount_minor)
         values (payment_id,ws,invoice.id,'paid',p_amount);
       if applied > 0 then
@@ -235,7 +243,7 @@ begin
   if result_state = 'review' then
     insert into public.audit_events(workspace_id,actor,action,detail)
       values (ws,'system','payment.sandbox_review',
-        jsonb_build_object('invoice_id',invoice.id,'provider',p_provider,'event_id',p_event));
+        jsonb_build_object('invoice_id',invoice.id,'provider',p_provider,'event_key',event_key));
   end if;
   update public.payment_events e set outcome = result_state
     where (e.provider,e.event_id) = (p_provider,event_key);

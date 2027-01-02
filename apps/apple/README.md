@@ -1,8 +1,26 @@
 # Vayad for iPhone, iPad and Mac (SwiftUI)
 
-The SwiftUI workspace supports iOS and iPadOS 17+ and macOS 14+. A verified account is required to make or change invoices. On iPhone and iPad the sign-in is kept in the Keychain and opens with Face ID, Touch ID or the passcode. The Mac app signs in each time. The public welcome screen opens read-only templates, Help and policy documents. The signed-in editor uses the shared Python API for calculations.
+The SwiftUI workspace supports iOS and iPadOS 17+ and macOS 14+. A verified account is required to make or change invoices. On iPhone and iPad the sign-in is kept in the Keychain and opens with Face ID, Touch ID or the passcode. The Mac app signs in each time. Only the introduction, Help, policies and account entry are public. Templates and the rest of the workspace require a verified sign-in. The signed-in editor uses the shared Python API for calculations.
 
 See the [mobile acceptance checklist](../../docs/vayad/native-acceptance.md) for simulator tests, manifest assumptions and release evidence. Before you change a screen, read [the base of the app](../../docs/vayad/iphone-base.md).
+
+## App Review access
+
+Tap **Sign in**, then use Sign in with Apple, Continue with Google or **Email me a sign-in code** and the latest six digits sent to that address. Complete any authenticator challenge. The same service verifies identity, plan and device limits for everyone. The device passcode can unlock a saved session.
+
+The owner will provide an ordinary dedicated account and grant complimentary Premium through the MFA console. Follow [store review access](../../docs/vayad/store-review-access.md). Keep sign-in mandatory. Do not submit until repeatable access and paid features are verified.
+
+## iPhone Duo checks
+
+Use [Apple’s preparation guide](https://developer.apple.com/documentation/technologyoverviews/preparing-your-app-for-iphone-duo) and [Duo design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo). The iOS 27.1 layout reads active fold divisions in local coordinates. The selected tab, navigation path, editor and sign-in state belong to the same view across size changes. Hardware identity selects the notice platform only. The system handles standard sheets and camera safe areas.
+
+Before release, run the iPhone Duo simulator and a device with Xcode 27.2. Capture both displays, fully open and partly folded in both directions, then rotate and repeat in Split View on each side. Check the following with larger text, right-to-left layout, VoiceOver and the keyboard visible.
+
+- Move between displays mid-entry. Keep typed email and code digits, focus, and resend deadline. Never save or attach real codes.
+- Open Notifications, return to the same tab, open an invoice and edit a line. Check the route, client, amounts and unsaved text after each resize. Confirm Back, Close, account, search, notifications and settings remain reachable with vertical controls.
+- Check the template carousel, composer, form actions, PDF zoom and print popover. Inspect the camera and fold around the QR scanner, including opening and closing while it is active. Check the app lock covers private content during transitions.
+
+The synthetic geometry and window-resize tests cannot establish physical pose, camera, keyboard or accessibility acceptance.
 
 ## Local build
 

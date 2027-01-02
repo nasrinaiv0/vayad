@@ -16,7 +16,7 @@ from services.api.personal_export import EXPORT_PAGE_SIZE, ExportSection, LaterS
 from services.api.tests.test_domain_security import _keys, token
 
 ROOT = Path(__file__).resolve().parents[3]
-MIGRATION = ROOT / "supabase/migrations/20261226020000_message_channels.sql"
+MIGRATION = ROOT / "supabase/migrations/20261230030000_store_subscriptions.sql"
 
 
 @pytest.fixture

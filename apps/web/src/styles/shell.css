@@ -433,3 +433,16 @@
 }
 .load-failed h2 { margin: 8px 0 0; font-size: 1.125rem; letter-spacing: -.02em; }
 .load-failed p { margin: 0 0 8px; color: var(--muted); line-height: 1.5; }
+
+/* On Android, keep the moving selection lens but avoid stacking a dark veil over the system bar. */
+:root[data-android][data-glass] #root > .bottom:not([hidden]) { background: var(--canvas); }
+:root[data-android] #root > .bottom :is(.composer, .dock-pill) { box-shadow: none; }
+:root[data-android] #root > .bottom > .edge-blur, :root[data-android] #root > .bottom::before { display: none; }
+
+/* When unfolding into a short pane, keep an active conversation above the dock. */
+@media (min-height: 320px) and (max-height: 520px) and (orientation: landscape) {
+  :root[data-android] .bottom > .dock { background: var(--canvas); }
+  :root[data-android] .bottom > .composer-wrap:is(:focus-within, :has(.composer-send)) {
+    position: sticky; bottom: calc(58px + env(safe-area-inset-bottom)); z-index: 3;
+  }
+}

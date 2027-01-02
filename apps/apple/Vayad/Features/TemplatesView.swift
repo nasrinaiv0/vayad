@@ -1,33 +1,15 @@
 import SwiftUI
 
-/// Every invoice design: Standard, which is free, and the premium ones. All of them can be looked at, and the service
-/// decides who can use them. Before sign-in every button leads to `onOpenDraft`, which asks to sign in.
-struct TemplatesView: View {
-    let onOpenDraft: () -> Void
-    /// Opens a chat that draws designs. Nil where the service offers none.
-    var onDesign: (() -> Void)?
-    @Environment(NativeAccount.self) private var account
-    @State private var shown: DesignChoice.ID?
-
-    var body: some View {
-        if let draft = account.draft {
-            OwnTemplates(onNewInvoice: onOpenDraft, onDesign: onDesign).environment(draft)
-        } else {
-            TemplateGallery(collection: PremiumCollection.shown, mine: [], used: nil, content: .sample(seller: ""), premium: false, signedOut: true,
-                            shown: $shown) { _ in onOpenDraft() } own: {}
-        }
-    }
-}
-
 /// A design and the picture that belongs behind it.
 private struct WornDesign: Equatable {
     var design: TemplateSpec?
     var background = ""
 }
 
-private struct OwnTemplates: View {
-    let onNewInvoice: () -> Void
-    let onDesign: (() -> Void)?
+/// The signed-in workspace supplies the invoice and the service decides which designs can be used.
+struct TemplatesView: View {
+    let onOpenDraft: () -> Void
+    var onDesign: (() -> Void)?
     @Environment(NativeAccount.self) private var account
     @Environment(DraftStore.self) private var draft
     @State private var shown: DesignChoice.ID?
@@ -61,7 +43,7 @@ private struct OwnTemplates: View {
 
     var body: some View {
         content
-            .startsDraft($start, onOpen: onNewInvoice)
+            .startsDraft($start, onOpen: onOpenDraft)
             .safeAreaInset(edge: .bottom) {
                 if let said {
                     NoteBar(text: said.words, icon: said.isProblem ? .alertCircle : .check) { self.said = nil }
@@ -85,9 +67,9 @@ private struct OwnTemplates: View {
     @ViewBuilder private var content: some View {
         if case .failed(let message) = draft.profile {
             ScrollView { ErrorState(message: message) { await draft.loadProfile() }.card().padding(16) }
-                .background(Look.canvas).navigationTitle("Templates")
+                .background { WeatherBackground() }.navigationTitle("Templates")
         } else if case .loading = draft.profile {
-            ScrollView { LoadingRows(label: "Loading templates").padding(16) }.background(Look.canvas).navigationTitle("Templates")
+            ScrollView { LoadingRows(label: "Loading templates").padding(16) }.background { WeatherBackground() }.navigationTitle("Templates")
         } else {
             TemplateGallery(collection: draft.designs, mine: [current.design, first?.design], used: place(of: current.design), content: sample,
                             background: current.background, premium: account.premium, isBusy: isSaving, shown: $shown) { choice in
@@ -147,7 +129,6 @@ private struct TemplateGallery<Own: View>: View {
     let content: PaperContent
     var background = ""
     let premium: Bool
-    var signedOut = false
     var isBusy = false
     @Binding var shown: DesignChoice.ID?
     let use: (DesignChoice) -> Void
@@ -175,23 +156,23 @@ private struct TemplateGallery<Own: View>: View {
                     }
                     .padding(.horizontal, 16)
                 } else if room != .zero {
-                    DesignCarousel(choices: choices, used: used, content: content, background: background, premium: premium, signedOut: signedOut, room: room,
+                    DesignCarousel(choices: choices, used: used, content: content, background: background, premium: premium, room: room,
                                    around: 420, shown: $shown, isBusy: isBusy, use: use, customise: customise, start: start)
                 }
                 own()
             }
             .padding(.vertical, 8)
         }
-        .background(Look.canvas)
+        .background { WeatherBackground() }
         .navigationTitle("Templates")
         // The whole height, so the pages keep their size while the title folds away.
         .onGeometryChange(for: CGSize.self) { space in
             CGSize(width: space.size.width, height: space.size.height + space.safeAreaInsets.top + space.safeAreaInsets.bottom)
         } action: { room = $0 }
+        .clearOfFold()
     }
 
     private var subtitle: Text {
-        if signedOut { return Text("Preview any design. Sign in to create an invoice.") }
         return premium ? Text("Standard and \(collection.count) premium designs") : Text("Standard is free. Premium adds \(collection.count) more.")
     }
 }

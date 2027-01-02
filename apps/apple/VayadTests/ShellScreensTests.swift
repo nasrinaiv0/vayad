@@ -299,6 +299,18 @@ import XCTest
         window.traitOverrides.preferredContentSizeCategory = .accessibilityLarge
         try await Task.sleep(for: .seconds(1))
         save(window, "shell-notices-large")
+
+        // Keep the same window and navigation stack as the scene changes shape.
+        let initial = window.frame
+        for frame in [CGRect(origin: .zero, size: SmallScreen.narrow.size), initial] {
+            window.frame = frame
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(500))
+            XCTAssertTrue(shows("Notifications", in: window))
+            XCTAssertTrue(account.draft === work.draft)
+            XCTAssertNil(AppRouter.shared.pending)
+        }
+        XCTAssertEqual(ServiceStub.requests.filter { $0.request.url?.path == "/rest/v1/rpc/release_notice" }.count, 1)
         close(window)
 
         try await picture("notices-settings", work.screen(NotificationSettings(notices: notices) {}))
@@ -308,6 +320,19 @@ import XCTest
         let failing = NoticeStore(defaults: try XCTUnwrap(UserDefaults(suiteName: "vayad-pictures.none")), fetch: { _ in throw CancellationError() })
         await failing.load(try XCTUnwrap(account.grant), premium: true)
         try await picture("notices-failed", work.screen(NoticesView(notices: failing, retry: {}) { _ in }))
+    }
+
+    func testWeatherOnHome() async throws {
+        let paid = try await account(paid: true)
+        defer { paid.logout() }
+        try await picture("weather-rain", check: { XCTAssertTrue(self.placesAreBelow($0)) },
+                          app(paid).environment(\.weatherSky, .rain))
+        try await picture("weather-snow-dark", dark: true, app(paid).environment(\.weatherSky, .snow))
+        let suite = "vayad-weather." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "vayad.reduceMotion")
+        try await picture("weather-still", app(paid).environment(\.weatherSky, .storm).defaultAppStorage(defaults))
     }
 
     func testTheTabs() async throws {

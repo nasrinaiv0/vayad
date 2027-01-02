@@ -31,7 +31,7 @@ extension View {
     /// The main button of a form, always in reach: it stands under the page and above the keyboard while the rest
     /// scrolls. What went wrong stands above the button. Only the button and that sentence belong here.
     func formFoot(on colour: Color = Look.surface, isShown: Bool = true, @ViewBuilder _ content: @escaping () -> some View) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) { if isShown { FormFoot(colour: colour, content: content) } }
+        safeAreaInset(edge: .bottom, spacing: 0) { if isShown { FormFoot(colour: colour, content: content).clearOfFold() } }
     }
 }
 

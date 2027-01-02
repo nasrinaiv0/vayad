@@ -1,6 +1,6 @@
 # Working memory
 
-After [AGENTS.md](AGENTS.md), use the [engineering handoff](docs/vayad/continue.md) and [next agent handover](docs/vayad/next-agent.md) to locate the latest work and outstanding acceptance checks. Recheck the actual remote heads and review threads. Require sign-in before draft creation or editing, including on device. Public templates are read-only.
+After [AGENTS.md](AGENTS.md), start with [HANDOFF.md](HANDOFF.md) for the latest work and outstanding acceptance checks. Recheck the actual remote heads and review threads. Use the [publishing checklist](docs/vayad/publishing-checklist.md) for the current candidate. Templates and invoices require sign-in on every device. Keep help, policies and deletion instructions public. The owner provisions an ordinary reviewer identity. Do not add a guest or password route.
 
 ## Git workflow
 
@@ -10,6 +10,7 @@ After [AGENTS.md](AGENTS.md), use the [engineering handoff](docs/vayad/continue.
 
 ## Change records and coding agent handoffs
 
+- Owner instruction, 31 December 2026. Always update [HANDOFF.md](HANDOFF.md) in the same checkpoint as the work. Include documentation-only changes, unfinished local edits, test results, outstanding approvals and the next step. Identify the exact revision behind each result. Record the pushed head and subsequent CI results in the PR. Keep older handoffs linked to this file so their historical instructions are clear.
 - Update the existing project progress record in the same checkpoint as each material change. Record the scope, affected paths or contracts, verification, unresolved findings and next action. Record the pushed head and CI or artifact links in the PR.
 - Codex owns implementation across web, native apps and services under [AGENTS.md](AGENTS.md). Keep open UI and engineering work in the active completion register with its owner, status, affected screen or files, dependencies, acceptance criteria and review evidence. Update it when scope, implementation, evidence or a blocker changes. Link to backend contracts at their source.
 - Update the relevant PR description when the register changes. Keep separate evidence for implementation, any review and owner approval. Preserve the current ownership and release safeguards in [AGENTS.md](AGENTS.md).

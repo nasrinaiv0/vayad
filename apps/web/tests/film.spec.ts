@@ -13,10 +13,16 @@ const PUBLIC = 'http://127.0.0.1:4174/';
 const film = (page: Page) => page.getByRole('region', {name: 'Introduction to Vayad'});
 const welcome = (page: Page) => page.getByRole('heading', {name: /Invoicing, minus the fuss/});
 const title = (page: Page, name: string) => film(page).getByRole('heading', {name});
-const button = (page: Page, name: string | RegExp) => film(page).getByRole('button', {name, exact: true});
+async function swipe(page: Page, dx: number, dy: number) {
+  const {width, height} = page.viewportSize()!;
+  await page.mouse.move(width / 2, height / 2);
+  await page.mouse.down();
+  await page.mouse.move(width / 2 + dx, height / 2 + dy, {steps: 4});
+  await page.mouse.up();
+}
 const mode = (page: Page, wanted: string) => expect(film(page)).toHaveAttribute('data-mode', wanted);
-const next = (page: Page) => button(page, 'Next').click();
-/** Opens the film and starts it without its sound. film-narration.spec.ts listens to it. */
+const next = (page: Page) => page.keyboard.press('ArrowRight');
+/** Opens the film without any input. film-narration.spec.ts listens to it. */
 async function begin(page: Page) {
   // The movements as the film itself found them. Asking again later can miss the ones a held film hasn't come to yet.
   await page.addInitScript(() => {
@@ -28,7 +34,7 @@ async function begin(page: Page) {
     };
   });
   await page.goto(PUBLIC);
-  await button(page, 'Without sound').click();
+  await expect(film(page)).toBeVisible({timeout: 15_000});
   await mode(page, 'playing');
 }
 /**
@@ -49,21 +55,36 @@ async function freeze(page: Page, seconds: number) {
 /** Where the film's own clock stands, from the bar that fills during the whole scene. */
 const clock = (page: Page) => film(page).evaluate(el => Number(el.querySelector('.film-world')?.getAnimations()[0]?.currentTime) / 1000);
 
-test('a first visit waits to be started, plays by itself to the welcome page, and never comes back', async ({page}) => {
-  test.setTimeout(60_000);
+test('a first visit plays straight through to the welcome page without controls and never comes back', async ({page}) => {
+  test.setTimeout(70_000);
+  // Sample the running animation. Seeking to a frame can hide rounding errors in the
+  // browser's completed keyframes, leaving an old caption visible under the next one.
+  await page.addInitScript(() => {
+    const collisions = new Set<string>(), scenes = new Set<string>();
+    Object.assign(window, {captions: () => ({collisions: [...collisions], scenes: [...scenes]})});
+    const watch = setInterval(() => {
+      const reel = document.querySelector<HTMLElement>('.film');
+      if (!reel) { if (scenes.size > 0) clearInterval(watch); return; }
+      const visible = new Map<string, string>();
+      for (const line of reel.querySelectorAll('.film-spoken p')) {
+        if (!line.querySelector('span > span')?.checkVisibility({opacityProperty: true, visibilityProperty: true})) continue;
+        scenes.add(reel.dataset.scene!);
+        const previous = visible.get(line.className);
+        if (previous) collisions.add(previous + ' / ' + line.textContent);
+        visible.set(line.className, line.textContent!);
+      }
+    }, 100);
+  });
   await page.goto(PUBLIC);
-  await expect(title(page, 'Welcome to Vayad')).toBeVisible();
-  await page.waitForTimeout(700);
-  await mode(page, 'waiting');
-  expect(await clock(page)).toBe(0);
-  await button(page, 'Without sound').click();
-  // The first change of scene and the end come by themselves. Next shortens what is between them.
-  await expect(title(page, SCENES[0].title)).toBeVisible();
-  await expect(title(page, SCENES[1].title)).toBeVisible({timeout: 15_000});
-  for (const scene of SCENES.slice(2)) { await next(page); await expect(title(page, scene.title)).toBeVisible(); await mode(page, 'playing'); }
-  await expect(button(page, 'Get started')).toBeVisible();
+  await expect(film(page)).toBeVisible({timeout: 15_000});
+  await mode(page, 'playing');
+  await expect(film(page).locator('button, [role="button"]')).toHaveCount(0);
+  for (const scene of SCENES) await expect(title(page, scene.title)).toBeVisible({timeout: 21_000});
   await expect(welcome(page)).toBeVisible({timeout: 15_000});
   await expect(film(page)).toHaveCount(0);
+  expect(await page.evaluate(() => Reflect.get(window, 'captions')())).toEqual({
+    scenes: SCENES.map(scene => scene.id), collisions: [],
+  });
   await page.reload();
   await expect(welcome(page)).toBeVisible();
   await expect(film(page)).toHaveCount(0);
@@ -96,9 +117,11 @@ test.describe('in an account of one’s own', () => {
   });
 });
 
-test('Skip goes straight to the welcome page and is remembered', async ({page}) => {
+test('Swiping up goes straight to the welcome page and is remembered', async ({page}) => {
   await page.goto(PUBLIC);
-  await button(page, 'Skip').click();
+  await expect(film(page)).toBeVisible({timeout: 15_000});
+  await mode(page, 'playing');
+  await swipe(page, 0, -120);
   await expect(welcome(page)).toBeVisible();
   await expect(film(page)).toHaveCount(0);
   await expect(page.getByRole('button', {name: 'Sign in'})).toBeEnabled();
@@ -107,19 +130,19 @@ test('Skip goes straight to the welcome page and is remembered', async ({page}) 
   await expect(film(page)).toHaveCount(0);
 });
 
-test('Next, the arrow keys, a tap and a swipe move between scenes, and Escape leaves', async ({page}) => {
+test('arrow keys and horizontal swipes move between scenes, and Escape leaves', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await begin(page);
-  await button(page, 'Pause').click();
+  await page.keyboard.press('Space');
   await next(page);
   await expect(title(page, SCENES[1].title)).toBeVisible();
   await page.keyboard.press('ArrowRight');
   await expect(title(page, SCENES[2].title)).toBeVisible();
   await page.keyboard.press('ArrowLeft');
   await expect(title(page, SCENES[1].title)).toBeVisible();
-  await page.mouse.click(300, 300);
+  await swipe(page, -120, 0);
   await expect(title(page, SCENES[2].title)).toBeVisible();
-  await page.mouse.click(40, 300);
+  await swipe(page, 120, 0);
   await expect(title(page, SCENES[1].title)).toBeVisible();
   await page.mouse.move(300, 320); await page.mouse.down(); await page.mouse.move(120, 325, {steps: 4}); await page.mouse.up();
   await expect(title(page, SCENES[2].title)).toBeVisible();
@@ -131,7 +154,7 @@ test('a jump winds the same film, without a cut, and plays on from there', async
   await begin(page);
   const seen = await film(page).evaluate(el => new Promise<number[]>(done => {
     const world = el.querySelector('.film-world'), times: number[] = [];
-    [...el.querySelectorAll('button')].find(one => one.textContent === 'Next')?.click();
+    window.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight'}));
     const step = () => {
       times.push(Number(world?.getAnimations()[0]?.currentTime) / 1000);
       if (times.at(-1)! < 7.2 && times.length < 400) requestAnimationFrame(step); else done(times);
@@ -147,21 +170,44 @@ test('a jump winds the same film, without a cut, and plays on from there', async
   await expect(title(page, SCENES[0].title)).toBeVisible();
 });
 
+test('a late frame during a scene change still shows the transition', async ({page}) => {
+  await begin(page);
+  const samples = await film(page).evaluate(async el => {
+    // Simulate a busy display without blocking the page or sleeping in the test.
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = callback => raf(time => callback(time + 800));
+    const camera = el.querySelector('.film-world')!.getAnimations()[0]!;
+    const times: number[] = [];
+    try {
+      window.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight'}));
+      do {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        times.push(Number(camera.currentTime) / 1000);
+      } while (times.at(-1)! < 7.2 && times.length < 200);
+      return times;
+    } finally {
+      window.requestAnimationFrame = raf;
+    }
+  });
+  expect(samples.some(time => time > 1 && time < 6.5)).toBe(true);
+  expect(samples.at(-1)).toBeGreaterThanOrEqual(SCENES[1].start);
+});
+
 test('Pause holds the moment and Play carries on from it', async ({page}) => {
   await begin(page);
   await expect.poll(() => clock(page)).toBeGreaterThan(.8);
-  await button(page, 'Pause').click();
+  await page.keyboard.press('Space');
   const held = await clock(page);
   await page.waitForTimeout(900);
   expect(await clock(page)).toBe(held);
-  await button(page, 'Play').click();
+  await page.keyboard.press('Space');
   await expect.poll(() => clock(page)).toBeGreaterThan(held + .3);
   expect(await clock(page)).toBeLessThan(held + 5);
 });
 
 test('someone who steps through a held film sees each scene finished', async ({page}) => {
   await begin(page);
-  await button(page, 'Pause').click();
+  await page.keyboard.press('Space');
   for (const scene of SCENES.slice(1)) {
     await next(page);
     await mode(page, 'still');
@@ -170,7 +216,7 @@ test('someone who steps through a held film sees each scene finished', async ({p
   }
   await page.keyboard.press('ArrowLeft');
   // Play starts the scene that is on from its beginning.
-  await button(page, 'Play').click();
+  await page.keyboard.press('Space');
   await mode(page, 'playing');
   const plan = SCENES[3];
   expect(await clock(page)).toBeGreaterThanOrEqual(plan.start);
@@ -206,7 +252,7 @@ test('the times fit together: words never overlap, and the light waits at every 
 test('the light stands still at each circle until the circle has filled, and then the icon rings', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
   await begin(page);
-  await button(page, 'Pause').click();
+  await page.keyboard.press('Space');
   const look = (icon: string) => page.locator(`.map-box[data-box='${icon}']`).evaluate(box => {
     const filled = (part: string) => Number.parseFloat(/circle\((\d+(?:\.\d+)?)%/.exec(getComputedStyle(box.querySelector(part)!).clipPath)?.[1] ?? '-1');
     const lit = box.querySelector('.map-lit'), icon = [...box.querySelectorAll('.map-icon > span')].at(-1)!;
@@ -238,7 +284,7 @@ test('the light stands still at each circle until the circle has filled, and the
 
 test('a payment ends the reminders', async ({page}) => {
   await begin(page);
-  await button(page, 'Pause').click();
+  await page.keyboard.press('Space');
   const seen = (icon: string, part: string) => page.locator(`.map-box[data-box='${icon}'] ${part}`).first().evaluate(el => Number(getComputedStyle(el).opacity));
   await freeze(page, CUES.money + .05);
   await expect(page.locator('.film-paid')).toHaveCSS('opacity', '1');
@@ -272,19 +318,18 @@ test('the page and the phone\'s status bar are black for as long as the film is 
     bar: [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map(tag => tag.content),
     page: [document.documentElement, document.body].map(part => getComputedStyle(part).backgroundColor),
   }));
-  await expect(title(page, 'Welcome to Vayad')).toBeVisible();
+  await expect(title(page, SCENES[0].title)).toBeVisible();
   expect(await colours()).toEqual({bar: ['#000000', '#000000'], page: ['rgb(0, 0, 0)', 'rgb(0, 0, 0)']});
-  await page.getByRole('button', {name: 'Skip'}).click();
+  await page.keyboard.press('Escape');
   await expect(film(page)).toHaveCount(0);
   expect(await colours()).toEqual({bar: ['#f4f4f4', '#000000'], page: ['rgb(244, 244, 244)', 'rgb(244, 244, 244)']});
 });
 
-test('with reduced motion the film is a row of still pictures that only change when asked', async ({page}) => {
+test('reduced motion keeps a still picture for each scene and supports stepping', async ({page}) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.goto(PUBLIC);
   await expect(title(page, SCENES[0].title)).toBeVisible();
-  await expect(button(page, 'Pause')).toHaveCount(0);
-  await expect(button(page, 'Play')).toHaveCount(0);
+  await expect(film(page).getByRole('button')).toHaveCount(0);
   // Every movement stands at one moment, also the ones that live by themselves.
   const moving = () => film(page).evaluate(el => el.getAnimations({subtree: true}).filter(motion => motion.playState === 'running' && motion.playbackRate !== 0).length);
   expect(await moving()).toBe(0);
@@ -298,10 +343,10 @@ test('with reduced motion the film is a row of still pictures that only change w
     // The map has the stage to itself: the page around it has gone, and so has the sheet.
     if (scene.id === 'plan') for (const gone of ['.app-page', '.film-sheet']) await expect(page.locator(gone)).toHaveCSS('opacity', '0');
   }
-  await button(page, 'Previous scene').click();
+  await page.keyboard.press('ArrowLeft');
   await expect(title(page, SCENES[3].title)).toBeVisible();
   await next(page);
-  await button(page, 'Get started').click();
+  await next(page);
   await expect(welcome(page)).toBeVisible();
 });
 
@@ -314,8 +359,11 @@ test('the film opens with its fox, and a fox that never comes doesn\'t hold it u
   const slow = await context.newPage();
   await slow.addInitScript(() => localStorage.removeItem('vayad.film.seen'));
   await slow.route('**/fox/welcome.webp', () => undefined);
+  // Measure the fox fallback from the request, separate from loading the app on a cold server.
+  const requested = slow.waitForRequest('**/fox/welcome.webp');
   await slow.goto(PUBLIC, {waitUntil: 'commit'});
-  await expect(title(slow, 'Welcome to Vayad')).toBeVisible();
+  await requested;
+  await expect(title(slow, SCENES[0].title)).toBeVisible();
 });
 
 test('while the film is still on its way, the logo stands in the middle of the window', async ({page}) => {
@@ -326,14 +374,28 @@ test('while the film is still on its way, the logo stands in the middle of the w
   await expect(wait).toBeAttached();
   expect(await wait.boundingBox()).toEqual({x: 0, y: 0, width, height});
   await expect(wait.locator('.boot-logo')).toBeInViewport({ratio: 1});
+  // Even a module request that never completes must eventually release the sign-in page.
+  await expect(welcome(page)).toBeVisible({timeout: 12_000});
+  await expect(wait).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('vayad.film.seen'))).toBeNull();
 });
 
 test('a keyboard and a screen reader start inside the film', async ({page}) => {
   await page.goto(PUBLIC);
   await expect(film(page)).toBeFocused();
   await expect(film(page)).toHaveCSS('outline-style', 'none');
-  await page.keyboard.press('Tab');
-  await expect(button(page, 'Skip')).toBeFocused();
+  await expect(film(page)).toHaveAccessibleDescription(/Escape to skip/);
+  // Assistive software can activate the focused region without pointer events.
+  await film(page).dispatchEvent('click', {detail: 0});
+  await mode(page, 'held');
+  await film(page).dispatchEvent('click', {detail: 0});
+  await mode(page, 'playing');
+  await page.keyboard.press('Space');
+  await mode(page, 'held');
+  await page.keyboard.press('Enter');
+  await mode(page, 'playing');
+  await page.keyboard.press('Escape');
+  await expect(welcome(page)).toBeVisible();
 });
 
 test('a sign-in link, a switched-off startup animation or a failed download never waits for the film', async ({page, context}) => {
@@ -353,13 +415,38 @@ test('a sign-in link, a switched-off startup animation or a failed download neve
   await expect(film(off)).toHaveCount(0);
 });
 
-test('the pause and play icons are solid, not outlines', async ({page}) => {
+test('the Android Back gesture closes the introduction before leaving the app', {tag: '@packaged'}, async ({page}) => {
+  await page.emulateMedia({colorScheme: 'light'});
+  await page.addInitScript(() => {
+    const VayadBars = {setDark: async ({dark}: {dark: boolean}) => { Reflect.set(window, 'darkSurface', dark); }};
+    const SystemBars = {
+      setStyle: async () => {},
+      hide: async () => { Reflect.set(window, 'immersive', true); },
+      show: async () => {},
+    };
+    Object.assign(window, {Capacitor: {getPlatform: () => 'android', Plugins: {SystemBars, VayadBars}}});
+  });
+  const dark = () => page.evaluate(() => Reflect.get(window, 'darkSurface'));
   await begin(page);
-  const solid = (name: string) => button(page, name).locator('svg').evaluate(svg =>
-    [...svg.querySelectorAll('rect, path')].map(shape => getComputedStyle(shape)).every(look => look.fill !== 'none' && look.stroke === 'none'));
-  expect(await solid('Pause')).toBe(true);
-  await button(page, 'Pause').click();
-  expect(await solid('Play')).toBe(true);
+  await expect(film(page).getByRole('progressbar', {name: 'Vayad introduction, scene 1 of 5'})).toBeVisible();
+  await expect.poll(dark).toBe(true);
+  // Android puts a "Viewing full screen" confirmation over the first immersive
+  // screen. Keep system navigation available all the way through playback.
+  expect(await page.evaluate(() => Reflect.get(window, 'immersive'))).toBeUndefined();
+  expect(await page.evaluate(() => window.vayadBack?.())).toBe(true);
+  await expect(welcome(page)).toBeVisible();
+  await expect(film(page)).toHaveCount(0);
+  await expect.poll(dark).toBe(false);
+  expect(await page.evaluate(() => window.vayadBack?.())).toBe(false);
+});
+
+test('tap pauses and resumes anywhere on the picture without exposing a toolbar', async ({page}) => {
+  await begin(page);
+  await page.mouse.click(220, 244);
+  await mode(page, 'held');
+  await expect(film(page).locator('button')).toHaveCount(0);
+  await page.mouse.click(104, 256);
+  await mode(page, 'playing');
 });
 
 for (const [plan, premium] of [['free', false], ['paid', true]] as const) {
@@ -374,6 +461,7 @@ for (const [plan, premium] of [['free', false], ['paid', true]] as const) {
     await page.route('https://vayad-fixture.supabase.co/**', route => {
       const path = new URL(route.request().url()).pathname;
       if (path === '/auth/v1/verify' || path === '/auth/v1/token') return route.fulfill({json: {access_token: token, refresh_token: 'fixture', expires_in: 3600, token_type: 'bearer', user}});
+      if (path === '/rest/v1/rpc/account_deletion_status') return route.fulfill({json: {status:'active',ready:false,can_reactivate:false,delete_at:null,request_id:null}});
       return route.fulfill({json: path === '/auth/v1/user' ? user : path.startsWith('/rest/') ? [] : {}});
     });
     await page.goto(PUBLIC + '#signin');
@@ -381,19 +469,19 @@ for (const [plan, premium] of [['free', false], ['paid', true]] as const) {
     await page.getByRole('button', {name: 'Email me a sign-in code'}).click();
     await page.getByLabel('Sign-in code').fill('123456');
     const setup = page.getByRole('button', {name: 'Continue', exact: true});
-    await expect(title(page, 'Welcome to Vayad')).toBeVisible({timeout: 15_000});
+    await expect(title(page, SCENES[0].title)).toBeVisible({timeout: 15_000});
     await expect(setup).toHaveCount(0);
-    await page.getByRole('button', {name: 'Skip'}).click();
+    await page.keyboard.press('Escape');
     await expect(setup).toBeVisible();
     await expect(film(page)).toHaveCount(0);
   });
 }
 
-/** Whether the words, the picture and the buttons all have their own place on the screen. */
+/** Whether the words, the picture and the gesture hint all have their own place on the screen. */
 const layout = (page: Page, shown: string) => film(page).evaluate(async (el, shown) => {
   await document.fonts.ready;
   const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
-  const parts = ['.film-copy', '.film-view', '.film-skip', '.film-next'].map(box);
+  const parts = ['.film-copy', '.film-view', '.film-top', '.film-hint'].map(box);
   const [copy, view, , go] = parts as [DOMRect, DOMRect, DOMRect, DOMRect];
   const words = [...el.querySelectorAll('.film[data-mode="still"] .film-text > *, .film-spoken > p')].filter(part => part.checkVisibility({opacityProperty: true, visibilityProperty: true})).map(part => part.getBoundingClientRect()).filter(one => one.width > 2);
   return {
@@ -405,7 +493,7 @@ const layout = (page: Page, shown: string) => film(page).evaluate(async (el, sho
       return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && (r.bottom <= top + 1 || r.left >= copy.right - 1) ? [] : [`${part.className} ${[r.left, r.top, r.right, r.bottom].map(Math.round).join(' ')}, words from ${Math.round(top)}`];
     }),
     sideways: (() => { el.scrollLeft = 99; return el.scrollLeft; })(),
-    small: [...el.querySelectorAll('button')].filter(b => b.checkVisibility() && b.getBoundingClientRect().width > 2 && b.getBoundingClientRect().height < 44).length,
+    controls: el.querySelectorAll('button, [role=button]').length,
     stage: Math.round(view.height),
   };
 }, shown);
@@ -414,17 +502,17 @@ const PLACES = [[2, '.film-fox'], [5.6, '.film-fox'], [9.4, '.film-sheet, .film-
   [33.9, '.app-map'], [36, '.app-map'], [37.6, '.app-page'], [39.4, '.film-sheet, .film-pdf'], [44.6, '.film-fox']] as const;
 const STILLS = ['.film-fox', '.film-sheet', '.film-sheet', '.app-map', '.film-fox'] as const;
 
-for (const [width, height, size] of [[320, 568, 'larger'], [390, 844, 'default'], [568, 320, 'default'], [834, 1194, 'default'], [1440, 900, 'default']] as const) {
+for (const [width, height, size] of [[320, 568, 'larger'], [390, 844, 'default'], [430, 932, 'default'], [568, 320, 'default'], [834, 1194, 'default'], [1440, 900, 'default']] as const) {
   test(`every scene fits ${width}×${height} with ${size} text`, async ({page, context}) => {
     await page.setViewportSize({width, height});
     await context.addInitScript(textSize => localStorage.setItem('vayad.preferences', JSON.stringify({textSize})), size);
     await begin(page);
-    await button(page, 'Pause').click();
+    await page.keyboard.press('Space');
     const stages = new Set<number>();
     for (const [time, shown] of PLACES) {
       await freeze(page, time);
       const found = await layout(page, shown);
-      expect(found, `${time} s`).toMatchObject({inside: true, apart: true, whole: [], sideways: 0, small: 0});
+      expect(found, `${time} s`).toMatchObject({inside: true, apart: true, whole: [], sideways: 0, controls: 0});
       expect(found.stage, `${time} s`).toBeGreaterThan(120);
       stages.add(found.stage);
     }
@@ -435,12 +523,27 @@ for (const [width, height, size] of [[320, 568, 'larger'], [390, 844, 'default']
     await still.goto(PUBLIC);
     for (const [index, scene] of SCENES.entries()) {
       await expect(title(still, scene.title)).toBeVisible();
-      expect(await layout(still, STILLS[index]!), scene.id).toMatchObject({inside: true, apart: true, whole: [], sideways: 0, small: 0});
+      expect(await layout(still, STILLS[index]!), scene.id).toMatchObject({inside: true, apart: true, whole: [], sideways: 0, controls: 0});
       if (index < SCENES.length - 1) await next(still);
     }
     expect([...stages], 'the picture keeps its size from scene to scene').toHaveLength(1);
   });
 }
+
+test('a pause while a caption appears or leaves keeps every visible word legible', async ({page}) => {
+  await begin(page);
+  await page.keyboard.press('Space');
+  await mode(page, 'held');
+  // A visible gray word needs opacity >= .63 over black to keep contrast above 4.5:1.
+  for (const at of [.84, 1.285, 2.13, 4.65]) {
+    await freeze(page, at);
+    const visible = await page.locator('.film-spoken p > span > span').evaluateAll(words => words.map(word =>
+      Number(getComputedStyle(word).opacity) * Number(getComputedStyle(word.closest('p')!).opacity)
+    ).filter(light => light > 0));
+    expect(visible.length).toBeGreaterThan(0);
+    expect(Math.min(...visible), 'word contrast at ' + at).toBeGreaterThanOrEqual(.63);
+  }
+});
 
 test('the film has no accessibility violations and can be watched again from Settings', async ({page}) => {
   test.slow(); // A full check of the page on each of the five scenes.
@@ -448,17 +551,16 @@ test('the film has no accessibility violations and can be watched again from Set
   await page.goto('/#settings/motion');
   const again = page.getByRole('button', {name: 'Watch the introduction'});
   await again.click();
-  await expect(title(page, 'Welcome to Vayad')).toBeVisible();
+  await expect(title(page, SCENES[0].title)).toBeVisible();
   await page.waitForTimeout(1200);
   await check('start');
-  await button(page, 'Without sound').click();
-  await button(page, 'Pause').click();
+  await page.keyboard.press('Space');
   for (const scene of SCENES.slice(1) as Scene[]) {
     await next(page);
     await expect(title(page, scene.title)).toBeVisible();
     await check(scene.id);
   }
-  await button(page, 'Get started').click();
+  await next(page);
   await expect(film(page)).toHaveCount(0);
   await expect(again).toBeFocused();
 });

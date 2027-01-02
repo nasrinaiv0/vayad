@@ -38,6 +38,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      pull-requests: read
     outputs:
       devices: ${{ steps.plan.outputs.devices }}
     steps:
@@ -47,6 +48,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           filter: blob:none
+      - name: Verify the publishing candidate includes every source PR
+        if: github.event.pull_request.number == 73
+        run: python3 -m tools.mac_checks sources 65 66 67 68 69 70 71 72
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: plan
         run: python3 -m tools.mac_checks plan
         env:
@@ -154,7 +160,6 @@ jobs:
             artifacts/android/SHA256SUMS
             artifacts/android/android-introduction.png
             artifacts/android/android-welcome.png
-            artifacts/android/android-templates.png
             artifacts/android/android-signin.png
             artifacts/android/android-last.png
           if-no-files-found: error
@@ -183,7 +188,7 @@ jobs:
       - run: uv sync --locked --python 3.14.4
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx --no-install playwright install --with-deps ${{ matrix.browser }}
-      - name: Test sign-in, public previews and Settings without external traffic
+      - name: Test sign-in, access gates and Settings without external traffic
         env:
           ENGINE: ${{ matrix.browser }}
         run: |

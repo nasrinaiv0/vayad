@@ -43,8 +43,8 @@ function savedClients(owner: string): string | null {
  * The one question before an account leaves this device. `clears` names what goes for good; without it the text
  * covers everything. `leave` is what happens on yes and answers false when it could not be done.
  */
-export function LogoutDialog({clears, leave = signOut, onBack, onClose, onOpenDraft}: {
-  clears?: readonly string[]; leave?: () => Promise<boolean>; onBack?: () => void; onClose: () => void; onOpenDraft?: () => void;
+export function LogoutDialog({owner, clears, leave = signOut, onBack, onClose, onOpenDraft}: {
+  owner: string; clears?: readonly string[]; leave?: (owner:string) => Promise<boolean>; onBack?: () => void; onClose: () => void; onOpenDraft?: () => void;
 }) {
   const paid = useSubscription();
   const [busy, setBusy] = useState(false);
@@ -52,7 +52,7 @@ export function LogoutDialog({clears, leave = signOut, onBack, onClose, onOpenDr
   async function logout() {
     setBusy(true);
     setFailed(false);
-    const left = await leave().catch(() => false);
+    const left = await leave(owner).catch(() => false);
     setBusy(false);
     if (left) onClose(); else setFailed(true);
   }

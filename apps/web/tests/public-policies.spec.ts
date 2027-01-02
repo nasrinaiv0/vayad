@@ -27,9 +27,9 @@ test('public policies, deletion and support work without script, provider, login
     await expect(page.locator('body')).toHaveCSS('background-image','none');
     if(path==='support') {
       const answer=page.locator('details').filter({hasText:'How do I use a template?'});
-      await expect(answer.getByRole('link',{name:'Browse templates'})).toBeHidden();
+      await expect(answer.getByRole('link',{name:'Sign in to view templates'})).toBeHidden();
       await answer.locator('summary').click();
-      await expect(answer.getByRole('link',{name:'Browse templates'})).toHaveAttribute('href','/#templates');
+      await expect(answer.getByRole('link',{name:'Sign in to view templates'})).toHaveAttribute('href','/#templates');
       expect(await page.getByRole('heading',{level:2}).allTextContents()).toEqual(['Start','Invoices','Payments','Templates','Automation','Aries','Account & privacy']);
     }
     if(path==='delete-account'){
@@ -85,6 +85,7 @@ for (const retry of [false, true]) test('deletion link verifies only an existing
       return route.fulfill({json:{}});
     }
     if(path==='/auth/v1/verify')return route.fulfill({json:{access_token:token,token_type:'bearer',expires_in:3600,refresh_token:'fixture',user}});
+    if (path === '/rest/v1/rpc/account_deletion_status') return route.fulfill({json: {status:'active',ready:false,can_reactivate:false,delete_at:null,request_id:null}});
     if(path==='/auth/v1/user') {
       checks++;
       return route.fulfill({json:retry && checks === 1 ? {...user,is_anonymous:true} : user});

@@ -7,14 +7,16 @@ test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}}
    who is asked, what is sent, and that the page shows only stored results. */
 
 type Call = {name: string; body: Record<string, unknown>};
-const customer = {id: identity(7), email: 'studio.with.a.long.address@example.test', joined: '2026-12-20T00:00:00Z', last_seen: null as string | null, until: null as string | null, owner: false};
+const customer = {source: 'none', id: identity(7), email: 'studio.with.a.long.address@example.test', joined: '2026-12-20T00:00:00Z', last_seen: null as string | null, until: null as string | null, owner: false};
 const request = {id: identity(8), kind: 'account_deletion', status: 'received', received: '2026-12-21T00:00:00Z', changed: '2026-12-21T00:00:00Z', email: customer.email as string | null, open: true,
   due_on: '2099-01-20', hold_reason: null as string | null, hold_until: null as string | null, told_at: null as string | null, notify: null as string | null};
 
-async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal2', requests = [request]) {
+const invited = new WeakSet<Page>();
+async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal2', requests = [request], direct = false) {
   const calls: Call[] = [];
   const store = {
-    accounts: {total: 2, rows: [{...customer}, {...customer, id: identity(1), email: 'person1@example.test', owner: true, until: '2099-12-23T00:00:00Z', last_seen: '2026-12-23T00:00:00Z'}]},
+    releases:['web','android','ios','ipados','macos'].map(platform=>({platform,kind:'off',message:'',version:null,revision:0,changed:null})),
+    accounts: {total: 2, rows: [{...customer}, {...customer, id: identity(1), email: 'person1@example.test', owner: true, source: 'owner', started: '2026-12-23T00:00:00Z', plan: 'annual', until: '2099-12-23T00:00:00Z', last_seen: '2026-12-23T00:00:00Z'}]},
     requests: requests.map(item => ({...item})), ai: {designs: true, help: true, backgrounds: false, daily_limit: null, used: 4}, history: [] as object[],
   };
   const fail = {code: ''};
@@ -22,7 +24,8 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
     {id: 1, at: '2026-12-23T08:00:00Z', feature: 'terms', reason: 'wrong', note: '', answer: 'Deposit first'}];
   const session = await prepare(page);
   const user = {id: identity(1), email: 'person1@example.test', role: 'authenticated', aud: 'authenticated', app_metadata: {}, user_metadata: {}};
-  const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: user.id, aal, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
+  const grant = (aal:string) => ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({sub: user.id, aal, exp: 2147483647})).toString('base64url'), 'fixture'].join('.');
+  let token = grant(aal);
   await page.route('https://vayad-fixture.supabase.co/auth/v1/verify', route => route.fulfill({json: {user, access_token: token, refresh_token: 'test', token_type: 'bearer', expires_in: 3600}}));
   await page.route('https://vayad-fixture.supabase.co/rest/v1/rpc/console_*', async route => {
     expect(route.request().headers().authorization).toBe('Bearer ' + token);
@@ -37,9 +40,14 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
     if (name === 'console_requests') return route.fulfill({json: store.requests});
     if (name === 'console_ai_reports') return route.fulfill({json: reports});
     if (fail.code) return route.fulfill({status: 400, json: {code: fail.code, message: 'private database detail'}});
+    if (name === 'console_publish') {
+      const row=store.releases.find(r=>r.platform===body.p_platform)!;
+      Object.assign(row,{kind:body.p_kind,message:body.p_message,version:body.p_version,revision:row.revision+1});
+    }
     if (name === 'console_set_access') {
       const row = store.accounts.rows.find(item => item.id === body.p_account);
-      if (row) row.until = body.p_term === 'end' ? null : '2099-01-23T00:00:00Z';
+      if (row) Object.assign(row, {source: 'owner', plan: body.p_term === 'month' ? 'monthly' : 'annual',
+        started: '2026-12-23T00:00:00Z', until: body.p_term === 'end' ? null : '2099-01-23T00:00:00Z'});
       store.history = [{id: 1, at: '2026-12-23T04:00:00Z', action: 'access_given', detail: '2099-01-23', email: customer.email}];
     }
     if (name === 'console_set_ai') store.ai = {...store.ai, [String(body.p_feature)]: body.p_on};
@@ -49,11 +57,35 @@ async function signIn(page: Page, access: 'none' | 'verify' | 'open', aal = 'aal
     if (name === 'console_person_told') change({notify: null, told_at: '2026-12-25T00:00:00Z'});
     return route.fulfill({json: null});
   });
-  await session.login();
-  await page.getByText('Skip for now').click();
-  return {calls, fail, store};
+  if (!direct) {
+    await session.login();
+    await page.getByText('Skip for now').click();
+  }
+  if (access === 'open') {
+    invited.add(page);
+    const factor = {id:identity(103),status:'verified',factor_type:'totp',friendly_name:'Developer'};
+    const enrolled = {...user,factors:[factor]};
+    await page.route('https://vayad-fixture.supabase.co/auth/v1/user', r=>r.fulfill({json:enrolled}));
+    await page.route('**/auth/v1/factors/*/challenge', r=>r.fulfill({json:{id:'synthetic-challenge',type:'totp',expires_at:2147483647}}));
+    await page.route('**/auth/v1/factors/*/verify', r=>{
+      if (r.request().postDataJSON().code!=='789123') return r.fulfill({status:422,json:{msg:'incorrect'}});
+      token=grant('aal2');
+      return r.fulfill({json:{user:enrolled,access_token:token,refresh_token:'test',token_type:'bearer',expires_in:3600}});
+    });
+  }
+  return {calls, fail, store, revoke:()=>{access='none';}};
 }
-const open = (page: Page) => page.evaluate(() => { location.hash = '#settings/console'; });
+async function unlock(page: Page) {
+  await page.getByLabel('Authenticator code').fill('789123');
+  await page.getByRole('button',{name:'Verify code'}).click();
+  await expect(page.getByRole('heading',{name:'Overview'})).toBeVisible();
+  await expect(page.getByText('Reviewer access')).toHaveCount(0);
+  await page.getByRole('radio',{name:'Accounts',exact:true}).click();
+}
+async function open(page: Page) {
+  await page.goto('/owner');
+  if (invited.has(page)) await unlock(page);
+}
 
 test('ordinary accounts are never asked and see no entry', async ({page}) => {
   const {calls} = await signIn(page, 'none', 'aal1');
@@ -79,6 +111,8 @@ test('the owner gives access, and a stale change is explained without database d
   const {calls, fail} = await signIn(page, 'open');
   await page.evaluate(() => { location.hash = '#settings'; });
   await page.getByRole('button', {name: 'Owner console'}).click();
+  await expect(page).toHaveURL(/\/owner$/);
+  await unlock(page);
   await page.getByLabel('Search accounts').fill('studio');
   await expect(page.getByRole('button', {name: /person1/})).toHaveCount(0);
   await page.getByRole('button', {name: /studio\.with/}).click();
@@ -136,6 +170,7 @@ test('a deletion is reviewed here, carried out by the command, and ends when the
 
   store.requests = store.requests.map(item => ({...item, status: 'completed', open: false, email: null, notify: customer.email}));
   await page.reload();
+  await unlock(page);
   await page.getByRole('radio', {name: 'Privacy (1)'}).click();
   await row.click();
   const link = await dialog.getByRole('link', {name: 'Write the email'}).getAttribute('href') ?? '';
@@ -199,8 +234,14 @@ for (const [name, width, height, theme] of [['phone', 320, 640, 'light'], ['desk
     await page.emulateMedia({colorScheme: theme, reducedMotion: 'reduce'});
     await signIn(page, 'open');
     await open(page);
-    for (const tab of ['Accounts', 'AI', 'Privacy (1)', 'History']) {
+    for (const tab of ['Overview', 'Accounts', 'Releases', 'AI', 'Privacy (1)', 'History']) {
       await page.getByRole('radio', {name: tab, exact: true}).click();
+      if (tab==='Overview') {
+        await expect(page.getByText('Vayad service',{exact:true})).toBeVisible();
+        await expect(page.locator('.owner-summary')).toHaveCSS('display','grid');
+      } else if (tab==='Accounts') {
+        await expect(page.locator('.grouped-label').filter({hasText:customer.email})).toHaveCSS('display','grid');
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         [...document.querySelectorAll('.console, .console *')].every(node => node.getBoundingClientRect().right <= innerWidth + 1))).toBe(true);
       await page.screenshot({path: test.info().outputPath(`${name}-${tab.replace(/\W/g, '')}.png`)});
@@ -219,4 +260,181 @@ test('the owner reads what people reported about AI, and never who did', async (
   await expect(dialog).toContainText('Send the client a threat.');
   await expect(dialog).toContainText('This is not legal here');
   await expect(dialog).not.toContainText('@');
+});
+
+test('owner URL cannot open with just a previous session, wrong code, Back or a reload', async ({page})=>{
+  const {calls}=await signIn(page,'open');
+  await page.goto('/owner');
+  await expect(page.getByLabel('Authenticator code')).toBeVisible({timeout:6000});
+  await expect(page.getByLabel('Search accounts')).toHaveCount(0);
+  await page.screenshot({path:test.info().outputPath('owner-mfa.png')});
+  await page.getByLabel('Authenticator code').fill('111111');
+  await page.getByRole('button',{name:'Verify code'}).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  expect(calls.filter(c=>c.name!=='console_access')).toEqual([]);
+  await unlock(page);
+  await expect(page.getByLabel('Search accounts')).toBeVisible();
+  await page.getByRole('button',{name:'Lock console'}).click();
+  await expect(page.getByLabel('Authenticator code')).toBeVisible();
+  await expect(page.getByText(customer.email)).toHaveCount(0);
+  const count=calls.filter(c=>c.name==='console_read').length;
+  await page.reload();
+  await expect(page.getByLabel('Authenticator code')).toBeVisible();
+  expect(calls.filter(c=>c.name==='console_read')).toHaveLength(count);
+  await page.getByRole('button',{name:'Sign out'}).click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  await expect(page).toHaveURL(/\/owner$/);
+});
+
+test('the signed-out owner URL offers only email sign-in', async ({page})=>{
+  await page.goto('/owner?tab=accounts#settings/console');
+  await expect(page.getByLabel('Email address')).toBeVisible({timeout:6000});
+  await expect(page.locator('input[type="password"]')).toHaveCount(0);
+  await expect(page.getByText(/password/i)).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Email me a code'})).toBeVisible();
+  await page.screenshot({path:test.info().outputPath('owner-signin.png')});
+  await expect(page.getByText('Continue as guest')).toHaveCount(0);
+  await expect(page.getByLabel('Search accounts')).toHaveCount(0);
+});
+
+test('a rejected email code cannot reach MFA and the owner can change the address', async ({page})=>{
+  const {calls}=await signIn(page,'open','aal1',[request],true);
+  await page.route('**/auth/v1/verify',route=>{
+    expect(route.request().postDataJSON()).toMatchObject({type:'email',email:'person1@example.test',token:'123456'});
+    return route.fulfill({status:403,json:{msg:'private provider error'}});
+  });
+  await page.goto('/owner');
+  const email=page.getByLabel('Email address');
+  await email.fill('person1@example.test');
+  await page.getByRole('button',{name:'Email me a code'}).click();
+  await expect(email).toBeDisabled();
+  await page.getByLabel('Email code',{exact:true}).fill('123456');
+  await page.getByRole('button',{name:'Continue'}).click();
+  await expect(page.getByRole('alert')).toContainText('Couldn’t sign in');
+  await expect(page.getByText('private provider error')).toHaveCount(0);
+  await expect(page.getByLabel('Authenticator code')).toHaveCount(0);
+  expect(calls).toEqual([]);
+  await page.getByRole('button',{name:'Change email'}).click();
+  await expect(email).toBeEditable();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByLabel('Email code',{exact:true})).toHaveCount(0);
+});
+
+test('an existing account needs an email code and fresh MFA and losing the role locks the console', async ({page})=>{
+  const {calls,revoke}=await signIn(page,'open','aal1',[request],true);
+  await page.goto('/owner/');
+  await page.getByLabel('Email address').fill('person1@example.test');
+  await page.route('**/auth/v1/otp',route=>{
+    expect(route.request().postDataJSON()).toMatchObject({email:'person1@example.test',create_user:false});
+    return route.fulfill({json:{}});
+  });
+  await page.getByRole('button',{name:'Email me a code'}).click();
+  await page.getByLabel('Email code',{exact:true}).fill('123456');
+  await page.getByRole('button',{name:'Continue'}).click();
+  await expect(page.getByLabel('Authenticator code')).toBeVisible();
+  expect(calls).toEqual([]);
+  await unlock(page);
+  await expect(page.getByLabel('Search accounts')).toBeVisible();
+  revoke();
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.getByLabel('Authenticator code')).toBeVisible();
+  await expect(page.getByLabel('Search accounts')).toHaveCount(0);
+  const reads=calls.filter(c=>c.name==='console_read').length;
+  await page.getByLabel('Authenticator code').fill('789123');
+  await page.getByRole('button',{name:'Verify code'}).click();
+  await expect(page.getByRole('heading',{name:'This page isn’t available'})).toBeVisible();
+  expect(calls.filter(c=>c.name==='console_read')).toHaveLength(reads);
+});
+
+test('the previous settings URL and an expired lock both require a new challenge',async ({page})=>{
+  const {calls}=await signIn(page,'open');
+  await page.clock.install();
+  await page.goto('/#settings/console');
+  await expect(page).toHaveURL(/\/owner$/);
+  await expect(page.getByLabel('Authenticator code')).toBeVisible();
+  expect(calls.some(c=>c.name==='console_read')).toBe(false);
+  await unlock(page);
+  await expect(page.getByLabel('Search accounts')).toBeVisible();
+  await page.clock.fastForward(15*60_000+100);
+  await expect(page.getByLabel('Authenticator code')).toBeVisible();
+  await expect(page.getByLabel('Search accounts')).toHaveCount(0);
+});
+
+test('owner previews a version notice, publishes it and withdraws it using the stored revision', async ({page})=>{
+  const {calls}=await signIn(page,'open');
+  await open(page);
+  await page.getByRole('radio',{name:'Releases'}).click();
+  await page.getByRole('button',{name:'Android'}).click();
+  await page.getByLabel('Version', {exact:true}).fill('0.1.0');
+  await page.getByLabel('Message', {exact:true}).fill('Service resumes at 16:00 UTC.');
+  await page.getByRole('button',{name:'Review notice'}).click();
+  expect(calls.some(c=>c.name==='console_publish')).toBe(false);
+  await page.getByRole('dialog').getByRole('button',{name:'Publish notice'}).click();
+  await expect(page.getByText('Android notice published.')).toBeVisible();
+  expect(calls.find(c=>c.name==='console_publish')?.body).toEqual({p_platform:'android',p_kind:'info',p_message:'Service resumes at 16:00 UTC.',p_version:'0.1.0',p_seen:0});
+  await page.getByRole('button',{name:'Withdraw notice'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Withdraw notice'}).click();
+  await expect(page.getByText('Android notice withdrawn.')).toBeVisible();
+  expect(calls.filter(c=>c.name==='console_publish').at(-1)?.body).toMatchObject({p_kind:'off',p_seen:1});
+});
+
+for (const source of [undefined, 'none']) test('an unconfirmed subscription source stays read only (' + source + ')', async ({page}) => {
+  const {store, calls} = await signIn(page, 'open');
+  Object.assign(store.accounts.rows[0]!, {source, until: '2099-01-23T00:00:00Z'});
+  await open(page);
+  await page.getByRole('button', {name: new RegExp(customer.email)}).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', {name: 'Add access'})).toHaveCount(0);
+  await expect(dialog.getByRole('radio', {name: 'End access'})).toHaveCount(0);
+  await expect(dialog).toContainText('Check the subscription source');
+  expect(calls.some(call => call.name === 'console_set_access')).toBe(false);
+});
+
+test('an externally managed plan is read only',async({page})=>{
+  const {store,calls}=await signIn(page,'open');
+  Object.assign(store.accounts.rows[0]!,{source:'external',plan:'annual',until:'2099-01-23T00:00:00Z'});
+  await open(page);
+  await page.getByRole('button',{name:new RegExp(customer.email)}).click();
+  await expect(page.getByRole('dialog')).toContainText('Managed outside Vayad');
+  await expect(page.getByRole('radio',{name:'End access'})).toHaveCount(0);
+  expect(calls.some(c=>c.name==='console_set_access')).toBe(false);
+});
+
+for(const paid of [true,false])for(const android of [true,false])test((android?'Android':'Web')+(paid?' Premium':' Free')+' displays the release notice only after sign-in',async({page})=>{
+  if(android)await page.addInitScript(()=>{
+    let value:string|null=null;
+    const vault={read:async()=>({value}),write:async(input:{value:string})=>{value=input.value;},clear:async()=>{value=null;}};
+    Object.assign(window,{Capacitor:{getPlatform:()=> 'android',Plugins:{VayadSecureSession:vault}}});
+  });
+  const requests:unknown[]=[];
+  await page.route('**/rest/v1/rpc/release_notice',route=>{
+    expect(route.request().headers().authorization).toMatch(/^Bearer /);
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({json:{kind:'info',revision:2,message:'<strong>Welcome</strong>'}});
+  });
+  const session=await prepare(page,paid);
+  expect(requests).toEqual([]);
+  await session.login();
+  await page.getByText('Skip for now').click();
+  const notice=page.getByLabel('Vayad notice');
+  await expect(notice).toContainText('<strong>Welcome</strong>');
+  expect(requests[0]).toEqual({p_platform:android?'android':'web',p_version:expect.stringMatching(/^\d+\.\d+\.\d+$/)});
+  await notice.getByRole('button',{name:'Dismiss notice'}).click();
+  await expect(notice).toHaveCount(0);
+});
+
+test('an owner pending deletion is sent to recovery before any console data loads',async({page})=>{
+  const {calls}=await signIn(page,'open','aal1',[],true);
+  await page.route('**/rpc/account_deletion_status',r=>r.fulfill({json:{status:'pending',request_id:identity(12),
+    delete_at:'2099-10-11T11:12:13.000Z',can_reactivate:true,ready:true}}));
+  await page.goto('/owner');
+  await page.getByLabel('Email address').fill('person1@example.test');
+  await page.getByRole('button',{name:'Email me a code'}).click();
+  await page.getByLabel('Email code',{exact:true}).fill('123456');
+  await page.getByRole('button',{name:'Continue'}).click();
+  await page.getByLabel('Authenticator code').fill('789123');
+  await page.getByRole('button',{name:'Verify code'}).click();
+  await expect(page.getByRole('link',{name:'Review account recovery'})).toBeVisible();
+  expect(calls.some(c=>c.name==='console_read')).toBe(false);
 });

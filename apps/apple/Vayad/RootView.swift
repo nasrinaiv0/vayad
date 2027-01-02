@@ -38,17 +38,20 @@ enum AppTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// Five native tabs on every device: at the bottom on iPhone and iPad, in the window's bar on Mac. No sidebar, matching
-/// the approved five-destination contract.
+/// Five native tabs. The system can move them to the side for a vertical bar.
 struct RootView: View {
     @State private var tab: AppTab = .home
     @State private var welcome = Welcome()
+    @State private var release: ReleaseNotice?
+    @State private var requestedNotice = false
     /// The pages whose title has moved into the bar.
     @State private var scrolled = Set<AppTab>()
     @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.usesVerticalBar) private var vertical
     /// How wide the window is. The greeting takes what the tools leave.
     @State private var windowWidth: CGFloat = 390
     @Environment(\.scenePhase) private var phase
+    @Environment(\.weatherSky) private var weatherSky
     /// One sheet at a time. Changing it closes the open one and shows the next.
     private enum Sheet: String, Identifiable {
         case setup, chat, search, client, settings, account, editor
@@ -82,6 +85,7 @@ struct RootView: View {
             ForEach(AppTab.allCases) { item in
                 NavigationStack {
                     screen(for: item)
+                        .environment(\.weatherSky, item == tab ? weatherSky : nil)
                         .workNotice(item == tab ? $told : .constant(nil))
                         .watchesScroll(after: item.titleLeavesAfter) { isPast in title(of: item, isInBar: isPast) }
                         .toolbar { header(for: item) }
@@ -100,7 +104,7 @@ struct RootView: View {
             }
         }
         // A wide iPad would put the tabs at the top. There Clients, the bell and the gear had no room left.
-        .environment(\.horizontalSizeClass, .compact)
+        .environment(\.horizontalSizeClass, vertical ? width : .compact)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
         // The chosen tab has the colour of a link. Plain yellow could not be read on the light bar.
         .tint(Look.link)
@@ -114,6 +118,18 @@ struct RootView: View {
         .onChange(of: appLock.locked ? nil : router.pending) { go() }
         .task(id: phase) { if phase == .active { await welcome.keepTime() } }
         .task { await greet() }
+        .task {
+            guard !requestedNotice, let grant = account.grant else { return }
+            requestedNotice = true
+            #if os(iOS)
+            let platform: ReleaseNotice.Platform = UIDevice.current.userInterfaceIdiom == .pad ? .ipados : .ios
+            #else
+            let platform = ReleaseNotice.Platform.macos
+            #endif
+            let notice = await account.service.releaseNotice(grant, platform: platform, version: AppVersion.current.version)
+            guard !Task.isCancelled, account.grant?.user.id == grant.user.id else { return }
+            release = notice
+        }
         // The business's logo stands in the header, and Aries has to know what the service can do.
         .task(id: account.premium) {
             await draft.follow(premium: account.premium, service: account.service)
@@ -285,7 +301,7 @@ struct RootView: View {
         switch item {
         case .home:
             HomeView(onNewInvoice: { begin(.blank) }, onResume: { sheet = .editor }, onSetup: { sheet = .setup }, onOpen: { show($0) },
-                     onOwed: { wanted = $0; show(.invoices) }, onOpenDraft: { begin(.saved($0)) }, onNotices: { pages[tab] = .notices })
+                     onOwed: { wanted = $0; show(.invoices) }, onOpenDraft: { begin(.saved($0)) }, onNotices: { pages[tab] = .notices }, release: $release)
         case .invoices: InvoicesView(wanted: $wanted, onEditor: { sheet = .editor }, onDesigns: { show(.templates) })
         case .templates: TemplatesView(onOpenDraft: { sheet = .editor }, onDesign: designs)
         case .automation: ReminderPreviewView()

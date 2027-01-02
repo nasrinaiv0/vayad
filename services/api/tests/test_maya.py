@@ -61,3 +61,17 @@ def test_maya_provider_response_must_confirm_the_exact_registered_payment(change
                            checkouts={PAYMENT: MayaCheckoutRegistration("synthetic-ref", "a" * 64, 20_000)})
     with pytest.raises(MayaNotConfirmed):
         provider.confirm(json.dumps({"id": str(PAYMENT), "isPaid": True}).encode())
+
+
+def test_ambiguous_maya_callback_and_inquiry_are_rejected() -> None:
+    transport = Mock()
+    transport.get.return_value = (200, inquiry())
+    provider = MayaSandbox(merchant_id="fixture", merchant_secret="fixture_key", transport=transport,
+                           checkouts={PAYMENT: MayaCheckoutRegistration("synthetic-ref", "a" * 64, 20_000)})
+    callback = json.dumps({"id": str(PAYMENT)}).encode()
+    with pytest.raises(MayaNotConfirmed):
+        provider.confirm(b'{"id":"other",' + callback[1:])
+    transport.get.assert_not_called()
+    transport.get.return_value = (200, b'{"isPaid":false,' + inquiry()[1:])
+    with pytest.raises(MayaNotConfirmed):
+        provider.confirm(callback)

@@ -1,11 +1,9 @@
 import {useRef, useState} from 'react';
-import {BackButton} from '../../components/ui/PageBar';
 import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {ErrorState, PageHeader} from '../../components/ui/primitives';
 import {useToast} from '../../components/ui/Toast';
 import {usePremiumDesigns} from '../../lib/entitlement';
-import {emptyProfile, useProfile, type BusinessProfile} from '../../lib/profile';
-import {navigate} from '../../lib/router';
+import {useProfile, type BusinessProfile} from '../../lib/profile';
 import {useWorkspaceData} from '../../lib/workspace';
 import {useBackgroundUrl} from '../design/background';
 import {useDesignPreview, useDesignCollection} from '../design/collection';
@@ -75,22 +73,7 @@ function OwnGallery({premium, profile, onNewInvoice, onUnlock, onSetup, onDesign
   </>;
 }
 
-/** Previewing designs never mounts the editor or reads saved business details. */
-export function PublicTemplates() {
-  const signIn = () => navigate({view: 'signin'});
-  const preview = previewContent({...emptyProfile('personal'), name: 'Your business'}, null);
-  return <main className="content full-screen">
-    <div className="view public-designs">
-      <div className="public-designs-actions">
-        <BackButton label="Back to Vayad" onClick={() => navigate({view: 'start'}, {replace: true})}/>
-        <button type="button" className="button secondary small" onClick={signIn}>Sign in</button>
-      </div>
-      <Gallery content={preview} current={null} premium={false} signedOut onUse={signIn} onUnlock={signIn}/>
-    </div>
-  </main>;
-}
-
-function Gallery({premium, signedOut = false, ...carousel}: TemplateCarouselProps & {content: PremiumContent; premium: boolean; signedOut?: boolean}) {
+function Gallery({premium, ...carousel}: TemplateCarouselProps & {content: PremiumContent; premium: boolean}) {
   const [attempt, setAttempt] = useState(0);
   const collection = useDesignCollection(attempt);
   const [all, setAll] = useState(false);
@@ -99,7 +82,7 @@ function Gallery({premium, signedOut = false, ...carousel}: TemplateCarouselProp
   const start = opened && opened.before === carousel.current ? opened.design : carousel.current;
   const host = useRef<HTMLDivElement>(null);
   const designs = collection.status === 'ready' ? collection.designs : [];
-  const subtitle = signedOut ? 'Preview any design. Sign in to create an invoice.' : !designs.length ? 'Invoice designs'
+  const subtitle = !designs.length ? 'Invoice designs'
     : premium ? `Standard and ${designs.length} premium designs` : `Standard is free. Premium adds ${designs.length} more.`;
 
   function open(design: TemplateSpec | null) {
@@ -112,8 +95,8 @@ function Gallery({premium, signedOut = false, ...carousel}: TemplateCarouselProp
     <PageHeader title="Templates" subtitle={subtitle}
       action={designs.length > 0 && <button type="button" className="button secondary small" onClick={() => setAll(!all)}>{all ? 'One by one' : 'See all'}</button>}/>
     {collection.status === 'loading' ? <CarouselSkeleton/>
-      : all ? <DesignGrid designs={designs} current={carousel.current} content={carousel.content} background={carousel.background ?? null} premium={premium} signedOut={signedOut} onOpen={open}/>
-      : <DesignCarousel {...carousel} premium={premium} designs={designs} start={start} signedOut={signedOut}/>}
+      : all ? <DesignGrid designs={designs} current={carousel.current} content={carousel.content} background={carousel.background ?? null} premium={premium} onOpen={open}/>
+      : <DesignCarousel {...carousel} premium={premium} designs={designs} start={start}/>}
     {collection.status === 'unavailable' && <ErrorState message="More designs couldn’t load. Check your connection and try again." onRetry={() => setAttempt(n => n + 1)}/>}
   </div>;
 }

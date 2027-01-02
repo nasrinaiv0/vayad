@@ -28,7 +28,7 @@ const action=(href:string,label:string)=>`<a class="reader-action" href="${href}
 /** What to open after reading an answer. */
 const NEXT:Readonly<Partial<Record<string,string>>>={
   'Where do I start?':action('/#invoices','Open Invoices'),
-  'How do I use a template?':action('/#templates','Browse templates'),
+  'How do I use a template?':action('/#templates','Sign in to view templates'),
 };
 /** Help by topic, in the order of the document. Every answer opens in place, without a script. */
 function answers() {
@@ -129,6 +129,17 @@ export function publicPages():Plugin {
         if(!page || (req.method!=='GET' && req.method!=='HEAD'))return next();
         res.setHeader('Content-Type','text/html; charset=utf-8');
         res.end(req.method==='HEAD'?undefined:page);
+      });
+    },
+    configurePreviewServer(server) {
+      // Match the deployed directory URLs. Let Vite read the actual bundled
+      // file, so a missing build artifact cannot be hidden by a fresh render.
+      server.middlewares.use((req,_res,next)=>{
+        const path=req.url?.split('?')[0]?.replace(/\/$/,'');
+        if(path && html.has(path) && (req.method==='GET' || req.method==='HEAD')){
+          req.url=path+'/index.html';
+        }
+        next();
       });
     },
     generateBundle() {

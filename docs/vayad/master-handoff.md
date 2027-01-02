@@ -1,5 +1,7 @@
 # Vayad — master alignment remediation and automation implementation handoff
 
+> **Current handoff · 31 December 2026.** Read and update [HANDOFF.md](../../HANDOFF.md) for each checkpoint. It records the active PR, four pending migrations, verification and the next owner decision. The material below preserves earlier requirements and decisions. Check the [publishing checklist](publishing-checklist.md) before acting.
+
 > **Owner decision, 13 December 2026.** Codex owns all Vayad implementation,
 > including every responsibility previously assigned to Claude. This covers
 > web, Apple and Android UI, design, motion, performance, testing, debugging,

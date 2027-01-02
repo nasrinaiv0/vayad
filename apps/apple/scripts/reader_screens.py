@@ -51,21 +51,30 @@ SCREENS = {
         "work-follow-ups-dark", "work-follow-ups", "work-follow-up"),
     "SettingsScreensTests/testTheIndexAndTheAccount": (
         "settings-index-dark", "settings-index-large", "settings-index", "settings-account-dark", "settings-account", "settings-profile"),
+    "SettingsScreensTests/testAddingAnAccount": (
+        "settings-account-free", "settings-add-account-dark", "settings-add-account-large", "settings-add-account"),
     "SettingsScreensTests/testTheBusinessAndItsTerms": (
         "settings-business-dark", "settings-business-large", "settings-business", "settings-wording", "settings-terms-dark", "settings-terms",
         "settings-consent", "settings-country"),
     "SettingsScreensTests/testSetupOfABusinessAndOfOnePerson": ("settings-setup-business-dark", "settings-setup-business"),
     "SettingsScreensTests/testSetupOnThisDevice": ("settings-setup-large", "settings-setup-side", "settings-setup"),
     "SettingsScreensTests/testSigningIn": (
-        "settings-front-dark", "settings-front", "settings-signin-dark", "settings-signin-large", "settings-signin", "settings-code",
-        "settings-password-dark", "settings-password-large", "settings-password"),
+        "settings-front-dark", "settings-front", "settings-signin-dark", "settings-signin-large", "settings-signin",
+        "settings-code-dark", "settings-code-large", "settings-code-factor", "settings-code"),
     "SettingsScreensTests/testTheLockAndTheWidgets": (
         "settings-locked-dark", "settings-locked-large", "settings-locked", "settings-cover", "settings-widgets-dark", "settings-widgets"),
     "SettingsScreensTests/testHelpAndPolicies": (
         "settings-help-dark", "settings-help-large", "settings-help", "settings-policy-dark", "settings-policy-large", "settings-policy"),
     "SettingsScreensTests/testRequestsAboutTheOwnData": ("settings-requests", "settings-deletion-asked"),
     "SettingsScreensTests/testAskingForDeletion": ("settings-deletion-dark", "settings-deletion-large", "settings-deletion"),
+    "SettingsScreensTests/testScheduledDeletion": (
+        "settings-recovery-dark", "settings-recovery-large", "settings-recovery-small", "settings-recovery"),
+    "SettingsScreensTests/testOtherRecoveryStates": (
+        "settings-recovery-verify", "settings-recovery-processing", "settings-recovery-offline"),
+    "SettingsScreensTests/testAfterSchedulingDeletion": ("settings-recovery-scheduled",),
     "SettingsScreensTests/testABusinessOnThisDeviceOnly": ("settings-business-free",),
+    "SettingsScreensTests/testTheStoreOptions": (
+        "settings-store-prices", "settings-store-large", "settings-store-restore", "settings-store-test"),
     "SettingsScreensTests/testThePagesOfSettings": (
         "settings-appearance-dark", "settings-appearance-small", "settings-appearance", "settings-defaults",
         "settings-automation", "settings-region", "settings-lock", "settings-devices",
@@ -79,6 +88,7 @@ SCREENS = {
         "shell-chat-terms", "shell-chat-looks", "shell-chat-designs-dark", "shell-chat-designs-huge", "shell-chat-designs", "shell-chat-history"),
     "ShellScreensTests/testTheNotifications": (
         "shell-notices-dark", "shell-notices-large", "shell-notices-settings", "shell-notices-off", "shell-notices-failed", "shell-notices"),
+    "ShellScreensTests/testWeatherOnHome": ("shell-weather-rain", "shell-weather-snow-dark", "shell-weather-still"),
     "ShellScreensTests/testTheTabs": ("shell-tabs-dark", "shell-tabs-free", "shell-tabs"),
     "IntroScreensTests/testEverySceneHasItsPictureAndWords": ("intro-open", "intro-write", "intro-style", "intro-plan", "intro-share"),
 }

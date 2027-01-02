@@ -1,7 +1,22 @@
 import {useSyncExternalStore} from 'react';
+import type {components} from '../schema';
+
+export type PlayCatalog = components['schemas']['PlayCatalog'] | components['schemas']['LivePlayCatalog'];
+export type PlayTerm = 'annual' | 'monthly';
+export type PlayPrices = Record<PlayTerm,string>;
+type PlayResult = {status:'purchased';token:string} | {status:'empty'|'cancelled'|'pending'|'changed'|'wrongAccount'};
+interface PlayBilling {
+  offers(catalog:PlayCatalog): Promise<PlayPrices>;
+  buy(input:PlayCatalog & {plan:PlayTerm;price:string}): Promise<PlayResult>;
+  restore(catalog:PlayCatalog): Promise<PlayResult>;
+}
+
 
 /** The installed shell supplies a marker even when the native bridge fails to initialize. */
 type Vault = {
+  openProvider(input:{provider:'apple'|'google'}): Promise<void>;
+  cancelProvider(): Promise<void>;
+  takeProvider(): Promise<{code?:string;verifier?:string;retry?:boolean}>;
   read(): Promise<{value: string | null}>;
   write(input: {value: string}): Promise<void>;
   clear(): Promise<void>;
@@ -12,14 +27,27 @@ type Picker = {
 };
 /** Part of Capacitor itself. DARK means light icons, for a dark page. */
 type Bars = {setStyle(input: {style: 'DARK' | 'LIGHT'}): Promise<void>};
+type VayadBars = {setDark(input: {dark: boolean}): Promise<void>};
+type Weather = {
+  forecast(input:{initial:boolean}): Promise<{state:'ready';forecasts:{time:string;symbol:string}[];refreshAfter:number}|{state:'denied'|'unavailable'}>;
+  cancel(): Promise<void>;
+};
 const shell = typeof window === 'undefined' ? undefined :
-  (window as Window & {Capacitor?: {getPlatform?: () => string; Plugins?: {VayadSecureSession?: Vault; VayadPDF?: Picker; SystemBars?: Bars}}}).Capacitor;
+  (window as Window & {Capacitor?: {getPlatform?: () => string; Plugins?: {VayadSecureSession?: Vault; VayadPlayCheckout?: PlayBilling; VayadWeather?: Weather; VayadPDF?: Picker; SystemBars?: Bars; VayadBars?: VayadBars}}}).Capacitor;
+export const androidWeather = shell?.getPlatform?.()==='android' ? shell.Plugins?.VayadWeather : undefined;
 export const android = typeof document !== 'undefined' &&
   (document.querySelector('meta[name="vayad-android"]') !== null || shell?.getPlatform?.() === 'android');
+if (android) document.documentElement.dataset.android = 'true';
 /** Keeps the clock, the battery and the navigation bar readable over a dark or a light page. */
 export function darkBars(dark: boolean): void {
-  void shell?.Plugins?.SystemBars?.setStyle({style: dark ? 'DARK' : 'LIGHT'}).catch(() => undefined);
+  const plugins = shell?.Plugins;
+  // The packaged viewport leaves native insets around the page. Change their
+  // background with the icons. Hiding navigation triggers Android's first-use prompt.
+  const standard = () => plugins?.SystemBars?.setStyle({style: dark ? 'DARK' : 'LIGHT'}).catch(() => undefined);
+  if (plugins?.VayadBars) void plugins.VayadBars.setDark({dark}).catch(standard);
+  else void standard();
 }
+export const playBilling = shell?.getPlatform?.()==='android' ? shell.Plugins?.VayadPlayCheckout : undefined;
 export const androidSessionKey = 'vayad-android-session-v1';
 
 // The SDK must get an initial result even when Android cannot unlock the vault.
@@ -37,7 +65,8 @@ function blockVault() {
   listeners.forEach(listener => listener());
 }
 export const androidSessionPresent = () => hasCredentials && !vaultBlocked;
-export const useVaultBlocked = () => useSyncExternalStore(subscribe, () => vaultBlocked);
+export const isVaultBlocked = () => vaultBlocked;
+export const useVaultBlocked = () => useSyncExternalStore(subscribe, isVaultBlocked);
 
 async function bounded<T>(request:Promise<T>): Promise<T> {
   let timeout:number|undefined;
@@ -86,7 +115,13 @@ function sessionStore(bridge: Vault | undefined) {
       if (key !== androidSessionKey) { temporary.set(key,value); return; }
       if (vaultBlocked) throw new Error('Storage unavailable.');
       try {
-        await bounded(bridge.write({value}));
+        // Supabase also returns credentials for the provider’s own APIs.
+        // Vayad never uses them. Keep them off the bridge and out of the 16 KiB vault.
+        const session:unknown = JSON.parse(value);
+        if (!session || typeof session !== 'object' || Array.isArray(session)) throw new Error('Invalid session.');
+        if ('provider_token' in session) delete session.provider_token;
+        if ('provider_refresh_token' in session) delete session.provider_refresh_token;
+        await bounded(bridge.write({value:JSON.stringify(session)}));
         hasCredentials = true;
       } catch {
         blockVault();
@@ -106,6 +141,21 @@ function sessionStore(bridge: Vault | undefined) {
       } else temporary.delete(key);
     },
   };
+}
+
+const providers = android ? shell?.Plugins?.VayadSecureSession : undefined;
+export async function openAndroidProvider(provider:'apple'|'google') {
+  if (!providers?.openProvider) return false;
+  await bounded(providers.openProvider({provider}));
+  return true;
+}
+
+export async function cancelAndroidProvider() {
+  if (providers?.cancelProvider) await bounded(providers.cancelProvider());
+}
+
+export async function takeAndroidProvider() {
+  return providers?.takeProvider ? bounded(providers.takeProvider()) : null;
 }
 
 export const androidStorage = android ? sessionStore(shell?.Plugins?.VayadSecureSession) : null;

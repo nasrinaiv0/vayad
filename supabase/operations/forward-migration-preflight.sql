@@ -39,11 +39,57 @@ with required(stage,kind,identity) as (values
  ('PRIVACY','function','vayad_private.export_personal_page(uuid,uuid,text,text,uuid)'),
  ('DELETION','relation','vayad_private.privacy_cases'),
  ('DELETION','function','vayad_private.erase_account(uuid,boolean)'),
+ ('STORE','column','vayad_private.subscription_entitlements.store_managed'),
+ ('STORE','role','vayad_store_runner'),
+ ('STORE','relation','vayad_private.store_receipts'),
+ ('STORE','relation','vayad_private.store_accounts'),
+ ('STORE','relation','vayad_private.store_retired'),
+ ('STORE','relation','vayad_private.store_events'),
+ ('STORE','function','vayad_private.store_register(uuid,text,text)'),
+ ('STORE','function','vayad_private.store_attempt()'),
+ ('STORE','function','vayad_private.store_apply(text,text,bytea,bytea,text,text,timestamptz,timestamptz,boolean,boolean,bytea,bigint,bytea)'),
+ ('STORE','function','vayad_private.store_recheck(text)'),
+ ('DELIVERY','column','vayad_private.follow_ups.leased_mailbox'),
+ ('DELIVERY','column','vayad_private.follow_ups.failed_attempts'),
+ ('DELIVERY','function','vayad_private.retry_follow_up(uuid,uuid,text)'),
+ ('OWNER_RELEASE','relation','vayad_private.release_notices'),
+ ('OWNER_RELEASE','column','vayad_private.subscription_entitlements.console_grant'),
+ ('OWNER_RELEASE','function','public.console_access()'),
+ ('OWNER_RELEASE','function','public.console_read(text)'),
+ ('OWNER_RELEASE','function','public.console_set_access(uuid,text,timestamptz)'),
+ ('OWNER_RELEASE','function','public.console_publish(text,text,text,text,integer)'),
+ ('OWNER_RELEASE','function','vayad_private.console_publish(text,text,text,text,integer)'),
+ ('OWNER_RELEASE','function','public.release_notice(text,text)'),
+ ('OWNER_RELEASE','function','vayad_private.release_notice(text,text)'),
+ ('RECOVERY','column','auth.sessions.created_at'),
+ ('RECOVERY','column','vayad_private.privacy_cases.delete_at'),
+ ('RECOVERY','column','vayad_private.privacy_cases.retry_at'),
+ ('RECOVERY','column','vayad_private.privacy_cases.lease'),
+ ('RECOVERY','relation','vayad_private.deletion_worker_state'),
+ ('RECOVERY','relation','vayad_private.privacy_cases_due_deletion'),
+ ('RECOVERY','role','vayad_deletion_runner'),
+ ('RECOVERY','function','public.account_deletion_status()'),
+ ('RECOVERY','function','public.schedule_account_deletion()'),
+ ('RECOVERY','function','public.reactivate_account(uuid)'),
+ ('RECOVERY','function','vayad_private.claim_due_deletion()'),
+ ('RECOVERY','function','vayad_private.due_apple_grant(uuid,uuid)'),
+ ('RECOVERY','function','vayad_private.due_mailboxes(uuid,uuid)'),
+ ('RECOVERY','function','vayad_private.due_message_accounts(uuid,uuid)'),
+ ('RECOVERY','function','vayad_private.fail_due_deletion(uuid,uuid)'),
+ ('RECOVERY','function','vayad_private.finish_due_deletion(uuid,uuid,bytea)'),
  ('HOME','function','vayad_private.read_personal_summary(uuid,uuid,text,integer)'),
  ('PORTAL','relation','vayad_private.portal_lookup_limits'),
  ('PORTAL','function','vayad_private.lookup_invoice_portal_link(text)'),
  ('SETTLEMENT','relation','vayad_private.group_sandbox_checkouts')
 )
-select stage,kind,identity,case when kind='relation' then to_regclass(identity) is not null else to_regprocedure(identity) is not null end as present
+select stage,kind,identity,case kind
+  when 'relation' then to_regclass(identity) is not null
+  when 'role' then to_regrole(identity) is not null
+  when 'column' then exists (select from pg_catalog.pg_attribute a
+    where a.attrelid = to_regclass(split_part(identity,'.',1) || '.' || split_part(identity,'.',2))
+      and a.attname = split_part(identity,'.',3) and not a.attisdropped)
+  when 'function' then to_regprocedure(identity) is not null
+  else false
+end as present
 from required
 order by stage,kind,identity;

@@ -296,12 +296,17 @@ and exact amount must match. The recorded merchant cannot be rebound, and
 provider-authenticated event time must agree with checkout admission. The ledger accepts a late receipt for an already
 registered checkout without restoring portal access.
 
-An exact replay is idempotent within the merchant. A changed replay records a
-review event. Partial payment lowers the outstanding amount. Verified full
+An exact replay is idempotent within the merchant. Changed evidence for the
+same event is recorded once for review. A checkout can settle one charge.
+A second reported payment ID requires review before it can affect the balance,
+credit, receipt history or reminders. A separate registered checkout can still
+pay the remaining balance. The signed adapters reject ambiguous JSON before
+applying an event. Partial payment lowers the outstanding amount. Verified full
 settlement completes collection, cancels undispatched reminders, retains any
 in-flight dispatch and history, and revokes the portal in the same transaction.
 Excess is preserved as unallocated credit for review. The checkout registry,
-binding and approval gates are read-only to the reconciler. The existing legacy
+merchant binding and approval gates are read-only to the reconciler. Only the
+settlement function records the charge key alongside its allocation. The existing legacy
 worker cannot write group ledger allocations.
 
 The isolated adapters have no public ingress or provider onboarding enabled.
@@ -309,4 +314,4 @@ Durable production verification of capture versus settlement, refunds, disputes
 and late provider recovery needs separate acceptance. Keep visible payment
 status sourced from the ledger.
 
-Settlement proposal SHA-256 1582a915048f9272f4e096c4380707851f7558509a24df850874e05ffc806e52.
+Settlement proposal SHA-256 44a6d7032956b91620b49bc0763ad449dae9dd3c0255b70920030e525966ed0a.

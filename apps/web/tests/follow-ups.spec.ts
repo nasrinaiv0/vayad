@@ -1,7 +1,7 @@
 import {expect, test, type Page} from '@playwright/test';
 import {settled} from './helpers';
 import AxeBuilder from '@axe-core/playwright';
-import {identity, prepare} from './sessionFixture';
+import {identity, prepare, skipSetupToHome} from './sessionFixture';
 
 /* Follow-ups send mail without asking again, so each case records what the person agreed to and what was asked of the service. */
 test.use({baseURL: 'http://127.0.0.1:4174', viewport: {width: 390, height: 844}});
@@ -44,7 +44,7 @@ async function open(page: Page, {boxes = [] as Box[], items = [] as Item[], conf
     return route.fulfill({json: list()});
   });
   await fixture.login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto(start);
   return {world, section: page.getByRole('region', {name: 'Follow up automatically'})};
 }
@@ -107,7 +107,7 @@ test('another mail server also needs its incoming address, and a refusal stays o
 test('each answer is explained, and pausing, continuing and removing work', async ({page}) => {
   const {world, section} = await open(page, {boxes: [box(1, 'yahoo', 'studio@yahoo.com', {reads_version: VERSION})], items: [item(1), item(2, {status: 'paused', reason: 'question'}),
     item(3, {more_time_at: '2027-01-07T01:00:00+00:00', next_on: '2027-01-14'}), item(4, {pay_on: '2027-01-20', next_on: '2027-01-20'}), item(5, {status: 'ended', reason: 'finished', next_on: null})]});
-  for (const text of ['Next reminder', 'They have a question. Paused', 'Asked for more time. Next', 'Will pay', 'All reminders sent']) await expect(section).toContainText(text);
+  for (const text of ['Next reminder', 'They have a question. Paused', 'Asked for more time. Next', 'Will pay', 'Follow-up finished']) await expect(section).toContainText(text);
   await settled(page);
   expect((await new AxeBuilder({page}).include('.follow-ups').analyze()).violations).toEqual([]);
   await section.getByRole('button', {name: /client1@/}).click();
@@ -123,6 +123,36 @@ test('each answer is explained, and pausing, continuing and removing work', asyn
   expect(world.calls.map(call => call.path)).toEqual([`/follow-ups/${identity(701)}/pause`, `/follow-ups/${identity(702)}/remove`, '/follow-ups/pause-all']);
   await page.setViewportSize({width: 320, height: 640});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('paused delivery problems explain the next check without promising another attempt', async ({page}) => {
+  const failures = ['unknown', 'check_failed', 'send_failed'];
+  const {section} = await open(page, {boxes: [box(1, 'yahoo', 'studio@yahoo.com', {reads_version: VERSION})],
+    items: failures.map((problem, n) => item(n + 1, {status: 'paused', reason: 'unclear', problem}))});
+  await expect(section.getByRole('button', {name: /client1@/})).toContainText('Paused. Check your Sent folder');
+  await expect(section.getByRole('button', {name: /client2@/})).toContainText('Couldn’t finish the check. Paused');
+  await expect(section.getByRole('button', {name: /client3@/})).toContainText('Couldn’t send. Paused');
+  await expect(section).not.toContainText('Trying again');
+  await section.getByRole('button', {name: /client1@/}).click();
+  const sheet = page.getByRole('dialog', {name: 'EST-1'});
+  await expect(sheet).toContainText('Check the invoice and any replies before continuing.');
+  await expect(sheet).not.toContainText('Read their email first');
+  await page.setViewportSize({width: 320, height: 640});
+  await settled(page);
+  expect((await new AxeBuilder({page}).include('dialog[open]').analyze()).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('a refusal and an uncertain last attempt do not imply a client reply or a successful send', async ({page}) => {
+  const {section} = await open(page, {boxes: [box(1, 'yahoo', 'studio@yahoo.com', {reads_version: VERSION})],
+    items: [item(1, {status: 'paused', reason: 'refused'}), item(2, {status: 'ended', reason: 'finished', problem: 'unknown'}),
+      item(3, {status: 'paused', reason: 'person', problem: 'unknown'})]});
+  await expect(section.getByRole('button', {name: /client2@/})).toContainText('Follow-up ended. Check your Sent folder');
+  await expect(section.getByRole('button', {name: /client3@/})).toContainText('Paused. Check your Sent folder');
+  await section.getByRole('button', {name: /client1@/}).click();
+  const sheet = page.getByRole('dialog', {name: 'EST-1'});
+  await expect(sheet).toContainText('Check the client’s address and your mailbox before continuing.');
+  await expect(sheet).not.toContainText('Read their email first');
 });
 
 test('a client who wants no reminders stays paused, and the person hears why', async ({page}) => {

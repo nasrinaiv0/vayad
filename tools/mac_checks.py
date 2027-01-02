@@ -3,6 +3,7 @@
 GitHub is short of Macs with Xcode 27. It drops a job that gets no machine within
 15 minutes, and the check stays red although nothing was tested.
 
+    python3 -m tools.mac_checks sources 65 66   checks the current PR heads in this candidate
     python3 -m tools.mac_checks plan    lists the device families that need a Mac
     python3 -m tools.mac_checks retry   asks again for jobs that never got one
 
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable, Iterable
@@ -52,6 +54,19 @@ def report(text: str) -> None:
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as notes:
             notes.write(text + "\n\n")
+
+
+def verify_sources(numbers: list[str], root: Path) -> None:
+    """Check the actual release PR head, before requesting a Mac or merging it once."""
+    for number in numbers:
+        if not number.isdecimal():
+            raise SystemExit("Expected numeric source PR numbers.")
+        pull = github(f"pulls/{number}")
+        sha = pull["head"]["sha"]
+        if (pull["base"]["ref"] != "main" or not re.fullmatch("[0-9a-f]{40}", sha)
+                or subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], cwd=root, check=False).returncode):
+            raise SystemExit(f"Check source PR #{number}. Its current main-bound head must be in this candidate.")
+        report(f"Includes #{number} at `{sha}`.")
 
 
 def passes(checks: Iterable[Json], now: datetime) -> dict[str, str]:
@@ -157,6 +172,8 @@ def retry(event: Json) -> None:
 
 if __name__ == "__main__":
     match sys.argv[1:]:
+        case ["sources", *numbers] if numbers:
+            verify_sources(numbers, Path.cwd())
         case ["plan"]:
             plan("HEAD")
         case ["retry"]:

@@ -1,6 +1,12 @@
 import {expect, type Page} from '@playwright/test';
 import {emptyAccount} from './helpers';
 
+/** Setup may still have a pending Back. Wait for Home before testing a different bookmark. */
+export async function skipSetupToHome(page: Page) {
+  await page.getByText('Skip for now').click();
+  await expect(page.getByRole('heading', {name: 'Home', level: 1, exact: true})).toBeVisible();
+}
+
 export const identity=(n:number)=>('00000000-0000-4000-8000-'+String(n).padStart(12,'0'));
 export async function prepare(page:Page, paid=false, name='River Lane') {
   let number=1;
@@ -15,10 +21,11 @@ export async function prepare(page:Page, paid=false, name='River Lane') {
       app_metadata:{premium:true},user_metadata:{display_name:name,premium:true}};
     const token=['eyJhbGciOiJIUzI1NiJ9',Buffer.from(JSON.stringify({sub:id,aal:'aal1',exp:2147483647})).toString('base64url'),'fixture'].join('.');
     if(path==='/auth/v1/verify')return r.fulfill({json:{user,access_token:token,refresh_token:'test',token_type:'bearer',expires_in:3600}});
+    if (path === '/rest/v1/rpc/account_deletion_status') return r.fulfill({json: {status:'active',ready:false,can_reactivate:false,delete_at:null,request_id:null}});
     if(path==='/auth/v1/user')return r.fulfill({json:user});
     if(path==='/auth/v1/logout')return r.fulfill({status:204,body:''});
     // Every plan records which terms the person agreed to; terms-acceptance.spec.ts checks that request.
-    if(path.startsWith('/rest/') && path!=='/rest/v1/rpc/accept_terms') requests.push(path);
+    if(path.startsWith('/rest/') && path!=='/rest/v1/rpc/accept_terms' && path!=='/rest/v1/rpc/release_notice') requests.push(path);
     return r.fulfill({json:path.startsWith('/rest/')?[]:{}});
   });
   await page.context().route('**/api/v1/capabilities',async r=>{

@@ -3,6 +3,7 @@ import {Icon, PageHeader} from '../../components/ui/primitives';
 import {LoadingRegion, RowsSkeleton} from '../../components/ui/Skeletons';
 import {addDays, useDraft, useDraftTotals} from '../../lib/draft';
 import {localToday} from '../../lib/format';
+import {android} from '../../utils/android';
 import type {Route} from '../../lib/router';
 import {StartCard} from '../home/StartCard';
 import {InvoiceListRow} from './InvoiceListRow';
@@ -36,6 +37,6 @@ export function DeviceInvoices({onNew, onOpen}: {onNew: () => void; onOpen: (rou
       <div className="button-row"><button type="button" className="button secondary" onClick={() => onOpen({view: 'premium'})}>Compare plans</button>
         <button type="button" className="button ghost" onClick={() => onOpen({view: 'templates'})}>See designs</button></div>
     </section>
-    <p className="device-note"><Icon as={Download} size={17}/>Your invoice and contacts stay in this browser until you log out. Download a PDF to keep a copy.</p>
+    <p className="device-note"><Icon as={Download} size={17}/>Your invoice and contacts stay {android ? 'on this device' : 'in this browser'} until you log out. Download a PDF to keep a copy.</p>
   </section>;
 }

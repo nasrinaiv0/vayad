@@ -1,32 +1,57 @@
 """Synthetic release checks only. Never contacts Vercel or the repository."""
 import json
 import unittest
-from unittest.mock import patch
+from pathlib import Path
+from unittest.mock import Mock, patch
 
-from tools.release_check import Blocked, check_head, check_status, verify_target
+from tools.release_check import Blocked, check_head, check_status, main, verify_target
 
 SHA = "a" * 40
 PREVIEW = "vayad-123abc456-nasrinai-inc.vercel.app"
 
 
 class ReleaseChecks(unittest.TestCase):
+    def test_example_config_keeps_service_credentials_private_and_actions_off(self):
+        example = (Path(__file__).resolve().parents[1] / ".env.example").read_text()
+        entries = [line.split("=", 1) for line in example.splitlines() if line and not line.startswith("#")]
+        settings = dict(entries)
+        self.assertEqual(len(entries), len(settings), "Duplicate setting in environment template")
+        self.assertEqual({name for name in settings if name.startswith(("VITE_", "NEXT_PUBLIC_"))},
+                         {"NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"})
+        for service in ("DELETION", "MAILBOXES", "FOLLOW_UPS", "GMAIL_READING", "INVOICE_EMAIL"):
+            self.assertEqual(settings.get(f"VAYAD_{service}_ENABLED"), "0", service)
+        for key in (
+            "PUBLIC_ORIGIN", "MAIL_STATE_KEY", "MAIL_CREDENTIAL_KEYS", "MAIL_CREDENTIAL_ACTIVE_KEY",
+            "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "OUTLOOK_CLIENT_ID", "OUTLOOK_CLIENT_SECRET",
+            "MAIL_DATABASE_URL", "MAILBOX_DATABASE_URL", "FOLLOW_UP_DATABASE_URL", "DELETION_DATABASE_URL",
+            "STORE_DATABASE_URL", "INVOICE_EMAIL_FROM", "RESEND_API_KEY", "APPLE_TEAM_ID", "APPLE_KEY_ID",
+            "APPLE_PRIVATE_KEY", "APPLE_GRANT_KEY",
+        ):
+            self.assertEqual(settings.get("VAYAD_" + key), "", key)
+
     def setUp(self):
-        self.caps = dict(mode="draft-only", verified_identity=True, ai_assistant=True,
-                         issuance=False, payments_live=False, email_live=False, demo_fixtures=False,
-                         voice_input=False, document_scan=False, premium_designs=False,
-                         complete_drafts_configured=False, draft_privacy_configured=False,
-                         personal_summary_configured=False, group_collection_sandbox_configured=False,
-                         payment_portal_sandbox=False, mail_connections_configured=False,
-                         invoice_email_configured=False, mailboxes_configured=False, follow_ups_configured=False,
-                         ai_designs_configured=True, ai_backgrounds_configured=False)
+        self.caps = {
+            "mode": "draft-only", "verified_identity": True, "ai_assistant": True,
+            "issuance": False, "payments_live": False, "email_live": False, "demo_fixtures": False,
+            "voice_input": False, "document_scan": False, "premium_designs": False,
+            "complete_drafts_configured": False, "draft_privacy_configured": False,
+            "personal_summary_configured": False, "group_collection_sandbox_configured": False,
+            "payment_portal_sandbox": False, "mail_connections_configured": False,
+            "invoice_email_configured": False, "mailboxes_configured": False, "follow_ups_configured": False,
+            "ai_designs_configured": True, "ai_backgrounds_configured": False, "message_apps": [],
+        }
         self.data = {
-            "health": dict(status="ok", mode="draft-only"),
+            "health": {"status": "ok", "mode": "draft-only"},
             "capabilities": self.caps,
-            "settings/status": dict(capabilities=self.caps.copy(), automation_mode="preview-only",
-                                    ai_setup=dict(designs=True, help=True, backgrounds=False),
-                                    providers=[dict(id=name, connection_available=False,
-                                                    kind="email" if name in ("gmail","outlook") else "payment")
-                                               for name in ("gmail","outlook","maya","paymongo")]),
+            "settings/status": {
+                "capabilities": {**self.caps, "message_apps": []},
+                "automation_mode": "preview-only",
+                "ai_setup": {"designs": True, "help": True, "backgrounds": False},
+                "providers": [
+                    {"id": name, "connection_available": False, "kind": kind}
+                    for name, kind in (("gmail", "email"), ("outlook", "email"), ("maya", "payment"), ("paymongo", "payment"))
+                ],
+            },
         }
 
     def production(self):
@@ -47,6 +72,26 @@ class ReleaseChecks(unittest.TestCase):
         for stage, data in (("production", self.data), ("preview", self.production())):
             with self.subTest(stage=stage), self.assertRaises(Blocked):
                 check_status(stage, data)
+
+    def test_the_release_fixture_matches_the_capabilities_contract(self):
+        contract = json.loads((Path(__file__).resolve().parents[1] / "contracts/openapi.json").read_text())
+        fields = contract["components"]["schemas"]["Capabilities"]["properties"]
+        self.assertEqual(set(self.caps), set(fields))
+
+    def test_messaging_must_be_explicitly_off_in_both_responses(self):
+        missing = object()
+        for stage, good in (("preview", self.data), ("production", self.production())):
+            check_status(stage, good)
+            for endpoint in ("capabilities", "settings/status"):
+                for value in (missing, None, "", False, 0, {}, ["sms"], ["telegram", "whatsapp"], ["unknown"]):
+                    data = json.loads(json.dumps(good))
+                    caps = data["capabilities"] if endpoint == "capabilities" else data[endpoint]["capabilities"]
+                    if value is missing:
+                        del caps["message_apps"]
+                    else:
+                        caps["message_apps"] = value
+                    with self.subTest(stage=stage, endpoint=endpoint, value=value), self.assertRaises(Blocked):
+                        check_status(stage, data)
 
     def test_the_owner_can_switch_backgrounds_off_in_production(self):
         data = self.production()
@@ -72,7 +117,8 @@ class ReleaseChecks(unittest.TestCase):
             check_status("preview", self.data)
 
     def test_reject_unexpected_ai_setup(self):
-        for setup in (None, {}, dict(designs=True, help=True, backgrounds=True), dict(designs=1, help=True, backgrounds=False)):
+        for setup in (None, {}, {"designs": True, "help": True, "backgrounds": True},
+                      {"designs": 1, "help": True, "backgrounds": False}):
             self.data["settings/status"]["ai_setup"] = setup
             with self.assertRaises(Blocked):
                 check_status("preview", self.data)
@@ -158,3 +204,41 @@ class ReleaseChecks(unittest.TestCase):
             with self.assertRaises(Blocked):
                 fetch(PREVIEW, "health", SHA)
         self.assertEqual(connection.return_value.request.call_count, 3)
+
+    def test_release_checks_the_owner_entry_even_when_all_api_checks_pass(self):
+        shell = (f'<meta name="vayad-revision" content="{SHA}">'
+                 '<script type="module" crossorigin src="/assets/index-a_B123.js"></script>'
+                 '<div id="root"></div>').encode()
+
+        def response(body, status=200, mime="text/html"):
+            reply = Mock(status=status)
+            reply.headers.get_content_type.return_value = mime
+            reply.read.return_value = body
+            return reply
+
+        def run(home, owner):
+            with (patch("sys.argv", ["release_check", "production", "vayad.nasrinai.com", SHA]),
+                  patch("tools.release_check.check_head"),
+                  patch("tools.release_check.fetch", side_effect=lambda host, path, sha: self.production()[path]),
+                  patch("tools.release_check.http.client.HTTPSConnection") as connection,
+                  patch("builtins.print") as output):
+                client = connection.return_value
+                client.getresponse.side_effect = [home, owner]
+                main()
+                self.assertEqual([call.args for call in client.request.call_args_list], [("GET", "/"), ("GET", "/owner")])
+                for request in client.request.call_args_list:
+                    self.assertNotIn("Authorization", request.kwargs["headers"])
+                result = json.loads(output.call_args.args[0])
+                self.assertIs(result["release_authorized"], False)
+                self.assertEqual(result["owner_route"], "passed")
+
+        for failure in (response(b"not found", 404), response(shell, 302), response(shell, mime="application/json"),
+                        response(b"<html>Other app</html>"), response(shell.replace(SHA.encode(), b"b" * 40)),
+                        response(shell.replace(b"/assets/", b"https://invalid.example/assets/")),
+                        response(shell.replace(b"index-a_B123", b"index-other")), response(shell * 2),
+                        response(shell + b" " * 65536)):
+            with self.subTest(status=failure.status), self.assertRaisesRegex(SystemExit, "BLOCKED: .*/owner"):
+                run(response(shell), failure)
+        with self.assertRaisesRegex(SystemExit, "BLOCKED:"):
+            run(response(b"old site"), response(shell))
+        run(response(shell), response(shell))

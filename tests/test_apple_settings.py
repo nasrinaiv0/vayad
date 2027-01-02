@@ -1,6 +1,7 @@
 """Settings on iPhone and iPad: the names and the order of the web and Android app."""
 
 import re
+import runpy
 import unittest
 from pathlib import Path
 
@@ -77,6 +78,22 @@ class AppleSettingsTests(unittest.TestCase):
             for word in ("systemImage", "systemName", "crown", "sparkle", "Gradient(", ".yellow"):
                 self.assertNotIn(word, source, name)
 
+    def test_store_requests_go_to_apple_from_plans_and_deletion(self):
+        plans = (SWIFT / "Features/PlanView.swift").read_text()
+        deletion = (SWIFT / "Features/PrivacyCenter.swift").read_text()
+        self.assertIn("AppleBillingLinks()", plans)
+        links = plans.split("struct AppleBillingLinks: View {")[1].split("\n}")[0]
+        self.assertEqual(re.findall(r'Link\("([^"]+)", destination: URL\(string: "([^"]+)"\)!\)', links), [
+            ("Manage or cancel with Apple", "https://apps.apple.com/account/subscriptions"),
+            ("Request a refund from Apple", "https://reportaproblem.apple.com/"),
+        ])
+        self.assertNotIn("account.", links)
+        for block in ("private var beforeYouAsk", "private var storeReminder"):
+            self.assertIn("AppleBillingLinks()", deletion.split(block)[1].split("\n    }")[0])
+        self.assertIn("Deleting your account doesn’t stop a store subscription.", deletion)
+        for block in ("private func scheduled", "case .processing:"):
+            self.assertIn("storeReminder", deletion.split(block)[1].split("\n    }")[0])
+
     def test_the_lock_keeps_what_was_open(self):
         lock = (SWIFT / "Core/DeviceAppLock.swift").read_text()
         # Coming back from another app, the question "Did you send it?" and a form that is half done are still there.
@@ -88,6 +105,23 @@ class AppleSettingsTests(unittest.TestCase):
         window = (SWIFT / "Features/LockWindow.swift").read_text()
         self.assertIn("windowLevel = .alert + 1", window)
         self.assertIn("accessibilityElementsHidden = true", window)
+
+    def test_apple_takes_the_passcode_and_only_a_current_check_opens_vayad(self):
+        lock = (SWIFT / "Core/DeviceAppLock.swift").read_text()
+        controls = (SWIFT / "Features/LockPage.swift").read_text()
+        returning = (SWIFT / "Features/UnlockView.swift").read_text()
+        self.assertIn("Use device passcode", controls)
+        self.assertIn("Use Face ID", controls)
+        self.assertIn("Use Touch ID", controls)
+        self.assertIn("DeviceUnlockButtons(", returning)
+        self.assertNotRegex(controls + returning, r"SecureField|TextField|keyboardType|\.numberPad")
+        self.assertIn(".devicePasscode", lock)
+        self.assertIn("evaluateAccessControl(", lock)
+        self.assertIn("operation: .useItem", lock)
+        self.assertIn("evaluatePolicy(.deviceOwnerAuthentication,", lock)
+        self.assertIn("guard context === attempt", lock)
+        self.assertIn("context?.invalidate()", lock)
+        self.assertIn("guard let passed", returning)
 
     def test_setup_asks_for_the_name_once(self):
         setup = (SWIFT / "Features/BusinessSetup.swift").read_text()
@@ -128,8 +162,8 @@ class AppleSettingsTests(unittest.TestCase):
         topics = re.search(r"TOPICS = \[(.*?)\]", (WEB.parent / "help/helpTopics.ts").read_text())[1].replace("'", '"')
         self.assertIn(f"static let topics = [{topics}]", library)
         help_center, ours = (WEB.parent / "help/HelpCenter.tsx").read_text(), (SWIFT / "Features/HelpCenter.swift").read_text()
-        for words in ("Didn’t find it? Write to us and a person answers. Leave out passwords, codes and bank details.",
-                      "Try one word, like “PDF” or “reminder”. Or write to us below.", "Ask a person", "Report a problem", "Search help"):
+        for words in ("Everyone can report a problem or ask about account access, billing or privacy. Leave out passwords, codes and bank details.",
+                      "Try one word, like “PDF” or “reminder”. Or write to us below.", "Contact us", "Report a problem", "Search help"):
             self.assertIn(words, help_center)
             self.assertIn(words, ours)
 
@@ -140,7 +174,7 @@ class AppleSettingsTests(unittest.TestCase):
         words = [text for pair in re.findall(r"sub: '([^']+)',\s*text: '([^']+)'", ask) for text in pair]
         data = (WEB / "privacyRequestData.ts").read_text()
         for block in ("REQUEST_NAMES", "REQUEST_STATES"):
-            words += re.findall(r": '([^']+)'", re.search(rf"{block}[^=]*= \{{(.*?)\}}", data, re.S)[1])
+            words += re.findall(r": '([^']+)'", re.search(rf"{block}[^=]*= \{{(.*?)\}}", data, re.DOTALL)[1])
         self.assertGreater(len(words), 12)
         for text in words:
             self.assertIn(f'"{text}"', core)
@@ -154,6 +188,46 @@ class AppleSettingsTests(unittest.TestCase):
             words = re.sub(r"<[^>]+>|\{' '\}", "", text).strip().replace(
                 "If you pay through the App Store or Google Play, cancel there.", "If you pay through an app store, cancel in the store where you paid.")
             self.assertIn(words, ours)
+
+    def test_deletion_has_one_recovery_path_and_no_export_while_suspended(self):
+        page = (SWIFT / "Features/PrivacyCenter.swift").read_text()
+        requests = (SWIFT / "Features/PrivacyRequestViews.swift").read_text()
+        for words in ("Reactivate account", "Sign in again", "Delete account", "Keep my account", "30 days"):
+            self.assertIn(words, page)
+        self.assertIn("AppleDisconnectRow(", page)
+        self.assertNotIn("send(.deletion", page)
+        self.assertIn("SettingsDestination(page: .deleteAccount)", requests)
+        self.assertIn("if kind != .deletion", requests)
+        self.assertNotIn("account.deletionGrant ?? account.grant", requests)
+        self.assertIn("PersonalCopyButton(grant:", page)
+        self.assertNotIn("Everything else works until", page)
+
+    def test_add_account_screens_are_exported_from_the_isolated_simulator_only(self):
+        pictures = (SWIFT.parent / "VayadTests/SettingsScreensTests.swift").read_text()
+        exported = runpy.run_path(str(SWIFT.parent / "scripts/reader_screens.py"))["SCREENS"]
+        expected = {"account-free", "add-account", "add-account-dark", "add-account-large"}
+        self.assertEqual(set(exported.get("SettingsScreensTests/testAddingAnAccount", ())),
+                         {"settings-" + name for name in expected})
+        body = pictures.split("func testAddingAnAccount()", 1)[1].split("\n    }", 1)[0]
+        self.assertEqual(set(re.findall(r'picture\("([^"]+)"', body)), expected)
+        self.assertIn("AddAccountSheet(", body)
+        self.assertIn("account(paid: false)", body)
+
+    def test_recovery_screens_match_the_simulator_export_list(self):
+        pictures = (SWIFT.parent / "VayadTests/SettingsScreensTests.swift").read_text()
+        exported = runpy.run_path(str(SWIFT.parent / "scripts/reader_screens.py"))["SCREENS"]
+        cases = {
+            "testScheduledDeletion": {"recovery", "recovery-dark", "recovery-large", "recovery-small"},
+            "testOtherRecoveryStates": {"recovery-verify", "recovery-processing", "recovery-offline"},
+            "testAfterSchedulingDeletion": {"recovery-scheduled"},
+        }
+        for test, expected in cases.items():
+            self.assertIn(f"func {test}()", pictures)
+            body = pictures.split(f"func {test}()", 1)[1].split("\n    }", 1)[0]
+            self.assertEqual(set(re.findall(r'picture\("([^"]+)"', body)), expected)
+            self.assertEqual(set(exported[f"SettingsScreensTests/{test}"]), {"settings-" + name for name in expected})
+        self.assertIn('"/rest/v1/rpc/account_deletion_status"', pictures)
+        self.assertIn('"/rest/v1/rpc/schedule_account_deletion"', pictures)
 
     def test_setup_has_the_web_apps_steps_and_words(self):
         web = "".join((WEB.parent / f"onboarding/{name}.tsx").read_text() for name in ("Onboarding", "steps", "DeviceSetup", "DesignStep"))

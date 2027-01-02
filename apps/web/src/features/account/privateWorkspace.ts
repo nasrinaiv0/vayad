@@ -1,4 +1,6 @@
-import {android} from '../../utils/android';
+import {captureAddition, returnToAddition} from './addAccountReturn';
+import {android, androidSessionKey, androidStorage, isVaultBlocked, openAndroidProvider, cancelAndroidProvider, takeAndroidProvider} from '../../utils/android';
+import {accountStatus, type Suspended} from './recovery';
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {isAuthSessionMissingError, type AuthError, type Session, type User} from '@supabase/supabase-js';
 import {fixtureWorkspace, sessionRecordPresent, validSession, workspace} from '../../utils/supabase/client';
@@ -6,14 +8,14 @@ import {priceAtCurrencyPrecision, type Draft} from '../../lib/draft';
 import {currencyDigits, isDraftCurrency, isLegacyCurrency} from '../../lib/markets';
 import {isObject, observeSessionDenial} from '../../lib/api';
 import {storeBeforeLock} from '../../lib/deviceRecords';
-import {forgetAccounts, leaveForGood} from '../../lib/leftRecords';
+import {forgetAccount, leaveForGood} from '../../lib/leftRecords';
 import {assertPersonalSession, isUuid} from '../../lib/personalRecords';
 import {parseSignInReturn, signInFailure, type SignInReturn} from './signInReturn';
 export type {SignInReturn} from './signInReturn';
 
 /* Private, owner-scoped storage. Row-level security limits every query to the signed-in user. */
 
-function hasSecondFactor(session: Session): boolean {
+export function hasSecondFactor(session: Session): boolean {
   const encoded = session.access_token.split('.')[1];
   if (!encoded) return false;
   try {
@@ -23,7 +25,9 @@ function hasSecondFactor(session: Session): boolean {
 }
 
 /** Never mount owner data from a cookie alone. Ignore late checks after logout or account changes. */
-export function useWorkspaceIdentity() {
+export function useWorkspaceIdentity(signedOutPath = '/#signin') {
+  const [suspended,setSuspended] = useState<Suspended | null>(null);
+  const [ready,setReady] = useState(false);
   const accepted = useRef<Session | null>(null);
   const hasCurrentSession = useCallback((owner: string) => validSession(accepted.current, owner), []);
   const [session, setSession] = useState<Session | null>(null);
@@ -37,7 +41,7 @@ export function useWorkspaceIdentity() {
     let expiry: number | undefined;
     let denied: string | undefined;
     let verifying: string | undefined;
-    const stopObserving = observeSessionDenial(token => {
+    const stopObserving = observeSessionDenial((token,status) => {
       if (fixtureWorkspace || (accepted.current?.access_token !== token && verifying !== token)) return;
       // The SDK may already be using a replacement token before getUser
       // completes. Lock the editor immediately in either case. Only invalidate
@@ -51,12 +55,13 @@ export function useWorkspaceIdentity() {
       storeBeforeLock();
       accepted.current = null;
       setUnavailable('denied');
+      if (status === 423) location.reload();
     });
     function accept(next: Session | null) {
       verifying = undefined;
       window.clearTimeout(expiry);
       accepted.current = next;
-      if (next) setRejection(0);
+      if (next) setRejection(0); else { setSuspended(null); setReady(false); }
       setSession(next);
       setResolved(true);
       denied = undefined;
@@ -69,7 +74,7 @@ export function useWorkspaceIdentity() {
       window.clearTimeout(expiry);
       if (!sessionRecordPresent()) {
         generation++;
-        history.replaceState(null, '', '/#signin');
+        history.replaceState(null, '', signedOutPath);
         accept(null);
         return;
       }
@@ -94,7 +99,7 @@ export function useWorkspaceIdentity() {
           // deletion retry in existing-account mode until the owner logs out.
           const retryDeletion = !accepted.current && location.hash === '#settings/delete';
           accept(null);
-          if (!fixtureWorkspace && !retryDeletion) history.replaceState(null, '', '/#signin');
+          if (!fixtureWorkspace && !retryDeletion) history.replaceState(null, '', signedOutPath);
         } else void signInRedirect.then(() => { if (current === generation) accept(null); });
         return;
       }
@@ -111,8 +116,11 @@ export function useWorkspaceIdentity() {
       // Do not hold the Supabase auth callback lock during network I/O.
       void Promise.resolve().then(async () => {
         const {data, error} = await client.auth.getUser(next.access_token);
-        // Someone ended this sign-in on purpose, from another device. The SDK has signed out by now.
-        if (isAuthSessionMissingError(error) && !accepted.current) forgetAccounts();
+        // A remote revocation emits SIGNED_OUT inside getUser. Only that immediate
+        // transition can remove the revoked owner's records, never a later login.
+        if (isAuthSessionMissingError(error) && generation === current + 1 && !accepted.current && !verifying) {
+          forgetAccount(next.user.id);
+        }
         if (generation !== current) return;
         if (error || !data.user || data.user.is_anonymous || data.user.id !== next.user?.id) {
           if (error && error.status !== 401 && error.status !== 403 && error.status !== 404) throw error;
@@ -120,12 +128,28 @@ export function useWorkspaceIdentity() {
           // every denial a fresh form even when the loading view never mounted.
           setRejection(current);
           // The account is gone, so nobody can come back for its records.
-          if (error?.code === 'user_not_found') forgetAccounts();
+          if (error?.code === 'user_not_found') forgetAccount(next.user.id);
           accept(null);
           await client.auth.signOut({scope:'local'});
           return;
         }
-        accept({...next, user:data.user});
+        let grant = next;
+        // Supabase can emit the raw MFA response without the expiry that it
+        // persisted. Only accept the matching saved grant, never extend it.
+        if (event === 'MFA_CHALLENGE_VERIFIED' && !next.expires_at) {
+          const saved = (await client.auth.getSession()).data.session;
+          if (generation !== current) return;
+          if (!validSession(saved, data.user.id) || saved.access_token !== next.access_token) throw new Error();
+          grant = saved;
+        }
+        const challenge = data.user.factors?.some(factor => factor.status === 'verified') && !hasSecondFactor(next);
+        const status = challenge ? null : await accountStatus(next.access_token);
+        if (generation !== current) return;
+        const locked = status && status.status !== 'active' ? status : null;
+        if (locked) forgetAccount(data.user.id);
+        setSuspended(locked);
+        setReady(status?.status === 'active' && status.ready);
+        accept({...grant, user:data.user});
       }).catch(() => {
         if (generation !== current) return;
         verifying = undefined;
@@ -148,10 +172,10 @@ export function useWorkspaceIdentity() {
       subscription.data.subscription.unsubscribe();
       window.removeEventListener('pageshow', restore);
     };
-  }, []);
+  }, [signedOutPath]);
   const user = session?.user ?? null;
   const challenge = session && user?.factors?.some(factor => factor.status === 'verified') && !hasSecondFactor(session);
-  return {hasCurrentSession, user: challenge ? null : user, challengeFor: challenge ? session.user.id : null, resolved, unavailable, rejection, setRejection};
+  return {hasCurrentSession, suspended, ready, user: challenge ? null : user, challengeFor: challenge ? session.user.id : null, resolved, unavailable, rejection, setRejection};
 }
 
 export const privateStorageConfigured = workspace !== null;
@@ -284,14 +308,22 @@ export async function saveDraft(owner: string, id: string, draft: Draft, signal:
   await assertPersonalSession(owner, signal);
 }
 
-/* ---- Passwordless sign-in: Apple, Google, or an emailed code/link ---------------------------------- */
+/* ---- Sign-in: providers and email codes ------------------------- */
 
 export type OAuthProvider = 'apple' | 'google';
 const returnUrl = () => window.location.origin + '/';
 
+/** Invalidate even a native result already in flight when Back or another method wins. */
+export async function cancelProviderAttempt() {
+  if (android) { androidAttempt++; await cancelAndroidProvider(); }
+}
+
 export async function signInWithProvider(provider: OAuthProvider): Promise<boolean> {
-  // The WebView has no verified external-browser return channel. Use email codes.
-  if (!workspace || android) return false;
+  if (!workspace || exchanging) return false;
+  if (android) {
+    androidAttempt++;
+    return openAndroidProvider(provider);
+  }
   const {error} = await workspace.auth.signInWithOAuth({provider, options: {
     redirectTo: returnUrl(), ...(provider === 'apple' ? {scopes: 'name email'} : {queryParams:{prompt:'select_account'}}),
   }});
@@ -318,7 +350,7 @@ function failureFrom(error: AuthError): EmailAuthFailure {
   }
 }
 
-function result(error: AuthError | null): EmailAuthResult {
+export function emailResult(error: AuthError | null): EmailAuthResult {
   if (!error) return {ok: true};
   const reason = failureFrom(error);
   // The code and status (no address, no message text) help diagnose delivery setup from the console.
@@ -329,15 +361,18 @@ function result(error: AuthError | null): EmailAuthResult {
 /** Sends a 6-digit code and a sign-in link; creates the account on first use. */
 export async function sendEmailCode(email: string, existingOnly = false): Promise<EmailAuthResult> {
   if (!workspace) return {ok: false, reason: 'disabled'};
+  if (exchanging) return {ok:false,reason:'unknown'};
+  if (android) androidAttempt++;
+  await cancelAndroidProvider();
   const {error} = await workspace.auth.signInWithOtp({email, options: {shouldCreateUser: !existingOnly, emailRedirectTo: returnUrl() + (existingOnly ? '?request=delete-account' : '')}});
-  return result(error);
+  return emailResult(error);
 }
 
 export async function verifyEmailCode(email: string, token: string): Promise<EmailAuthResult> {
   if (!workspace) return {ok: false, reason: 'disabled'};
   const {error} = await workspace.auth.verifyOtp({email, token, type: 'email'});
   if (error?.status === 403) return {ok: false, reason: 'code-wrong'};
-  return result(error);
+  return emailResult(error);
 }
 
 /** Apple, Google and email-link sign-ins come back with ?code= (PKCE). The client does not read URLs
@@ -346,6 +381,7 @@ async function completeSignInRedirect(): Promise<SignInReturn> {
   const parsed = parseSignInReturn(window.location.href);
   if (parsed.kind === 'none') return 'none';
   window.history.replaceState(window.history.state, '', window.location.origin + parsed.path);
+  if (captureAddition(parsed.kind==='code' ? parsed.code : null)) return 'none';
   if (parsed.kind !== 'code') return parsed.kind;
   try {
     if (workspace) {
@@ -361,15 +397,66 @@ async function completeSignInRedirect(): Promise<SignInReturn> {
   }
 }
 
+// Capacitor delivers the cold-start intent before React mounts and signals warm
+// returns without exposing any credential in a browser event or the WebView URL.
+let exchanging = false;
+// Native cancellation clears the verifier, but a bridge response can already be on its way.
+let androidAttempt = 0;
+async function completeAndroidReturn(attempt:number): Promise<SignInReturn> {
+  if (!workspace || !androidStorage || exchanging) return 'none';
+  const result = await takeAndroidProvider();
+  if (attempt !== androidAttempt || !result || (!result.retry && !result.code)) return 'none';
+  if (exchanging || location.hash==='#settings/delete') return 'none';
+  exchanging = true;
+  const key = androidSessionKey + '-code-verifier';
+  try {
+    const {data, error} = await workspace.auth.getSession();
+    if (attempt !== androidAttempt || isVaultBlocked() || error) return 'none';
+    if (data.session) {
+      if (validSession(data.session,data.session.user.id)) {
+        returnToAddition(data.session.user.id, result.code && result.verifier && /^[a-zA-Z0-9_-]{43}$/.test(result.verifier)
+          ? {code:result.code, verifier:result.verifier} : null);
+      }
+      return 'none';
+    }
+    if (!result.code || !result.verifier || !/^[a-zA-Z0-9_-]{43}$/.test(result.verifier)) return 'denied';
+    // Restore the SDK's in-memory PKCE slot only for this one native exchange.
+    await androidStorage.setItem(key, JSON.stringify(result.verifier));
+    const reply = await workspace.auth.exchangeCodeForSession(result.code);
+    if (reply.error) return signInFailure(reply.error.code);
+    return reply.data.session ? 'signed-in' : 'failed';
+  } finally {
+    await androidStorage.removeItem(key);
+    exchanging = false;
+  }
+}
+
+async function androidReturn(): Promise<SignInReturn> {
+  const attempt = androidAttempt;
+  const result = await completeAndroidReturn(attempt).catch(()=>'failed' as const);
+  if (attempt !== androidAttempt) return 'none';
+  if (result !== 'none' && result !== 'signed-in') {
+    if (!location.hash) history.replaceState(history.state, '', '/#signin');
+    window.dispatchEvent(new CustomEvent('vayadProviderFailed'));
+  }
+  return result;
+}
+
+if (android) window.addEventListener('vayadProviderReturn', () => void androidReturn());
+
 export const signInRedirect: Promise<SignInReturn> =
-  typeof window === 'undefined' ? Promise.resolve('none') : completeSignInRedirect().catch(() => 'failed' as const);
+  typeof window === 'undefined' ? Promise.resolve('none') : android ? androidReturn() : completeSignInRedirect().catch(() => 'failed' as const);
 
 /** Ends the sign-in. What the account keeps on this device stays, locked, for when the same person signs in again. */
 export async function endSignIn(): Promise<boolean> {
   if (!workspace) return false;
+  if (android) androidAttempt++;
   const {error} = await workspace.auth.signOut({scope: 'local'});
-  return !error;
+  return !error && !isVaultBlocked();
 }
 
 /** Logs out, and takes what the account keeps on this device. Every place that offers this says so first. */
-export const signOut = (): Promise<boolean> => leaveForGood(endSignIn);
+export const signOut = (owner: string): Promise<boolean> => leaveForGood(owner, endSignIn);
+
+/** Premium may remember a place, never a second credential or the outgoing workspace. */
+export const switchPremiumAccount = (owner: string): Promise<boolean> => leaveForGood(owner, endSignIn, true);

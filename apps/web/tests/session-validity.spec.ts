@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {answerSender, editLine, setDetails} from './helpers';
-import {prepare, identity} from './sessionFixture';
+import {prepare, identity, skipSetupToHome} from './sessionFixture';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
 
@@ -28,7 +28,7 @@ test('an expired account cannot keep editing offline while the provider retries 
   await page.clock.install({time:new Date('2026-12-21T02:15:00Z')});
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toBeVisible();
   await page.route('**/auth/v1/token**',route=>route.fulfill({status:503,json:{message:'Unavailable'}}));
@@ -41,7 +41,7 @@ test('an expired account cannot keep editing offline while the provider retries 
 test('clearing cookies blocks navigation and pending device writes without waiting for a refresh',async ({page})=>{
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto('/#settings/invoice-defaults');
   await page.getByLabel('Sender name').fill('Pending sender');
   await page.context().clearCookies();
@@ -55,7 +55,7 @@ test('clearing cookies blocks navigation and pending device writes without waiti
 test('a cleared browser session locks the editor on foregrounding, including a queued save',async ({page})=>{
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toBeVisible();
   await page.context().clearCookies();
@@ -65,7 +65,7 @@ test('a cleared browser session locks the editor on foregrounding, including a q
 });
 
 for(const problem of ['rejected','malformed','damaged','stalled'] as const) {
-  test('a '+problem+' Android vault read offers a reset and keeps public previews available',async ({page})=>{
+  test('a '+problem+' Android vault read offers a reset and keeps templates closed',async ({page})=>{
     const state={reset:false};
     await page.exposeFunction('readVault',()=>{
       if(state.reset)return {value:null};
@@ -85,8 +85,7 @@ for(const problem of ['rejected','malformed','damaged','stalled'] as const) {
     await expect(page.getByLabel('Email address')).toHaveCount(0);
     expect(state.reset).toBe(false);
     await page.getByRole('button',{name:'Vayad home'}).click();
-    await page.getByRole('button',{name:'Browse templates'}).click();
-    await expect(page.locator('.carousel-caption')).toContainText('Standard');
+    await expect(page.getByRole('button',{name:'Browse templates'})).toHaveCount(0);
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
     await page.getByRole('button',{name:'Reset saved sign-in'}).click();
     await page.getByRole('button',{name:'Cancel'}).click();
@@ -113,11 +112,13 @@ test('upgrading Android drops old Vayad cookies without adopting them or removin
   expect((await page.context().cookies()).map(c=>c.name).sort()).toEqual(['device-language','sb-another-app-auth-token']);
 });
 
-test('a successful refresh keeps the editor available beyond the previous expiry',async({page})=>{
+for (const delayed of [false,true]) test(delayed
+  ? 'a pending account check locks the editor at expiry and resumes after verification'
+  : 'a successful refresh keeps the editor available beyond the previous expiry',async({page})=>{
   await page.clock.install({time:new Date('2026-12-21T02:15:00Z')});
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto('/#invoices/new');
   await expect(page.locator('.bill-to')).toBeVisible();
   const user={id:identity(1),role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{}};
@@ -125,43 +126,78 @@ test('a successful refresh keeps the editor available beyond the previous expiry
   await page.route('**/auth/v1/token**',route=>route.fulfill({json:{
     user,access_token:refreshed,refresh_token:'next',token_type:'bearer',expires_in:3600,
   }}));
-  const verified=page.waitForResponse(r=>r.url().endsWith('/auth/v1/user')&&r.request().headers().authorization==='Bearer '+refreshed);
+  // getUser alone no longer unlocks the editor. Hold the second check explicitly
+  // to cover both sides of the old grant's expiry without racing the test clock.
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const check = '**/rpc/account_deletion_status';
+  const pending = page.waitForRequest(check);
+  const verified = page.waitForResponse(check);
+  await page.route(check, async route => {
+    expect(route.request().headers().authorization).toBe('Bearer '+refreshed);
+    if (delayed) await hold;
+    await route.fallback();
+  });
   await page.clock.fastForward(3_550_000);
-  await verified;
-  await page.clock.fastForward(70_000);
+  await pending;
+  if (delayed) {
+    // Resume after sleep without firing the 10-second request timeout.
+    await page.clock.setSystemTime(new Date("2026-12-21T03:16:00Z"));
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await expect(page.locator('.bill-to')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toContainText('verify your session');
+    release();
+  }
+  expect((await verified).ok()).toBe(true);
+  if (!delayed) await page.clock.fastForward(70_000);
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await expect(page.locator('.bill-to')).toBeVisible();
   await expect(page.getByText(/verify your session/)).toHaveCount(0);
 });
 
-test('retrying a temporary Android vault failure preserves the saved session',async({page})=>{
+for (const failure of ['restart', 'logout read', 'logout clear']) {
+test('retrying an Android vault failure preserves the saved session and its spot during ' + failure,async({page})=>{
   let value:string|null=null;
   let blocked=false;
   await page.exposeFunction('readSavedSignIn',()=>{
-    if(blocked)throw new Error('Locked');
+    if(blocked && failure !== 'logout clear')throw new Error('Locked');
     return {value};
   });
   await page.exposeFunction('writeSavedSignIn',(update:{value:string})=>{value=update.value;});
-  await page.exposeFunction('clearSavedSignIn',()=>{value=null;});
+  await page.exposeFunction('clearSavedSignIn',()=>{
+    if (blocked && failure === 'logout clear') throw new Error('Locked');
+    value=null;
+  });
   await page.addInitScript(()=>{
     const VayadSecureSession={read:Reflect.get(window,'readSavedSignIn'),write:Reflect.get(window,'writeSavedSignIn'),clear:Reflect.get(window,'clearSavedSignIn')};
     Object.assign(window,{Capacitor:{getPlatform:()=> 'android',Plugins:{VayadSecureSession}}});
   });
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
+  const records=()=>page.evaluate(id=>[localStorage.getItem('vayad.accountSlots.v1'),localStorage.getItem('vayad.record-version.'+id)],identity(1));
+  const before=await records();
+  expect(before.every(Boolean)).toBe(true);
   const saved=value;
   expect(saved).toBeTruthy();
-  blocked=true;
-  await page.goto('/#signin');
-  await page.reload();
+  if (failure === 'restart') {
+    blocked=true;
+    await page.goto('/#signin');
+    await page.reload();
+  } else {
+    await page.getByRole('banner').getByRole('button',{name:/account/i}).click();
+    blocked=true;
+    await page.getByRole('button',{name:'Log out',exact:true}).click();
+  }
   await expect(page.getByRole('alert')).toContainText('secure storage',{timeout:14500});
   expect(value).toEqual(saved);
+  expect(await records()).toEqual(before);
   blocked=false;
   await page.getByRole('button',{name:'Try again'}).click();
   await expect(page.locator('.app-header')).toBeVisible();
   expect(value).toEqual(saved);
 });
+}
 
 test('a rejected totals session closes an open editor, keeps what was typed and writes nothing afterwards',async({page})=>{
   const {login}=await prepare(page);
@@ -246,7 +282,7 @@ for (const denied of ['new','previous','late plan'] as const) {
   test('a '+denied+' session denial during refresh respects the newest verification',async({page})=>{
     const {login}=await prepare(page);
     await login();
-    await page.getByText('Skip for now').click();
+    await skipSetupToHome(page);
     await page.goto('/#invoices/new');
     await expect(page.locator('.bill-to')).toBeVisible();
     // Use the installed SDK with our isolated auth server. Control when the

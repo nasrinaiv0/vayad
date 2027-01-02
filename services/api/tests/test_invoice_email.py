@@ -30,7 +30,7 @@ from services.api.tests.test_design_pdf import content, solid_logo
 
 ENV = {"VAYAD_INVOICE_EMAIL_ENABLED": "1", "VAYAD_RESEND_API_KEY": "re_test_key_0000",
        "VAYAD_INVOICE_EMAIL_FROM": "invoices@example.test",
-       "VAYAD_MAILBOX_DATABASE_URL": "postgresql://vayad_mailbox_login.ref:x@db.fixture.example/fixtures"}
+       "VAYAD_MAILBOX_DATABASE_URL": "postgresql://vayad_mailbox_login.abcdefghijklmnopqrst:x@db.fixture.example/fixtures"}
 SPEC = BUILT_IN["emerald"]
 
 

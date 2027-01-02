@@ -51,12 +51,12 @@ test('help answers name available actions and contact support directly', async (
   await page.getByRole('searchbox',{name:'Search help'}).fill('sign in');
   await expect(page.locator('.help')).toContainText('code');
   await expect(page.locator('.help')).not.toContainText('Email and password today');
-  await expect(page.getByRole('link',{name:'Email support'})).toHaveAttribute('href',/^mailto:support@nasrinai\.com\?/);
+  await expect(page.getByRole('link',{name:'Account, billing or privacy'})).toHaveAttribute('href',/^mailto:support@nasrinai\.com\?/);
 });
 
 test('help answers stay closed until asked, by topic, and one match opens by itself', async ({page})=>{
   await page.goto('/#settings/help');
-  await expect(page.locator('.help').getByRole('heading',{level:2})).toHaveText(['Start','Invoices','Payments','Templates','Automation','Aries','Account & privacy','Ask a person']);
+  await expect(page.locator('.help').getByRole('heading',{level:2})).toHaveText(['Start','Invoices','Payments','Templates','Automation','Aries','Account & privacy','Contact us']);
   await expect(page.locator('.help details[open]')).toHaveCount(0);
   const answer=page.locator('.help details').filter({hasText:'How do I use a template?'});
   await answer.locator('summary').focus();
@@ -68,7 +68,7 @@ test('help answers stay closed until asked, by topic, and one match opens by its
   await expect(page.locator('.help details[open]')).toHaveCount(1);
   await page.getByRole('searchbox',{name:'Search help'}).fill('zebra');
   await expect(page.getByRole('heading',{name:'No answers for “zebra”'})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Email support'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Account, billing or privacy'})).toBeVisible();
 });
 
 test('the public reader has the same contact links and a working no-script switcher',async ({browser})=>{

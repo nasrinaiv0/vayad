@@ -19,9 +19,14 @@ import XCTest
             // A date the client chose says more than the next reminder.
             (#""pay_on":"2027-01-18","next_on":"2027-01-18","more_time_at":"2027-01-04T01:00:00Z""#, "Will pay Jan 18", .good),
             (#""problem":"unknown","pay_on":"2027-01-18""#, "A reminder may not have arrived. Check your Sent folder", .attention),
+            (#""status":"paused","reason":"unclear","problem":"unknown""#, "Paused. Check your Sent folder", .attention),
+            (#""status":"paused","reason":"person","problem":"unknown""#, "Paused. Check your Sent folder", .attention),
+            (#""status":"paused","reason":"unclear","problem":"check_failed""#, "Couldn’t finish the check. Paused", .attention),
+            (#""status":"paused","reason":"unclear","problem":"send_failed""#, "Couldn’t send. Paused", .attention),
             (#""status":"paused","reason":"paid","problem":"check_failed""#, "Reported as paid. Paused", .good),
             (#""status":"paused","reason":"stop""#, "They asked to stop. Paused", .attention),
-            (#""status":"ended","reason":"finished""#, "All reminders sent", .quiet)
+            (#""status":"ended","reason":"finished","problem":"unknown""#, "Follow-up ended. Check your Sent folder", .attention),
+            (#""status":"ended","reason":"finished""#, "Follow-up finished", .quiet)
         ]
         for (more, words, mood) in cases {
             let summary = try item(more).summary
@@ -36,6 +41,17 @@ import XCTest
         XCTAssertEqual(waiting.facts.last?.value, "Jan 4, 2027")
         // A paused one has no next reminder, whatever date is still stored.
         XCTAssertFalse(try item(#""status":"paused","reason":"person","next_on":"2027-01-14""#).facts.contains { $0.name == "Next reminder" })
+    }
+
+    func testAdviceMatchesTheReasonToPause() throws {
+        let refused = try item(#""status":"paused","reason":"refused""#)
+        XCTAssertTrue(refused.beforeContinuing?.contains("client’s address and your mailbox") == true)
+        let unknown = try item(#""status":"paused","reason":"unclear","problem":"unknown""#)
+        XCTAssertTrue(unknown.beforeContinuing?.contains("invoice and any replies") == true)
+        let stopped = try item(#""status":"paused","reason":"stop","problem":"check_failed""#)
+        XCTAssertTrue(stopped.beforeContinuing?.contains("changed their mind") == true)
+        XCTAssertNil(try item(#""status":"paused","reason":"person""#).beforeContinuing)
+        XCTAssertNil(try item(#""status":"ended","reason":"finished","problem":"unknown""#).beforeContinuing)
     }
 
     func testAMailboxMustWorkAndHaveAgreedToThePageOfToday() async throws {

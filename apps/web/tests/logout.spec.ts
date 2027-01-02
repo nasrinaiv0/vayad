@@ -23,6 +23,7 @@ async function signIn(page: Page, paid: boolean, keep: boolean) {
   await page.goto('/#home');
   await page.getByRole('banner').getByRole('button', {name: /account/i}).click();
   await expect(panel(page)).toBeVisible();
+  return login;
 }
 
 test('log out names what only this device holds, and changes nothing until the person agrees', async ({page}) => {
@@ -53,15 +54,33 @@ test('log out names what only this device holds, and changes nothing until the p
   expect(await page.evaluate(id => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter(key => key.includes(id)), identity(1))).toEqual([]);
 });
 
-test('switching to another account asks the same question, and Premium keeps what the account holds', async ({page}) => {
-  await signIn(page, true, true);
-  await panel(page).getByRole('button', {name: 'Use another account'}).click();
-  await expect(question(page).getByRole('listitem')).toHaveText(['Your open invoice']);
-  await expect(question(page)).toContainText('Everything saved to your account stays.');
+const switchQuestion=(page:Page)=>page.getByRole('dialog',{name:'Switch account?'});
+test('switching to another account asks before clearing, and Premium keeps what the account holds', async ({page}) => {
+  const login=await signIn(page, true, true);
+  await panel(page).getByRole('button', {name: 'Add another account'}).click();
+  await login(2);
+  await expect(switchQuestion(page).getByRole('listitem')).toHaveText(['Your open invoice']);
+  await expect(switchQuestion(page)).toContainText('Everything saved to your account stays.');
 });
 
 test('log out with nothing to lose asks nothing', async ({page}) => {
   await signIn(page, false, false);
   await panel(page).getByRole('button', {name: 'Log out'}).click();
   await expect(page.getByLabel('Email address')).toBeVisible();
+});
+
+test('Free switching keeps unsaved work until confirmation and opens a clean workspace', async ({page}) => {
+  const login=await signIn(page, false, true);
+  await panel(page).getByRole('button', {name:'Add another account'}).click();
+  await login(2);
+  await expect(switchQuestion(page)).toContainText('Your open invoice');
+  await switchQuestion(page).getByRole('button', {name:'Cancel'}).click();
+  await expect(panel(page)).toBeVisible();
+  expect(await stored(page,'draft')).toContain('River Lane Studio');
+  await panel(page).getByRole('button', {name:'Add another account'}).click();
+  await login(2);
+  await switchQuestion(page).getByRole('button', {name:'Switch and clear'}).click();
+  await expect(page.getByText('Skip for now')).toBeVisible();
+  expect(await stored(page,'draft')).toBeNull();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('vayad.accountSlots.v1')!).ids)).toHaveLength(1);
 });

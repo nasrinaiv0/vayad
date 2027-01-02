@@ -31,7 +31,9 @@ struct IntroCaption: Equatable {
         let words = line.text.split(separator: " ").map { word in
             let speaks = line.at + (line.until - line.at) * Double(before) / Double(length) - early
             before += word.count + 1
-            return Word(text: String(word), opacity: left * share(of: time - speaks, in: appears))
+            let progress = left * share(of: time - speaks, in: appears)
+            // A paused frame should never leave a word too dim to read on black.
+            return Word(text: String(word), opacity: progress > 0 ? 0.82 + 0.18 * progress : 0)
         }
         return IntroCaption(words: words, premium: kind == .line && scene.premium && place > 0 && scene.said[place - 1].text.hasPrefix(scene.title))
     }

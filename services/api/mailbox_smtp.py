@@ -24,7 +24,7 @@ OWN_NAME = "vayad.nasrinai.com"  # what Vayad calls itself to a mail server
 PORTS: Mapping[int, Literal["implicit", "starttls"]] = {465: "implicit", 587: "starttls"}
 HOST = re.compile(r"(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 PRIVATE_NAMES = (".local", ".localhost", ".internal", ".intranet", ".lan", ".home", ".corp", ".arpa")
-Outcome = Literal["accepted", "refused", "unknown"]
+Outcome = Literal["accepted", "refused", "unknown", "later", "bad_recipient"]
 
 
 class Unreachable(Exception):
@@ -134,7 +134,14 @@ def deliver(access: PasswordAccess, sender: str, recipient: str, message: bytes)
     except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused, smtplib.SMTPDataError) as error:
         log.info("mailbox refused a message (%s)", type(error).__name__)
         connection.close()
-        return "refused"
+        # SMTP 4xx explicitly rejects this attempt. A dropped connection is ambiguous.
+        if isinstance(error, smtplib.SMTPRecipientsRefused):
+            code, detail = error.recipients[recipient]
+            if 500 <= code < 600 and detail.split(maxsplit=1)[:1] == [b"5.1.1"]:
+                return "bad_recipient"  # RFC 3463, bad destination mailbox address
+        else:
+            code = error.smtp_code
+        return "later" if 400 <= code < 500 else "refused"
     except (smtplib.SMTPException, OSError) as error:
         log.warning("mailbox result unknown (%s)", type(error).__name__)
         connection.close()

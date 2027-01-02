@@ -1,9 +1,12 @@
 import {useState} from 'react';
-import {ChevronDown, Mail, TriangleAlert} from 'lucide-react';
+import {ChevronDown, LifeBuoy, Mail, TriangleAlert} from 'lucide-react';
 import {EmptyState, Icon, SearchField} from '../../components/ui/primitives';
 import {ReadingBody} from '../../components/ui/Reading';
 import type {Route} from '../../lib/router';
+import {usePremiumDesigns} from '../../lib/entitlement';
 import {supportEmail} from '../settings/supportEmail';
+import {openExternal} from '../share/handOver';
+import {useShareAccess} from '../share/shareAccess';
 import {findAnswers, type HelpAnswer} from './helpTopics';
 import './help.css';
 
@@ -25,16 +28,38 @@ export function HelpCenter({onOpen}: {onOpen: (route: Route) => void}) {
         <Answer key={answer.heading + String(searching && found === 1)} answer={answer} open={searching && found === 1} onOpen={onOpen}/>)}</div>
     </section>)}
     <section className="settings-group" aria-labelledby="help-person">
-      <h2 id="help-person">Ask a person</h2>
-      <div className="card panel-card">
-        <p>Didn’t find it? Write to us and a person answers. Leave out passwords, codes and bank details.</p>
-        <div className="button-row">
-          <a className="button primary" href={supportEmail('Vayad question')}><Icon as={Mail} size={17}/> Email support</a>
-          <button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'report'})}><Icon as={TriangleAlert} size={17}/> Report a problem</button>
-        </div>
-      </div>
+      <h2 id="help-person">Contact us</h2>
+      <ContactOptions onOpen={onOpen}/>
     </section>
   </div>;
+}
+
+/** Everyone keeps the public contact and reporting paths, even if a plan check fails. */
+export function ContactOptions({onOpen, settings = false}: {onOpen: (route: Route) => void; settings?: boolean}) {
+  const paid = usePremiumDesigns();
+  return <div className="card panel-card">
+    <p>Everyone can report a problem or ask about account access, billing or privacy. Leave out passwords, codes and bank details.</p>
+    {settings && <a className="support-contact" href="mailto:support@nasrinai.com">support@nasrinai.com</a>}
+    <div className="button-row">
+      {settings ? <button type="button" className="button secondary" onClick={() => onOpen({view:'settings', section:'help'})}><Icon as={LifeBuoy} size={17}/> Open Help Center</button> : <>
+        <a className="button secondary" href={supportEmail('Vayad account, billing or privacy')}><Icon as={Mail} size={17}/> Account, billing or privacy</a>
+        <button type="button" className="button secondary" onClick={() => onOpen({view:'settings', section:'report'})}><Icon as={TriangleAlert} size={17}/> Report a problem</button>
+      </>}
+    </div>
+    {paid && <PersonalizedSupport/>}
+  </div>;
+}
+
+function PersonalizedSupport() {
+  const {share, checking, message} = useShareAccess({open:true, version:'support', onStale:()=>{}});
+  const ask = () => share(async approved => {
+    await approved;
+    openExternal(supportEmail('Vayad personalized support'));
+  });
+  return <>
+    <div><button type="button" className="button primary" disabled={checking} onClick={() => void ask()}><Icon as={Mail} size={17}/> Personalized support</button></div>
+    <p role="status" className="field-hint">{message}</p>
+  </>;
 }
 
 function Answer({answer, open, onOpen}: {answer: HelpAnswer; open: boolean; onOpen: (route: Route) => void}) {

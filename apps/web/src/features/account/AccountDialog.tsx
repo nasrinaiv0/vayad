@@ -7,6 +7,7 @@ import {Avatar, Badge, Icon, Segmented} from '../../components/ui/primitives';
 import {useSubscription} from '../../lib/entitlement';
 import type {Route} from '../../lib/router';
 import {fixtureWorkspace} from '../../utils/supabase/client';
+import {AddAccount} from './AddAccount';
 import {AccountPanel} from './AccountPanel';
 import {LogoutDialog, useOnlyOnDevice} from './LogoutDialog';
 import {privateStorageConfigured, signOut} from './privateWorkspace';
@@ -35,19 +36,22 @@ export function AccountDialog({open, onClose, user, demoAvailable, active, onSwi
   const [clears, setClears] = useState<readonly string[]>([]);
   const onlyOnDevice = useOnlyOnDevice(user?.id);
   async function logout() {
+    if (!user) return;
     const records = onlyOnDevice();
     if (records.length) { setClears(records); return; }
     setBusy(true);
-    const ok = await signOut().catch(() => false);
+    const ok = await signOut(user.id).catch(() => false);
     setBusy(false);
     if (!ok) { setMessage('Sign-out failed. Try again.'); return; }
     onClose();
   }
 
-  if (clears.length) return <LogoutDialog clears={clears} onBack={() => setClears([])} onClose={onClose}
+  if (user && clears.length) return <LogoutDialog owner={user.id} clears={clears} onBack={() => setClears([])} onClose={onClose}
     onOpenDraft={() => { onClose(); onOpen({view: 'invoice-editor'}); }}/>;
+  if (user && !fixtureWorkspace && signingIn) return <AddAccount owner={user.id} paid={paid} back={()=>setSigningIn(false)} close={onClose}
+    openDraft={()=>{onClose();onOpen({view:'invoice-editor'});}}/>;
   if (user && !fixtureWorkspace) return <AccountPanel user={user} paid={paid} busy={busy} message={message}
-    logout={() => void logout()} close={onClose} open={route=>{onClose(); onOpen(route);}}/>;
+    logout={() => void logout()} switchAccount={() => { setMessage(''); setSigningIn(true); }} close={onClose} open={route=>{onClose(); onOpen(route);}}/>;
 
   return <Dialog open={open} onClose={() => { setMessage(''); setSigningIn(startWithSignIn); onClose(); }} title={signingIn ? 'Sign in to Vayad' : 'Switch account'} busy={busy} size="sm"
     onBack={signingIn && !startWithSignIn ? () => setSigningIn(false) : undefined}>

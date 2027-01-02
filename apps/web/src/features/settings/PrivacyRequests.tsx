@@ -14,7 +14,7 @@ import './privacyRequests.css';
 export function DeletionPage({user}: {user: User}) {
   const [failed, setFailed] = useState(false);
   const logout = async () => {
-    if (!await signOut().catch(() => false)) setFailed(true);
+    if (!await signOut(user.id).catch(() => false)) setFailed(true);
   };
   return <main className="content full-screen">
     <div className="deletion-review panel-stack">

@@ -16,6 +16,7 @@ async function auth(page: Page) {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/v1/token' || path === '/auth/v1/verify') return route.fulfill({json:{
       access_token:token,refresh_token:'fixture',expires_in:3600,token_type:'bearer',user}});
+    if (path === '/rest/v1/rpc/account_deletion_status') return route.fulfill({json: {status:'active',ready:false,can_reactivate:false,delete_at:null,request_id:null}});
     if (path === '/auth/v1/user') return route.fulfill({json:user});
     if (path === '/auth/v1/logout') return route.fulfill({status:503,json:{message:'Unavailable'}});
     return route.fulfill({json:path.startsWith('/rest/')?[]:{}});

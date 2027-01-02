@@ -8,23 +8,18 @@
   position: fixed; inset: 0; z-index: 60; box-sizing: border-box; overflow: hidden; overflow: clip; color-scheme: dark; isolation: isolate;
   display: grid; grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); row-gap: clamp(8px, 1.8dvh, 20px);
   padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-  background: var(--stage); color: var(--lit); outline: none; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  background: var(--stage); color: var(--lit); outline: none; touch-action: pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
 /* A phone colours its status bar, and what shows when the page is pulled down, from the page itself. */
 html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving])) { background: #000; }
 .film-house { position: absolute; inset: 0; z-index: -1; background: var(--stage); }
 
-/* A picture on the move stays behind the words and controls. */
-.film-top, .film-copy, .film-controls { position: relative; z-index: 1; }
-.film-top { display: grid; gap: 4px; justify-items: end; }
-.film-progress { display: flex; gap: 5px; width: 100%; margin: 0; padding: 0; list-style: none; }
-.film-progress li { flex: 1; height: 3px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / .24); }
-.film-progress li[data-seen], .film-progress i { background: var(--lit); }
+/* A picture on the move stays behind the captions. */
+.film-top, .film-copy, .film-hint { position: relative; z-index: 1; }
+.film-progress { display: flex; gap: 5px; width: 100%; }
+.film-progress > span { flex: 1; height: 3px; border-radius: 3px; overflow: hidden; background: rgb(255 255 255 / .24); }
+.film-progress > span[data-seen], .film-progress i { background: var(--lit); }
 .film-progress i { display: block; height: 100%; border-radius: inherit; transform-origin: 0 50%; }
-:where(.film) button { font: inherit; font-weight: var(--weight-action); color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
-.film button:focus-visible { outline: 2px solid var(--lemon); outline-offset: 2px; }
-.film-skip { min-height: 44px; margin-right: -12px; padding: 0 12px; border-radius: 22px; background: none; font-size: var(--action-size); color: var(--soft); }
-
 /* Every sentence keeps its room, so the picture has the same size from the first word to the last. */
 .film-copy { display: grid; justify-self: center; justify-items: center; text-align: center; width: 100%; max-width: 30rem; }
 .film-spoken, .film-text { grid-area: 1 / 1; }
@@ -36,23 +31,14 @@ html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving
 .film-spoken span > span { display: inline-block; }
 .film-tag { display: inline-block; margin-right: .55em; padding: 0 .6em; border-radius: 99px; background: var(--lemon); color: #1c1a03; font-size: .78em; font-weight: 700; line-height: 1.7; vertical-align: .06em; }
 /* The words appear as they are spoken. Someone who steps from picture to picture, and a screen reader, gets a scene's words at once. */
-.film:is([data-mode='still'], [data-mode='waiting']) .film-spoken { visibility: hidden; }
+.film:is([data-mode='still'], :not([data-moves])) .film-spoken { visibility: hidden; }
 .film[data-mode='winding'] .film-spoken { opacity: 0; }
-.film-hello { align-self: center; }
 .film-now { grid-area: 1 / 1; display: grid; }
-.film:not([data-mode='still']) .film-now { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.film[data-moves]:not([data-mode='still']) .film-now { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-.film-controls { display: flex; gap: 10px; width: 100%; max-width: 440px; justify-self: center; }
-.film-round { display: grid; place-items: center; flex: none; width: 52px; height: 52px; padding: 0; border-radius: 50%; background: rgb(255 255 255 / .13); transition: transform var(--dur) var(--ease-spring), opacity var(--dur); }
-/* A solid loudspeaker beside the solid pause and play. */
-:is(.film-sound, .film-next) svg path:first-child { fill: currentColor; }
-.film-round:disabled { opacity: .38; cursor: default; }
-.film-next, .film-quiet { display: flex; align-items: center; justify-content: center; gap: .5em; min-height: 52px; border-radius: 26px; font-size: 1.0625rem; }
-.film-next { flex: 1; min-width: 0; padding: 0 12px; background: var(--lemon); color: #1c1a03; font-weight: 700; transition: transform var(--dur) var(--ease-spring); }
-.film-quiet { padding: 0 14px; background: none; color: var(--soft); }
-.film :is(.film-round, .film-next):active:not(:disabled) { transform: scale(.97); }
-/* Reachable by keyboard and screen reader; a tap on the left or a swipe does the same. Without motion there is no pause, so it takes that place. */
-.film[data-moves] .film-back:not(:focus-visible) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.film-hint { text-align: center; font-size: .8125rem; color: var(--soft); line-height: 1.4; }
+.film-hint:not([data-show]) { opacity: 0; }
+.film[data-moves] .film-hint { transition: opacity 280ms ease; }
 
 /* ---- The stage: 36 by 42 units, as large as the space allows ------------------------------------------- */
 .film-view { container-type: size; display: grid; place-items: center; min-height: 0; margin-inline: -20px; }
@@ -112,20 +98,21 @@ html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving
   .film-copy { grid-area: 3 / 1; justify-self: start; justify-items: start; text-align: start; }
   :is(.film-title, .film-text h1) { font-size: clamp(1.7rem, min(5vw, 11dvh), 4.6rem); }
   :is(.film-line, .film-text p) { margin-inline: 0; }
-  .film-controls { grid-area: 4 / 1; justify-self: start; max-width: 340px; margin-top: clamp(4px, 2dvh, 20px); }
+  .film-hint { grid-area: 4 / 1; text-align: start; }
 }
-@media (max-height: 520px) { .film { row-gap: 4px; padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); } .film-round, .film-next { height: 46px; min-height: 46px; } .film-round { width: 46px; } }
-/* A small phone on its side: six lines of words and both buttons share 260 px. */
+@media (max-height: 520px) { .film { row-gap: 4px; padding-block: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); } }
+/* A small phone on its side: six lines of words and the gesture hint share 260 px. */
 @media (max-height: 340px) { :is(.film-line, .film-text p) { font-size: max(14px, .9375rem); line-height: 1.4; } }
 
-@media (forced-colors: active) { .film-round, .film-next, .film-quiet, .film-skip { outline: 1px solid ButtonText; } }
 @media print { .film { display: none; } }
 
 /* ---- The clock ------------------------------------------------------------------------------------------- */
 .film-progress i { animation: film-time var(--take) linear var(--at) both; }
 .film-spoken span > span { animation: word-in 420ms cubic-bezier(.2, .8, .3, 1) backwards; }
-.film-spoken p { animation: film-out 240ms ease var(--out) forwards; }
-.film-spoken .film-tag { animation: film-in 300ms ease var(--in) backwards; }
+/* The next caption starts 200ms after this one begins to leave. Use the base
+   opacity once it finishes, without relying on a step at exactly 100%. */
+.film-spoken p { opacity: 0; animation: film-out 180ms ease var(--out) backwards; }
+.film-spoken .film-tag { animation: word-in 300ms ease var(--in) backwards; }
 
 .film-set {
   --spring: cubic-bezier(.34, 1.5, .64, 1);
@@ -170,13 +157,12 @@ html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving
   & .fold-half::after { animation: film-show 800ms ease calc(var(--fold) + .2s) forwards; }
 }
 
-/* What lives by itself, also before the film starts. */
+/* The opening iris and the breathing fox have their own clocks. */
 .film[data-moves] {
   /* The page's own colour stays under the opening circle until the stage covers it. */
   &::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--canvas); opacity: 0; animation: film-ground 900ms step-end backwards; }
   & .film-house { animation: house-lights 900ms cubic-bezier(.6, 0, .2, 1) backwards; }
   & .film-hop > div { animation: fox-breathe 3.4s ease-in-out infinite; }
-  & :is(.film-skip, .film-controls, .film-hello) { animation: film-in 500ms ease 500ms backwards; }
   &:is([data-mode='held'], [data-mode='still']) .film-hop > div { animation-play-state: paused; }
 }
 
@@ -190,11 +176,15 @@ html:has(> body > .film:not([data-leaving])), body:has(> .film:not([data-leaving
 @keyframes iris-out { from { clip-path: circle(125% at 50% 42%); } to { clip-path: circle(0% at 50% 42%); } }
 @keyframes film-time { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes film-in { from { opacity: 0; } }
-@keyframes film-out { to { opacity: 0; } }
+/* Keep words readable if the viewer pauses during a transition. */
+@keyframes film-out { from { opacity: 1; } to { opacity: .82; } }
 @keyframes film-hide { to { opacity: 0; } }
 @keyframes film-show { to { opacity: 1; } }
 @keyframes film-rise { from { opacity: 0; transform: translateY(1.4em); } }
-@keyframes word-in { from { opacity: 0; transform: translateY(.4em); } }
+@keyframes word-in {
+  from { opacity: 0; transform: translateY(.4em); animation-timing-function: step-end; }
+  1% { opacity: .82; transform: translateY(.4em); }
+}
 @keyframes film-sway {
   from { transform: rotateX(.7deg) rotateY(-1deg); } 13% { transform: rotateX(-.5deg) rotateY(.8deg); } 29% { transform: rotateX(.4deg) rotateY(1.2deg); } 44% { transform: rotateX(-.6deg) rotateY(-.7deg); }
   61% { transform: rotateX(.3deg) rotateY(-1.1deg); } 78% { transform: rotateX(-.4deg) rotateY(.6deg); } to { transform: rotateX(.3deg) rotateY(-.4deg); }

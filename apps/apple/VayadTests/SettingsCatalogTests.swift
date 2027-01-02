@@ -28,6 +28,8 @@ final class SettingsCatalogTests: XCTestCase {
     func testEverydayWordsFindTheirPage() {
         XCTAssertEqual(pages("logo"), [.logOut, .business], "The start of a word is enough, as in the web app")
         XCTAssertEqual(pages("dark"), [.appearance])
+        XCTAssertEqual(pages("weather", .init(premium: false)), [.appearance])
+        XCTAssertEqual(pages("location background"), [.appearance])
         XCTAssertEqual(pages("how do I change my currency?"), [.region])
         XCTAssertEqual(pages("qr code"), [.paymentMethods])
         XCTAssertEqual(pages("refunds"), [.wording])
@@ -48,6 +50,7 @@ final class SettingsCatalogTests: XCTestCase {
             SettingsSearch.find(question).flatMap(\.matches).first { $0.page == page }?.part
         }
         XCTAssertEqual(part("theme", .appearance), "Theme")
+        XCTAssertEqual(part("weather", .appearance), "Local weather")
         XCTAssertEqual(part("due soon", .notifications), "Due soon")
         XCTAssertEqual(part("report", .support), "Report a problem")
         XCTAssertEqual(part("payment terms", .invoiceDefaults), "Payment terms")

@@ -209,3 +209,28 @@ def test_apples_answer_returns_to_the_deletion_page_only(query: dict[str, str], 
     address = urlsplit(answer.headers["location"])
     assert (address.scheme, address.netloc, address.path, address.fragment) == ("", "", "/", "settings/delete")
     assert dict(parse_qsl(address.query)) == result
+
+
+def test_suspended_person_can_only_complete_apple_disconnect(
+    api: tuple[TestClient, dict[str, str], Mock, Mock], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, headers, db, _ = api
+    resolver = auth.SupabaseMembershipResolver("project.example", "fixture")
+    monkeypatch.setattr(app.state, "membership_resolver", resolver)
+    lookup = Mock(return_value=(200, ["deleting", False]))
+    monkeypatch.setattr(auth.SupabaseMembershipResolver, "_lookup", lookup)
+    for path in ("/api/v1/capabilities", "/api/v1/personal/summary", PATH + "/callback"):
+        reply = client.get(path, headers=headers)
+        assert reply.status_code == 423
+    assert lookup.call_count == 3
+    assert client.get(PATH, headers=headers).status_code == 200
+    assert client.post(PATH, json=BODY, headers=headers).status_code == 200
+    db.execute.assert_called_once()
+    assert client.get(PATH, headers=headers | {"X-Vayad-Workspace": WORKSPACE_ID}).status_code == 503
+    lookup.return_value = (200, ["deleting", 0])
+    assert client.get(PATH, headers=headers).status_code == 503
+
+
+def test_invalid_characters_in_apple_grant_key_disable_setup(configured: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("VAYAD_APPLE_GRANT_KEY", "!!!!" + base64.urlsafe_b64encode(b"k" * 32).decode())
+    assert apple_deletion_setup() is None

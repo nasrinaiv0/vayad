@@ -4,6 +4,11 @@ declare
   invoice constant uuid := '98700000-0000-4000-8000-000000000020';
 begin
   if (select count(*) from public.payments p where (p.workspace_id,p.invoice_id) = (ws,invoice)) <> 2
+    or (select count(*) from vayad_private.group_sandbox_checkouts c join public.payments p
+          on p.provider_payment_id=c.settled_payment_key and p.workspace_id=c.workspace_id
+          where c.workspace_id=ws and p.invoice_id=invoice) <> 2
+    or (select count(*) from public.audit_events a where a.workspace_id=ws
+          and a.action='payment.sandbox_review' and a.detail->>'event_key' ~ '^[0-9a-f]{64}$') <> 2
     or (select sum(a.amount_minor) from public.payment_allocations a where (a.workspace_id,a.invoice_id) = (ws,invoice)) <> 30000
     or (select sum(a.excess_minor) from public.payment_allocations a where (a.workspace_id,a.invoice_id) = (ws,invoice)) <> 10000
     or (select count(*) from public.automation_jobs j where j.invoice_id=invoice and j.state='cancelled' and j.reason='paid') <> 3

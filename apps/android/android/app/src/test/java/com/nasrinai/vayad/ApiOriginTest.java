@@ -6,6 +6,18 @@ import org.junit.Test;
 
 public class ApiOriginTest {
     @Test
+    public void onlyTheBundledAppMayUseWeatherOrCheckout() {
+        assertTrue(ApiOrigin.appPage("https://vayad.nasrinai.com/#settings/theme"));
+        assertTrue(ApiOrigin.appPage("https://vayad.nasrinai.com/index.html#home"));
+        for (String page : new String[]{null, "", "http://vayad.nasrinai.com/", "https://vayad.nasrinai.com:1234/",
+                "https://vayad.nasrinai.com.wrong.test/", "https://vayad.nasrinai.com@wrong.test/",
+                "https://vayad.nasrinai.com/privacy", "https://vayad.nasrinai.com/support#settings/theme",
+                "https://vayad.nasrinai.com/api/v1/store/catalog", "file:///index.html"}) {
+            assertFalse(ApiOrigin.appPage(page));
+        }
+    }
+
+    @Test
     public void onlyExactFirstPartyDocumentsUsePackagedHtml() {
         for (String page : new String[]{"terms", "privacy", "retention", "support", "delete-account"}) {
             org.junit.Assert.assertEquals("public/" + page + "/index.html",

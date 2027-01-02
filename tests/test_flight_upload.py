@@ -38,6 +38,7 @@ cp "$RUNNER_TEMP/device.ipa" "$2/Vayad.ipa"
 [[ $7 == --apiKey && $8 == "$APP_STORE_CONNECT_KEY_ID" && $9 == --apiIssuer && ${10} == "$APP_STORE_CONNECT_ISSUER_ID" ]]
 [[ -s "$API_PRIVATE_KEYS_DIR/AuthKey_$8.p8" && -z ${APP_STORE_CONNECT_PRIVATE_KEY:-} ]]
 printf '%s %s\\n' "$2" "$(shasum -a 256 "$4")" >> "$RUNNER_TEMP/calls"
+if [[ $2 == --upload-app && $MODE == disconnected ]]; then exit 1; fi
 if [[ $2 == --validate-app ]]; then
   case $MODE in
     denied) exit 2 ;;
@@ -59,8 +60,12 @@ fi
         return result, calls
 
     def test_same_ipa_is_exported_once_checked_validated_and_delivered(self):
-        result, calls = self.attempt()
+        outputs, summary = self.root / "outputs", self.root / "summary"
+        result, calls = self.attempt(GITHUB_OUTPUT=str(outputs), GITHUB_STEP_SUMMARY=str(summary), GITHUB_SHA="a" * 40)
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(outputs.read_text(), "version=0.1.0\nbuild=107.1\n")
+        self.assertIn("a" * 40, summary.read_text())
+        self.assertIn(calls[2].split()[1], summary.read_text())
         self.assertEqual([call.split()[0] for call in calls], ["export", "--validate-app", "--upload-app"])
         self.assertEqual(calls[1].split(maxsplit=1)[1], calls[2].split(maxsplit=1)[1])
         self.assertIn(calls[2].split()[1], result.stdout)
@@ -68,10 +73,19 @@ fi
     def test_validation_failure_or_changed_file_never_uploads(self):
         for reason in ("denied", "changed"):
             with self.subTest(reason=reason):
-                result, calls = self.attempt(reason)
+                outputs = self.root / "outputs"
+                result, calls = self.attempt(reason, GITHUB_OUTPUT=str(outputs))
                 self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(outputs.exists())
                 self.assertEqual([call.split()[0] for call in calls], ["export", "--validate-app"])
                 self.log.unlink()
+
+    def test_a_lost_upload_response_cannot_publish_a_receipt_or_try_again(self):
+        outputs = self.root / "outputs"
+        result, calls = self.attempt("disconnected", GITHUB_OUTPUT=str(outputs))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual([call.split()[0] for call in calls], ["export", "--validate-app", "--upload-app"])
+        self.assertFalse(outputs.exists())
 
     def test_wrong_public_configuration_stops_before_apple(self):
         update(self.package.app / "Info.plist", VayadAuthKey="wrong")

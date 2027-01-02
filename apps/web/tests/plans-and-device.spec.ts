@@ -1,7 +1,7 @@
 import {invoices, keepBook} from './invoiceBook';
-import {prepare,identity} from './sessionFixture';
+import {prepare,identity,skipSetupToHome} from './sessionFixture';
 import {expect, test} from '@playwright/test';
-import {answerSender, editLine, reviewPage} from './helpers';
+import {answerSender, editLine, reviewPage, setDetails} from './helpers';
 import AxeBuilder from '@axe-core/playwright';
 
 test.use({baseURL:'http://127.0.0.1:4174',viewport:{width:390,height:844}});
@@ -181,7 +181,7 @@ test('Free can import spreadsheet rows without an AI analysis action', async ({p
   expect(requests).toEqual([]);
 });
 
-test('Free has one account slot, no switch action and no credentials after logout',async ({page})=>{
+test('Free releases its one account spot after logout and accepts a different login',async ({page})=>{
   const {login}=await prepare(page);
   await login();
   await page.getByText('Skip for now').click();
@@ -189,51 +189,77 @@ test('Free has one account slot, no switch action and no credentials after logou
   const panel=page.getByRole('dialog',{name:'Your account'});
   await expect(panel.getByText('River Lane')).toBeVisible();
   await expect(panel.getByText('Free', {exact:true})).toBeVisible();
-  await expect(panel.getByRole('button',{name:'Use another account'})).toHaveCount(0);
+  await expect(panel.getByRole('button',{name:'Add another account'})).toBeVisible();
   await expect(panel.getByRole('button',{name:'Security'})).toBeVisible();
   expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
   await panel.getByRole('button',{name:'Log out'}).click();
   await expect(page.getByLabel('Email address')).toBeEditable();
   expect((await page.context().cookies()).some(cookie=>cookie.name.includes('auth-token'))).toBe(false);
   expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('person1@');
+  expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
   await login(2);
-  await expect(page.getByText(/one account on this device/i)).toBeVisible();
-  await expect(page.locator('.signin-celebration')).toHaveCount(0);
-  await expect(page.locator('.app-header')).toHaveCount(0);
+  await page.getByText('Skip for now').click();
+  await page.locator('.profile').click();
+  await expect(page.getByText('person2@example.test',{exact:true})).toBeVisible();
+  await expect(page.getByText('person1@example.test',{exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Add another account'}).click();
+  await login(3);
+  await page.getByRole('button',{name:'Switch account',exact:true}).click();
+  await expect(page.getByText('Skip for now')).toBeVisible();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('vayad.accountSlots.v1')!).ids)).toHaveLength(1);
 });
 
-test('a second paid account cannot reuse that slot after downgrading to Free',async ({page})=>{
+test('a second Premium account keeps its own invoice and one spot through downgrade and upgrade',async ({page})=>{
   const {login,setPaid}=await prepare(page,true);
   for (const n of [1,2]) {
     await login(n);
-    await page.getByText('Skip for now').click();
+    if(n>1) await page.getByRole('button',{name:'Switch account',exact:true}).click();
+    await skipSetupToHome(page);
     await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
     if (n===1) {
       await page.locator('.profile').click();
-      await page.getByRole('button',{name:'Use another account'}).click();
+      await page.getByRole('button',{name:'Add another account'}).click();
     }
   }
+  await page.goto('/#invoices/new');
+  await setDetails(page,{client:'My private invoice'});
+  const draft=()=>page.evaluate(id=>localStorage.getItem('vayad.draft.'+id),identity(2));
+  await expect.poll(draft).toContain('My private invoice');
+  const slots=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('vayad.accountSlots.v1')!));
+  const before=await slots();
+  expect(before.ids).toHaveLength(2);
   setPaid(false);
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect.poll(slots).toMatchObject({ids:[before.active],active:before.active});
+  await expect(page.locator('.bill-to')).toContainText('My private invoice');
+  await page.context().clearCookies();
+  await page.goto('/#signin');
+  await page.reload();
+  await login(1);
   await expect(page.getByText(/one account on this device/i)).toBeVisible();
   await expect(page.locator('.app-header')).toHaveCount(0);
-  // This account was open here before, so its records are on this device and leaving asks first.
   await page.getByRole('button',{name:'Use another account'}).click();
-  await page.getByRole('dialog').getByRole('button',{name:'Log out and clear'}).click();
-  await login(1);
+  expect(await draft()).toContain('My private invoice');
+  await login(2);
   await expect(page.locator('.app-header')).toBeVisible();
   await expect(page.getByLabel('Ask AI or create an invoice')).toHaveCount(0);
+  setPaid(true);
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to')).toContainText('My private invoice');
 });
 
 test('a failed plan check never shows a paid account the Free device limit or closes an open workspace',async ({page})=>{
   const {login}=await prepare(page,true);
   for (const n of [1,2]) {
     await login(n);
+    if(n>1) await page.getByRole('button',{name:'Switch account',exact:true}).click();
     await page.getByText('Skip for now').click();
     await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
     if (n===1) {
       await page.locator('.profile').click();
-      await page.getByRole('button',{name:'Use another account'}).click();
+      await page.getByRole('button',{name:'Add another account'}).click();
     }
   }
   // Second account open; the background recheck fails (e.g. the phone returns without signal).
@@ -300,19 +326,46 @@ test('a malformed plan response cannot claim a device slot',async ({page})=>{
   expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
 });
 
-test('paid generally allows three separate identities and never a fourth',async ({page})=>{
+test('returning sign-in focuses Home and leaves the account button reachable',async ({page})=>{
+  const {login}=await prepare(page,true);
+  // A returning person has already seen setup. Nothing else moves focus after the code field disappears.
+  await page.evaluate(id=>sessionStorage.setItem('vayad.onboarding.offered.'+id,'1'),identity(1));
+  await login();
+  await expect(page.getByRole('heading',{name:'Home',level:1,exact:true})).toBeVisible();
+  await expect(page.locator('main#content')).toBeFocused();
+  await page.getByRole('banner').getByRole('button',{name:/account/i}).click();
+  await expect(page.getByRole('dialog',{name:'Your account'})).toContainText('person1@example.test');
+});
+
+test('Premium switching reserves three spots until an account logs out',async ({page})=>{
+  test.slow(); // Six complete sign-ins, including a rejected fourth account and a return visit.
   const {login}=await prepare(page,true);
   for(const n of [1,2,3]){
     await login(n);
-    await page.getByText('Skip for now').click();
+    if(n>1) await page.getByRole('button',{name:'Switch account',exact:true}).click();
+    await skipSetupToHome(page);
     await expect(page.getByLabel('Ask AI or create an invoice')).toBeVisible();
-    await page.locator('.profile').click();
+    await page.getByRole('banner').getByRole('button',{name:/account/i}).click();
     await expect(page.getByText('person'+n+'@example.test',{exact:true})).toBeVisible();
-    await page.getByRole('button',{name:n===3?'Log out':'Use another account'}).click();
+    await page.getByRole('button',{name:'Add another account'}).click();
   }
   await login(4);
   await expect(page.getByText(/three accounts on this device/i)).toBeVisible();
-  await expect(page.locator('.app-header')).toHaveCount(0);
+  await page.getByRole('button',{name:'Back',exact:true}).click();
+  await expect(page.getByText('person3@example.test',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Add another account'}).click();
+  await login(2);
+  await page.getByRole('button',{name:'Switch account',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Home',exact:true,level:1})).toBeVisible();
+  await page.getByRole('banner').getByRole('button',{name:/account/i}).click();
+  await expect(page.getByRole('dialog',{name:'Your account'})).toContainText('person2@example.test');
+  await page.getByRole('button',{name:'Log out'}).click();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  const remaining=await page.evaluate(()=>JSON.parse(localStorage.getItem('vayad.accountSlots.v1')!));
+  expect(remaining.ids).toHaveLength(2);
+  expect(remaining.active).toBeNull();
+  await login(4);
+  await expect(page.getByText('Skip for now')).toBeVisible();
 });
 
 test('Free setup applies currency and terms to a blank draft and keeps existing edits',async ({page})=>{
@@ -481,15 +534,16 @@ test('an unverified plan response grants neither the paid workspace nor a device
   expect(await page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'))).toBeNull();
 });
 
-test('the old support shortcut opens sign-in, and public help links only to a preview', async ({page}) => {
+test('the old support shortcut opens sign-in, and the help shortcut protects templates', {tag:'@packaged'}, async ({page}) => {
   const {requests} = await prepare(page);
   await page.goto('/#local/settings/contact');
   await expect(page.getByLabel('Email address')).toBeEditable();
   await page.goto('/support');
   await page.locator('summary', {hasText: 'How do I use a template?'}).click();
-  await page.getByRole('link', {name:'Browse templates'}).click();
+  await page.getByRole('link', {name:'Sign in to view templates'}).click();
   await expect(page).toHaveURL(/#templates$/);
-  await expect(page.locator('.app-header,.bill-to')).toHaveCount(0);
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  await expect(page.locator('.app-header,.bill-to,.design-tile,.designs')).toHaveCount(0);
   expect(requests).toEqual([]);
 });
 
@@ -499,7 +553,7 @@ test('Free accounts can read help, report a problem and see the service status',
   await login();
   await page.getByText('Skip for now').click();
   await page.goto('/#settings/contact');
-  await expect(page.getByRole('heading', {name:'Contact support', exact:true})).toBeFocused();
+  await expect(page.getByRole('heading', {name:'Contact us', exact:true})).toBeFocused();
   await expect(page.getByRole('link', {name:'support@nasrinai.com'})).toHaveAttribute('href', 'mailto:support@nasrinai.com');
   await expect(page.getByRole('link', {name:'Email this report'})).toHaveAttribute('href', /^mailto:support@nasrinai\.com\?subject=/);
   await expect(page.getByRole('region', {name:'Service status'})).toContainText('Working');
@@ -559,14 +613,14 @@ test('a signed-in local clearing link cannot erase account records or expose loc
   await expect(page).toHaveURL(/#home$/);
 });
 
-test('a signed-in reader opening the public templates link stays in their own workspace',async({page})=>{
+test('a signed-in reader opening the public templates link stays in their own workspace', {tag:'@packaged'},async({page})=>{
   const {login}=await prepare(page);
   await login();
   await page.getByText('Skip for now').click();
   await expect(page.getByRole('navigation',{name:'Primary'})).toBeVisible();
   await page.goto('/support');
   await page.locator('summary', {hasText: 'How do I use a template?'}).click();
-  await page.getByRole('link',{name:'Browse templates'}).click();
+  await page.getByRole('link',{name:'Sign in to view templates'}).click();
   await expect(page).toHaveURL(/#templates$/);
   await expect(page.getByRole('heading',{name:'Templates',exact:true}).first()).toBeVisible();
   await expect(page.locator('.app-header')).not.toContainText('Local mode');
@@ -584,7 +638,9 @@ test('Android keeps the session in the native vault and clears it on logout',asy
   });
   const {login}=await prepare(page);
   await expect(page.getByLabel('Email address')).toBeEditable();
-  await expect(page.getByRole('button',{name:/Continue with (Apple|Google)/})).toHaveCount(0);
+  for (const name of ['Continue with Apple','Continue with Google']) {
+    await expect(page.getByRole('button',{name,exact:true})).toBeEnabled();
+  }
   await login();
   await page.getByText('Skip for now').click();
   expect(vault.writes).toBeGreaterThan(0);
@@ -684,7 +740,7 @@ test('Free plan links have one icon and omit the trailing arrow',async({page})=>
   await expect(page.getByRole('heading',{name:'Compare plans'})).toBeVisible();
 });
 
-test('the paper plane clears the fox across an entire lap on hero and compact sheets', async ({page})=>{
+test('the paper plane clears the fox across an entire lap on hero and compact sheets', {tag:'@packaged'}, async ({page})=>{
   await page.emulateMedia({reducedMotion:'no-preference'});
   await prepare(page);
   const stage=page.locator('.fox-chase');
@@ -783,4 +839,30 @@ test('after Premium ends, a draft with payment methods still downloads, without 
   // The service refuses a draft with payment methods from an account without Premium.
   expect((await pdf).postDataJSON().payment_methods ?? null).toBeNull();
   expect(await page.evaluate(k => localStorage.getItem(k), key)).toContain('GCash');
+});
+
+test('an old logout with a stale device entry allows a new Free sign-in',async ({page})=>{
+  const {login}=await prepare(page);
+  await page.evaluate(()=>localStorage.setItem('vayad.accountSlots.v1',JSON.stringify({salt:'older',ids:['a'.repeat(64)]})));
+  await login(2);
+  await expect(page.getByText('Skip for now')).toBeVisible();
+  const ids=await page.evaluate(()=>JSON.parse(localStorage.getItem('vayad.accountSlots.v1')!).ids);
+  expect(ids).toHaveLength(1);
+  expect(ids).not.toContain('a'.repeat(64));
+});
+
+test('a failed remote revocation still releases a successfully cleared local session',async ({page})=>{
+  const {login}=await prepare(page);
+  await login();
+  await page.getByText('Skip for now').click();
+  await page.locator('.profile').click();
+  const read=()=>page.evaluate(()=>localStorage.getItem('vayad.accountSlots.v1'));
+  const before=await read();
+  expect(before).toBeTruthy();
+  await page.route('**/auth/v1/logout*',r=>r.fulfill({status:400,json:{message:'unavailable'}}));
+  await page.getByRole('button',{name:'Log out'}).click();
+  await expect(page.getByLabel('Email address')).toBeEditable();
+  expect(await read()).toBeNull();
+  await login(2);
+  await expect(page.getByText('Skip for now')).toBeVisible();
 });

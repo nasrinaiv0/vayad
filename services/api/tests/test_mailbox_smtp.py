@@ -80,6 +80,9 @@ def test_a_refused_password_is_named_and_never_logged(server: SmtpServer, caplog
 
 @pytest.mark.parametrize(("step", "reply", "outcome"), [
     ("MAIL", "550 no", "refused"), ("RCPT", "550 no such user", "refused"), ("DATA", "554 no", "refused"), ("BODY", "552 too big", "refused"),
+    ("MAIL", "452 4.3.1 Try later", "later"), ("RCPT", "450 4.2.0 Try later", "later"),
+    ("DATA", "451 4.3.0 Try later", "later"), ("BODY", "451 4.3.0 Try later", "later"),
+    ("RCPT", "550 5.1.1 Recipient unknown", "bad_recipient"), ("RCPT", "550 5.1.10 Other", "refused"),
     ("BODY", "drop", "unknown")])
 def test_only_a_lost_answer_is_unknown(server: SmtpServer, step: str, reply: str, outcome: str) -> None:
     server.replies[step] = reply

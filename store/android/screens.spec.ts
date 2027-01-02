@@ -9,7 +9,15 @@ const SELLER = 'NasrinAI Software Development';
 const RIVER = 'cc000000-0000-4000-8000-000000000001';
 const DEVICES = {
   phone: {viewport: {width: 412, height: 892}, deviceScaleFactor: 3},
-  tablet: {viewport: {width: 1280, height: 800}, deviceScaleFactor: 2},
+  tablet: {viewport: {width: 1280, height: 720}, deviceScaleFactor: 2},
+} as const;
+
+// All three aspect ratios in Play Console's dedicated foldable section.
+const LISTING_DEVICES = {
+  ...DEVICES,
+  'fold-outer': {viewport: {width: 400, height: 640}, deviceScaleFactor: 3},
+  'fold-square': {viewport: {width: 840, height: 840}, deviceScaleFactor: 2},
+  'fold-wide': {viewport: {width: 1024, height: 768}, deviceScaleFactor: 2},
 } as const;
 
 /** Some addresses are asked about one column or one state, and have a reply for each. */
@@ -20,7 +28,20 @@ function replyTo(url: URL): unknown {
 
 async function open(page: Page, paid = true) {
   // The pictures can be made on a computer without a network, where the page would say that it is offline.
-  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', {get: () => true}));
+  // Use the Android branch of the packaged interface, including its dock, across reloads.
+  // Only the isolated test runner holds the synthetic session for this page.
+  let value: string | null = null;
+  await page.exposeFunction('storeRead', () => ({value}));
+  await page.exposeFunction('storeSave', (input: {value: string}) => { value = input.value; });
+  await page.exposeFunction('storeClear', () => { value = null; });
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'onLine', {get: () => true});
+    const vault = {read: Reflect.get(window, 'storeRead'), write: Reflect.get(window, 'storeSave'),
+      clear: Reflect.get(window, 'storeClear'), takeProvider: async () => ({})};
+    // MainActivity registers VayadPDF. Screenshots never write a real file.
+    const picker = {choose: async () => ({cancelled: true}), save: async () => { throw Error('Unexpected device write'); }};
+    Object.assign(window, {Capacitor: {getPlatform: () => 'android', Plugins: {VayadSecureSession: vault, VayadPDF: picker}}});
+  });
   const session = await prepare(page, paid, SELLER);
   await page.context().route('**/api/v1/personal/**', route => {
     const reply = replyTo(new URL(route.request().url()));
@@ -32,6 +53,8 @@ async function open(page: Page, paid = true) {
   await session.login();
   await page.getByText('Skip for now').click();
   await page.goto('/#home');
+  await expect(page.locator('html')).toHaveAttribute('data-android', 'true');
+  await expect(page.locator('.bottom .edge-blur')).toBeHidden();
 }
 
 for (const [device, use] of Object.entries(DEVICES)) test.describe(device, () => {
@@ -109,7 +132,7 @@ const invoice = world['store-invoice'] as {
   sender: {name: string}; invoice: {issue_date: string; currency: string; terms: string; notes: string; items: Record<string, string>[]};
 };
 
-for (const [device, use] of Object.entries(DEVICES)) test.describe(`listing on ${device}`, () => {
+for (const [device, use] of Object.entries(LISTING_DEVICES)) test.describe(`listing on ${device}`, () => {
   test.use({baseURL: 'http://127.0.0.1:4174', ...use, hasTouch: true, contextOptions: {reducedMotion: 'reduce'}});
 
   test('make and review the Standard invoice without a subscription', async ({page}) => {
@@ -119,6 +142,7 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(`listing on $
         await Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity)
           .map(a => a.finished.catch(() => {})));
       });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
       await expect(page.getByText(/Premium|Aries/).filter({visible: true})).toHaveCount(0);
       await page.screenshot({path: `store/build/android/${device}-${name}.png`, animations: 'disabled', caret: 'hide'});
     };
@@ -136,6 +160,7 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(`listing on $
     await page.reload();
     await expect(page.getByTestId('quote-total')).toHaveText('₱10,000.00');
     await expect(page.getByRole('button', {name: /^Edit line 1: Web design/})).toBeVisible();
+    await expect(page.getByRole('button', {name: 'Review', exact: true})).toBeInViewport({ratio: .98});
     await capture('invoice');
     for (const [name, row, title] of [
       ['line', /^Edit line 1:/, 'Line item 1'],
@@ -160,6 +185,25 @@ for (const [device, use] of Object.entries(DEVICES)) test.describe(`listing on $
     const review = page.getByRole('region', {name: 'Review', exact: true});
     await expect(review).toContainText('INV-0104');
     await expect(review).toContainText('10,000.00');
+    const download = review.getByRole('button', {name: 'Download PDF', exact: true});
+    await expect(download).toBeEnabled();
+    await expect(download).toBeInViewport({ratio: .98});
+    if (use.viewport.width >= 840) {
+      const paper = (await review.locator('.paper').boundingBox())!, button = (await download.boundingBox())!;
+      expect(button.x).toBeGreaterThanOrEqual(paper.x + paper.width);
+    }
+    if (device !== 'phone') await expect(review.locator('.review-amount strong')).toBeInViewport({ratio: .98});
     await capture('preview');
+    if (device === 'tablet' || device === 'fold-wide') {
+      // For large screens the app itself must show the included and paid designs.
+      await page.goto('/#templates');
+      await page.getByRole('button', {name: 'See all'}).click();
+      const grid = page.getByRole('list', {name: 'All designs'});
+      await expect(grid.getByRole('button', {name: /Premium locked/})).toHaveCount(8);
+      await expect(grid.getByRole('button', {name: /Standard.*In use/})).toBeInViewport();
+      await expect(grid.getByRole('button', {name: /Imperial Navy/})).toBeInViewport();
+      await page.evaluate(() => document.fonts.ready);
+      await page.screenshot({path: `store/build/android/regression/${device}-locked-designs.png`, animations: 'disabled', caret: 'hide'});
+    }
   });
 });

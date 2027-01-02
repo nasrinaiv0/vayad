@@ -21,7 +21,8 @@ create table auth.sessions (
   id uuid primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
   aal text,
-  not_after timestamptz
+  not_after timestamptz,
+  created_at timestamptz default clock_timestamp()
 );
 create table auth.identities (
   id uuid primary key default gen_random_uuid(),

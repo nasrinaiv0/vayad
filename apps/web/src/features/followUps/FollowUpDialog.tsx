@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Dialog} from '../../components/ui/Dialog';
 import {formatDate} from '../../lib/format';
 import {mailboxError} from '../mailboxes/mailboxApi';
-import {changeFollowUp, summary, type Action, type FollowUp, type FollowUps} from './followUps';
+import {beforeContinuing, changeFollowUp, summary, type Action, type FollowUp, type FollowUps} from './followUps';
 
 const day = (value: string | null) => value ? formatDate(value.slice(0, 10)) : null;
 
@@ -18,6 +18,7 @@ export function FollowUpDialog({owner, item, onClose, onChanged}: {owner: string
     catch (caught) { setError(mailboxError(caught)); setBusy(false); }
   }
   const problem = error && <p className="mail-error" role="alert">{error}</p>;
+  const advice = beforeContinuing(item);
   if (removing) return <Dialog open size="sm" busy={busy} onClose={onClose} title="Remove this follow-up?"
     description={`Vayad stops reminding ${item.client} and closes their “Choose when to pay” page.`}>
     {problem}
@@ -36,7 +37,6 @@ export function FollowUpDialog({owner, item, onClose, onChanged}: {owner: string
       {item.status === 'active' && <button type="button" className="button primary" data-autofocus disabled={busy} onClick={() => void act('pause')}>Pause</button>}
       {item.status === 'paused' && <button type="button" className="button primary" data-autofocus disabled={busy} onClick={() => void act('continue')}>Continue</button>}
     </div>
-    {item.status === 'paused' && item.reason !== 'person' && <p className="fine-print">{item.reason === 'stop'
-      ? 'They don’t want reminders. Continue only if they told you they changed their mind.' : 'Read their email first. Continuing ignores everything they sent until now.'}</p>}
+    {advice && <p className="fine-print">{advice}</p>}
   </Dialog>;
 }

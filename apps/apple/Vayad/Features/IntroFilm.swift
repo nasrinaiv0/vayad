@@ -1,7 +1,7 @@
+import AVFoundation
 import SwiftUI
 
-/// Vayad's introduction: one shot of forty-five seconds with music and a narrator, shown once to someone new. The picture
-/// and the sound are the website's own. The words and the controls around them belong to this device.
+/// The same film on first use and on replay. The bundled video carries the music and narration.
 struct IntroFilm: View {
     static let seenKey = "vayad.film.seen"
     let onEnd: () -> Void
@@ -13,8 +13,10 @@ struct IntroFilm: View {
     @AppStorage("vayad.reduceMotion") private var lessMotion = false
     @StateObject private var reel = IntroReel()
     @State private var shot: IntroShot
-    @State private var sound = false
+    @State private var muted = false
+    @State private var ended = false
     @State private var picture: CGImage?
+    @FocusState private var focused: Bool
     @AccessibilityFocusState private var onWords: Bool
 
     init(from scene: IntroScene = .open, onEnd: @escaping () -> Void) {
@@ -22,24 +24,23 @@ struct IntroFilm: View {
         _shot = State(initialValue: IntroShot(scene: scene))
     }
 
-    /// Without motion, or with a screen reader, a scene waits until the person moves on.
-    private var moves: Bool { !(reduced || lessMotion || voiceOver || switchControl) }
-    /// The scene whose words are read while its picture stands still.
-    private var aloud: IntroScene? { sound && !shot.moves && phase == .active ? shot.scene : nil }
-    /// What the player has to do. While it plays, a new scene is nothing it has to know about.
-    private struct Job: Equatable { let mode: IntroShot.Mode; let scene: IntroScene?; let moves: Bool; let on: Bool }
+    private var assisted: Bool { voiceOver || switchControl }
+    private var moves: Bool { !(reduced || lessMotion || assisted) }
+    private var enabled: Bool { phase == .active && !ended }
+    private struct Job: Equatable { let mode: IntroShot.Mode; let scene: IntroScene?; let moves: Bool; let active: Bool }
+    private var job: Job {
+        Job(mode: shot.mode, scene: shot.mode == .playing ? nil : shot.scene, moves: moves, active: enabled)
+    }
 
     var body: some View {
         GeometryReader { bounds in
             let beside = bounds.size.width > bounds.size.height && (bounds.size.width >= 900 || bounds.size.height <= 520)
             VStack(spacing: 4) {
-                top
+                IntroProgress(shot: shot) { reel.now }
                 let layout = beside ? AnyLayout(HStackLayout(spacing: 32)) : AnyLayout(VStackLayout(spacing: 14))
                 layout {
                     if beside { side(leading: true) }
-                    IntroPicture(player: reel.player, still: shot.mode == .still && !shot.moves ? picture : nil)
-                        // The picture is larger than its place, so the place itself takes the taps.
-                        .overlay { Color.clear.contentShape(Rectangle()).gesture(press(width: bounds.size.width * (beside ? 0.5 : 1))) }
+                    IntroPicture(player: reel.player, moves: moves, still: picture)
                         .padding(.horizontal, beside ? 0 : -20)
                         .zIndex(-1)
                     if !beside { side(leading: false) }
@@ -47,86 +48,126 @@ struct IntroFilm: View {
                 .frame(maxWidth: 1240, maxHeight: .infinity)
                 .zIndex(-1)
             }
-            .padding(.horizontal, 20).padding(.vertical, 10)
+            .padding(.horizontal, 20).padding(.vertical, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(press)
         }
         .background { Color.black.ignoresSafeArea() }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
-        .sensoryFeedback(.selection, trigger: shot.scene)
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focused)
+        .onKeyPress(phases: .down) { key in
+            guard key.modifiers.isEmpty else { return .ignored }
+            switch key.key {
+            case .escape: end()
+            case .return, .space: toggle()
+            case .leftArrow: back()
+            case .rightArrow: next()
+            case "m": listen()
+            default: return .ignored
+            }
+            return .handled
+        }
         #if os(iOS)
         .statusBarHidden()
         #endif
-        .onAppear { UserDefaults.standard.set(true, forKey: Self.seenKey) }
-        .onDisappear { reel.leave() }
+        .onAppear {
+            UserDefaults.standard.set(true, forKey: Self.seenKey)
+            focused = true
+        }
+        .onDisappear { if !ended { reel.leave() } }
         .onChange(of: moves, initial: true) { shot.allow(motion: moves) }
-        // A screen reader doesn't speak over the narrator.
-        .onChange(of: shot.scene) { onWords = !sound }
-        .onChange(of: aloud) { if let aloud { reel.speak(aloud) } else if !shot.moves { reel.hold() } }
-        .task(id: Job(mode: shot.mode, scene: shot.mode == .playing ? nil : shot.scene, moves: shot.moves, on: phase == .active)) { await follow() }
+        .onChange(of: assisted, initial: true) {
+            if assisted {
+                // Let people read and step at their own pace without talking over VoiceOver.
+                shot.pause()
+                muted = voiceOver
+                reel.player.isMuted = muted
+                onWords = true
+            }
+        }
+        .onChange(of: shot.scene) { onWords = assisted && (muted || shot.stands) }
+        .task(id: moves ? nil : shot.scene) {
+            guard !moves else { picture = nil; return }
+            let frame = await IntroReel.picture(at: shot.scene.still)
+            if !Task.isCancelled { picture = frame }
+        }
+        .task(id: job) { await follow() }
     }
 
-    // MARK: Parts
-
-    private var top: some View {
-        VStack(alignment: .trailing, spacing: 2) {
-            IntroProgress(shot: shot) { reel.now }
-            Button("Skip", action: end)
-                .buttonStyle(.plain).font(.callout.weight(.semibold)).foregroundStyle(.white.opacity(0.74))
-                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-                .keyboardShortcut(.cancelAction)
-        }
+    private var hint: LocalizedStringKey {
+        #if os(macOS)
+        shot.stands ? "Space to resume · Esc to skip" : "Space to pause · Esc to skip"
+        #else
+        shot.stands ? "Tap to resume · Swipe up to skip" : "Tap to pause · Swipe up to skip"
+        #endif
     }
 
     private func side(leading: Bool) -> some View {
         VStack(alignment: leading ? .leading : .center, spacing: 16) {
-            IntroWords(shot: shot, leading: leading) { reel.now }.accessibilityFocused($onWords)
-            IntroControls(shot: shot, sound: sound, begin: begin, toggle: toggle, listen: listen, next: next, back: back)
+            IntroWords(shot: shot, leading: leading) { reel.now }
+                .accessibilityFocused($onWords)
+                .accessibilityHint("Activate to pause or resume. Use Actions to change scenes, mute or skip.")
+                .accessibilityAction { toggle() }
+                .accessibilityAction(.escape) { end() }
+                .accessibilityAction(named: "Skip introduction") { end() }
+                .accessibilityAction(named: "Previous scene") { back() }
+                .accessibilityAction(named: "Next scene") { next() }
+                .accessibilityAction(named: muted ? Text("Turn sound on") : Text("Turn sound off")) { listen() }
+            Text(hint)
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.72))
+                .opacity(shot.scene == .open || shot.stands ? 1 : 0)
+                .accessibilityHidden(true)
         }
         .frame(maxWidth: leading ? 440 : .infinity, alignment: leading ? .leading : .center)
     }
 
-    // MARK: Moving through the film
-
-    /// Keeps the player on what the film does.
     private func follow() async {
+        guard !Task.isCancelled else { return }
+        guard enabled else { reel.hold(); return }
+        guard !reel.unavailable else { end(); return }
         switch shot.mode {
-        case .still where !shot.moves:
-            let next = await IntroReel.picture(at: shot.scene.still)
-            guard !Task.isCancelled, let next else { return }
-            withAnimation(.easeOut(duration: 0.2)) { picture = next }
         case .still:
             reel.hold()
-            await reel.jump(to: shot.scene.still)
-        case .playing where phase == .active:
+            if moves { await reel.jump(to: shot.scene.still) }
+        case .held:
+            reel.hold()
+        case .playing:
             reel.play()
             await watch()
-        case .winding where phase == .active:
-            if await reel.wind(to: shot.scene.start) { shot.arrive() }
-        case .waiting, .held, .playing, .winding:
-            reel.hold()
+        case .winding:
+            if moves {
+                if await reel.wind(to: shot.scene.start) { shot.arrive() }
+            } else {
+                reel.hold()
+                await reel.jump(to: shot.scene.start)
+                if !Task.isCancelled { shot.arrive() }
+            }
         }
     }
 
-    /// Goes along with the film: the scene that is on, its end, and a stop that came from the system, for a call.
+    /// Respect interruptions and bail out of an unreadable file instead of blocking sign-in.
     private func watch() async {
-        while true {
+        var last = reel.now, stalled = 0
+        while !Task.isCancelled {
             do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
-            if reel.over { end(); return }
-            if reel.stopped { shot.pause(); return }
-            shot.reach(reel.now)
+            if reel.over || reel.unavailable { end(); return }
+            let time = reel.now
+            if reel.stopped && time > 0 { shot.pause(); return }
+            stalled = time == last ? stalled + 1 : 0
+            if stalled >= 75 { end(); return }
+            last = time
+            shot.reach(time)
         }
-    }
-
-    private func begin(withSound: Bool) {
-        sound = withSound
-        reel.listen(withSound)
-        shot.start()
     }
 
     private func listen() {
-        sound.toggle()
-        reel.listen(sound)
+        muted.toggle()
+        reel.player.isMuted = muted
     }
 
     private func toggle() {
@@ -134,7 +175,6 @@ struct IntroFilm: View {
     }
 
     private func next() {
-        if shot.mode == .waiting { begin(withSound: false); return }
         guard let scene = shot.scene.next else { end(); return }
         shot.go(to: scene)
     }
@@ -144,19 +184,21 @@ struct IntroFilm: View {
     }
 
     private func end() {
+        guard !ended else { return }
+        ended = true
         reel.leave()
         onEnd()
     }
 
-    /// A swipe either way, or a tap: the left part steps back, as in any story.
-    private func press(width: CGFloat) -> some Gesture {
+    private var press: some Gesture {
         DragGesture(minimumDistance: 0).onEnded { drag in
-            guard shot.mode != .waiting else { return }
             let x = drag.translation.width, y = drag.translation.height
             if abs(x) > 44, abs(x) > abs(y) {
                 if x < 0 { next() } else { back() }
+            } else if y < -44 {
+                end()
             } else if hypot(x, y) < 10 {
-                if drag.location.x < width * 0.3 { back() } else { next() }
+                toggle()
             }
         }
     }

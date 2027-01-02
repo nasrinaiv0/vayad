@@ -8,6 +8,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
+from .channels.stop_words import STOP, may_say_stop, says_stop
+
 Outcome = Literal["send", "more_time", "paid", "question", "stop", "unclear"]
 CAUTION: tuple[Outcome, ...] = ("stop", "question", "paid", "unclear", "more_time", "send")  # the first one found wins
 MAX_TEXT = 10_000
@@ -47,9 +49,6 @@ PROBLEM = _any(
     r"\btoo (?:much|high|expensive)\b", r"\bnot what (?:we|i|you)\b", r"\bnot (?:right|correct)\b",
     r"\b(?:never|didn't|did not|don't|do not)\b.{0,20}\b(?:order|ordered|agree|agreed|receive|received|ask for|asked for|owe|recognize)\b",
     r"\b(?:won't|will not|refuse to|not going to)\b.{0,20}\bpay\b", r"\b(?:mali|sobra|kulang|reklamo)\b", r"\bhindi (?:ko|namin|tama)\b")
-STOP = _any(
-    r"\bunsubscribe\b", r"\bstop (?:email|e-mail|contact|send|messag|remind|writ|bother|this|these|it)\w*", r"\bremove me\b",
-    r"\b(?:don't|do not|never) (?:email|e-mail|contact|message|write)\b", r"\b(?:huwag|wag)\b.{0,30}\b(?:mag-?)?(?:email|message|text|contact)\b", r"\btigilan\b")
 ABOUT_PAYMENT = _any(
     r"\b(?:invoice|estimate|quote|quotation|bill|billing|balance|payment|payments|pay|paying|paid|reminder|extension|palugit)\b",
     r"\b(?:bank|wire|the) transfer\b", r"\b(?:nag|mag|naka|naba|ba)?ba(?:yad|bayad|yaran)\w*\b", r"\bbayad\b")
@@ -73,8 +72,6 @@ def _own_words(text: str, sender: str) -> str:
 def _meaning(words: str) -> Outcome:
     if not words or len(words) > MAX_TEXT:
         return "unclear"
-    if STOP.search(words):
-        return "stop"
     later = bool(MORE_TIME.search(words))
     sentences = SENTENCE.findall(words)
     if PROBLEM.search(words) or any("?" in s and not MORE_TIME.search(s) for s in sentences):
@@ -88,9 +85,13 @@ def _one(email: ClientEmail, *, label: str, message_id: str, sender: str) -> Out
     if email.automatic:
         return "send"
     words = _own_words(email.text, sender)
+    if says_stop(words) or says_stop(email.subject) or STOP.search(words[:MAX_TEXT]):
+        return "stop"
+    if may_say_stop(words) or may_say_stop(email.subject):
+        return "unclear"
     start = f"{email.subject}\n{words[:MAX_TEXT]}"
     answers = bool(message_id and message_id in email.references) or label.casefold() in email.subject.casefold()
-    if not (answers or ABOUT_PAYMENT.search(start) or STOP.search(start)):
+    if not (answers or ABOUT_PAYMENT.search(start)):
         return "send"  # about something else
     return _meaning(words)
 

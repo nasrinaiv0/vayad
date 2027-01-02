@@ -35,7 +35,7 @@ struct InvoicesView: View {
         #endif
         .scrollContentBackground(.hidden)
         .readingWidth(720)
-        .background(Look.canvas)
+        .background { WeatherBackground() }
         .navigationTitle("Invoices")
         .safeAreaInset(edge: .bottom) { if account.premium { UndoMove(book: book) } }
         .invoiceActions($asked, book: book)

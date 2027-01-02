@@ -50,13 +50,12 @@ export function CarouselSkeleton() {
 /** Pages this close to the middle are drawn. The others keep their place as blank paper. */
 const NEAR = 2;
 
-export function DesignCarousel({premium, designs, start, signedOut = false, current, content, background = null, onUse, onUnlock, onCustomise, onStart}: TemplateCarouselProps & {
+export function DesignCarousel({premium, designs, start, current, content, background = null, onUse, onUnlock, onCustomise, onStart}: TemplateCarouselProps & {
   premium: boolean;
   designs: readonly TemplateSpec[];
   /** The design to open on. */
   start: TemplateSpec | null;
   /** Nobody is signed in: nothing is in use, and every button leads to sign-in. */
-  signedOut?: boolean;
 }) {
   // A design that was just replaced stays in the row for this visit, so a change can be taken back.
   const [first] = useState(current);
@@ -64,7 +63,7 @@ export function DesignCarousel({premium, designs, start, signedOut = false, curr
   const {track, index, go, step, onScroll, onKeyDown} = useCarousel(choices.length, indexOfDesign(choices, start), start);
   const choice = choices[index] ?? choices[0];
   if (!choice) return null;
-  const inUse = signedOut ? -1 : indexOfDesign(choices, current), used = index === inUse;
+  const inUse = indexOfDesign(choices, current), used = index === inUse;
   const locked = choice.design !== null && !premium;
   function use() {
     if (!choice) return;
@@ -88,13 +87,13 @@ export function DesignCarousel({premium, designs, start, signedOut = false, curr
       <button type="button" className="icon-button carousel-arrow" aria-label="Next design" aria-disabled={index === choices.length - 1 || undefined} onClick={() => step(1)}><Icon as={ChevronRight} size={22}/></button>
     </div>
     <div className="carousel-actions">
-      {locked ? <button type="button" className="button primary" onClick={onUnlock}><Icon as={LockKeyhole} size={16}/>{signedOut ? 'Sign in to see plans' : 'Unlock with Premium'}</button> : <>
+      {locked ? <button type="button" className="button primary" onClick={onUnlock}><Icon as={LockKeyhole} size={16}/>Unlock with Premium</button> : <>
         {choice.design && onCustomise && <button type="button" className="button secondary" onClick={() => choice.design && onCustomise(choice.design)}>Customize</button>}
-        {!used && <button type="button" className="button primary" onClick={use}>{signedOut ? 'Sign in to use this' : 'Use this'}</button>}
+        {!used && <button type="button" className="button primary" onClick={use}>Use this</button>}
         {used && onStart && <button type="button" className="button primary" onClick={onStart}>New invoice</button>}
       </>}
     </div>
-    {!used && !signedOut && premium && current && isOwn(choices[inUse] ?? choice) &&
+    {!used && premium && current && isOwn(choices[inUse] ?? choice) &&
       <p className="fine-print carousel-note">Replaces your own design, {current.name}.</p>}
   </section>;
 }

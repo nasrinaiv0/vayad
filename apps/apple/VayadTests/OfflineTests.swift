@@ -5,13 +5,20 @@ import XCTest
 final class OfflineTests: XCTestCase {
     func testReviewDocumentsArePresentInAppBundle() throws {
         let pages = try XCTUnwrap(ReaderPage.bundled)
-        for key in ["privacy-policy", "terms-of-service", "retention", "support", "delete-account"] {
+        // Policies are individually versioned, including when only the billing terms change.
+        let versions = [
+            "privacy-policy": "2026-12-30.2", "terms-of-service": "2026-12-30.1",
+            "retention": "2026-12-30.1", "delete-account": "2026-12-30.2"
+        ]
+        for key in Array(versions.keys) + ["support"] {
             let page = try XCTUnwrap(pages[key])
             XCTAssertFalse(page.sections.isEmpty)
+            if let version = versions[key] {
+                XCTAssertEqual(page.version, version, key)
+            }
             if !["support", "delete-account"].contains(key) {
                 let body = page.sections.map(\.body).joined()
                 XCTAssertEqual(page.status, "published")
-                XCTAssertEqual(page.version, pages["privacy-policy"]?.version)
                 XCTAssertTrue(body.contains("Nasrin Abubakar"))
                 XCTAssertTrue(body.contains("dpo@nasrinai.com"))
                 XCTAssertFalse(body.contains("Postal contact"))

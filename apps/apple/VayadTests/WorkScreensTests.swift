@@ -13,6 +13,19 @@ import XCTest
         save(window, "work-\(name)")
     }
 
+    func testClosingFixtureRemovesItsReminderPlanBeforeAnotherAccountStarts() async throws {
+        let work = try await WorkWorld()
+        defer { work.close() }
+        let owner = work.draft.owner
+        PlanStudio.open(for: owner).choose(.all)
+        XCTAssertNotNil(DraftDisk.standard.plan(owner))
+        work.close()
+        XCTAssertNil(DraftDisk.standard.plan(owner))
+        let next = try await WorkWorld(premium: false)
+        defer { next.close() }
+        XCTAssertNotEqual(next.draft.owner, owner)
+    }
+
     func testHomeScreens() async throws {
         func home(_ world: WorkWorld) -> some View { world.screen(HomeView(onNewInvoice: {}, onResume: {}, onSetup: {}, onOpen: { _ in }, onOwed: { _ in }, onOpenDraft: { _ in }, onNotices: {})) }
         let work = try await WorkWorld()
@@ -20,15 +33,17 @@ import XCTest
         try await picture("home", home(work))
         try await picture("home-dark", dark: true, home(work))
         try await picture("home-large", home(work).dynamicTypeSize(.accessibility2))
+        guard case .ready(let report) = work.account.owed.state else { return XCTFail("Nothing owed") }
+        try await picture("owed", work.screen(OwedPage(report: report)))
+        work.close()
         let new = try await WorkWorld(new: true)
         defer { new.close() }
         try await picture("home-new", home(new))
+        new.close()
         let free = try await WorkWorld(premium: false)
         defer { free.close() }
         free.draft.clientName = "Dirk"
         try await picture("home-free-dark", dark: true, home(free))
-        guard case .ready(let report) = work.account.owed.state else { return XCTFail("Nothing owed") }
-        try await picture("owed", work.screen(OwedPage(report: report)))
     }
 
     /// The longest name, number and amount on the narrowest phone. Nothing runs off the screen or breaks inside a number.
@@ -80,6 +95,7 @@ import XCTest
         let open = ClientProfile.Estimate(id: UUID(), number: "INV-0104", due_date: WorkWorld.day(0), currency: "PHP", total: "10000.00", balance: "10000.00", state: .due)
         try await picture("payment-dark", dark: true, work.sheet(PaymentSheet(form: PaymentForm(open), client: UUID()) { _, _ in }))
         try await picture("client-design", work.sheet(ClientDesignSheet(client: card, current: nil, usual: ClientDesign()) { _ in }))
+        work.close()
         let new = try await WorkWorld(new: true)
         defer { new.close() }
         try await picture("clients-new", new.screen(list))
@@ -113,6 +129,7 @@ import XCTest
         try await picture("reminders-start-dark", dark: true, after: 3, sheet(.start))
         try await picture("reminders-start-large", after: 3, sheet(.start).dynamicTypeSize(.accessibility2))
 
+        work.close()
         let free = try await WorkWorld(premium: false)
         defer { free.close() }
         try await picture("automation-free", free.screen(ReminderPreviewView()))
@@ -148,10 +165,12 @@ import XCTest
         try await picture("recurring-dark", dark: true, work.screen(RecurringView()))
         try await picture("history", work.screen(AutomationHistoryView()))
 
+        work.close()
         let new = try await WorkWorld(new: true)
         defer { new.close() }
         try await picture("history-new-dark", dark: true, new.screen(AutomationHistoryView()))
 
+        new.close()
         let follows = try await WorkWorld(answers: ["/api/v1/capabilities": RoutineWorld.capabilities(followUps: true)])
         defer { follows.close() }
         try await picture("follow-ups", after: 3, follows.screen(ReminderPreviewView()))

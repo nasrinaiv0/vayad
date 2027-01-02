@@ -26,6 +26,7 @@ import {Dock} from '../shell/Dock';
 import {Header, InnerHeader, type Identity} from '../shell/Header';
 import {Landing} from '../features/landing/Landing';
 import {FilmGate} from '../features/film/FilmGate';
+import {resumingAddition} from '../features/account/addAccountReturn';
 import {AccountDialog, type WorkspaceChoice} from '../features/account/AccountDialog';
 import {dismissSignInNotice, pendingSignInNotice} from '../features/account/signInReturn';
 import {fixtureWorkspace} from '../utils/supabase/client';
@@ -188,7 +189,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
     owner: paid && user && !demoActive && capabilities?.complete_drafts_configured === true ? user.id : null});
   /** Setup opened by itself for a new account, so someone who skipped the public page still gets the introduction. */
   const [newcomer, setNewcomer] = useState(false);
-  const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>('closed');
+  const [account, setAccount] = useState<'closed' | 'switch' | 'signin'>(()=>resumingAddition() ? 'signin' : 'closed');
   /** The id of a client being added from the plus menu. It is chosen here, so their page can open once saved. */
   const [newClient, setNewClient] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
@@ -335,7 +336,7 @@ export function App({user, identityResolved, demoActive, demoAvailable, draftOwn
       view = <Landing signIn={route.view === 'signin'}/>;
       break;
     case 'automation': if(!paid) view=locked('Automation'); break; // Retained below during a trip to history or recurring drafts.
-    case 'home': view = !paid ? <DeviceWorkspace onNew={()=>startDraft('blank')} onOpen={open}/> : <Home user={demoActive ? null : user} notices={notices} demoActive={demoActive} onSignIn={() => setAccount('signin')} onNewInvoice={() => startDraft('blank')}
+    case 'home': view = !paid ? <DeviceWorkspace owner={user?.id ?? null} onNew={()=>startDraft('blank')} onOpen={open}/> : <Home user={demoActive ? null : user} notices={notices} demoActive={demoActive} onSignIn={() => setAccount('signin')} onNewInvoice={() => startDraft('blank')}
       onOpen={open} onOpenSaved={startDraft} onNotices={showNotices}/>; break;
     case 'invoices': view = !paid ? <DeviceInvoices onNew={() => startDraft('blank')} onOpen={open}/> : <InvoiceList key={listVisit} filter={route.filter} position={invoiceList} demoActive={demoActive} user={demoActive ? null : user} onNewInvoice={() => startDraft('blank')} onOpen={open} onOpenSaved={startDraft} onOpenOlder={fromOlder} onChanged={notices.reload}/>; break;
     case 'invoice-editor': view = <InvoiceEditor user={demoActive ? null : user} clientNames={clientNames} sellerName={sellerName} personalBranding={paid && !demoActive}

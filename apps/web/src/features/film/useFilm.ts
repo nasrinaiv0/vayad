@@ -1,92 +1,127 @@
-import {useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject} from 'react';
-import {LENGTH, SCENES, type Scene} from './scenes';
+import {useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject} from 'react';
+import {endOf, LENGTH, SCENES, type Scene} from './scenes';
 import {createTimeline, type Timeline} from './timeline';
+import {useSoundtrack} from './useSoundtrack';
 
 const SWIPE = 44;
-/** The left part of the picture steps back, as in any story. */
-const BACK_ZONE = .3;
-
-/**
- * `waiting` for someone to start it, `playing`, `held` in the middle, `winding` to another scene, or `still`: one
- * finished picture for each scene, for someone who steps through a held film or asked for less motion.
- */
-export type Mode = 'waiting' | 'playing' | 'held' | 'winding' | 'still';
+type Mode = 'playing' | 'held' | 'winding' | 'still';
 interface Shot {index: number; mode: Mode}
 
 const sceneAt = (index: number): Scene => SCENES[index] ?? SCENES[0];
-const last = SCENES.length - 1;
 
-/** Which scene is on, and every way of moving through them. */
-export function useFilm(reel: RefObject<HTMLElement | null>, moves: boolean, onEnd: () => void) {
-  const [{index, mode}, setShot] = useState<Shot>({index: 0, mode: moves ? 'waiting' : 'still'});
+/** One clock for picture, captions and audio. Reduced motion holds a still while the narrator continues. */
+export function useFilm(reel: RefObject<HTMLElement | null>, moves: boolean, leaving: boolean, onEnd: () => void) {
+  const [{index, mode}, setShot] = useState<Shot>({index: 0, mode: 'playing'});
   const [hidden, setHidden] = useState(document.hidden);
+  const [seek, setSeek] = useState(0);
   const clock = useRef<Timeline | null>(null);
+  const now = useCallback(() => Math.min(LENGTH, clock.current?.now() ?? 0), []);
+  const pace = useCallback((heard?: number) => clock.current?.pace(heard), []);
+  const scene = sceneAt(index);
+  const paused = mode === 'held' || mode === 'still';
+  const active = mode === 'playing' && !hidden && !leaving;
+  const sound = useSoundtrack(active, now, pace, seek);
+  const running = active && sound.ready;
 
   useLayoutEffect(() => {
-    if (!reel.current) return undefined;
-    clock.current = createTimeline(reel.current);
-    return () => { clock.current?.release(); clock.current = null; };
+    if (!reel.current) return;
+    const film = clock.current = createTimeline(reel.current);
+    return () => { film.release(); clock.current = null; };
   }, [reel]);
-  // The clock follows what the film should be doing. While it plays, a new scene is nothing it has to know about.
-  const picture = mode === 'still' ? sceneAt(index).still : null;
+  const picture = moves && mode !== 'still' ? undefined : scene.still;
   useLayoutEffect(() => {
     const film = clock.current;
     if (!film || mode === 'winding') return;
-    if (picture !== null) film.show(picture);
-    else if (mode === 'playing' && !hidden) film.play();
-    else film.hold();
-  }, [mode, picture, hidden]);
+    if (mode === 'still' && picture !== undefined) film.show(picture);
+    else if (running) film.play(picture);
+    else film.hold(picture);
+  }, [mode, running, picture]);
 
-  const start = useCallback(() => setShot(shot => shot.mode === 'waiting' ? {...shot, mode: 'playing'} : shot), []);
-  const go = useCallback((to: number) => {
+  // Scene timing must not depend on CSS animation events, including when motion is off.
+  useEffect(() => {
+    if (!running) return;
+    let timer: number;
+    const advance = () => {
+      const remaining = endOf(scene) - now();
+      if (remaining > .02) timer = window.setTimeout(advance, remaining * 1000);
+      else if (index === SCENES.length - 1) onEnd();
+      else setShot({index: index + 1, mode: 'playing'});
+    };
+    advance();
+    return () => window.clearTimeout(timer);
+  }, [index, scene, running, now, onEnd]);
+
+  const go = (to: number) => {
     if (to < 0) return;
-    if (to > last) { onEnd(); return; }
+    if (to >= SCENES.length) { onEnd(); return; }
     const film = clock.current;
-    if (!moves || mode === 'held' || mode === 'still' || !film) { setShot({index: to, mode: 'still'}); return; }
+    if (paused || !film) { setShot({index: to, mode: 'still'}); return; }
+    if (!moves) {
+      film.show(sceneAt(to).start);
+      setSeek(value => value + 1);
+      setShot({index: to, mode: 'playing'});
+      return;
+    }
     setShot({index: to, mode: 'winding'});
     film.wind(sceneAt(to).start, () => setShot({index: to, mode: 'playing'}));
-  }, [mode, moves, onEnd]);
-  const next = useCallback(() => { if (mode === 'waiting') start(); else go(index + 1); }, [go, index, mode, start]);
-  const back = useCallback(() => { if (mode !== 'waiting') go(index - 1); }, [go, index, mode]);
-  const pause = useCallback(() => setShot(shot => shot.mode === 'playing' || shot.mode === 'winding' ? {...shot, mode: 'held'} : shot), []);
-  const play = () => {
-    // A finished picture has nothing left to show, so its scene starts again.
-    if (mode === 'still') clock.current?.show(sceneAt(index).start);
+  };
+  const toggle = () => {
+    if (!paused) { setShot({index, mode: 'held'}); return; }
+    if (mode === 'still') clock.current?.show(scene.start);
+    if (!sound.muted) sound.enable();
     setShot({index, mode: 'playing'});
   };
-  /** The next scene's bar started to fill, or the last one is full. */
-  const onScene = (at: number) => setShot(shot => shot.mode === 'playing' && at > shot.index ? {...shot, index: at} : shot);
-  const onLast = () => { if (mode === 'playing') onEnd(); };
+
+  const activate = (blocked = sound.needsTap) => {
+    if (blocked && !paused) sound.enable();
+    else toggle();
+  };
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); onEnd(); }
-      else if (event.key === 'ArrowRight') next();
-      else if (event.key === 'ArrowLeft') back();
-      // Someone moving through the controls by keyboard shouldn't have the scene change under them.
-      else if (event.key === 'Tab') pause();
-    };
     const onVisibility = () => setHidden(document.hidden);
-    window.addEventListener('keydown', onKey);
     document.addEventListener('visibilitychange', onVisibility);
-    return () => { window.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onVisibility); };
-  }, [next, back, pause, onEnd]);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+  useEffect(() => {
+    if (leaving) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      switch (event.key) {
+        case 'Escape': onEnd(); break;
+        case 'ArrowRight': go(index + 1); break;
+        case 'ArrowLeft': go(index - 1); break;
+        case ' ': if (!event.repeat) toggle(); break;
+        case 'Enter': if (!event.repeat) activate(); break;
+        case 'm': case 'M': if (!event.repeat) sound.toggle(); break;
+        default: return;
+      }
+      event.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
-  const from = useRef<{x: number; y: number} | null>(null);
+  const from = useRef<{x: number; y: number; blocked: boolean} | null>(null);
   const press = {
-    onPointerDown: (event: PointerEvent<HTMLElement>) => { if (event.isPrimary) from.current = {x: event.clientX, y: event.clientY}; },
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      if (event.isPrimary && event.button === 0) from.current = {x: event.clientX, y: event.clientY, blocked: sound.needsTap};
+    },
     onPointerCancel: () => { from.current = null; },
     onPointerUp: (event: PointerEvent<HTMLElement>) => {
       const begin = from.current;
       from.current = null;
-      if (!begin || !event.isPrimary || mode === 'waiting') return;
+      if (!begin || !event.isPrimary) return;
       const x = event.clientX - begin.x, y = event.clientY - begin.y;
-      if (Math.abs(x) > SWIPE && Math.abs(x) > Math.abs(y)) { if (x < 0) next(); else back(); return; }
+      if (Math.abs(x) > SWIPE && Math.abs(x) > Math.abs(y)) { go(index + (x < 0 ? 1 : -1)); return; }
+      if (y < -SWIPE) { onEnd(); return; }
       if (Math.hypot(x, y) > 10) return;
-      const box = event.currentTarget.getBoundingClientRect();
-      if (event.clientX - box.left < box.width * BACK_ZONE) back(); else next();
+      activate(begin.blocked);
+    },
+    // A screen reader can send a click without pointer down/up. The click after a real tap
+    // has a positive click count and must not toggle playback a second time.
+    onClick: (event: MouseEvent<HTMLElement>) => {
+      if (event.detail === 0) activate();
     },
   };
-  const now = useCallback(() => Math.min(LENGTH, clock.current?.now() ?? 0), []);
-  return {index, scene: sceneAt(index), mode, hidden, last: index === last, now, start, next, back, pause, play, press, onScene, onLast} as const;
+  return {index, scene, mode, paused, sound, press} as const;
 }

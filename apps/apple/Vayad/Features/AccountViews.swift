@@ -4,12 +4,24 @@ import SwiftUI
 struct AccountSheet: View {
     @Environment(NativeAccount.self) private var account
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var leaving = false
+    @State private var adding: NativeAccount?
 
     var body: some View {
         NavigationStack {
             SettingsForm {
-                SettingsGroup { AccountIdentity() }
+                SettingsGroup(note: account.premium ? "Up to three accounts on this device." : "Free keeps one account on this device.") {
+                    VStack(spacing: 12) {
+                        AccountIdentity()
+                        Button { adding = account.addingAccount() } label: {
+                            Label("Add another account", icon: .personAdd, size: 18)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.vayadPrimary)
+                        .accessibilityHint("Opens sign-in. You can go back before switching.")
+                    }
+                }
                 SettingsGroup {
                     opens(.profile)
                     opens(.appLock)
@@ -18,9 +30,6 @@ struct AccountSheet: View {
                     }
                 }
                 SettingsGroup(note: account.staysSignedIn ? "This device keeps you signed in behind Face ID, Touch ID or your passcode." : nil) {
-                    if account.premium {
-                        Button { leaving = true } label: { VayadRow("Use another account", icon: .personAdd) }.buttonStyle(.plain)
-                    }
                     Button { leaving = true } label: { VayadRow("Log out", icon: .signOut) }.buttonStyle(.plain)
                 }
                 SettingsGroup { opens(.deleteAccount) }
@@ -31,14 +40,73 @@ struct AccountSheet: View {
             #endif
             .sheetClose { dismiss() }
             .logOutQuestion(isPresented: $leaving)
+            .sheet(isPresented: Binding(get: { adding != nil }, set: { if !$0 { back() } })) {
+                if let adding {
+                    AddAccountSheet(candidate: adding, back: back) {
+                        self.adding = nil
+                        dismiss()
+                    }
+                }
+            }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents(textSize.isAccessibilitySize ? [.large] : [.medium, .large])
+    }
+
+    private func back() {
+        adding?.endSignIn()
+        adding = nil
     }
 
     private func opens(_ page: SettingsPage) -> some View {
         NavigationLink { SettingsDestination(page: page) } label: {
             VayadRow(verbatim: page.title, icon: page.icon, tone: page == .deleteAccount ? .late : .neutral)
         }
+    }
+}
+
+/// The active account stays behind this screen until the person has verified
+/// the new account and chosen Switch. Dismissal revokes only the pending sign-in.
+struct AddAccountSheet: View {
+    @Environment(NativeAccount.self) private var current
+    let candidate: NativeAccount
+    let back: () -> Void
+    let finished: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let next = candidate.proposal {
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            Image(decorative: "VayadFox").resizable().scaledToFit().frame(width: 88, height: 88)
+                            Text("Switch account?").vayadFont(.title, .bold).accessibilityAddTraits(.isHeader)
+                            if let address = next.user.email {
+                                Text(verbatim: address).vayadFont(.headline).textSelection(.enabled)
+                            }
+                            Text("Switching logs you out of your current account.").vayadFont(.callout)
+                            Text(verbatim: current.deviceOnly.warning).vayadFont(.callout).foregroundStyle(Look.inkSoft)
+                            Button(current.deviceOnly.isEmpty ? "Switch account" : "Switch and clear") {
+                                if current.acceptAccount(candidate) {
+                                    current.recordTerms()
+                                    finished()
+                                } else {
+                                    candidate.endSignIn()
+                                    candidate.message = String(localized: "Your sign-in changed. Please try again.")
+                                }
+                            }.buttonStyle(.vayadPrimary)
+                            Button("Cancel", action: back).buttonStyle(.vayadQuiet)
+                        }
+                        .multilineTextAlignment(.center).padding(24).frame(maxWidth: 440).frame(maxWidth: .infinity)
+                    }
+                } else {
+                    SignInView().environment(candidate)
+                }
+            }
+            .toolbar {
+                BackToolbarItem(to: String(localized: "Your account"), action: back)
+            }
+        }
+        .modifier(AppLockPrivacyCover())
     }
 }
 
@@ -161,15 +229,14 @@ private struct ProfileNameGroup: View {
 // MARK: Logging out
 
 extension View {
-    /// The one question before an account leaves this device. It names what would be lost. Without `leave`, yes logs out.
-    func logOutQuestion(isPresented: Binding<Bool>, leave: (() -> Void)? = nil) -> some View {
-        modifier(LogOutQuestion(isPresented: isPresented, leave: leave))
+    /// Name what leaves this device before the user confirms.
+    func logOutQuestion(isPresented: Binding<Bool>) -> some View {
+        modifier(LogOutQuestion(isPresented: isPresented))
     }
 }
 
 private struct LogOutQuestion: ViewModifier {
     @Binding var isPresented: Bool
-    let leave: (() -> Void)?
     @Environment(NativeAccount.self) private var account
 
     func body(content: Content) -> some View {
@@ -177,7 +244,9 @@ private struct LogOutQuestion: ViewModifier {
             Button("Cancel", role: .cancel) {}
             // A locked account has no editor to open.
             if account.grant != nil, account.deviceOnly.openDraft { Button("Open the invoice first") { AppRouter.shared.open(.openInvoice) } }
-            Button("Log out and clear", role: .destructive) { if let leave { leave() } else { account.signOut() } }
+            Button("Log out and clear", role: .destructive) {
+                account.signOut()
+            }
         } message: {
             Text(verbatim: account.deviceOnly.warning)
         }

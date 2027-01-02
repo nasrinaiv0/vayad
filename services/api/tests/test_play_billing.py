@@ -240,3 +240,50 @@ def test_submicrosecond_purchase_boundaries(
     purchase["lineItems"][0]["expiryTime"] = instant
     answer(transport, purchase)
     assert verify().test_access is expected_expiry
+
+
+def test_restore_rechecks_owner_renewal_and_loss_of_access(
+    transport: MagicMock, purchase: dict[str, Any],
+) -> None:
+    from services.api.auth import VerifiedPrincipal
+    from services.api.store_billing import sandbox_account
+
+    catalog = PlaySandbox("fixture", "fixture-month", "fixture-year")
+    owner = VerifiedPrincipal("00000000-0000-4000-8000-000000000001", "personal", False)
+    other = VerifiedPrincipal("00000000-0000-4000-8000-000000000002", "personal", True)
+    secret = bytes(range(32))
+    binding = sandbox_account(owner, secret)
+    assert binding != sandbox_account(other, secret)
+    assert binding != sandbox_account(owner, secret[::-1])
+    assert owner.subject not in repr(binding) and binding.play not in repr(binding)
+    purchase["externalAccountIdentifiers"]["obfuscatedExternalAccountId"] = binding.play
+
+    def restore(identity: VerifiedPrincipal = owner) -> Any:
+        return catalog.restore(PURCHASE, access_token=AUTH, identity=identity,
+                               binding_key=secret, now=NOW)
+
+    answer(transport, purchase)
+    assert restore().test_access and not owner.premium
+    with pytest.raises(VerificationError):
+        restore(other)
+    purchase["lineItems"][0].update(expiryTime="2027-01-20T00:00:00Z",
+                                    latestSuccessfulOrderId="next-order")
+    answer(transport, purchase)
+    assert restore().expires_at == datetime(2027, 1, 20, tzinfo=UTC)
+    purchase["subscriptionState"] = "SUBSCRIPTION_STATE_EXPIRED"
+    answer(transport, purchase)
+    assert not restore().test_access
+    answer(transport, {}, 503)
+    with pytest.raises(VerificationError):
+        restore()
+    assert transport.return_value.request.call_count == 5
+
+
+@pytest.mark.parametrize("field", ["deferredItemReplacement", "deferredItemRemoval", "itemReplacement"])
+def test_unresolved_play_transitions_fail_closed(
+    transport: MagicMock, purchase: dict[str, Any], field: str,
+) -> None:
+    purchase["lineItems"][0][field] = {}
+    answer(transport, purchase)
+    with pytest.raises(VerificationError):
+        verify()

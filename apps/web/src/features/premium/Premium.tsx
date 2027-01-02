@@ -1,4 +1,7 @@
-import {useState, type ReactNode} from 'react';
+import {PlayActions} from './PlayActions';
+import {PlayCheckoutContext} from './usePlayCheckout';
+import {StoreBilling} from './StoreBilling';
+import {useContext, useState, type ReactNode} from 'react';
 import {CalendarClock, Check, Palette, QrCode, ShieldCheck} from 'lucide-react';
 import {AriesGlyph} from '../../components/ui/AriesBotIcon';
 import {FoxChase} from '../../components/ui/FoxChase';
@@ -9,7 +12,7 @@ import {PlanComparison} from './PlanComparison';
 import {PremiumDesigns} from './PremiumDesigns';
 import './premium.css';
 
-// Comparison only. Prices, trial rules and purchasing require a configured billing service.
+// Only the installed client with an approved catalog supplies store prices.
 const PLANS = [
   {id: 'annual', name: 'Annual', period: 'Every 12 months'},
   {id: 'monthly', name: 'Monthly', period: 'Every month'},
@@ -24,6 +27,7 @@ const INCLUDED: ReadonlyArray<readonly [ReactNode, string, string]> = [
 ];
 
 export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route: Route) => void}) {
+  const checkout = useContext(PlayCheckoutContext);
   const [plan, setPlan] = useState<PlanId>('annual');
   return <section className="premium" aria-labelledby="premium-title" data-plan={plan}>
     <PageBar><BackButton label={backLabel({view: 'home'})} onClick={onClose}/><h1 id="premium-title">Vayad Premium</h1></PageBar>
@@ -36,13 +40,17 @@ export function Premium({onClose, onOpen}: {onClose: () => void; onOpen: (route:
           <input type="radio" name="billing-period" value={p.id} checked={plan === p.id} onChange={() => setPlan(p.id)}/>
           <span className="premium-plan-name">{p.name}</span>
           <span className="premium-check" aria-hidden="true">{plan === p.id && <Icon as={Check} size={14}/>}</span>
+          {checkout?.prices && <strong className="premium-price">{checkout.prices[p.id]}</strong>}
           <span className="premium-period">{p.period}</span>
         </label>)}
       </fieldset>
+      {checkout ? <PlayActions key={[checkout.revision,plan,checkout.prices?.[plan]].join('|')} plan={plan} checkout={checkout}/> : <>
       <p className="premium-safe"><Icon as={ShieldCheck} size={16}/><span>Plan preview only. No payment is taken.</span></p>
       <p className="premium-fine">Prices will appear here when subscriptions open.</p>
+      </>}
     </div>
     <PlanComparison period={plan === 'annual' ? 'Annual' : 'Monthly'}/>
+    <StoreBilling/>
     <section aria-labelledby="premium-features">
       <h2 id="premium-features">Inside Premium</h2>
       <ul className="premium-included">{INCLUDED.map(([glyph, title, text]) => <li key={title}>

@@ -21,7 +21,7 @@ from uuid import UUID
 
 from fastapi import HTTPException
 
-from .mail import MailCredentialUnavailable, OutlookAdapter, Transport
+from .mail import MailCredentialUnavailable, OutlookAdapter, Transport, gmail_receipt
 from .mail_tokens import (
     AuthorizationEnded,
     MailTokens,
@@ -40,6 +40,7 @@ GRAPH_HOST, GRAPH_PATH = "graph.microsoft.com", "/v1.0/me/sendMail"
 GMAIL_URL, GRAPH_URL = f"https://{GMAIL_HOST}{GMAIL_PATH}", OutlookAdapter.endpoint
 ENDPOINTS = {GMAIL_URL: (GMAIL_HOST, GMAIL_PATH), GRAPH_URL: (GRAPH_HOST, GRAPH_PATH)}
 GRAPH_LIMIT = 3_900_000  # Microsoft refuses requests over about 4 MB
+RECEIPT_LIMIT = 65_536
 TIMEOUT_S = 15.0
 EARLY = timedelta(minutes=2)  # renew before the access can run out during a send
 
@@ -98,7 +99,7 @@ class OutgoingMail:
 
 
 def _post(url: str, body: bytes, headers: dict[str, str]) -> int:
-    """One HTTPS request to a fixed address. It never follows a redirect, and only the status is kept."""
+    """One HTTPS request to a fixed address. Check Gmail’s receipt in memory and discard it."""
     if url not in ENDPOINTS:
         raise ValueError("Not a mail provider address")
     host, path = ENDPOINTS[url]
@@ -109,6 +110,12 @@ def _post(url: str, body: bytes, headers: dict[str, str]) -> int:
             raise Unreachable("connection") from None
         connection.request("POST", path, body=body, headers=headers)
         with connection.getresponse() as response:
+            if url == GMAIL_URL and response.status == 200:
+                declared = response.length
+                receipt = response.read(RECEIPT_LIMIT + 1)
+                if (len(receipt) > RECEIPT_LIMIT or (declared is not None and declared != len(receipt))
+                        or gmail_receipt(receipt) is None):
+                    raise HTTPTransportError("Gmail acknowledgement unknown")
             return response.status
 
 
@@ -123,6 +130,7 @@ class Result(Enum):
     REPEATED = 502, ("This email may already have been sent. Check your Sent folder, or ask your client, "
                      "before you send it again.")
     RECONNECT = 409, "Connect {address} again in Settings. Nothing was sent."
+    BAD_RECIPIENT = 422, "The mailbox couldn’t find the client’s address. Nothing was sent."
     REFUSED = 422, "Your mailbox didn't accept this message. Check the client's address. Nothing was sent."
     TOO_LARGE = 413, ("This invoice is too large to send from Outlook. Nothing was sent. Use a lighter background "
                       "or another mailbox.")
@@ -157,7 +165,8 @@ def _smtp_result(access: PasswordAccess, mail: OutgoingMail, digest: bytes) -> R
         return Result.RECONNECT
     except Unreachable:
         return Result.UNAVAILABLE
-    return {"accepted": Result.ACCEPTED, "refused": Result.REFUSED, "unknown": Result.UNKNOWN}[outcome]
+    return {"accepted": Result.ACCEPTED, "refused": Result.REFUSED, "unknown": Result.UNKNOWN,
+            "later": Result.UNAVAILABLE, "bad_recipient": Result.BAD_RECIPIENT}[outcome]
 
 
 def _renew(setup: MailboxSetup, box: MailboxBinding, access: OAuthAccess, now: datetime) -> OAuthAccess:
@@ -171,7 +180,7 @@ def _renew(setup: MailboxSetup, box: MailboxBinding, access: OAuthAccess, now: d
     return OAuthAccess(access=tokens.access, refresh=tokens.refresh, expires_at=tokens.expires_at, scopes=sorted(tokens.scopes))
 
 
-def usable(setup: MailboxSetup, box: MailboxBinding, access: Access, keep: Callable[[Access], object]) -> Access | Result:
+def usable(setup: MailboxSetup, box: MailboxBinding, access: Access, keep: Callable[[Access], bool]) -> Access | Result:
     """Access that lasts long enough, renewed and stored first when needed. Otherwise the reason why not."""
     now = datetime.now(UTC)
     if isinstance(access, PasswordAccess) or access.expires_at > now + EARLY:
@@ -183,8 +192,7 @@ def usable(setup: MailboxSetup, box: MailboxBinding, access: Access, keep: Calla
     except TokenExchangeError as error:
         log.warning("mailbox access was not renewed (%s)", error)
         return Result.UNAVAILABLE
-    keep(access)
-    return access
+    return access if keep(access) else Result.UNAVAILABLE
 
 
 def dispatch(provider: MailboxProvider, access: Access, mail: OutgoingMail, digest: bytes) -> Result:
@@ -200,9 +208,9 @@ def dispatch(provider: MailboxProvider, access: Access, mail: OutgoingMail, dige
 
 
 def _deliver(setup: MailboxSetup, who: Person, stored: StoredMailbox, access: Access, mail: OutgoingMail, digest: bytes) -> Result:
-    def keep(renewed: Access) -> None:
+    def keep(renewed: Access) -> bool:
         with mailbox_database(setup, who) as store:
-            store.renew(stored, renewed)
+            return store.renew(stored, renewed)
 
     ready = usable(setup, stored.box, access, keep)
     return ready if isinstance(ready, Result) else dispatch(stored.box.provider, ready, mail, digest)

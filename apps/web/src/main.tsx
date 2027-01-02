@@ -1,3 +1,4 @@
+import {SchedulingReady} from './features/account/recovery';
 import {DeviceGate} from './features/account/DeviceGate';
 import {useSubscription} from './lib/entitlement';
 import {WeatherProvider} from './features/weather/Weather';
@@ -25,9 +26,8 @@ import {endSignIn, signOut, useWorkspaceIdentity} from './features/account/priva
 import {AuthenticatorChallenge} from './features/account/AuthenticatorChallenge';
 import {SignInFeedback} from './features/account/SignInCelebration';
 import type {WorkspaceChoice} from './features/account/AccountDialog';
-import {clearDraft, demoDraftOwner, DraftProvider} from './lib/draft';
-import {isLeaving} from './lib/leftRecords';
-import {clearProfile, ProfileProvider} from './lib/profile';
+import {demoDraftOwner, DraftProvider} from './lib/draft';
+import {ProfileProvider} from './lib/profile';
 import {followBarColour, useBarColour} from './lib/barColour';
 import {keepFocus} from './lib/keepFocus';
 import {useApplyPreferences} from './lib/preferences';
@@ -36,10 +36,11 @@ import {isLocalHash, navigate, parseRoute, useHash} from './lib/router';
 import {useWorkspaceData, WorkspaceDataProvider} from './lib/workspace';
 import {captureMailReturn} from './features/mail/mailReturn';
 
-const PublicTemplates = lazy(() => import('./features/templates/DesignGallery').then(m => ({default:m.PublicTemplates})));
 const PreviousLocalData = lazy(() => import('./features/landing/PreviousLocalData'));
 const RemindersPage = lazy(() => import('./features/channels/RemindersPage').then(m => ({default: m.RemindersPage})));
+const InvoiceBalance = lazy(() => import('./features/followUps/InvoiceBalance'));
 const ChoosePayDate = lazy(() => import('./features/followUps/ChoosePayDate').then(m => ({default: m.ChoosePayDate})));
+const RecoveryPage = lazy(() => import('./features/settings/RecoveryPage'));
 const DeletionPage = lazy(() => import('./features/settings/PrivacyRequests').then(m => ({default: m.DeletionPage})));
 
 function AccountWorkspace({owner, user, identityResolved}: {owner: string; user: User | null; identityResolved: boolean}) {
@@ -57,7 +58,7 @@ function AccountWorkspace({owner, user, identityResolved}: {owner: string; user:
 }
 
 /** The page in place of the app while the sign-in can't be trusted. The invoice waits behind it. */
-function AccessRetry({denied, busy, failed, onLeave}: {denied: boolean; busy: boolean; failed: boolean; onLeave: (leave: () => Promise<boolean>) => void}) {
+function AccessRetry({owner, denied, busy, failed, onLeave}: {owner: string | null; denied: boolean; busy: boolean; failed: boolean; onLeave: (leave: () => Promise<boolean>) => void}) {
   return <main className="access-retry">
     <p role="alert">{denied ? 'Your sign-in has to be renewed. Sign in again to go on. What you were working on waits on this device.'
       : 'We couldn’t verify your session. Check your connection.'}</p>
@@ -65,7 +66,7 @@ function AccessRetry({denied, busy, failed, onLeave}: {denied: boolean; busy: bo
       : <button type="button" className="button primary" disabled={busy} onClick={() => location.reload()}>Try again</button>}
     <p>Logging out clears this account’s invoice, contacts, logo and profile on this device. What you saved online stays.</p>
     {failed && <p role="alert">That didn’t work. Check your connection and try again.</p>}
-    <button type="button" className="button ghost" disabled={busy} onClick={() => onLeave(signOut)}>Log out</button>
+    <button type="button" className="button ghost" disabled={busy} onClick={() => onLeave(owner ? () => signOut(owner) : endSignIn)}>Log out</button>
     <nav aria-label="Account help"><a href="/support">Help Center</a><a href="/delete-account">Account deletion</a></nav>
   </main>;
 }
@@ -116,23 +117,22 @@ function Root() {
   }, [resolved, user, unavailable]);
   const previous = useRef<string | null>(null);
   const account = user?.id ?? challengeFor;
-  // Passive effects run after the outgoing editor has flushed its pending writes.
+  // Record cleanup belongs to confirmed logout or successful device admission.
+  // A different identity may still be refused its spot or its plan check.
   useEffect(() => {
     if (!resolved || vaultBlocked) return;
     const old = previous.current;
     if (old && old !== account) {
-      // A sign-in that ended by itself leaves the records where they are, for the same person.
-      if (account || isLeaving()) {
-        clearDraft(old);
-        clearProfile(old);
-      }
       try { for (const key of ['vayad.mail.pending', 'vayad.apple.pending']) sessionStorage.removeItem(key); } catch { /* unavailable */ }
     }
     previous.current = account;
   }, [account, resolved, vaultBlocked]);
-  if (unavailable) return <AccessRetry denied={unavailable === 'denied'} busy={signingOut} failed={logoutFailed} onLeave={leave => void leaveSession(leave)}/>;
+  if (unavailable) return <AccessRetry owner={resolved ? account : null} denied={unavailable === 'denied'} busy={signingOut} failed={logoutFailed} onLeave={leave => void leaveSession(leave)}/>;
   if (!resolved && !fixtureWorkspace) return <Boot/>;
   if (challengeFor) return <AuthenticatorChallenge key={challengeFor}/>;
+  if (user && identity.suspended) return <Suspense fallback={<Boot/>}>
+    <RecoveryPage key={user.id} user={user} status={identity.suspended}/>
+  </Suspense>;
   if (user && localData) return <main className="content full-screen">
     <div className="deletion-review panel-stack">
       <h1>Local data is separate</h1>
@@ -146,9 +146,6 @@ function Root() {
   // Old editor links pass through the same gate as every other private route.
   if (!user && (legacy || !fixtureWorkspace)) {
     if (localData) return <Suspense fallback={<Boot/>}><PreviousLocalData/></Suspense>;
-    if (hash === '#templates' || hash === '#local/templates') {
-      return <Suspense fallback={<Boot/>}><PublicTemplates/></Suspense>;
-    }
     const signIn = !!hash && parseRoute(hash).view !== 'start';
     return <main className="content full-screen" key={hash === '#settings/delete' ? 'deletion' : signIn ? 'signin' : 'start'}>
       <div className="view"><Landing key={rejection} signIn={signIn} rejected={!!rejection}/></div>
@@ -157,10 +154,10 @@ function Root() {
   // Public account deletion needs the authenticated owner and any MFA challenge, never a
   // subscription, a device slot, onboarding or data from an invoice workspace.
   if (user && !fixtureWorkspace && directDeletion.current && hash === '#settings/delete') {
-    return <Suspense fallback={<Boot/>}><DeletionPage key={user.id} user={user}/></Suspense>;
+    return <SchedulingReady.Provider value={identity.ready}><Suspense fallback={<Boot/>}><DeletionPage key={user.id} user={user}/></Suspense></SchedulingReady.Provider>;
   }
   const owner = user?.id ?? 'guest';
-  return <WorkspaceDataProvider key={owner} owner={user?.id ?? null}>
+  return <SchedulingReady.Provider value={identity.ready}><WorkspaceDataProvider key={owner} owner={user?.id ?? null}>
     <DeviceGate owner={owner} hasCurrentSession={identity.hasCurrentSession}>
       <SignInFeedback active={!!user && showWelcome}>
         <ToastProvider><WeatherProvider>
@@ -168,16 +165,19 @@ function Root() {
         </WeatherProvider></ToastProvider>
       </SignInFeedback>
     </DeviceGate>
-  </WorkspaceDataProvider>;
+  </WorkspaceDataProvider></SchedulingReady.Provider>;
 }
 
 // Remove a provider's one-time code from the address bar before anything renders.
-captureMailReturn();
+const portal = window.location.pathname === '/pay';
+const portalToken = portal && !window.location.search ? /^#([A-Za-z0-9_-]{43})$/.exec(window.location.hash)?.[1] : undefined;
+if (portal) window.history.replaceState(null, '', '/pay');
+else captureMailReturn();
 
 // A client with a reminder has no account. Their page is outside every gate, and its secret never reaches a route or a log.
 const clientPage = /^#(pay-date|reminders)\/([A-Za-z0-9_-]{43})$/;
 const [link, page, secret] = clientPage.exec(window.location.hash) ?? [];
-window.addEventListener('hashchange', () => { if (link || clientPage.test(window.location.hash)) window.location.reload(); });
+window.addEventListener('hashchange', () => { if (portal || link || clientPage.test(window.location.hash)) window.location.reload(); });
 
 window.vayadBack = phoneBack;
 if (android) followBarColour();
@@ -185,7 +185,9 @@ offerSharing();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root');
-createRoot(root).render(<StrictMode>{secret ? <Suspense fallback={null}>{page === 'reminders' ? <RemindersPage token={secret}/> : <ChoosePayDate token={secret}/>}</Suspense> : <Root/>}</StrictMode>);
+createRoot(root).render(<StrictMode>{portal
+  ? <Suspense fallback={null}><InvoiceBalance token={portalToken ?? ''}/></Suspense>
+  : secret ? <Suspense fallback={null}>{page === 'reminders' ? <RemindersPage token={secret}/> : <ChoosePayDate token={secret}/>}</Suspense> : <Root/>}</StrictMode>);
 
 // Safari can apply :focus-visible to the first dialog button after a tap.
 document.addEventListener('pointerdown', () => document.documentElement.setAttribute('data-pointer', ''), true);

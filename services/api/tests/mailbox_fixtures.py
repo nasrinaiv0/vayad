@@ -14,14 +14,14 @@ SUBJECT = "11111111-1111-4111-8111-111111111111"
 SESSION = "22222222-2222-4222-8222-222222222222"
 ENV = {
     "VAYAD_MAILBOXES_ENABLED": "1", "VAYAD_PUBLIC_ORIGIN": "https://vayad.example", "VAYAD_MAIL_STATE_KEY": key(),
-    "VAYAD_MAILBOX_DATABASE_URL": "postgresql://vayad_mailbox_login.ref:x@db.fixture.example/fixtures",
+    "VAYAD_MAILBOX_DATABASE_URL": "postgresql://vayad_mailbox_login.abcdefghijklmnopqrst:x@db.fixture.example/fixtures",
     "VAYAD_MAIL_CREDENTIAL_KEYS": "1:" + key(), "VAYAD_MAIL_CREDENTIAL_ACTIVE_KEY": "1",
     "VAYAD_GMAIL_CLIENT_ID": "fixture-client", "VAYAD_GMAIL_CLIENT_SECRET": "fixture-secret",
     "VAYAD_OUTLOOK_CLIENT_ID": "fixture-client", "VAYAD_OUTLOOK_CLIENT_SECRET": "fixture-secret",
 }
 FOLLOW_UP_ENV = {
     "VAYAD_FOLLOW_UPS_ENABLED": "1", "VAYAD_GMAIL_READING_ENABLED": "1",
-    "VAYAD_FOLLOW_UP_DATABASE_URL": "postgresql://vayad_follow_up_login.ref:x@db.fixture.example/fixtures",
+    "VAYAD_FOLLOW_UP_DATABASE_URL": "postgresql://vayad_follow_up_login.abcdefghijklmnopqrst:x@db.fixture.example/fixtures",
 }
 
 

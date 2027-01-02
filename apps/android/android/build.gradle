@@ -16,3 +16,10 @@ allprojects {
         mavenCentral()
     }
 }
+
+// Capacitor otherwise selects an older default absent from the pinned SDK.
+subprojects {
+    plugins.withId('com.android.library') {
+        android.buildToolsVersion = '37.0.0'
+    }
+}

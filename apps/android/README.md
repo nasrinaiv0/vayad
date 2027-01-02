@@ -65,11 +65,16 @@ only the publishable key. The default local command also supports a public
 preview build with the account locked.
 
 GitHub verification runs the emulator and adb in a loopback-only Linux network
-namespace with a synthetic public key. The check requires Standard and a bundled
-Premium design, opens Sign in, verifies the email-code form and stops there.
+namespace with a synthetic public key. The check opens Sign in and verifies the Apple, Google and email code controls before navigating back. It rejects guest access and password entry. It never enters credentials.
 A real session requires a separate test on an authorized device.
 
 ## Native integration
+
+The introduction never requests Android immersive mode. On a new device that
+would display a system confirmation over the film. The VayadBars bridge accepts
+only the dark or light choice and matches the native background and icon contrast
+to the page. System navigation stays available. Check the clock, Back and the
+return to the chosen theme on a fresh install and after rotating the phone.
 
 The packaged web bundle keeps its browser content security policy. Relative
 `/api/v1/` requests use WebView TLS only at the approved Vayad API origin.
@@ -83,11 +88,9 @@ The app disables cleartext traffic, file access and backup. It registers a
 | `clear()` | Removes the saved session and its encryption key. |
 
 The built-in Premium designs come from the same data-free catalog as the
-service in `contracts/templates/premium-collection.json`. Public templates are
-read-only. Making or changing an invoice requires sign-in.
+service in `contracts/templates/premium-collection.json`. Templates and invoice tools require sign-in.
 The installed web build uses the Keystore bridge for the session and keeps
-temporary auth state in memory. A missing bridge disables sign-in. Email codes
-are the only Android sign-in route until verified return links are tested.
+the short-lived provider verifier encrypted across app restarts. A missing bridge disables sign-in. Email codes remain available alongside Apple and Google. See the [provider return checklist](../../docs/vayad/android-provider-sign-in.md).
 Document exports check session ownership after returning from the system picker.
 Sharing opens Android's own share window. `SharedFiles` lends that one file
 through a `FileProvider`. Files older than an hour go with the next share.

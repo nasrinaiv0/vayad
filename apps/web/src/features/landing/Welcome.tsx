@@ -49,7 +49,6 @@ export function Welcome() {
       <InvoiceFlight/>
       <div className="welcome-actions">
         <button type="button" className="welcome-action primary" onClick={() => navigate({view:'signin'})}>Sign in</button>
-        <button type="button" className="welcome-action browse" onClick={() => navigate({view:'templates'})}>Browse templates</button>
         <p>Sign in to create an invoice.</p>
       </div>
       <PolicyLinks/>

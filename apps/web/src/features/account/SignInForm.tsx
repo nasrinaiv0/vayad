@@ -1,4 +1,4 @@
-import {useState, type FormEvent} from 'react';
+import {useLayoutEffect, useState, type FormEvent} from 'react';
 import {CircleAlert, Mail} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
 import {useSound} from '../../lib/sound';
@@ -19,7 +19,15 @@ const EMAIL_FAILURE: Record<EmailAuthFailure, string> = {
   unknown: 'We could not send a code right now. Try again.',
 };
 
-export function SignInForm({busy, setBusy, onExit, existingOnly=false}: {
+export interface SignInActions {
+  provider: (provider:OAuthProvider)=>Promise<boolean>;
+  send: (email:string, existingOnly:boolean)=>Promise<EmailAuthResult>;
+  verify: (email:string,code:string)=>Promise<EmailAuthResult>;
+}
+const standard:SignInActions={provider:signInWithProvider,send:sendEmailCode,verify:verifyEmailCode};
+
+export function SignInForm({busy, setBusy, onExit, existingOnly=false, actions=standard}: {
+  actions?:SignInActions;
   existingOnly?: boolean;
   busy: boolean; setBusy: (value:boolean) => void; onExit: () => void;
 }) {
@@ -35,9 +43,6 @@ export function SignInForm({busy, setBusy, onExit, existingOnly=false}: {
   function emailFailure(reason: EmailAuthFailure) {
     if (existingOnly && (reason === 'email-unavailable' || reason === 'disabled')) {
       return 'Email sign-in is unavailable. Try again later or open Deletion help to reach our privacy team.';
-    }
-    if (android && (reason === 'email-unavailable' || reason === 'disabled')) {
-      return 'Email sign-in is unavailable. Try again later or contact support@nasrinai.com.';
     }
     return EMAIL_FAILURE[reason];
   }
@@ -58,17 +63,26 @@ export function SignInForm({busy, setBusy, onExit, existingOnly=false}: {
       setBusy(false);
     }
   }
+  useLayoutEffect(() => {
+    if (!android || existingOnly) return;
+    const failed = () => {
+      setFailure({source:'provider', invalidAddress:false});
+      setMessage('Sign-in didn’t finish. Try again or use your email.');
+    };
+    window.addEventListener('vayadProviderFailed', failed);
+    return () => window.removeEventListener('vayadProviderFailed', failed);
+  }, [existingOnly]);
   // Apple and Google leave the page and come back signed in (see signInRedirect).
-  const provider = (name: OAuthProvider) => void attempt(() => signInWithProvider(name), `${name === 'apple' ? 'Apple' : 'Google'} sign-in is unavailable. Try email instead.`, () => undefined, 'provider');
+  const provider = (name: OAuthProvider) => void attempt(() => actions.provider(name), `${name === 'apple' ? 'Apple' : 'Google'} sign-in is unavailable. Try email instead.`, () => undefined, 'provider');
   function sendCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
     setLastEmail(email);
-    void attempt(() => sendEmailCode(email, existingOnly), 'We could not send a code right now. Try again.', () => { sound('advance'); setStepBack(false); setCodeSentTo(email); });
+    void attempt(() => actions.send(email, existingOnly), 'We could not send a code right now. Try again.', () => { sound('advance'); setStepBack(false); setCodeSentTo(email); });
   }
   return <div className="signin form-stack">
       {codeSentTo === null ? <div className="signin-step" key="email" data-direction={stepBack ? 'back' : 'forward'}>
-        {existingOnly ? <p className="field-hint">Use your existing account email. Verification alone won’t delete your account.</p> : android ? null : <>
+        {existingOnly ? <p className="field-hint">Use your existing account email. Verification alone won’t delete your account.</p> : <>
         <button type="button" className="button provider provider-apple block" disabled={busy} onClick={() => provider('apple')}><AppleMark/>Continue with Apple</button>
         <button type="button" className="button provider provider-google block" disabled={busy} onClick={() => provider('google')}><GoogleMark/>Continue with Google</button>
         {message && failure.source === 'provider' && <p role="alert" className="signin-error"><Icon as={CircleAlert} size={17}/><span>{message}</span></p>}
@@ -82,7 +96,7 @@ export function SignInForm({busy, setBusy, onExit, existingOnly=false}: {
           <button className={'button primary block' + (busy ? ' is-sending' : '')} disabled={busy}>{busy ? 'Sending…' : 'Email me a sign-in code'}</button>
         </form>
       </div> : <div className="signin-step" key="code" data-direction="forward">
-        <EmailCode email={codeSentTo} verify={code => verifyEmailCode(codeSentTo, code)} resend={() => sendEmailCode(codeSentTo, existingOnly)}
+        <EmailCode email={codeSentTo} verify={code => actions.verify(codeSentTo, code)} resend={() => actions.send(codeSentTo, existingOnly)}
           messageFor={result => result.ok ? '' : emailFailure(result.reason)}
           onDifferentEmail={() => { setStepBack(true); setCodeSentTo(null); setMessage(''); }}
           onSignedIn={onExit}/>

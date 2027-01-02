@@ -45,9 +45,8 @@ struct HelpCenter: View {
     }
 
     private var person: some View {
-        SettingsGroup("Ask a person") {
-            SettingsText("Didn’t find it? Write to us and a person answers. Leave out passwords, codes and bank details.")
-            EmailSupportButton()
+        SettingsGroup("Contact us") {
+            ContactOptions()
             NavigationLink { SupportSettings(back: String(localized: "Help Center")) } label: { VayadRow("Report a problem", icon: .alertTriangle) }
         }
     }
@@ -65,5 +64,38 @@ struct HelpCenter: View {
         let count = HelpLibrary.find(question).reduce(0) { $0 + $1.answers.count }
         guard count > 0 else { return }
         AccessibilityNotification.Announcement(count == 1 ? String(localized: "1 answer found") : String(localized: "\(count) answers found")).post()
+    }
+}
+
+/// Account, billing, privacy and problem reports remain available before sign-in and on Free.
+struct ContactOptions: View {
+    @Environment(NativeAccount.self) private var account
+    @Environment(\.openURL) private var openURL
+    @State private var checking = false
+    @State private var problem: SettingsAnswer?
+
+    var body: some View {
+        SettingsText("Everyone can report a problem or ask about account access, billing or privacy. Leave out passwords, codes and bank details.")
+        Button { SupportMail.contact().map { openURL($0) } } label: {
+            Label("Account, billing or privacy", icon: .mail)
+        }.buttonStyle(.vayadQuiet)
+        if account.premium, account.grant != nil {
+            Button { checking = true } label: {
+                Label("Personalized support", icon: .mail)
+            }
+            .buttonStyle(.vayadPrimary)
+            .disabled(checking)
+            .accessibilityHint("Checks your Premium plan and opens your email app.")
+            .task(id: checking) {
+                guard checking else { return }
+                problem = nil
+                defer { checking = false }
+                let email = await account.personalizedSupport()
+                guard !Task.isCancelled else { return }
+                if let email { openURL(email) }
+                else { problem = SettingsAnswer(words: String(localized: "Couldn’t verify Premium. You can still contact us about your account, billing or privacy."), isProblem: true) }
+            }
+        }
+        if let problem { SettingsAnswerLine(answer: problem) }
     }
 }

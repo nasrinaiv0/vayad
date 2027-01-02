@@ -3,8 +3,6 @@ import Foundation
 /// Which scene is on, and what the film does. The rules are the website's (useFilm.ts).
 struct IntroShot: Equatable {
     enum Mode {
-        /// Nobody started it yet.
-        case waiting
         case playing
         /// Stopped in the middle.
         case held
@@ -15,8 +13,8 @@ struct IntroShot: Equatable {
     }
 
     private(set) var scene: IntroScene
-    private(set) var mode = Mode.waiting
-    /// False with reduced motion or a screen reader. Then nothing changes until the person moves on.
+    private(set) var mode = Mode.playing
+    /// Reduced motion keeps the clock and substitutes still pictures for movement.
     private(set) var moves = true
 
     init(scene: IntroScene = .open) { self.scene = scene }
@@ -26,11 +24,6 @@ struct IntroShot: Equatable {
 
     mutating func allow(motion: Bool) {
         moves = motion
-        if !motion { mode = .still }
-    }
-
-    mutating func start() {
-        if mode == .waiting { mode = .playing }
     }
 
     mutating func pause() {
@@ -39,13 +32,12 @@ struct IntroShot: Equatable {
 
     /// A finished picture has nothing left to show, so its scene starts again.
     mutating func play() {
-        guard moves, stands else { return }
+        guard stands else { return }
         mode = mode == .still ? .winding : .playing
     }
 
     mutating func go(to next: IntroScene) {
-        guard mode != .waiting else { return }
-        mode = moves && !stands ? .winding : .still
+        mode = stands ? .still : .winding
         scene = next
     }
 

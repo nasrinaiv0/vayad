@@ -1,6 +1,6 @@
 import {expect, test, type Page} from '@playwright/test';
 import {answerSender, editLine, setDetails} from './helpers';
-import {identity,prepare} from './sessionFixture';
+import {identity,prepare, skipSetupToHome} from './sessionFixture';
 
 test.use({baseURL:'http://127.0.0.1:4174', viewport:{width:390,height:844}});
 
@@ -8,7 +8,7 @@ const action = (page:Page, name:string) => page.getByRole('button',{name,exact:t
 async function signIn(page:Page,path:string) {
   const {login}=await prepare(page);
   await login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto('/#'+path);
 }
 
@@ -19,7 +19,7 @@ test('clearing a device also clears the same signed-in draft in another tab',asy
   await expect.poll(()=>page.evaluate(k=>localStorage.getItem(k),key)).toContain('Private content');
   const other=await context.newPage();
   await other.goto('/#home');
-  await other.getByText('Skip for now').click();
+  await skipSetupToHome(other);
   await other.goto('/#settings/data');
   await action(other,'Clear data on this device').click();
   await other.getByRole('dialog').getByRole('button',{name:'Clear',exact:true}).click();
@@ -101,7 +101,7 @@ test('a browser-wide clear retires stale edits from an open account tab',async({
   await expect.poll(()=>page.evaluate(()=>localStorage.getItem('vayad.draft.00000000-0000-4000-8000-000000000001'))).toContain('First customer');
   const tab=await context.newPage();
   await tab.goto('http://127.0.0.1:4174/#home');
-  await tab.getByText('Skip for now').click();
+  await skipSetupToHome(tab);
   await tab.goto('/#invoices/new');
   await expect(tab.locator('.bill-to')).toContainText('First customer');
   await page.evaluate(()=>localStorage.clear());
@@ -252,7 +252,7 @@ for(const acceptLoss of [false,true]) {
     } else {
       await page.evaluate(()=>Reflect.get(window,'restoreStorage')());
       await action(page,'Try again').click();
-      await page.getByText('Skip for now').click();
+      await skipSetupToHome(page);
       await page.goto('/#invoices/new');
       await expect(page.locator('.bill-to')).toContainText('Previous client');
     }
@@ -266,7 +266,8 @@ for (const change of ['reset','logout','navigate','current'] as const) {
     const {login}=await prepare(page,true);
     await login();
     await page.getByText('Skip for now').click();
-    await page.goto('/#invoices/new');
+    // Skip finishes a Back navigation. Follow Home's action after that navigation has finished.
+    await action(page,'New invoice').click();
     await editLine(page,1,{description:'Website'});
     await action(page,'Review').click();
     await answerSender(page);
@@ -309,7 +310,7 @@ const kept = (page:Page) => page.evaluate(()=>Object.keys(localStorage).filter(k
 async function leaveRecords(page:Page) {
   const session=await prepare(page);
   await session.login();
-  await page.getByText('Skip for now').click();
+  await skipSetupToHome(page);
   await page.goto('/#invoices/new');
   await setDetails(page,{client:'Private content'});
   await expect.poll(()=>kept(page)).toContain('vayad.draft.'+identity(1));
@@ -354,16 +355,15 @@ test('the next person to get in on a shared computer finds nothing of the last o
   await action(page,'Use another account').click();
   await expect(page.getByLabel('Email address')).toBeEditable();
   expect(await kept(page)).toContain('vayad.draft.'+identity(1));
-  // With a place on the device, the next person starts with a clean one.
+  // A spare Premium slot must not erase another person's locked work.
   session.setPaid(true);
   await session.login(2);
-  // The header can appear while the new account's profile loads. Setup replaces it.
-  const skip = action(page,'Skip for now');
-  await expect(skip).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Work locked'})).toBeVisible();
   await expect(page.locator('body')).not.toContainText('Private content');
-  await expect.poll(()=>kept(page)).toEqual([]);
-  await skip.click();
-  await expect(page.locator('.app-header')).toBeVisible();
-  await expect(page.locator('body')).not.toContainText('Private content');
-  expect(await kept(page)).toEqual([]);
+  expect(await kept(page)).toContain('vayad.draft.'+identity(1));
+  await action(page,'Use another account').click();
+  await session.login(1);
+  await expect(page.getByRole('banner')).toBeVisible();
+  await page.goto('/#invoices/new');
+  await expect(page.locator('.bill-to')).toContainText('Private content');
 });

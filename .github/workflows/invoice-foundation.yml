@@ -22,6 +22,12 @@ jobs:
           version: '0.13.12'
           enable-cache: false
       - run: uv python install 3.14.4
+      - name: Render sign-in emails with synthetic codes and a local test transport
+        working-directory: tools/signin-email
+        env:
+          GOTOOLCHAIN: local
+          GOPROXY: 'off'
+        run: go test main.go main_test.go
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: uv sync --locked --python 3.14.4
       - run: mkdir -p artifacts
@@ -88,6 +94,10 @@ jobs:
           PART: ${{ matrix.part }}/${{ strategy.job-total }}
         run: |
           sudo -n unshare --net bash -c 'ip link set lo up; test -z "$(ip route show default)" && runuser -u "$1" -- env HOME="$2" PATH="$3" UV_OFFLINE=1 UV_NO_SYNC=1 npm run test:browser -- --shard="$4"' bash "$(id -un)" "$HOME" "$PATH" "$PART"
+      - name: Check shipped minified assets and static links, isolated loopback
+        if: matrix.part == 1
+        run: |
+          sudo -n unshare --net bash -c 'ip link set lo up; test -z "$(ip route show default)" && runuser -u "$1" -- env HOME="$2" PATH="$3" UV_OFFLINE=1 UV_NO_SYNC=1 VAYAD_TEST_BUILD=1 npm run test:browser -- --grep @packaged --output=test-results/packaged' bash "$(id -un)" "$HOME" "$PATH"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
@@ -227,14 +237,16 @@ jobs:
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/account-deletion.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/daily-recurring-worker.sql
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal < supabase/tests/personal-mailboxes-fixture.sql
-          sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal -c "grant vayad_mailbox_api to \"$(id -un)\""
-          # The scheduled job signs in as itself, with nothing but its own role.
+          # Mailbox and scheduled delivery each use an isolated login with one scoped role.
           password=$(openssl rand -hex 16)
           sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d vayad_snapshot_rehearsal \
+            -c "create role vayad_mailbox_login login noinherit password '$password'" \
+            -c "grant vayad_mailbox_api to vayad_mailbox_login with admin false, inherit false, set true" \
             -c "create role follow_up_job login noinherit password '$password'" \
             -c "grant vayad_follow_up_runner to follow_up_job with inherit false, set true" \
             -c "create role follow_up_clock login superuser password '$password'"
-          uv run --locked python -m tools.verify_personal_mailboxes "dbname=vayad_snapshot_rehearsal" \
+          uv run --locked python -m tools.verify_personal_mailboxes \
+            "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=vayad_mailbox_login password=$password" \
             "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_job password=$password" \
             "host=127.0.0.1 dbname=vayad_snapshot_rehearsal user=follow_up_clock password=$password"
           # Reminders in apps, from connecting a bot to the client's STOP. Telegram is a stand-in.

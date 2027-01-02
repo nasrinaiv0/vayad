@@ -1,6 +1,8 @@
 # Vayad production runbook
 
-The web app serves personal accounts and their [invoices](invoice-workflows.md#what-an-invoice-is-today). Business workspaces, their issuing of invoices and payment collection are switched off. The health answer still calls that `draft-only`. Consult the current [Codex release record](codex-readiness.md) for the deployment SHA, database history and release blockers. Steps marked ★ require separate owner authorization.
+The web app serves personal accounts and their [invoices](invoice-workflows.md#what-an-invoice-is-today). Business workspaces, their issuing of invoices and payment collection are switched off. The health answer still calls that `draft-only`. Use the [historical release record](codex-readiness.md) only for the earlier database baseline. Steps marked ★ require separate owner authorization.
+
+For the current candidate, start with the [publishing checklist](publishing-checklist.md) and [database service access report](release-access.md). Inspect the live catalog before any ★ provisioning. Keep mail delivery, account removal and commercial checkout disabled pending their separate checks.
 
 ## 1. Release gates (all must be true)
 
@@ -17,7 +19,7 @@ The web app serves personal accounts and their [invoices](invoice-workflows.md#w
 ## 2. Database migration (Supabase) ★
 
 1. Take a fresh production backup, record its timestamp and checksum, and rehearse restoring it in an isolated database. A secure local restore can meet this requirement when the owner elects to skip a hosted staging project. Keep the backup and test output with customer data in approved storage.
-2. Compare the restored catalog and recorded migration history with the [release record](codex-readiness.md). Reconcile the different platform versions before using Supabase CLI migration automation.
+2. Compare the restored catalog and recorded migration history with the [historical baseline](codex-readiness.md), the tracked migration manifest and the [current migration order](store-lifecycle.md#before-any-change). Reconcile the different platform versions before using Supabase CLI migration automation.
 3. Apply the reviewed pending migrations to the isolated restore. Run the isolation and race suites, check privileges, and review the security and performance advisors. If using the current production schema for a draft-only web release, leave features that need pending migrations off and validate the existing authenticated workflows with two approved test accounts.
 4. With the release feature gates off, apply the exact reviewed forward SQL during the approved window. Monitor locks, before and after row counts, sequences and policies.
 5. For recovery, stop worker schedules, disable affected paths and preserve recorded data. Use a reviewed forward fix or an authorized restore after assessing writes made after the backup. Keep an MFA-capable web build available.

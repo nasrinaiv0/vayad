@@ -4,6 +4,16 @@ import SwiftUI
 import XCTest
 @testable import Vayad
 
+extension DraftStore {
+    /// The simulator shares a device directory across tests. Stop writers and remove only this synthetic owner's files.
+    func closeScreenFixture() {
+        PlanStudio.forget(for: owner)
+        chats.end()
+        cancel()
+        XCTAssertNoThrow(try DraftDisk.standard.erasePlan(owner))
+    }
+}
+
 /// A signed-in account with made-up clients, drafts and plans. Every answer comes from here, and nothing is requested.
 @MainActor final class WorkWorld {
     private struct Vault: SessionVault {
@@ -17,6 +27,7 @@ import XCTest
     nonisolated static let river = "cc000000-0000-4000-8000-000000000001", dirk = "cc000000-0000-4000-8000-000000000002"
     let account: NativeAccount
     let draft: DraftStore
+    private var closed = false
     private let suite = "vayad-pictures." + UUID().uuidString
 
     /// `answers` maps the end of a path to a reply. A path that nobody answers gets the usual made-up reply. `long` gives
@@ -43,8 +54,11 @@ import XCTest
         await account.refreshNotices()
     }
 
+    /// Screens use the real device stores. Remove only this fixture's files before opening another account.
     func close() {
-        draft.cancel()
+        guard !closed else { return }
+        closed = true
+        draft.closeScreenFixture()
         UserDefaults().removePersistentDomain(forName: suite)
     }
 

@@ -1,0 +1,24 @@
+Turn a list of work into an invoice your client can read. Add your client, enter hours or items, and check the total before saving the PDF. Sign in with Apple, Google or an email code.
+
+Included with Free
+• Make a Standard invoice with up to 50 items. Enter them one at a time or import them from a spreadsheet.
+• Choose your invoice number, title, currency and due date. Set quantities, rates, tax and discounts.
+• Preview the whole page and download a PDF. Free keeps your work on this device and supports one account at a time. Save a copy before logging out.
+
+Vayad Premium
+An optional paid subscription adds more invoice designs, sharing from the app, cloud storage and an invoice archive. You can keep up to three accounts on this device. Each account has its own plan.
+
+Choose a monthly or annual subscription. The App Store shows the price before you confirm. Payment is charged to your Apple Account. Your subscription renews automatically unless you cancel at least 24 hours before the end of the current period. Apple charges for renewal within the last 24 hours of that period. Manage or cancel your subscription in Settings under your name and Subscriptions. Request a refund through Apple. Deleting your Vayad account does not cancel your subscription.
+
+Vayad does not collect payments from your clients or register invoices with a tax authority. Check the invoicing requirements where you work. Vayad is for people aged 18 and over.
+
+For help, email support@nasrinai.com.
+
+Terms of Use (EULA)
+https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+
+Privacy Policy
+https://vayad.nasrinai.com/privacy
+
+Vayad Terms of Service
+https://vayad.nasrinai.com/terms

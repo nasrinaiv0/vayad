@@ -40,7 +40,7 @@ struct SetupPage<Content: View>: View {
 
     @ToolbarContentBuilder private var bar: some ToolbarContent {
         #if os(iOS)
-        ToolbarItem(placement: .topBarLeading) { BackButton(inBar: true, action: back).disabled(isBusy) }
+        BackToolbarItem(placement: .topBarLeading, disabled: isBusy, action: back)
         ToolbarItem(placement: .topBarTrailing) { if flow.isFirst { Button("Skip for now", action: skip).disabled(isBusy) } }
         #else
         ToolbarItem(placement: .cancellationAction) { Button("Back", action: back).disabled(isBusy) }

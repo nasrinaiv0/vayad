@@ -1,9 +1,9 @@
 import {useState} from 'react';
-import {ChevronDown, LifeBuoy, Mail} from 'lucide-react';
+import {ChevronDown, Mail} from 'lucide-react';
 import {Icon} from '../../components/ui/primitives';
 import type {Route} from '../../lib/router';
 import {android} from '../../utils/android';
-import '../help/help.css';
+import {ContactOptions} from '../help/HelpCenter';
 import {ServiceStatus} from './ProviderPanels';
 import {Block} from './SettingsParts';
 import {supportEmail} from './supportEmail';
@@ -13,7 +13,7 @@ const REVISION: string = import.meta.env.VITE_REVISION;
 
 export function HelpAbout({onOpen}: {onOpen: (route: Route) => void}) {
   return <div className="panel-stack">
-    <Block anchor="contact" title="Contact support"><ContactSupport onOpen={onOpen}/></Block>
+    <Block anchor="contact" title="Contact us"><ContactOptions settings onOpen={onOpen}/></Block>
     <Block anchor="report" title="Report a problem"><Report/></Block>
     <Block anchor="status" title="Service status"><ServiceStatus/></Block>
     <Block anchor="about" title="About Vayad">
@@ -25,14 +25,6 @@ export function HelpAbout({onOpen}: {onOpen: (route: Route) => void}) {
       </div>
     </Block>
     <Block anchor="licenses" title="Licenses & acknowledgments"><Licenses/></Block>
-  </div>;
-}
-
-function ContactSupport({onOpen}: {onOpen: (route: Route) => void}) {
-  return <div className="card panel-card">
-    <p>A person reads every message. Leave out passwords, codes, client details and bank information.</p>
-    <a className="support-contact" href="mailto:support@nasrinai.com">support@nasrinai.com</a>
-    <div><button type="button" className="button secondary" onClick={() => onOpen({view: 'settings', section: 'help'})}><Icon as={LifeBuoy} size={17}/> Open Help Center</button></div>
   </div>;
 }
 

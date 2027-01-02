@@ -23,10 +23,8 @@ struct FollowUpSheet: View {
                     }
                 }
                 Button("Remove") { removing = true }.buttonStyle(.vayadQuiet).disabled(desk.isBusy)
-                if item.status == .paused, item.reason != .person {
-                    Text(item.reason == .stop ? "They don’t want reminders. Continue only if they told you they changed their mind."
-                        : "Read their email first. Continuing ignores everything they sent until now.")
-                        .vayadFont(.footnote).foregroundStyle(Look.muted)
+                if let advice = item.beforeContinuing {
+                    Text(verbatim: advice).vayadFont(.footnote).foregroundStyle(Look.muted)
                 }
             }
             .formFoot(isShown: problem != nil || next != nil) {

@@ -259,6 +259,22 @@ class OutlookAdapter:
         return "unsupported", None
 
 
+def gmail_receipt(payload: bytes) -> str | None:
+    """Only a complete, unambiguous Gmail Message can confirm acceptance."""
+    def unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("Duplicate response field")
+        return result
+
+    try:
+        response = json.loads(payload.decode("utf-8"), object_pairs_hook=unique)
+    except (ValueError, RecursionError):
+        return None
+    pid = response.get("id") if isinstance(response, dict) else None
+    return pid if isinstance(pid, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", pid) else None
+
+
 def _http_result(transport: Transport, url: str, token: str, body: bytes,
                  *, expected_status: int, returns_id: bool) -> SendResult:
     try:
@@ -269,13 +285,8 @@ def _http_result(transport: Transport, url: str, token: str, body: bytes,
     if status == expected_status:
         if not returns_id:
             return Accepted("accepted")
-        try:
-            response = json.loads(payload)
-            pid = response.get("id") if isinstance(response, dict) else None
-            if isinstance(pid, str) and pid:
-                return Accepted(pid)
-        except (ValueError, RecursionError):
-            pass
+        if pid := gmail_receipt(payload):
+            return Accepted(pid)
         return Ambiguous("provider acknowledgement did not include a message identifier")
     if status == 429:
         retry = next((v.strip() for k, v in headers.items() if k.lower() == "retry-after"), "")

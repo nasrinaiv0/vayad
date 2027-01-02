@@ -39,7 +39,8 @@ final class ReaderTests: XCTestCase {
         let app = start("-vayad.film.seen", "YES", "-vayad.reduceMotion", "YES")
         let policy = app.buttons["Privacy Policy"]
         XCTAssertTrue(policy.waitForExistence(timeout: patience))
-        XCTAssertTrue(app.buttons["Browse templates"].exists)
+        XCTAssertFalse(app.buttons["Browse templates"].exists)
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
         XCTAssertTrue(app.buttons["Sign in"].exists)
         policy.tap()
         let firstHeading = app.staticTexts["1. In short"]
@@ -66,19 +67,25 @@ final class ReaderTests: XCTestCase {
     @MainActor func testTheIntroductionPlaysFirstAndLeadsToTheWelcomePage() {
         continueAfterFailure = false
         let app = start("-vayad.film.seen", "NO", "-vayad.reduceMotion", "YES")
-        XCTAssertTrue(app.buttons["Skip"].waitForExistence(timeout: patience))
+        let first = app.descendants(matching: .any)["Scene 1 of 5"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: patience))
         XCTAssertFalse(app.buttons["Sign in"].exists)
-        // Without motion a scene waits for the person.
-        for _ in 0..<4 { app.buttons["Next"].tap() }
-        XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: patience))
-        app.buttons["Get started"].tap()
+        for name in ["Skip", "Without sound", "Play with sound", "Pause", "Next"] {
+            XCTAssertFalse(app.buttons[name].exists)
+        }
+        // The clock advances even when the pictures are still.
+        XCTAssertTrue(app.descendants(matching: .any)["Scene 2 of 5"].firstMatch.waitForExistence(timeout: patience))
+        app.swipeUp()
         XCTAssertTrue(app.buttons["Sign in"].waitForExistence(timeout: patience))
-        XCTAssertFalse(app.buttons["Skip"].exists)
+        XCTAssertFalse(first.exists)
     }
 
     @MainActor func testAppLockHidesWelcomeAndEditorOnColdLaunch() {
         let app = start("-vayad.deviceAppLock", "YES")
         XCTAssertTrue(app.buttons["Unlock Vayad"].waitForExistence(timeout: patience))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label == %@", "Use device passcode")).firstMatch.exists)
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
+        XCTAssertFalse(app.buttons["Continue as guest"].exists)
         XCTAssertFalse(app.buttons["Browse templates"].exists)
         XCTAssertFalse(app.buttons["Sign in"].exists)
         XCTAssertFalse(app.textFields.firstMatch.exists)

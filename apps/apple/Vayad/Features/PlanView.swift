@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the two plans include. It has no prices and nothing to buy: only the service can say which plan an account has.
+/// Only a verified service response determines the current plan.
 struct PlanView: View {
     @Environment(NativeAccount.self) private var account
     @Environment(\.openURL) private var openURL
@@ -8,21 +8,47 @@ struct PlanView: View {
     var body: some View {
         SettingsForm {
             Section { top.frame(maxWidth: .infinity).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+            SettingsGroup("Terms and privacy") { SubscriptionLinks() }
+            #if os(iOS)
+            AppleStorePlans(checkout: account.appleStore.checkout)
+                .id(account.appleStore.checkout.selectionID)
+            #endif
             SettingsGroup("Compare plans") { PlanComparison() }
-            SettingsGroup("Inside Premium", note: "Purchases are unavailable here.") {
+            SettingsGroup("Inside Premium", note: purchaseNote) {
                 VayadRow("Your brand on every page", detail: "Pick a design, then change its colors, headings and artwork.", icon: .palette)
                 VayadRow("Up to three ways to pay", detail: "Print QR codes and account details. Clients pay you directly.", icon: .qrCode)
                 VayadRow("Recurring invoices", detail: "Set a schedule. Each invoice waits for your check before you send it.", icon: .calendar)
                 VayadRow("Help from Aries", detail: "Start with a brief description and check the suggested line items.", icon: .aries)
             }
+            SettingsGroup("App Store purchases", note: "Use the Apple Account you paid with. If you paid elsewhere, contact the store on your receipt.") {
+                AppleBillingLinks()
+            }
             SettingsGroup("Help with your account") {
                 Button { URL(string: "mailto:support@nasrinai.com").map { openURL($0) } } label: {
-                    VayadRow("Email support", detail: "A person reads every message.", icon: .mail)
+                    VayadRow("Account, billing or privacy", detail: "Contact us on either plan.", icon: .mail)
                 }
                 .buttonStyle(.plain).accessibilityHint("Opens your email app.")
             }
         }
         .innerPage("Plans")
+        #if os(iOS)
+        .task(id: account.grant?.login) {
+            if account.appleStore.checkout.status == .hidden { account.appleStore.start(account, retry: true) }
+            else { await account.appleStore.checkout.refreshAvailablePlans() }
+        }
+        .onChange(of: account.premium) {
+            if !account.premium {
+                Task { await account.appleStore.checkout.refreshAvailablePlans() }
+            }
+        }
+        #endif
+    }
+
+    private var purchaseNote: LocalizedStringKey? {
+        #if os(iOS)
+        if account.appleStore.checkout.status != .hidden { return nil }
+        #endif
+        return "Purchases are unavailable here."
     }
 
     private var top: some View {
@@ -38,6 +64,23 @@ struct PlanView: View {
     private var state: LocalizedStringKey {
         if account.grant == nil { return "Sign in to check your plan." }
         return account.premium ? "Premium is active on this account." : "Save a PDF before you log out to keep your invoice."
+    }
+}
+
+/// A plan alone cannot identify the billing store. Keep help available even after access expires.
+struct AppleBillingLinks: View {
+    var body: some View {
+        Group {
+            Link("Manage or cancel with Apple", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
+                .accessibilityHint("Opens your App Store subscriptions.")
+            Link("Request a refund from Apple", destination: URL(string: "https://reportaproblem.apple.com/")!)
+                .accessibilityHint("Opens Apple’s website to request a refund.")
+        }
+        .buttonStyle(.plain)
+        .vayadFont(.callout, .semibold)
+        .foregroundStyle(Look.link)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: Look.control)
     }
 }
 
@@ -62,7 +105,8 @@ private struct PlanComparison: View {
         Feature(name: "Aries AI", free: "Not included", premium: "Included", isFree: false),
         Feature(name: "Business profile", free: "Not included", premium: "Included", isFree: false),
         Feature(name: "Invoice archive", free: "Not included", premium: "Included", isFree: false),
-        Feature(name: "Help", free: "Guides & email", premium: "Guides & email")
+        Feature(name: "Help Center", free: "Guides", premium: "Guides"),
+        Feature(name: "Personalized support", free: "Not included", premium: "Email support", isFree: false)
     ]
 
     var body: some View {

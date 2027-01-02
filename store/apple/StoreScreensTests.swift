@@ -85,7 +85,7 @@ import XCTest
         try await photograph("invoice-dark", dark: true, NavigationStack { EditorView() })
     }
 
-    // Exercise the existing Premium journeys too. Their pictures stay out of the store listing.
+    // Only the native design grid is exported, separately from the Free gallery.
     func testPremiumJourneys() async throws {
         try await signIn(premium: true)
         try await writeTheInvoice()
@@ -107,7 +107,22 @@ import XCTest
 
         try await photograph("home", app)
         try await photograph("home-dark", dark: true, app)
-        try await photograph("designs", app) { window in try Self.select(tab: 2, in: window) }
+        try await photograph("design-carousel", app) { window in try Self.select(tab: 2, in: window) }
+        // The tab opens on Standard. Use the same See all component as TemplatesView
+        // to show the paid choices, just as InvoiceScreensTests does for layout review.
+        let choices = DesignChoice.all(mine: [], collection: draft.designs)
+        XCTAssertEqual(choices.count, 9, "The store panel needs Standard and eight bundled designs")
+        let standard = try XCTUnwrap(choices.first)
+        XCTAssertNil(standard.design)
+        let page = PaperContent.sample(seller: draft.senderName)
+        try await photograph("designs", NavigationStack {
+            ScrollView {
+                DesignGrid(choices: choices, used: standard.id, content: page, background: "", premium: account.premium) { _ in }
+                    .padding(16)
+            }
+            .background { WeatherBackground() }
+            .navigationTitle("Templates")
+        })
         // Vayad reads the reminders again only while it is in front, and a window made by a test never says so.
         try await photograph("automation", app.environment(\.scenePhase, .active)) { window in try Self.select(tab: 3, in: window) }
         try await photograph("widget-settings", app.sheet(isPresented: .constant(true)) {
@@ -175,10 +190,16 @@ import XCTest
             XCTAssertNil(presented, "\(name) is covered by a sheet or alert")
         }
         if let path { XCTAssertTrue(Replies.wasAsked(for: path), "\(name) shows another screen") }
-        try Data().write(to: folder.appending(path: name + ".ready"))
+        let bounds = try XCTUnwrap(window.windowScene).screen.nativeBounds
+        let size = "\(Int(bounds.width)) \(Int(bounds.height))"
+        try Data(size.utf8).write(to: folder.appending(path: name + ".ready"), options: .atomic)
+        let failed = folder.appending(path: name + ".failed")
         let taken = folder.appending(path: name + ".taken")
         // A busy Mac can need minutes for one picture. Going on without it would photograph the wrong screen.
-        for _ in 0..<1200 where !FileManager.default.fileExists(atPath: taken.path) { try await Task.sleep(for: .milliseconds(250)) }
+        for _ in 0..<1200 {
+            if FileManager.default.fileExists(atPath: taken.path) || FileManager.default.fileExists(atPath: failed.path) { break }
+            try await Task.sleep(for: .milliseconds(250))
+        }
         _ = try XCTUnwrap(try? Data(contentsOf: taken), "Nobody took the picture of \(name)")
     }
 

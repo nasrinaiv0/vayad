@@ -1,13 +1,15 @@
-"""Check that everything in store/ can be uploaded: picture sizes, see-through pixels, text lengths and wording.
+"""Check store asset dimensions, transparency, text lengths and wording.
 
 Run `python3 tools/store_check.py` right before an upload. It needs nothing installed. After making the pictures again and
 looking at every one, run it with `--looked-at`. Until then it refuses pictures that are older than what they are made from.
 """
 
 import hashlib
+import json
 import re
 import struct
 import sys
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +20,10 @@ SEE_THROUGH = {4, 6}
 SOURCES = ("world.py", "art/*.ts", "android/*.ts", "apple/*.swift", "apple/*.py", "apple/*.sh",
            "app-store/**/*.png", "google-play/**/*.png")
 LOOKED_AT = "looked-at.txt"
+APPLE_EULA = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+PRIVACY = "https://vayad.nasrinai.com/privacy"
+SERVICE_TERMS = "https://vayad.nasrinai.com/terms"
+SUPPORT = "https://vayad.nasrinai.com/support"
 
 
 @dataclass(frozen=True)
@@ -64,23 +70,67 @@ OTHER_STORE = {
 }
 
 
+def _pixels_intact(data: bytes, stride: int, height: int) -> bool:
+    """Check the non-interlaced 8-bit RGB(A) files our store renderer exports."""
+    offset = len(SIGNATURE)
+    image = bytearray()
+    finished = False
+    while offset + 12 <= len(data):
+        size, kind = struct.unpack_from(">I4s", data, offset)
+        end = offset + 8 + size
+        if end + 4 > len(data) or zlib.crc32(data[offset + 4:end]) != struct.unpack_from(">I", data, end)[0]:
+            return False
+        if kind == b"IHDR":
+            if offset != len(SIGNATURE):
+                return False
+        elif kind == b"IDAT":
+            if finished:
+                return False
+            image.extend(data[offset + 8:end])
+        elif kind == b"IEND":
+            if size or end + 4 != len(data):
+                return False
+            break
+        else:
+            if kind in {b"tRNS", b"acTL"} or (kind[0] < 97 and kind != b"PLTE"):
+                return False
+            if image:
+                finished = True
+        offset = end + 4
+    else:
+        return False
+
+    # Bound inflation by the requested dimensions, never by values from an unchecked file.
+    expected = stride * height
+    decoder = zlib.decompressobj()
+    try:
+        rows = decoder.decompress(image, expected + 1)
+    except zlib.error:
+        return False
+    return decoder.eof and not decoder.unused_data and len(rows) == expected and all(f <= 4 for f in rows[::stride])
+
+
 def picture_problem(file: Path, rule: Picture) -> str | None:
+    if file.stat().st_size > rule.limit:
+        return f"is larger than {rule.limit:,} bytes"
     data = file.read_bytes()
-    if data[:8] != SIGNATURE or data[12:16] != b"IHDR":
-        return "isn't a PNG"
-    width, height, _, colour = struct.unpack(">IIBB", data[16:26])
+    if len(data) < 33 or data[:16] != SIGNATURE + b"\0\0\0\rIHDR":
+        return "isn't a complete PNG"
+    width, height, depth, colour = struct.unpack_from(">IIBB", data, 16)
     if (width, height) != (rule.width, rule.height):
         return f"is {width} × {height}, not {rule.width} × {rule.height}"
     if rule.alpha and colour != 6:
         return "isn't a 32-bit PNG"
-    if not rule.alpha and (colour in SEE_THROUGH or b"tRNS" in data):
+    if not rule.alpha and colour in SEE_THROUGH:
         return "can be see-through, which the stores refuse"
-    if len(data) > rule.limit:
-        return f"is larger than {rule.limit:,} bytes"
+    if depth != 8 or colour not in (2, 6) or data[26:29] != bytes(3):
+        return "must use the gallery's 8-bit RGB or RGBA non-interlaced PNG format"
+    if not _pixels_intact(data, 1 + width * (4 if rule.alpha else 3), height):
+        return "has incomplete, corrupt or see-through PNG data"
     return None
 
 
-def word_problems(field: str, text: str) -> list[str]:
+def _word_problems(field: str, text: str) -> list[str]:
     found = []
     length, limit = len(text.strip()), LENGTHS[field]
     if not length:
@@ -89,8 +139,6 @@ def word_problems(field: str, text: str) -> list[str]:
         found.append(f"has {length} letters, and the store takes {limit}")
     if claim := CLAIMS.search(text):
         found.append(f"makes a claim or names a price: {claim[0]!r}")
-    if unavailable := UNAVAILABLE.search(text):
-        found.append(f"advertises a feature unavailable on the free plan: {unavailable[0]!r}")
     if old := OLD_WORDS.search(text):
         found.append(f"calls an invoice something else: {old[0]!r}")
     if other := OTHER_STORE[field.split("/")[0]].search(text):
@@ -102,8 +150,87 @@ def word_problems(field: str, text: str) -> list[str]:
     return found
 
 
+def word_problems(field: str, text: str) -> list[str]:
+    found = _word_problems(field, text)
+    if unavailable := UNAVAILABLE.search(text):
+        found.append(f"advertises a feature unavailable on the free plan: {unavailable[0]!r}")
+    return found
+
+
+def apple_links(text: str) -> list[str]:
+    """Plain URLs, with no HTML, tracking suffixes or punctuation that breaks automatic links."""
+    tokens = text.split()
+    missing = [f"needs the {name} link {url}" for name, url in (
+        ("Apple Terms of Use (EULA)", APPLE_EULA), ("Privacy Policy", PRIVACY),
+        ("Vayad Terms of Service", SERVICE_TERMS),
+    ) if url not in tokens]
+    if not re.search(r"\bVayad\b", re.sub(r"\S*://\S+|\S+@\S+", "", text), re.IGNORECASE):
+        missing.append("must name Vayad")
+    return missing
+
+
+def apple_descriptions(store: Path = STORE) -> list[str]:
+    """Check the primary description and every additional App Store language independently."""
+    root = store / "listing/app-store"
+    problems: list[str] = []
+    for path in sorted({root / "description.txt", *root.rglob("description.txt")}):
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+        label = path.relative_to(store)
+        problems.extend(f"{label} {error}" for error in apple_links(text))
+        if path.parent != root:
+            problems.extend(f"{label} {error}" for error in word_problems("app-store/description", text))
+    return problems
+
+
+def paid_review(root: Path = STORE / "paid-review") -> list[str]:
+    """Validate the staged English subscription fields. They are never upload inputs."""
+    problems: list[str] = []
+    for field, provider in (("app-store/description", "Apple"), ("google-play/full-description", "Google Play")):
+        path = root / f"{field}.txt"
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+        issues = _word_problems(field, text)
+        if provider == "Apple":
+            issues.extend(apple_links(text))
+        for word in ("Free", "Vayad Premium", "monthly", "annual", "renews automatically", "cancel", "refund", provider):
+            if not re.search(r"\b" + re.escape(word) + r"\b", text):
+                issues.append(f"missing disclosure for {word}")
+        for link in (PRIVACY, SERVICE_TERMS):
+            if link not in text.split():
+                issues.append(f"missing {link}")
+        problems.extend(f"paid-review/{field} {issue}" for issue in issues)
+
+    def check(field: str, value: object, limit: int, platform: str, minimum: int = 1) -> None:
+        if not (isinstance(value, str) and value == value.strip() and minimum <= len(value) <= limit
+                and value.isprintable() and not re.search(r"[<>]", value)
+                and not any(rule.search(value) for rule in (CLAIMS, OLD_WORDS, OTHER_STORE[platform]))):
+            problems.append(f"Check {platform} {field} wording and length ({minimum}–{limit})")
+
+    try:
+        data = json.loads((root / "products.json").read_text(encoding="utf-8"))
+        apple, google = data["app-store"], data["google-play"]
+        if apple["group"] != "Vayad Premium":
+            problems.append("Check the Vayad Premium subscription group")
+        for term in ("monthly", "annual"):
+            check(f"{term} name", apple[term]["name"], 30, "app-store", 2)
+            check(f"{term} description", apple[term]["description"], 45, "app-store")
+        if apple["monthly"]["name"] == apple["annual"]["name"]:
+            problems.append("Give each billing period a distinct display name")
+        check("name", google["name"], 55, "google-play")
+        benefits = google["benefits"]
+        if not isinstance(benefits, list) or not 1 <= len(benefits) <= 4:
+            problems.append("Check the Google Play benefit list (1–4 entries)")
+        else:
+            for benefit in benefits:
+                check("benefit", benefit, 40, "google-play")
+    except (KeyError, TypeError, ValueError, OSError):
+        problems.append("Missing or invalid paid-review/products.json")
+    return problems
+
+
 def problems(store: Path = STORE) -> list[str]:
     found = []
+    found.extend(apple_descriptions(store))
+    found.extend(paid_review(store / "paid-review"))
     pictures = dict(PICTURES)
     for folder, (rule, count) in SETS.items():
         files = sorted(path.name for path in (store / folder).glob("*.png"))
@@ -140,5 +267,5 @@ if __name__ == "__main__":
     if "--looked-at" in sys.argv[1:] and not wrong:
         (STORE / LOOKED_AT).write_text(sources() + "\n")
     wrong += old_pictures()
-    print("\n".join(wrong) or "Everything in store/ can be uploaded.")
+    print("\n".join(wrong) or "Store asset checks passed. Verify paid features and review access separately before submission.")
     sys.exit(bool(wrong))

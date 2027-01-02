@@ -274,3 +274,53 @@ durable worker boundaries. PayMongo signature verification and captured Maya
 inquiries now feed an isolated checkout settlement transaction. It records
 partial and full balances, preserves excess for review, and stops only jobs
 that have not dispatched. External delivery and deployment remain gated.
+
+## Delivery and payment checks from 7faf1e19
+
+Codex owns the Python runner and public web balance view on
+`codex/automation-delivery-readiness`. Checked the merged work on #11, #27,
+#39, #51 and #60 and the separate release checks on #65. First exercise
+Gmail and Outlook partial replies, mailbox renewal and the invoice balance
+changing during a read. Preserve the existing lease, retry and uncertain
+send rules. Then exercise the existing sandbox portal URL, expired links,
+client isolation and exact minor units in local browser tests. Use synthetic
+data and provider doubles only. No release, live credential, migration,
+payment, mailbox or scheduler changes are authorized.
+
+Codex, 28 December 2026. The runner now requires a valid, matching balance
+before reading the mailbox and rechecks it just before claiming the send.
+An unreadable or changed invoice uses the existing one-hour retry. This
+also holds old unnumbered or archived invoices the SQL reader cannot match.
+A paid invoice pauses. A newer payment committed after the last read can
+still race dispatch. A database-level claim tied to the payment record
+remains open. An incomplete Gmail or Outlook search pauses for review.
+A changed mailbox during renewal stops the send. Gmail requires an ID in
+a bounded, complete receipt. Outlook 202 still means provider acceptance.
+Neither receipt proves delivery to the recipient. Unknown results keep
+their claim. No live delivery or bounce callbacks were exercised.
+
+The synthetic tests reproduced 22 failures in the runner and mailbox
+searches and six in Gmail receipt handling before implementation. After
+the fixes 224 tests passed across the runner, mailbox, email adapters,
+automation, portal, payment review, Maya and PayMongo suites. One
+Starlette test client deprecation warning. Strict mypy and Ruff passed.
+
+### Sandbox balance page, 28 December 2026
+
+Codex extended 30ed3bbc with the missing client view of the existing
+`/api/v1/payment-portal/lookup` response. The Vercel rewrite for `/pay`
+serves the web entry. The client page consumes and clears the capability
+fragment, opens outside the account and sends only a credential-free
+lookup. It accepts positive minor-unit strings up to the API's 14-digit
+limit, formats them with the currency catalog and removes expired data.
+The production API gate remains closed. No payment is collected.
+
+The revoked-link check failed on the old page. Codex checked the new
+page in local Chromium with synthetic PHP and JPY balances, a narrow
+320-pixel viewport, reload after removing the token, server refusal,
+retry, malformed amounts and expiry. TypeScript and the production web
+build passed with existing bundler directive warnings. No hosted provider,
+live customer, native device, other browser, reference image comparison
+or live portal was checked. Approval is still needed for production
+payments and release. A merge would deploy the web change and build a
+signed Android bundle.

@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        device: [iPhone, iPad]
+        device: [iPhone, iPad, iPhoneDuo]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -44,9 +44,17 @@ jobs:
           DEVICE: ${{ matrix.device }}
         run: bash store/apple/capture.sh "$DEVICE"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always()
         with:
           name: store-screens-${{ matrix.device }}
           path: store/build/${{ matrix.device }}/listing/*.png
+          if-no-files-found: error
+          retention-days: 7
+      # Only the templates grid is a public gallery candidate. Keep billing
+      # review captures, client details and the rest of the test run out.
+      - name: Keep the Premium designs screen separate from the Free listing
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: store-designs-${{ matrix.device }}
+          path: store/build/${{ matrix.device }}/designs.png
           if-no-files-found: error
           retention-days: 7

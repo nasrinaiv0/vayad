@@ -20,9 +20,12 @@ OPEN = {
     "/api/v1/reminders/lookup", "/api/v1/reminders/agree", "/api/v1/reminders/stop",
     # The signature of the service is the key.
     "/api/v1/message-apps/in/{account_id}",
+    # Signed Apple V2 or authenticated Play Pub/Sub, followed by a fresh store lookup.
+    "/api/v1/store/notifications/{store}",
     # A sign-in page sends the browser back here. The answer goes on to the app, which has the session.
     "/api/v1/mail/oauth/{provider}/callback", "/api/v1/account/deletion/apple/callback",
     # The scheduler's own secret is the key.
+    "/api/v1/automation/internal/account-deletion", "/api/v1/store/internal/reconcile",
     "/api/v1/automation/internal/follow-ups", "/api/v1/automation/internal/messages", "/api/v1/automation/internal/recurring-drafts",
     # They ask for the session themselves.
     "/api/v1/assistant/propose", "/api/v1/assistant/chat", "/api/v1/assistant/terms", "/api/v1/assistant/report",
@@ -77,3 +80,7 @@ def test_a_broken_body_is_refused_without_repeating_it(body: bytes) -> None:
                 answer = client.post(route.path, content=body, headers={"content-type": "application/json"})
                 assert 400 <= answer.status_code < 500 or answer.status_code == 503, route.path
                 assert answer.json().keys() == {"detail"} and len(answer.content) < 200
+
+
+def test_no_guest_entry_or_invoice_routes() -> None:
+    assert not any(route.path.startswith("/api/v1/guest/") for route in ROUTES)

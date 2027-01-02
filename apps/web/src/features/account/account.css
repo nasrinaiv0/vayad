@@ -28,3 +28,7 @@
 .account-tools button:active, .account-plan:active { transform:scale(.98); }
 .logout-clears { display:grid; gap:8px; margin:0; padding:12px 16px 12px 32px; border-radius:16px; background:var(--surface-2); list-style:disc; font-weight:var(--weight-heading); }
 .logout-clears ::marker { color:var(--muted); }
+.sheet:has(.account-add-note) :is(.account-add-note, .signin-divider, .signin-fine) { color:var(--text-2); }
+.account-add-note { margin:0 0 14px; line-height:1.45; }
+.account-destination { display:grid; gap:4px; background:var(--surface-2); padding:14px 16px; border-radius:16px; overflow-wrap:anywhere; }
+.account-panel .account-add { border-radius:16px; min-height:48px; }

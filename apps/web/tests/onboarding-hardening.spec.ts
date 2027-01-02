@@ -26,6 +26,7 @@ async function mockSupabase(page: Page, profiles: () => unknown[], delayMs = 0) 
     const path = new URL(request.url()).pathname;
     if (path === '/auth/v1/otp') return route.fulfill({json: {}});
     if (path === '/auth/v1/verify' || path === '/auth/v1/token') return route.fulfill({json: session});
+    if (path === '/rest/v1/rpc/account_deletion_status') return route.fulfill({json: {status:'active',ready:false,can_reactivate:false,delete_at:null,request_id:null}});
     if (path === '/auth/v1/user') return route.fulfill({json: user});
     if (path === '/auth/v1/logout') return route.fulfill({status: 204, body: ''});
     if (path === '/rest/v1/business_profiles' && request.method() === 'GET') {
@@ -266,6 +267,7 @@ test('the code step auto-submits, accepts a pasted code, and celebrates before c
     if (path === '/auth/v1/otp') return route.fulfill({json: {}});
     if (path === '/auth/v1/verify') { verified++; await pending; return route.fulfill({json: session}); }
     if (path === '/auth/v1/token') return route.fulfill({json: session});
+    if (path === '/rest/v1/rpc/account_deletion_status') return route.fulfill({json: {status:'active',ready:false,can_reactivate:false,delete_at:null,request_id:null}});
     if (path === '/auth/v1/user') return route.fulfill({json: user});
     return route.fulfill({json: []});
   });

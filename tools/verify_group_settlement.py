@@ -25,8 +25,8 @@ def paymongo(merchant: str = "fixture-paymongo-merchant") -> PayMongoSandbox:
                             checkouts={"cs_fixture": RegisteredCheckout("ORDER-fixture", MARKER, AMOUNT)})
 
 
-def dated_fixture(at: datetime, **fields: str) -> bytes:
-    body = json.loads(paid_fixture(**fields))
+def dated_fixture(at: datetime, *, paid_id: str = "pay_fixture", event_id: str = "evt_fixture") -> bytes:
+    body = json.loads(paid_fixture(paid_id=paid_id, event_id=event_id))
     body["data"]["attributes"]["created_at"] = int(at.timestamp())
     return json.dumps(body).encode()
 
@@ -60,6 +60,15 @@ def main() -> None:
         changed = dated_fixture(now, paid_id="pay_conflict")
         for _ in range(2):
             assert reconcile_paymongo(db, paymongo(), {"Paymongo-Signature": signed(changed, now)}, changed, now) == "review"
+
+        # A new event ID must not allow the same checkout to pay a second time.
+        # A genuinely different charge needs merchant review, not another allocation.
+        conflict = dated_fixture(now, event_id="evt_second", paid_id="pay_second")
+        assert reconcile_paymongo(db, paymongo(), {"Paymongo-Signature": signed(conflict, now)},
+                                  conflict, now) == "review"
+        duplicate = dated_fixture(now, event_id="evt_retry")
+        assert reconcile_paymongo(db, paymongo(), {"Paymongo-Signature": signed(duplicate, now)},
+                                  duplicate, now) == "duplicate"
 
     # A checkout callback's claimed amount and paid flag are ignored. The captured
     # request transport confirms the amount against the registered fictional payment.

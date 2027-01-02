@@ -1,3 +1,4 @@
+import {StoreBilling} from '../premium/StoreBilling';
 import {useState, type FormEvent} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {LogOut, Users, Wallet} from 'lucide-react';
@@ -10,7 +11,6 @@ import {assertPersonalSession} from '../../lib/personalRecords';
 import type {Route} from '../../lib/router';
 import {NOT_SAVED, useUnsavedText} from '../../lib/unsaved';
 import {fixtureWorkspace, workspace} from '../../utils/supabase/client';
-import {deviceSlot} from '../account/deviceAccounts';
 import {signOut} from '../account/privateWorkspace';
 import {Block, LinkRow} from './SettingsParts';
 
@@ -30,6 +30,7 @@ export function ProfilePanel({user, demoActive, onOpen, onSignIn}: {
       </dl></div>
       {(!paid || fixtureWorkspace) && <ul className="card grouped"><LinkRow icon={Wallet} title="See Vayad Premium"
         sub="Compare the plans. Premium can’t be bought yet." onClick={() => onOpen({view: 'premium'})}/></ul>}
+      <StoreBilling/>
     </Block>
     {(paid || (user && !fixtureWorkspace)) && <Block anchor="more" title="More">
       <ul className="card grouped">
@@ -87,8 +88,7 @@ function RemoveDialog({owner, open, onClose}: {owner: string; open: boolean; onC
     setBusy(true);
     setFailed(false);
     try {
-      await deviceSlot(owner, false, true);
-      if (!await signOut()) setFailed(true);
+      if (!await signOut(owner)) setFailed(true);
     } catch {
       setFailed(true);
     } finally {

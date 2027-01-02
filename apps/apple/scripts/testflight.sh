@@ -44,7 +44,9 @@ checked=$(digest)
 python3 tools/mobile_auth.py apple "$ipa"
 unzip -q "$ipa" -d "$scratch/opened"
 python3 apps/apple/scripts/check_entitlements.py --store --build "$BUILD" "$scratch/opened/Payload/Vayad.app"
-echo "Checked build $BUILD, IPA SHA-256 $checked"
+version=$(python3 -c 'import plistlib, sys; print(plistlib.loads(open(sys.argv[1], "rb").read())["CFBundleShortVersionString"])' \
+  "$scratch/opened/Payload/Vayad.app/Info.plist")
+echo "Checked version $version build $BUILD, IPA SHA-256 $checked"
 
 deliver() {
   if [[ -z $checked || $(digest) != "$checked" ]]; then
@@ -57,3 +59,12 @@ deliver() {
 }
 deliver --validate-app
 deliver --upload-app
+
+# Only pass the checked IPA's identity to the read-only job after transport succeeds.
+if [[ -n ${GITHUB_OUTPUT:-} ]]; then
+  printf 'version=%s\nbuild=%s\n' "$version" "$BUILD" >> "$GITHUB_OUTPUT"
+fi
+if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then
+  printf 'Uploaded Vayad %s build %s from `%s`. Apple processing is pending.\n\nIPA SHA-256 `%s`\n' \
+    "$version" "$BUILD" "${GITHUB_SHA:-local}" "$checked" >> "$GITHUB_STEP_SUMMARY"
+fi

@@ -1,5 +1,5 @@
 import {expect, test, type Page} from '@playwright/test';
-import {editLine, noHorizontalOverflow} from './helpers';
+import {answerSender, editLine, noHorizontalOverflow, reviewPage, settled} from './helpers';
 import {identity, prepare} from './sessionFixture';
 
 const CLIENTS = [{id: 'aa000000-0000-4000-8000-000000000001', name: 'Amihan Studio', email: 'studio@amihan.example'},
@@ -173,4 +173,49 @@ for (const [width, height] of [[320, 568], [1440, 900]] as const) test(`the bar 
     if (problem) covered.add(key + ' ' + problem);
   }
   expect([...covered]).toEqual([]);
+});
+
+async function reviewThreeItems(page: Page, paid: boolean) {
+  const lines = ['Web design', 'Landing page', 'Website care'].map((description, id) => ({
+    id, description, quantity: '1', unit: 'set', unit_price: '1500.00', discount_percent: '0', tax_percent: '0',
+  }));
+  await open(page, {paid, stored: written({lines, notes: 'Thank you for your business.'})});
+  await expect(page.getByTestId('quote-total')).toHaveText('₱4,500.00');
+  await page.getByRole('button', {name: 'Review', exact: true}).click();
+  const review = reviewPage(page), name = page.getByRole('dialog', {name: 'Who is this invoice from?'});
+  await expect(review.or(name)).toBeVisible();
+  if (await name.isVisible()) await answerSender(page);
+  await expect(review.locator('.paper-grand')).toContainText('4,500.00');
+  return review;
+}
+
+for (const paid of [false, true]) test(`invoice review actions leave the paper clear on a tablet and foldable, ${paid ? 'Premium' : 'Free'}`, async ({page}, info) => {
+  await page.setViewportSize({width: 1280, height: 720});
+  const review = await reviewThreeItems(page, paid);
+  const action = review.getByRole('button', {name: paid ? 'Send' : 'Download PDF', exact: true});
+  for (const [width, height] of [[1280, 720], [840, 840], [1024, 768]] as const) {
+    await page.setViewportSize({width, height});
+    await settled(page);
+    await expect(action).toBeInViewport({ratio: .98});
+    const paper = (await review.locator('.paper').boundingBox())!, controls = (await action.boundingBox())!;
+    expect(controls.x).toBeGreaterThanOrEqual(paper.x + paper.width);
+    await expect(review.locator('.review-bar')).toContainText('₱4,500.00');
+    expect(await noHorizontalOverflow(page)).toBe(true);
+    await page.screenshot({path: info.outputPath(`review-${width}.png`), animations: 'disabled'});
+  }
+  await page.setViewportSize({width: 360, height: 640});
+  await expect(action).toBeInViewport({ratio: .98});
+  expect(await noHorizontalOverflow(page)).toBe(true);
+  await page.emulateMedia({media: 'print'});
+  // Print hides the app landmarks but exposes the invoice itself.
+  await expect(page.locator('.review-page .review-controls')).toBeHidden();
+  await expect(page.locator('.review-page .paper-grand')).toBeVisible();
+});
+
+test('invoice review gives no download instruction if the file picker is absent', async ({page}) => {
+  await page.addInitScript(() => Object.assign(window, {Capacitor: {Plugins: {}}}));
+  const review = await reviewThreeItems(page, false);
+  await expect(review.getByRole('button', {name: 'Download PDF'})).toHaveCount(0);
+  await expect(review).not.toContainText('Download the PDF');
+  await expect(review).toContainText('PDF download is unavailable');
 });

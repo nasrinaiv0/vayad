@@ -1,3 +1,4 @@
+import {ReleaseNotice} from './ReleaseNotice';
 import {useState, type ReactNode} from 'react';
 import type {User} from '@supabase/supabase-js';
 import {PageHeader} from '../../components/ui/primitives';
@@ -47,6 +48,7 @@ export function PersonalHome({user, capabilities, notices, resume, newButton, on
   const start = shows === 'start' && !dirty;
   return <section className="home">
     <PageHeader title="Home" action={start ? undefined : newButton}/>
+    <ReleaseNotice key={user.id} owner={user.id}/>
     {resume}
     {shows === 'nothing yet' ? <ListSkeleton label="Loading your overview" rows={4} shape="tile"/> : <div className="home-cards">
       <ReadyToSend owner={user.id} plans={plans} onOpen={onOpen}/>
