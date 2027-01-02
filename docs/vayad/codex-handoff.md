@@ -34,6 +34,14 @@ Codex gave the simulator photographer two attempts of up to 120 seconds inside t
 
 All eight draft workstream tips were verified in the history of #73. Use the integration branch for the next code change. Verify all three simulator families before using the new screenshots.
 
+## 2 January 2027 · Verify the combined TestFlight upload after merge
+
+At `d17d0457` Codex updated and read back the nine open PRs. All eight source heads are included. No review threads were unresolved. The new read-only Mobile verification step checks the heads again on #73. After an approved merge, missing Apple keys now fail the TestFlight workflow. The summary ties the signed IPA digest to the commit, version and build number. A separate job waits for Apple to report that exact iOS build as valid and unexpired. Rechecking processing never submits an IPA. See [the merge and retry procedure](app-builds.md#combined-release-after-pr-73).
+
+All 93 local release and mobile tests passed with disposable keys, fake responses and the JDK, including a lost upload response, rate limits, pending or invalid builds, prefix mismatches and a missing source revision. The new ancestry check passed on the real local commit graph with the eight retrieved SHA values. Both YAML files parsed, shell syntax passed, Ruff passed and three tools passed strict typing. This is Codex’s implementation check. No signing or upload used an Apple account. Reverting this change restores the silent skip for missing Apple keys and removes the processing check.
+
+The owner wants the integrated build sent to TestFlight once all nine PRs land. This is conditional on a separately approved merge. Use a single merge commit on #73 with all eight source revisions included. Merging the source branches separately can trigger existing delivery jobs before integration. Do not sign or upload from a draft branch. Keep public distribution, commercial checkout and live migrations on hold.
+
 ## 1 January 2027 · Playback across scene changes
 
 Keep the [audio correction](https://github.com/nasrinaiv0/vayad/commit/392780f9781932293d2197757659a732d8b481cc) and the follow-up in [timeline.ts](../../apps/web/src/features/film/timeline.ts) together. A browser can advance an old caption again when its playback rate changes, even when it has already ended. Use the effect end times, including any delay. Test three rapid scene changes with a slow speaker, then watch all five scenes without input. Confirm that a delayed first animation frame still shows a smooth move. Run the complete playback suite after changing the clock. The initial audio-only checks missed these issues.

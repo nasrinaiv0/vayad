@@ -38,6 +38,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      pull-requests: read
     outputs:
       devices: ${{ steps.plan.outputs.devices }}
     steps:
@@ -47,6 +48,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           filter: blob:none
+      - name: Verify the publishing candidate includes every source PR
+        if: github.event.pull_request.number == 73
+        run: python3 -m tools.mac_checks sources 65 66 67 68 69 70 71 72
+        env:
+          GH_TOKEN: ${{ github.token }}
       - id: plan
         run: python3 -m tools.mac_checks plan
         env:

@@ -6,6 +6,7 @@ import unittest
 from datetime import UTC, datetime
 from io import StringIO
 from pathlib import Path
+from typing import ClassVar
 from unittest.mock import patch
 
 from tools import mac_checks
@@ -25,6 +26,44 @@ def job(name, conclusion, *, steps=8, runner="GitHub Actions 1", label="xcode-27
 
 def refused(name):
     return job(name, "cancelled", steps=0, runner="")
+
+
+class ReleaseInputs(unittest.TestCase):
+    def test_combined_candidate_must_include_the_current_head_of_each_source(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+
+            def git(*args):
+                return subprocess.run(
+                    ["git", "-c", "user.name=review", "-c", "user.email=check@example.test",
+                     "-c", "commit.gpgsign=false", *args],
+                    cwd=root, capture_output=True, text=True, check=True,
+                ).stdout.strip()
+
+            git("init", "-q")
+            git("commit", "--allow-empty", "-qm", "part")
+            part = git("rev-parse", "HEAD")
+            git("commit", "--allow-empty", "-qm", "update")
+            update = git("rev-parse", "HEAD")
+            git("checkout", "--detach", part)
+            git("commit", "--allow-empty", "-qm", "combined")
+            branch = {"base": {"ref": "main"}, "head": {"sha": part}}
+            with patch.object(mac_checks, "github", return_value=branch) as github, patch.object(mac_checks, "report"):
+                mac_checks.verify_sources(["65", "66"], root)
+                self.assertEqual([call.args[0] for call in github.call_args_list], ["pulls/65", "pulls/66"])
+                for change in [{"head": {"sha": update}}, {"head": {"sha": "--help"}}, {"base": {"ref": "other"}}]:
+                    github.return_value = {**branch, **change}
+                    with self.assertRaisesRegex(SystemExit, "#65"):
+                        mac_checks.verify_sources(["65"], root)
+
+    def test_release_source_check_uses_the_real_head_without_store_keys(self):
+        workflow = (WORKFLOWS / "mobile-verification.yml").read_text().split("\n  apple:\n")[0]
+        self.assertIn("if: github.event.pull_request.number == 73", workflow)
+        self.assertIn("python3 -m tools.mac_checks sources 65 66 67 68 69 70 71 72", workflow)
+        self.assertIn("ref: ${{ github.event.pull_request.head.sha }}", workflow)
+        self.assertIn("fetch-depth: 0", workflow)
+        self.assertIn("pull-requests: read", workflow)
+        self.assertNotIn("secrets.", workflow)
 
 
 class ReuseTests(unittest.TestCase):
@@ -92,10 +131,10 @@ class ReuseTests(unittest.TestCase):
 class RetryTests(unittest.TestCase):
     """Only a job that never got a Mac is asked for again."""
 
-    ended = {"conclusion": "failure", "event": "pull_request", "head_sha": "a" * 40, "run_attempt": 1,
+    ended: ClassVar = {"conclusion": "failure", "event": "pull_request", "head_sha": "a" * 40, "run_attempt": 1,
              "head_repository": {"full_name": "owner/app"}, "repository": {"full_name": "owner/app"},
              "id": 42, "name": "Mobile verification", "workflow_id": 9, "head_branch": "topic", "pull_requests": [{"number": 7}]}
-    testflight = {**ended, "name": "iPhone app to TestFlight", "event": "push", "head_branch": "main", "pull_requests": []}
+    testflight: ClassVar = {**ended, "name": "iPhone app to TestFlight", "event": "push", "head_branch": "main", "pull_requests": []}
     jobs = (refused("apple (iPhone)"), job("apple (iPad)", "success"), job("android", "success", label="ubuntu-24.04"), job("macs", "skipped", steps=0, runner=""))
 
     def reason(self, jobs=None, **changed):
@@ -194,9 +233,12 @@ class WorkflowTests(unittest.TestCase):
     def test_plan_reports_the_families_to_the_workflow(self):
         with tempfile.TemporaryDirectory() as scratch:
             out, notes = Path(scratch, "out"), Path(scratch, "notes")
-            with patch.dict("os.environ", {"GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(notes)}):
-                with patch.object(mac_checks, "reusable", return_value={"iPhone": "https://example.test/1"}), patch("builtins.print"):
-                    mac_checks.plan("HEAD")
+            with (
+                patch.dict("os.environ", {"GITHUB_OUTPUT": str(out), "GITHUB_STEP_SUMMARY": str(notes)}),
+                patch.object(mac_checks, "reusable", return_value={"iPhone": "https://example.test/1"}),
+                patch("builtins.print"),
+            ):
+                mac_checks.plan("HEAD")
             self.assertEqual(json.loads(out.read_text().strip().removeprefix("devices=")), ["iPad"])
             self.assertIn("https://example.test/1", notes.read_text())
 

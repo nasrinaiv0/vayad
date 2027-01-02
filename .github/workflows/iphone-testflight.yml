@@ -15,6 +15,9 @@ on:
       - 'public/logo/**'
       - 'public/film/**'
       - 'tools/prepare-branding.py'
+      - 'tools/mobile_auth.py'
+      - 'tools/site-key.sh'
+      - 'tools/testflight.py'
       - 'tools/app_release.py'
       - 'tools/apple_signing.py'
       - '.github/workflows/iphone-testflight.yml'
@@ -35,6 +38,7 @@ jobs:
     outputs:
       ready: ${{ steps.keys.outputs.ready }}
       team: ${{ steps.keys.outputs.team }}
+      app: ${{ steps.keys.outputs.app }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -59,6 +63,9 @@ jobs:
     if: needs.ready.outputs.ready == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
+    outputs:
+      version: ${{ steps.send.outputs.version }}
+      build: ${{ steps.send.outputs.build }}
     environment: app-stores
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -83,6 +90,7 @@ jobs:
           bash apps/apple/scripts/archive.sh "$number"
           echo "BUILD=$number" >> "$GITHUB_ENV"
       - name: Sign, check and upload to TestFlight
+        id: send
         run: bash apps/apple/scripts/testflight.sh
         env:
           APPLE_TEAM_ID: ${{ needs.ready.outputs.team }}
@@ -90,4 +98,23 @@ jobs:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
-      - run: echo "Build $BUILD was uploaded. Apple usually needs a few minutes before it shows in TestFlight." >> "$GITHUB_STEP_SUMMARY"
+
+  # Retrying a delayed Apple processing check must never deliver a second IPA.
+  processing:
+    needs: [ready, testflight]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    environment: app-stores
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Confirm the iOS build in App Store Connect
+        run: python3 -m tools.testflight
+        env:
+          APPLE_APP_ID: ${{ needs.ready.outputs.app }}
+          VERSION: ${{ needs.testflight.outputs.version }}
+          BUILD: ${{ needs.testflight.outputs.build }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}

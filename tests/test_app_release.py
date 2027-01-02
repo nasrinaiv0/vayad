@@ -89,14 +89,24 @@ class ReadyTests(unittest.TestCase):
     def test_a_working_key_gives_the_team(self):
         output, error, _ = self.ready(app_release.iphone_ready, APPLE, [self.APP, self.IDS])
         self.assertIsNone(error)
-        self.assertEqual(output, "ready=true\nteam=TEAM123456\n")
+        self.assertEqual(output, "ready=true\nteam=TEAM123456\napp=1\n")
 
-    def test_a_merge_before_the_keys_exist_stays_quiet_and_a_button_press_says_what_is_missing(self):
+    def test_testflight_cannot_pass_a_merge_without_its_keys_or_its_app(self):
+        output, error, said = self.ready(app_release.iphone_ready, {}, event="push")
+        self.assertEqual(output, "")
+        self.assertNotIn("::notice", said)
+        self.assertIn("APP_STORE_CONNECT_KEY_ID", error)
+        for bad in (self.APP["data"] * 2, [{**self.APP["data"][0], "id": "1\nwrong=true"}]):
+            output, error, _ = self.ready(app_release.iphone_ready, APPLE, [{"data": bad}, self.IDS], event="push")
+            self.assertEqual(output, "")
+            self.assertIsNotNone(error)
+
+    def test_android_merge_before_setup_is_quiet_and_a_button_press_names_the_missing_keys(self):
+        output, error, said = self.ready(app_release.android_ready, {}, event="push")
+        self.assertIsNone(error)
+        self.assertEqual(output, "ready=false\n")
+        self.assertIn("::notice", said)
         for command, names in ((app_release.iphone_ready, app_release.APPLE), (app_release.android_ready, app_release.ANDROID)):
-            output, error, said = self.ready(command, {}, event="push")
-            self.assertIsNone(error)
-            self.assertEqual(output, "ready=false\n")
-            self.assertIn("::notice", said)
             output, error, _ = self.ready(command, {})
             self.assertEqual(output, "")
             for name in names:
@@ -198,7 +208,7 @@ class PackageTests(unittest.TestCase):
 
 class WorkflowTests(unittest.TestCase):
     def test_store_keys_reach_only_main_and_only_the_steps_that_need_them(self):
-        for name, jobs in (("iphone-testflight.yml", 2), ("android-aab.yml", 3)):
+        for name, jobs in (("iphone-testflight.yml", 3), ("android-aab.yml", 3)):
             workflow = (ROOT / ".github/workflows" / name).read_text()
             for forbidden in ("pull_request", "workflow_run", "self-hosted", "xlarge", "write", "continue-on-error"):
                 self.assertNotIn(forbidden, workflow, name)

@@ -37,6 +37,10 @@ NUMBER = 32  # Bytes in each half of a P-256 signature.
 Json = dict[str, Any]
 
 
+class Unreachable(SystemExit):
+    """A read may be retried. Never assume a failed write did not reach Apple."""
+
+
 class Refused(SystemExit):
     """Apple said no. The status tells why: 403 for a missing right, 409 when there is no place left."""
 
@@ -51,13 +55,13 @@ def output(**values: str) -> None:
 
 
 def keys(names: tuple[str, ...]) -> dict[str, str] | None:
-    """The keys, or None when a merge runs before they were added. A person pressing the button gets an error."""
+    """Only the optional Android build may skip a push before its keys are configured."""
     found = {name: os.environ.get(name, "").strip() for name in names}
     missing = [name for name, value in found.items() if not value]
     if not missing:
         return found
     text = f"Add {', '.join(missing)} to the app-stores environment in GitHub. {GUIDE}"
-    if os.environ.get("GITHUB_EVENT_NAME") != "push":
+    if names != ANDROID or os.environ.get("GITHUB_EVENT_NAME") != "push":
         raise SystemExit(text)
     print(f"::notice title=No app was built::{text}")
     output(ready="false")
@@ -126,7 +130,7 @@ def ask(path: str, bearer: str, body: Json | None = None, method: str = "GET") -
         }.get(error.code, f"App Store Connect answered {error.code}. Try again later.")
         raise Refused(f"{reason} {GUIDE}", error.code) from None
     except OSError:
-        raise SystemExit("App Store Connect couldn’t be reached. Try again later.") from None
+        raise Unreachable("App Store Connect couldn’t be reached. Try again later.") from None
 
 
 def iphone_ready() -> None:
@@ -136,13 +140,16 @@ def iphone_ready() -> None:
     bearer = token(apple, int(time.time()))
     # Apple's filters also match longer IDs that start the same, so compare the whole ID.
     apps = ask(f"apps?filter[bundleId]={BUNDLE}&fields[apps]=bundleId&limit=200", bearer)["data"]
-    if BUNDLE not in [app["attributes"]["bundleId"] for app in apps]:
+    matches = [app["id"] for app in apps if app["attributes"]["bundleId"] == BUNDLE]
+    if not matches:
         raise SystemExit(f"App Store Connect has no app for {BUNDLE} yet. Create it under Apps first. {GUIDE}")
+    if len(matches) != 1 or not re.fullmatch(r"[1-9][0-9]*", matches[0]):
+        raise SystemExit(f"Expected a single numeric App Store Connect ID for {BUNDLE}. {GUIDE}")
     ids = ask(f"bundleIds?filter[identifier]={BUNDLE}&limit=200", bearer)["data"]
     teams = [item["attributes"].get("seedId") or "" for item in ids if item["attributes"]["identifier"] == BUNDLE]
     if not teams or not re.fullmatch(r"[A-Z0-9]{10}", teams[0]):
         raise SystemExit(f"Apple gave no Team ID for {BUNDLE}. Register it under Identifiers first. {GUIDE}")
-    output(ready="true", team=teams[0])
+    output(ready="true", team=teams[0], app=matches[0])
     print("The key works and App Store Connect has the app.")
 
 

@@ -9,9 +9,19 @@ Owner request, 25 December 2026. Both builds run in GitHub Actions.
 | **iPhone app to TestFlight** | Builds the iPhone and iPad app, signs it and uploads it to TestFlight | A merge to `main` that changes the Apple app, or **Run workflow** |
 | **Android app (AAB)** | Builds and signs the AAB and keeps it as a download for 30 days | A merge to `main` that changes the web or Android app, or **Run workflow** |
 
-Neither one publishes anything. Sending a build to App Review or releasing it on Google Play stays a separate step by the owner.
+TestFlight distribution and store publication are separate. The owner controls App Review and Google Play release.
 
-Until the keys below exist, a merge builds nothing and leaves a notice. **Run workflow** then fails and names the missing keys.
+A missing App Store Connect key now fails the TestFlight workflow, including after a merge. A push can still skip Android signing with a notice if its keys are missing. **Run workflow** names the missing keys on both platforms.
+
+## Combined release after PR #73
+
+The owner requested a TestFlight upload when the combined work lands. The approval to merge is separate because it also deploys the API and web app and starts the Android release build.
+
+1. Before landing [#73](https://github.com/nasrinaiv0/vayad/pull/73), check the [current handoff](../../HANDOFF.md) and satisfy the production rollout gates. The **macs** job in Mobile verification checks each current source head from #65 through #72 against the exact candidate. Recheck if a source branch advances. Review every source and resolve open questions before landing the combination.
+2. After merge approval, use **Create a merge commit** once on #73. Keeping the original heads reachable lets GitHub recognize [indirect merges](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-pull-request-merges#indirect-merges). Squashing or rebasing replaces those commits. Merging individual source branches first can start earlier deployments under the current main workflow.
+3. Confirm the resulting main revision and all nine PR states. The single push changes the Apple app and its workflow. [iPhone app to TestFlight](https://github.com/nasrinaiv0/vayad/actions/workflows/iphone-testflight.yml) checks the app ID and team, validates the exported IPA and uploads that same file once. Keep the run link, main SHA, version, build and SHA-256 from the summary.
+4. The **processing** job runs separately on Linux and reads [Apple’s build status](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds). It checks the exact app, bundle ID, iOS release, version and build number. Only an unexpired `VALID` build passes. If the status is delayed, check TestFlight and retry only **processing**. A timeout leaves acceptance unconfirmed. An invalid build needs investigation. If upload itself lost its connection, look for the exact build in App Store Connect before requesting a new delivery.
+5. Verify the tester group, export compliance and actual installation. Apple processing alone cannot establish tester distribution or subscription readiness. Do not submit to App Review on the strength of this workflow.
 
 ## Set up once
 
@@ -77,7 +87,7 @@ Apple allows a team only a few certificates of each kind. If both are full, the 
 
 ## Use it
 
-- **iPhone.** Check the signing and delivery job after a merge, then confirm the same build number finished processing in TestFlight. A successful archive alone does not send an app.
+- **iPhone.** Check all three jobs after the merge. Match the version and build in the summary against TestFlight and install it as a tester.
 - **Android.** Open the finished run under **Actions**, download `Vayad-android-….aab`, and add it to a release in Play Console. The repository is public, so anyone signed in to GitHub can download it too. It holds no secret.
 - **A new build by hand.** Open **Actions**, choose the workflow, then **Run workflow** on `main`.
 
@@ -103,7 +113,7 @@ Without `APPLE_CERTIFICATE_KEY`, the same first job says whether the saved App S
 4. The scripts check the archive, then compare the exported app and its widget with the expected build, their identifiers, shared capabilities and privacy manifest. The signed payload also needs a valid code seal, a current store profile for each target, the expected team, API origin and publishable sign-in key. The app identifier prefix is read separately from the profile. The keychain and API key files are temporary.
 5. The job exports **one** IPA. It logs the SHA-256, checks it before each [App Store Connect command](https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/), validates the package and sends the same file only after success. Check Apple's response and confirm the build status in TestFlight. If transport disconnects, look for the build in App Store Connect before deciding whether to resubmit. Keep the workflow link, commit, version, build number, digest and processing result. Leave signing material and private logs out of the public repo.
 
-For offline checks, run `python3 -m unittest tests.test_app_release tests.test_apple_signing tests.test_flight_package tests.test_flight_upload` from the repository root. They use disposable keys, local fixtures and simulated Apple commands. The Mac PR job also builds a real device archive, rehearses signing with a temporary key and checks the installed delivery commands. Neither path contacts the owner's Apple account. A failed check keeps the build out of TestFlight.
+For offline checks, run `python3 -m unittest tests.test_app_release tests.test_apple_signing tests.test_flight_package tests.test_flight_upload tests.test_testflight tests.test_mac_checks` from the repository root. They use disposable keys, local fixtures and simulated Apple commands. The Mac PR job also builds a real device archive, rehearses signing with a temporary key and checks the installed delivery commands. Neither path contacts the owner's Apple account. A failed check before transport prevents delivery. The separate processing check runs after delivery.
 
 On failure, leave the previous TestFlight build available and correct the release branch. A revert on main also deploys and may trigger a new upload. Get approval for that action. No build here is an App Review submission.
 
